@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/commands'
-sourceHash: '4df8881a4d7a6ea7d4a0716c1c518ca18806ca8945ba7b4c085895a1282e8258'
+sourceHash: '6ae485022a5af25efc032f38dc8b8503ba0a5f3d890c551c565c73de2f4d6065'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -173,6 +173,8 @@ members:
     'recommend.test.ts',
     'rehearse-cov544.test.ts',
     'resolve-skill-sources.test.ts',
+    'review-attribution-merges.test.ts',
+    'review-attribution.test.ts',
     'review-ci-local-adapter.test.ts',
     'review-ci.test.ts',
     'review-provenance-guide.test.ts',
@@ -183,6 +185,10 @@ members:
     'review-tier.test.ts',
     'rollback.test.ts',
     'round4-archive-round.test.ts',
+    'round4-attribution-dismissed.test.ts',
+    'round4-attribution-helpers.ts',
+    'round4-attribution-identity.test.ts',
+    'round4-attribution-stamp.test.ts',
     'round4-empty-final.test.ts',
     'round4-final-base.test.ts',
     'round4-robustness.test.ts',
@@ -253,17 +259,26 @@ members:
 ## Interface Contract
 
 ```ts
+export BASE
 export DEFAULT_CWD
+export FULL_IDS
+export HEAD
 export ProcessExitCalled
 export ProcessExitSignal
+export blockingFinding
 export captureConsole
+export fakeGit
 export llmCalls
+export missingRow
 export parseJsonStdout
+export readLog
 export runCommand
 export runCraftCommand
 export runToExit
+export stampAt
 export stripAnsi
 export stubProcessExit
+export writeReview
 ```
 
 ## Dependency Slice
@@ -377,6 +392,7 @@ import { runPulseRunCommand } from '../../src/commands/pulse/run'
 import { createRecommendCommand, runRecommend } from '../../src/commands/recommend'
 import { createRehearseCommand } from '../../src/commands/rehearse'
 import '../../src/commands/release-inventory'
+import { createReviewAttributionCommand } from '../../src/commands/review-attribution'
 import { GIT_MAX_BUFFER_BYTES, assertKnownRunner, buildDegradedResult, buildDiffInfo, buildReviewBody, createReviewCiCommand, defaultRunGit, emitReviewCi, resolveDiffRange, runReviewCi } from '../../src/commands/review-ci'
 import { createLocalInvoke } from '../../src/commands/review-ci-local-adapter'
 import { createReviewProvenanceCommand, runReviewProvenanceRender } from '../../src/commands/review-provenance'
@@ -440,7 +456,7 @@ import { DesignPipelineContext, runDesignPipeline } from '../../src/design-pipel
 import { DocsCraftOutput, DocsFinding } from '../../src/docs-craft/findings/schema.js'
 import { DocsCraftInput, runDocsCraft } from '../../src/docs-craft/index.js'
 import { DriftFinding } from '../../src/drift/findings/finding.js'
-import { resolvePrNumber } from '../../src/github/pr'
+import { PrReader, resolvePrNumber } from '../../src/github/pr'
 import { createProgram } from '../../src/index'
 import { readMcpConfig, writeMcpEntry, writeOpencodeMcpEntry } from '../../src/integrations/config'
 import { CATALOG_LAST_REVIEWED, INTEGRATION_REGISTRY } from '../../src/integrations/registry'
@@ -476,6 +492,7 @@ import { downloadTarball, fetchPackageMetadata, searchNpmRegistry } from '../../
 import { findDependentsOf, resolveVersion } from '../../src/registry/resolver'
 import { cleanupTempDir, extractTarball, placeSkillContent, removeSkillContent } from '../../src/registry/tarball'
 import { validateForPublish } from '../../src/registry/validator'
+import { formatRecordOutcome, runReviewAttributionRecord, runReviewAttributionReport } from '../../src/review-receipts/attribution'
 import { runCheckReviewReceipt } from '../../src/review-receipts/gate'
 import { CwdGit, resolveFinalReviewBase, runGitIn } from '../../src/review-receipts/io'
 import { ROLLBACK_EVENTS_FILE } from '../../src/rollback/breadcrumb'
@@ -500,8 +517,9 @@ import { ConsoleCapture, captureConsole, runToExit, stubProcessExit } from './cl
 import { CraftCommandRun, DEFAULT_CWD, runCraftCommand } from './craft-command-harness-cohort-b'
 import { llmCalls, runCraftCommand } from './craft-command-harness.js'
 import { parseJsonStdout, runCommand } from './design-command-harness'
+import { BASE, FULL_IDS, HEAD, blockingFinding, fakeGit, missingRow, readLog, stampAt, writeReview } from './round4-attribution-helpers'
 import * as clack from '@clack/prompts'
-import { ArchConfigSchema, CiReviewResult, Collector, ConstraintError, DEFAULT_REMOTE_URL, DiffInfo, Err, GoldenFileChange, GoldenSnapshot, MARKER, MetricResult, Ok, PROVENANCE_MARKER, RefinementDemandReport, RollbackDecision, RunCiReviewOptions, SECURITY_SCAN_EXTENSIONS, SECURITY_SCAN_GLOB, applyFixes, archiveStream, buildSnapshot, checkTaint, clearTaint, computeRepoKey, createError, createFixes, createModelProposal, createProposal, createStream, detectDeadCode, detectDocDrift, extractBundle, generateSuggestions, listStreams, listTaintedSessions, loadStreamIndex, parseCiReviewVerdict, parseDiff, parseManifest, parseProvenanceStamp, readAdoptionRecords, renderProvenanceBlock, requestPeerReview, resetWaypointEmitterForTests, runReviewPipeline, sessionOverridePath, setActiveStream, validateAgentConfigs, validateAgentsMap, validateDecisionNumbers, validateKnowledgeMap, validatePulseConfig, validateRoadmapMode, validateSolutionsDir, validateStrategy, writeConfig, writeSessionOverride } from '@harness-engineering/core'
+import { ArchConfigSchema, CiReviewResult, Collector, ConstraintError, DEFAULT_REMOTE_URL, DiffInfo, Err, GoldenFileChange, GoldenSnapshot, MARKER, MetricResult, Ok, PROVENANCE_MARKER, RefinementDemandReport, RollbackDecision, RunCiReviewOptions, SECURITY_SCAN_EXTENSIONS, SECURITY_SCAN_GLOB, applyFixes, archiveStream, buildProvenanceRow, buildSnapshot, checkTaint, clearTaint, computeRepoKey, createError, createFixes, createModelProposal, createProposal, createStream, detectDeadCode, detectDocDrift, extractBundle, generateSuggestions, listStreams, listTaintedSessions, loadStreamIndex, parseCiReviewVerdict, parseDiff, parseManifest, parseProvenanceStamp, readAdoptionRecords, renderProvenanceBlock, requestPeerReview, resetWaypointEmitterForTests, runReviewPipeline, sessionOverridePath, setActiveStream, validateAgentConfigs, validateAgentsMap, validateDecisionNumbers, validateKnowledgeMap, validatePulseConfig, validateRoadmapMode, validateSolutionsDir, validateStrategy, writeConfig, writeSessionOverride } from '@harness-engineering/core'
 import '@harness-engineering/graph'
 import { GUARDIAN_ANALYSIS_SCHEMA, GUARDIAN_ANALYSIS_VERSION, GuardianAnalysis, OutcomeVerdict, SkillRegressionFixture, SkillRegressionVerdict } from '@harness-engineering/intelligence'
 import { AnalysisRecord, MockBackend, RunMode, RunResult, SyncMainResult, TaskDefinition, renderAnalysisComment } from '@harness-engineering/orchestrator'

@@ -1785,6 +1785,24 @@ Score a recovery attempt against a fixture (0-100 + pass/partial/fail tier)
 
 Print one fixture manifest: what was planted, the expected fix, and the rubric
 
+## Review-attribution Commands
+
+Record and report which pipeline stage each blocking review finding escaped from
+
+### `harness review-attribution record`
+
+Append a review's run and its blocking findings to .harness/metrics/review-attribution.jsonl in the clone's main worktree. Runs the receipt gate first: exits 1 and appends no finding when the receipt fails it (a standalone review is then recorded as not measured)
+
+**Options:**
+
+- `--receipt` — Path to receipt.json or to its review directory
+- `--review` — The review's label, which is always the receipt directory's name: a different value exits 1
+- `--moment` — Which review this is, for a receipt directory that does not say (as check-review-receipt)
+
+### `harness review-attribution report`
+
+Print blocking findings by escaped-from stage and class, and per PR for full standalone reviews of stamped PRs, with what the measure leaves out or merged
+
 ## Review-provenance Commands
 
 Show which reviews ran for a pipeline session: tier, reviewers run of required, diff range, coverage, gate result

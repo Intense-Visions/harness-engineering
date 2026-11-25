@@ -1,12 +1,14 @@
 ---
 schemaVersion: 1
 module: 'packages/core/tests/receipts'
-sourceHash: 'ebe0196f20cbe0ed4c583c38b725231fbda672605b2f2814ce7ec8ed0e1c5021'
+sourceHash: 'ecb2ea5af522b0a5876e4a112f0f330a778f13d43317baa731c73a8f0fd3d28e'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
 members:
   [
+    'attribution-report.test.ts',
+    'attribution.test.ts',
     'backend.test.ts',
     'decisions.test.ts',
     'finding-compat.test.ts',
@@ -24,6 +26,8 @@ members:
     'review-gate-round3.test.ts',
     'review-gate-worktree.test.ts',
     'review-gate.test.ts',
+    'round4-attribution-identity.test.ts',
+    'round4-attribution-union.test.ts',
     'round4-decided-by.test.ts',
     'round4-final-base.test.ts',
     'round4-findings-check.test.ts',
@@ -42,6 +46,7 @@ members:
     'unit3-fix-round1.test.ts',
     'unit3-fix-round2.test.ts',
     'unit3-fix-round3.test.ts',
+    'unit5-attribution-fixes.test.ts',
   ]
 ---
 
@@ -64,11 +69,13 @@ export record
 ## Dependency Slice
 
 ```
-import { MARKER, ParsedProvenanceStamp, parseProvenanceStamp, renderProvenanceBlock, stampCoverage } from '../../src/receipts'
+import { MARKER, ParsedProvenanceStamp, attributionStampState, dismissedFindingIds, parseProvenanceStamp, renderProvenanceBlock, renderReviewAttributionReport, reviewLabelOfDir, stampCoverage, summarizeReviewAttribution } from '../../src/receipts'
 import * as receipts from '../../src/receipts'
+import { ATTRIBUTION_REVIEW_LABEL, AttributionSubject, ReviewAttributionRecordSchema, appendReviewAttribution, buildAttributionRecords, buildUnmeasuredRecord, effectiveAttribution, readReviewAttribution, reviewAttributionPath } from '../../src/receipts/attribution'
+import { renderReviewAttributionReport, summarizeReviewAttribution } from '../../src/receipts/attribution-report'
 import { resolveReviewBackend } from '../../src/receipts/backend'
 import { ReviewDecisionRecordSchema, jsonObjectFields, readSessionReviewState } from '../../src/receipts/decisions'
-import { ExpectedMoment, REVIEW_RECEIPT_FILENAME, SESSION_REVIEW_LABEL, compareReviewLabels, expectedReviewMoment, isReviewDirectory, phaseOfReviewLabel, reviewLabel, reviewMomentOfDir, sessionDirOfReviewDir } from '../../src/receipts/layout'
+import { ExpectedMoment, REVIEW_RECEIPT_FILENAME, SESSION_REVIEW_LABEL, STANDALONE_REVIEW_LABEL, compareReviewLabels, expectedReviewMoment, isReviewDirectory, phaseOfReviewLabel, reviewLabel, reviewMomentOfDir, sessionDirOfReviewDir } from '../../src/receipts/layout'
 import { REVIEW_FILE_MAX_BYTES, errnoReason, readRegularFile, readReviewReceiptFile, reviewFindingsReaderFor } from '../../src/receipts/load'
 import { ProvenanceRow, ProvenanceRowInput, ReviewDirRead, STARTING_COMMIT_GAP, StampGit, StampRow, UnreadReview, UnreadReviewRow, assembleStamp, buildProvenanceRow, renderProvenanceBlock } from '../../src/receipts/provenance'
 import { CheckedReceiptResult, PhaseReviewBase, ReviewGateContext, checkReviewerFindingsText, finalReviewBase, phaseReviewBase, validateReviewReceipt } from '../../src/receipts/review-gate'
@@ -82,7 +89,7 @@ import { ReviewFinding, ReviewSubagent } from '../../src/review/types/fan-out'
 import { normalizeReviewPath, pathEscapes } from '../../src/shared/review-paths'
 import { AutopilotSessionStateSchema } from '../../src/state/autopilot-session-state'
 import { BASE, FULL, HEAD, OTHER, START, codesOf, ctx, finding, findingsText, receipt, record } from './round4-helpers'
-import { ArchivedRound, AutopilotPhaseEntry, AutopilotSessionState, CONDITIONAL_REVIEWER_IDS, ESCAPED_FROM_STAGES, FINDING_CLASSES, FULL_TIER_REVIEWER_IDS, LIGHT_TIER_REVIEWER_ID, PIPELINE_DOMAINS_OUTSIDE_RECEIPT, RECEIPT_UNREAD_REASONS, REVIEW_DECIDERS, REVIEW_DECISION_KINDS, REVIEW_GATE_FAILURE_CODES, REVIEW_MOMENTS, REVIEW_SKIP_REASONS, ReadReviewDecision, ReviewDecider, ReviewDecisionRecord, ReviewGateFailureCode, ReviewMoment, ReviewReceipt } from '@harness-engineering/types'
+import { ArchivedRound, AutopilotPhaseEntry, AutopilotSessionState, CONDITIONAL_REVIEWER_IDS, ESCAPED_FROM_STAGES, FINDING_CLASSES, FULL_TIER_REVIEWER_IDS, LIGHT_TIER_REVIEWER_ID, PIPELINE_DOMAINS_OUTSIDE_RECEIPT, RECEIPT_UNREAD_REASONS, REVIEW_DECIDERS, REVIEW_DECISION_KINDS, REVIEW_GATE_FAILURE_CODES, REVIEW_MOMENTS, REVIEW_SKIP_REASONS, ReadReviewDecision, ReviewAttributionRecord, ReviewDecider, ReviewDecisionRecord, ReviewGateFailureCode, ReviewMoment, ReviewReceipt, ReviewStampState, ReviewTier } from '@harness-engineering/types'
 import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as os from 'node:os'

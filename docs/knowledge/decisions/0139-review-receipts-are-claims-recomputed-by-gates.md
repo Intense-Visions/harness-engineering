@@ -103,7 +103,8 @@ recomputed and the gate compares:
 - The receipt's `blocking` and `advisory` counts are recounted from the findings files, one per
   finding (`critical` and `important` are blocking, `suggestion` is advisory, nothing is merged
   by location). A receipt whose counts differ fails (`COUNTS_MISMATCH`), and a finding id used
-  twice in a review fails (`DUPLICATE_FINDING_ID`).
+  twice in a review fails (`DUPLICATE_FINDING_ID`). The stamp and the attribution log count by
+  the same rule.
 - The round is counted from the `round-R/` archives beside the receipt (an ended round is
   archived with `harness check-review-receipt --archive-round <review-dir>`): the archives must
   be numbered `round-1` to `round-n` and `round` must be 1 + the archives (`ROUND_MISMATCH`),
@@ -181,7 +182,8 @@ session that sets out to deceive it.
   gate (`TIER_DEMOTED`) unless it declares it. It cannot pass as `full` unless a session writes a
   false receipt on purpose.
 - **What the gate cannot prove:** that reviewers ran in separate contexts. One context that
-  deliberately writes four findings files passes. The provenance stamp makes the claim visible.
+  deliberately writes four findings files passes. The provenance stamp makes the claim visible
+  and the standalone review measures whether it held.
 - These things a receipt says stay claims in Phase 1 because the gate does not recompute them:
   the set of conditional reviewers (only that every id is a known one), whether a phase was
   entitled to `light`, `coldContext` and `priorFindingsSupplied` (checked for consistency on a
@@ -283,6 +285,13 @@ unverified)`. After a rebase or a squash the reviewed commits are gone from the 
 - A failed mechanical phase (validate, typecheck, tests) is not a gate failure. No reviewer runs
   and no receipt is written, so there is nothing for the gate to recompute; autopilot treats it
   as a red check to fix and records no gate override for it.
+- The attribution log (`harness review-attribution record`) is written only after the receipt
+  gate passes, so a review whose gate failed or was overridden is not a measurement; a
+  standalone one that failed is logged as `not-measured` so the report can count it. The log
+  is machine-local and errs high: a standalone review has no dismissal record. A standalone
+  review measures a stamped PR only when the stamp describes the commit it read (core
+  `attributionStampState`); merges of the base branch after the final review keep the stamp
+  current, and their conflict resolutions are not reviewed, which this threat model accepts.
 - Later phases of the same spec are designed to copy the pattern: the claim-consistency sweep
   and the edge-case contract each write a receipt that a search-only gate recomputes. Neither is
   built yet.

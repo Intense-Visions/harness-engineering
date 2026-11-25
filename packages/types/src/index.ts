@@ -599,6 +599,7 @@ export {
   REVIEW_DECISION_KINDS,
   REVIEW_DECIDERS,
   REVIEW_SKIP_REASONS,
+  REVIEW_STAMP_STATES,
 } from './pipeline-receipts';
 export type {
   ReviewMoment,
@@ -623,4 +624,10 @@ export type {
   ReviewSkipReason,
   AutopilotPhaseEntry,
   AutopilotSessionState,
+  ReviewStampState,
+  ReviewAttributionContext,
+  ReviewRunAttribution,
+  FindingAttribution,
+  UnmeasuredReviewAttribution,
+  ReviewAttributionRecord,
 } from './pipeline-receipts';

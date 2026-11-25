@@ -24,6 +24,18 @@ describe('receipts module surface', () => {
     // Unit 4: the stamp as pre-merge-brief prints it, and whether it covers the PR head.
     'renderParsedStamp',
     'stampCoverage',
+    // Unit 5: the attribution log, its report, and the two policies record applies (which
+    // findings a session dismissed, and the stamp state of a standalone review).
+    'reviewLabelOfDir',
+    'dismissedFindingIds',
+    'attributionStampState',
+    'reviewAttributionPath',
+    'buildAttributionRecords',
+    'buildUnmeasuredRecord',
+    'appendReviewAttribution',
+    'readReviewAttribution',
+    'summarizeReviewAttribution',
+    'renderReviewAttributionReport',
   ])('exports %s as a function', (name) => {
     expect(typeof (receipts as Record<string, unknown>)[name]).toBe('function');
   });
@@ -66,6 +78,12 @@ describe('receipts module surface', () => {
       'STARTING_COMMIT_GAP',
       'AutopilotSessionStateSchema',
       'AUTOPILOT_STATE_FILENAME',
+      // Unit 5: internal to the log and the layout.
+      'STANDALONE_REVIEW_LABEL',
+      'ATTRIBUTION_REVIEW_LABEL',
+      'ReviewAttributionRecordSchema',
+      'effectiveAttribution',
+      'runStanding',
     ]) {
       expect(receipts).not.toHaveProperty(name);
     }

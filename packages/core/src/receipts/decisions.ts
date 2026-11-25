@@ -223,3 +223,28 @@ export function readSessionReviewState(stateText: string | undefined): SessionRe
     ...(start.success && start.data !== undefined && { startingCommit: start.data }),
   };
 }
+
+/**
+ * The one rule matching a decision to a receipt: a decision applies only to the round it was
+ * taken in (no `round`: round 1), and the round is the gate's count (1 + the `round-R/`
+ * archives), never the receipt's claim. The stamp and the attribution log both apply it.
+ */
+export function decisionsOfRound<T extends { round?: number | undefined }>(
+  decisions: readonly T[],
+  round: number
+): T[] {
+  return decisions.filter((d) => (d.round ?? 1) === round);
+}
+
+/**
+ * The finding ids the session's `dismissed` decisions of one review (its label) and round set
+ * aside. A dismissal names ids; an id that is no finding of the review sets nothing aside.
+ */
+export function dismissedFindingIds(
+  state: Pick<SessionReviewState, 'decisions'>,
+  label: string,
+  round: number
+): Set<string> {
+  const ofRound = decisionsOfRound(state.decisions.get(label) ?? [], round);
+  return new Set(ofRound.flatMap((d) => (d.kind === 'dismissed' ? d.findingIds : [])));
+}

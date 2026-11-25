@@ -14,8 +14,10 @@ import type {
   ReviewDecider,
   ReviewDecisionRecord,
   ReadReviewDecision,
+  ReviewAttributionRecord,
   ReviewReceipt,
 } from '@harness-engineering/types';
+import type { ReviewAttributionRecordSchema } from '../../src/receipts/attribution';
 import type { ReviewReceiptSchema, ReviewerFindingsFile } from '../../src/receipts/schema';
 import type { ReviewDecisionRecordSchema } from '../../src/receipts/decisions';
 import type { AutopilotSessionStateSchema } from '../../src/state/autopilot-session-state';
@@ -58,6 +60,26 @@ describe('runtime schemas match their contract types', () => {
     type Outside = (typeof PIPELINE_DOMAINS_OUTSIDE_RECEIPT)[number];
     expectTypeOf<ReviewSubagent>().toEqualTypeOf<ReceiptReviewer | Outside>();
     expectTypeOf<ReviewDomain>().toEqualTypeOf<(typeof FULL_TIER_REVIEWER_IDS)[number] | Outside>();
+  });
+  it('ReviewAttributionRecordSchema is ReviewAttributionRecord', () => {
+    // Both are a union of intersections, which are not structurally identical when written
+    // differently: pin assignability both ways, then the exact key set of each record kind
+    // (assignability alone would let an optional field exist on one side only).
+    type Inferred = z.infer<typeof ReviewAttributionRecordSchema>;
+    expectTypeOf<Inferred>().toExtend<ReviewAttributionRecord>();
+    expectTypeOf<ReviewAttributionRecord>().toExtend<Inferred>();
+    type KeysOf<T, K> = keyof Extract<T, { kind: K }>;
+    type Kind = ReviewAttributionRecord['kind'];
+    expectTypeOf<Inferred['kind']>().toEqualTypeOf<Kind>();
+    expectTypeOf<KeysOf<Inferred, 'review'>>().toEqualTypeOf<
+      KeysOf<ReviewAttributionRecord, 'review'>
+    >();
+    expectTypeOf<KeysOf<Inferred, 'finding'>>().toEqualTypeOf<
+      KeysOf<ReviewAttributionRecord, 'finding'>
+    >();
+    expectTypeOf<KeysOf<Inferred, 'not-measured'>>().toEqualTypeOf<
+      KeysOf<ReviewAttributionRecord, 'not-measured'>
+    >();
   });
   it('AutopilotSessionStateSchema is AutopilotSessionState plus pass-through fields', () => {
     type Inferred = z.infer<typeof AutopilotSessionStateSchema>;

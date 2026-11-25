@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands'
-sourceHash: '1bcdff33ea65253d2b1dcf8a47ed89dcb466ea9c3dcda871f389e22dbfbb21af'
+sourceHash: '3484a97f3aa13f13aa92e4d83cd2ea4990106faa91c0a1e17745859abd6fab30'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -94,6 +94,7 @@ members:
     'rehearse.ts',
     'release-inventory.test.ts',
     'release-inventory.ts',
+    'review-attribution.ts',
     'review-ci-local-adapter.ts',
     'review-ci.ts',
     'review-provenance.ts',
@@ -257,6 +258,7 @@ export createPublishAnalysesCommand
 export createRecommendCommand
 export createRehearseCommand
 export createReleaseInventoryCommand
+export createReviewAttributionCommand
 export createReviewCiCommand
 export createReviewProvenanceCommand
 export createReviewTierCommand
@@ -508,6 +510,7 @@ import { LockfileEntry, SkillSource, readLockfile, removeLockfileEntry, updateLo
 import { downloadTarball, extractSkillName, fetchPackageMetadata, readNpmrcToken, resolvePackageName } from '../registry/npm-client'
 import { findDependentsOf, resolveVersion } from '../registry/resolver'
 import { cleanupTempDir, extractTarball, placeSkillContent, removeSkillContent } from '../registry/tarball'
+import { CwdGit, PrReader, REVIEW_MOMENTS, ReviewMoment, formatRecordOutcome, runReviewAttributionRecord, runReviewAttributionReport } from '../review-receipts/attribution'
 import { CheckReviewReceiptReport, CwdGit, REVIEW_MOMENTS, ReviewMoment, runArchiveReviewRound, runCheckFindingsFile, runCheckReviewReceipt } from '../review-receipts/gate'
 import { CwdGit, FinalBaseOutcome, StandaloneBaseOutcome, listDiffFiles, remoteTrackingRef, resolveCommit, resolveFinalReviewBase, resolveRepoRoots, resolveStandaloneReviewBase, runGitIn, sessionDirFrom, sessionStartingCommit } from '../review-receipts/io'
 import { CwdGit, runReviewProvenanceRender } from '../review-receipts/provenance'
@@ -653,6 +656,7 @@ import { createPulseCommand } from './pulse'
 import { createRecommendCommand } from './recommend'
 import { createRehearseCommand } from './rehearse'
 import { RunGit, createFsPort, createGitPort, createReleaseInventoryCommand, runReleaseInventory } from './release-inventory'
+import { createReviewAttributionCommand } from './review-attribution'
 import { GIT_MAX_BUFFER_BYTES, RunGit, buildDiffInfo, createReviewCiCommand, defaultRunGit, resolveDiffRange } from './review-ci'
 import { createLocalInvoke } from './review-ci-local-adapter'
 import { createReviewProvenanceCommand } from './review-provenance'

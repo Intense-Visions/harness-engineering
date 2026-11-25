@@ -1,21 +1,24 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/review-receipts'
-sourceHash: '84881dc96bcdd8ba3e726b1f788148fe0349ba74185d188fe9c9bd32297ab0f5'
+sourceHash: '97bdb4b309a931807a9baa49c99caf0b1a5cb3c9cd3b561518275cdbefd162de'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
-members: ['gate.ts', 'io.ts', 'provenance.ts']
+members: ['attribution.ts', 'gate.ts', 'io.ts', 'provenance.ts']
 ---
 
 ## Interface Contract
 
 ```ts
 export CwdGit
+export PrReader
 export REVIEW_MOMENTS
 export ReviewGateFailure
 export ReviewMoment
+export defaultBranchRef
 export earlierPhaseReceipt
+export formatRecordOutcome
 export gateReviewReceipt
 export isAncestor
 export isDirectory
@@ -23,6 +26,7 @@ export isOwnBranchRef
 export isSha
 export listDiffFiles
 export listDirectoryEntries
+export mainWorktreeOf
 export phaseBaseAt
 export readSessionStateText
 export remoteTrackingRef
@@ -35,6 +39,8 @@ export runArchiveReviewRound
 export runCheckFindingsFile
 export runCheckReviewReceipt
 export runGitIn
+export runReviewAttributionRecord
+export runReviewAttributionReport
 export runReviewProvenanceRender
 export sessionDirFrom
 export sessionStartingCommit
@@ -45,9 +51,10 @@ export worktreeClean
 ## Dependency Slice
 
 ```
-import { CwdGit, UnreadReceipt, gateReviewReceipt, phaseBaseAt } from './gate'
-import { CwdGit, earlierPhaseReceipt, isAncestor, isDirectory, isSha, listDiffFiles, listDirectoryEntries, readSessionStateText, resolveCommit, resolveFinalReviewBase, resolveRepoRoots, reviewMergeBase, runGitIn, sessionDirFrom, sessionStartingCommit, tryGit, worktreeClean } from './io'
-import { AUTOPILOT_STATE_FILENAME, ArchiveRoundResult, EarlierPhaseReceipt, Err, FULL_SHA_PATTERN, FinalReviewBase, FindingsFileRange, Ok, PhaseReviewBase, REVIEWS_DIRNAME, REVIEW_RECEIPT_FILENAME, Result, ReviewDirRead, ReviewGateContext, ReviewGateFailure, ReviewGateResult, StampGit, StampRow, StandaloneReviewBase, archiveReviewRound, assembleStamp, checkReviewerFindingsText, expectedReviewMoment, finalReviewBase, interruptedArchiveFailure, jsonObjectFields, listInterruptedArchives, noteText, parseReviewReceipt, phaseOfReviewLabel, phaseReviewBase, readArchivedRounds, readRegularFile, readReviewReceiptFile, readSessionReviewState, renderProvenanceBlock, resolveSessionDir, reviewFindingsReaderFor, reviewGateFailure, sessionDirOfReviewDir, standaloneReviewBase, validateReviewReceipt } from '@harness-engineering/core'
+import { PrReader, defaultPrReader } from '../github/pr'
+import { CwdGit, GatedReviewReceipt, UnreadReceipt, gateReviewReceipt, phaseBaseAt } from './gate'
+import { CwdGit, defaultBranchRef, earlierPhaseReceipt, isAncestor, isDirectory, isSha, listDiffFiles, listDirectoryEntries, mainWorktreeOf, readSessionStateText, resolveCommit, resolveFinalReviewBase, resolveRepoRoots, reviewMergeBase, runGitIn, sessionDirFrom, sessionStartingCommit, tryGit, worktreeClean } from './io'
+import { AUTOPILOT_STATE_FILENAME, ArchiveRoundResult, AttributionSubject, EarlierPhaseReceipt, Err, FULL_SHA_PATTERN, FinalReviewBase, FindingsFileRange, Ok, PhaseReviewBase, REVIEWS_DIRNAME, REVIEW_MOMENTS, REVIEW_RECEIPT_FILENAME, Result, ReviewAttributionSummary, ReviewDirRead, ReviewGateContext, ReviewGateFailure, ReviewGateResult, ReviewMoment, ReviewStampState, StampGit, StampRow, StandaloneReviewBase, appendReviewAttribution, archiveReviewRound, assembleStamp, attributionStampState, buildAttributionRecords, buildUnmeasuredRecord, checkReviewerFindingsText, dismissedFindingIds, expectedReviewMoment, finalReviewBase, interruptedArchiveFailure, jsonObjectFields, listInterruptedArchives, noteText, parseProvenanceStamp, parseReviewReceipt, phaseOfReviewLabel, phaseReviewBase, readArchivedRounds, readRegularFile, readReviewAttribution, readReviewReceiptFile, readSessionReviewState, renderProvenanceBlock, renderReviewAttributionReport, resolveSessionDir, reviewAttributionPath, reviewFindingsReaderFor, reviewGateFailure, reviewLabelOfDir, sessionDirOfReviewDir, standaloneReviewBase, summarizeReviewAttribution, validateReviewReceipt } from '@harness-engineering/core'
 import { REVIEW_MOMENTS, ReviewMoment, ReviewReceipt } from '@harness-engineering/types'
 import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'

@@ -119,6 +119,7 @@ AttributedSpendEvent
 AttributionInput
 AttributionReport
 AttributionResult
+AttributionSubject
 AuditCommandRunner
 AuditOptions
 AuditResult
@@ -633,6 +634,7 @@ FileSpool
 FileSpoolOptions
 FinalReviewBase
 FinalRowCoverage
+FindingAttribution
 FindingClass
 FindingIntegrityAction
 FindingIntegrityReport
@@ -1119,6 +1121,7 @@ REVIEW_MOMENTS
 REVIEW_RECEIPT_FILENAME
 REVIEW_RIGORS
 REVIEW_SKIP_REASONS
+REVIEW_STAMP_STATES
 REVIEW_TIERS
 REVIEW_TIER_DEMOTIONS
 RIGID_SECTIONS
@@ -1208,6 +1211,10 @@ RetrospectiveOptions
 RetrospectiveReport
 ReviewAgentDescriptor
 ReviewAssessment
+ReviewAttributionContext
+ReviewAttributionRead
+ReviewAttributionRecord
+ReviewAttributionSummary
 ReviewBackend
 ReviewBaseSource
 ReviewChecklist
@@ -1233,8 +1240,10 @@ ReviewPipelineResult
 ReviewPriorRound
 ReviewReceipt
 ReviewRigor
+ReviewRunAttribution
 ReviewSkipReason
 ReviewStage
+ReviewStampState
 ReviewStrength
 ReviewSubagent
 ReviewTier
@@ -1641,6 +1650,7 @@ UNMEASURED_SUPPLY_CHAIN_SCORE_CEILING
 UlidFactoryOptions
 UnexplainedConstraint
 UnfoldResult
+UnmeasuredReviewAttribution
 UnparsedFile
 UnreadReview
 UnreadReviewRow
@@ -1731,6 +1741,7 @@ analyzeSkillInstructionDensity
 appendFailure
 appendLearning
 appendProvenanceTrailer
+appendReviewAttribution
 appendSentinelRecord
 appendSessionEntry
 applyAblation
@@ -1773,11 +1784,13 @@ assignTiers
 assigneeInvariantHolds
 attachGuardianCoverage
 attributeFailure
+attributionStampState
 auditStaleReferences
 autoDecisionLogPath
 autonomyAuditLogPath
 bestEffortScrub
 boundItems
+buildAttributionRecords
 buildAttributionReport
 buildCiReviewVerdict
 buildClaimBody
@@ -1799,6 +1812,7 @@ buildProvenanceRow
 buildSnapshot
 buildSpendLedgerFromTelemetry
 buildTaskGraph
+buildUnmeasuredRecord
 calculateCacheSavings
 calculateCost
 calibrateDepth
@@ -1947,6 +1961,7 @@ diagnoseTrackerShape
 diagnoseTrackerSyncConfig
 diff
 diffInWholeDays
+dismissedFindingIds
 emitFleetHandoffWritten
 emitFleetProvenanceWritten
 emitRoadmapClaim
@@ -2227,6 +2242,7 @@ readPendingChangesets
 readPnyonServeToken
 readRawCommits
 readRegularFile
+readReviewAttribution
 readReviewReceiptFile
 readSentinelHistory
 readSessionOverride
@@ -2258,6 +2274,7 @@ renderInterfaceContract
 renderParsedStamp
 renderProvenanceBlock
 renderRetrospectiveMarkdown
+renderReviewAttributionReport
 renderServedUnit
 renderSynthesisMarkdown
 reportIgnoredClumpingBlock
@@ -2303,8 +2320,10 @@ resolveStreamPath
 resolveThresholds
 resolveTokenCounter
 restoreShards
+reviewAttributionPath
 reviewFindingsReaderFor
 reviewGateFailure
+reviewLabelOfDir
 roadmapAggregatePath
 roadmapSourceExists
 roadmapToShards
@@ -2386,6 +2405,7 @@ standaloneReviewBase
 suggestCategory
 summarizeAutoDecisions
 summarizeLeafSpend
+summarizeReviewAttribution
 summarizeSemanticCoverage
 suppressMarkdownStructureFindings
 syncConstraintNodes
