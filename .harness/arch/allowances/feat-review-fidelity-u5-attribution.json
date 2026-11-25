@@ -1,7 +1,7 @@
 {
-  "reason": "shift-left unit 5: review attribution (module-size only)",
+  "reason": "shift-left unit 5: review attribution (module-size only)\nshift-left unit 5: review attribution (module-size; core receipts totalLoc-exceeded assigned to unit 6)",
   "categories": {
-    "module-size": 302256
+    "module-size": 302489
   },
   "violationIds": [
     "c4de0c85efde6a962d5d2d9791a2ea706befd29a8d877ed53d45ba22dbe28573"
@@ -9,5 +9,5 @@
   "violationReasons": {
     "c4de0c85efde6a962d5d2d9791a2ea706befd29a8d877ed53d45ba22dbe28573": "shift-left unit 5: review attribution (module-size only)"
   },
-  "createdFrom": "2d61140ef"
+  "createdFrom": "6eacb8e5d"
 }
