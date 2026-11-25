@@ -67,7 +67,7 @@ describe('harness-autopilot records attribution after a passing gate, once dismi
   // adversarial-done-commits-starve-measure, and round 1's adversarial-done-dirty-tree-starves-
   // measure / compliance-done-leaves-learnings-dirty: the learnings are committed before the final
   // review; DONE commits nothing and leaves the tree clean.
-  it('the last PHASE_COMPLETE writes and commits the learnings and roadmap change before FINAL_REVIEW', () => {
+  it('the last PHASE_COMPLETE writes and commits the learnings before FINAL_REVIEW', () => {
     const text = flat(autopilot());
     expect(text).toContain(
       '7. No more phases: write what the session learned, commit it, then → FINAL_REVIEW.'
@@ -76,7 +76,7 @@ describe('harness-autopilot records attribution after a passing gate, once dismi
       'Commit those tracked changes in one commit of their own (`chore: session learnings`) before FINAL_REVIEW, so the cold final review reads them like any other change of the PR and the stamp covers them.'
     );
     expect(text).toContain(
-      "The session's learnings and its roadmap change are written and committed at the last PHASE_COMPLETE, before FINAL_REVIEW"
+      "The session's learnings are written and committed at the last PHASE_COMPLETE, before FINAL_REVIEW, and every fix commit at FINAL_REVIEW or OUTCOME_EVAL carries its own learnings"
     );
     const phaseComplete = text.indexOf('### PHASE_COMPLETE');
     const finalReview = text.indexOf('### FINAL_REVIEW');
@@ -84,14 +84,62 @@ describe('harness-autopilot records attribution after a passing gate, once dismi
     expect(learnings).toBeGreaterThan(phaseComplete);
     expect(learnings).toBeLessThan(finalReview);
   });
+  // Unit 5 fix round 2 (adversarial 2, 4, 9): the append is idempotent and a blocked commit
+  // stops the session; every fix commit carries its own learnings before FINAL_REVIEW runs again.
+  it('the learnings append is idempotent, and a hook that blocks its commit stops the session', () => {
+    const text = flat(autopilot());
+    expect(text).toContain(
+      'The append is idempotent: skip every entry `.harness/learnings.md` already holds for this session'
+    );
+    expect(text).toContain(
+      'If a hook blocks that commit, stop and report it to the human: never go on to FINAL_REVIEW with a dirty tree.'
+    );
+  });
+  it('a FINAL_REVIEW or OUTCOME_EVAL fix commit carries its own learnings before FINAL_REVIEW step 1', () => {
+    const text = flat(autopilot());
+    const step5 = text.slice(text.indexOf('5. Blocking: ask "fix / override / stop."'));
+    const learnings = step5.indexOf('**Learnings of a fix.**');
+    expect(learnings).toBeGreaterThan(0);
+    expect(learnings).toBeLessThan(step5.indexOf('Re-run FINAL_REVIEW from step 1'));
+    expect(step5).toContain('before FINAL_REVIEW step 1 is entered again. Re-run FINAL_REVIEW');
+    expect(step5).toContain(
+      'append those learnings to `.harness/learnings.md` and call `promoteSessionLearnings(projectPath, sessionSlug)` in the same commit as the fix'
+    );
+    const outcome = text.slice(text.indexOf('### OUTCOME_EVAL'), text.indexOf('### DONE'));
+    expect(outcome).toContain(
+      'The fix commit carries its own learnings, as FINAL_REVIEW step 5 says (Learnings of a fix).'
+    );
+  });
+  it('autopilot never marks the roadmap row done; the merge does, or the human after it', () => {
+    const text = flat(autopilot());
+    const phaseComplete = text.slice(
+      text.indexOf('### PHASE_COMPLETE'),
+      text.indexOf('### FINAL_REVIEW')
+    );
+    expect(phaseComplete).not.toMatch(/manage_roadmap update/);
+    expect(phaseComplete).toContain('Do not mark the roadmap row done here or later');
+    expect(text).toContain(
+      'With a sharded roadmap (`docs/roadmap.d/` exists), merge-triggered auto-done marks the row done when the PR merges and closes its linked issue'
+    );
+    expect(text).toContain(
+      'With a monolith `docs/roadmap.md`, tell the human to mark the row done after the PR merges (nothing is committed for it now).'
+    );
+  });
+  it('fleet siblings conflicting on the learnings are a stated limit', () => {
+    expect(flat(autopilot())).toContain(
+      'A lane that resolves that conflict by hand makes a merge that is not a clean merge of the base'
+    );
+    expect(flat(read('../../../docs/guides', 'review-provenance.md'))).toContain(
+      '**A known limit: fleet siblings.**'
+    );
+  });
   it('DONE commits nothing, writes only ignored session files and checks the tree is clean', () => {
     const text = flat(autopilot());
     const done = text.slice(text.indexOf('### DONE'), text.indexOf('## Process'));
     expect(done).toContain('This skill makes no commit in DONE and changes no tracked file');
     expect(done).toContain('DONE leaves the tree clean');
-    expect(done).toContain(
-      'Anything learned after the final review goes to `{sessionDir}/learnings-after-review.md`, a session file git ignores, never to `.harness/learnings.md` or another tracked file'
-    );
+    expect(done).toContain('DONE writes no learnings and no other tracked file');
+    expect(text).not.toContain('learnings-after-review');
     expect(done).toContain(
       '6. Check the tree is clean: `git status --porcelain --untracked-files=no` prints nothing.'
     );

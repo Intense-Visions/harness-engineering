@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'agents/skills/tests'
-sourceHash: '7ae195599c4fa0a70daa8c1b0b77a4ca7a3eefc0736556dece7206ad337d6c19'
+sourceHash: 'abcd0b32ff5426df2ec13b706380e11119cae1fac1a1b78bddbda06eae83be8d'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent

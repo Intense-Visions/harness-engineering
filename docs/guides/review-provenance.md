@@ -389,8 +389,15 @@ not measured`), and one before it is outweighed (`earlier runs not measured`). A
   remote-tracking ref, and whose trees each equal `git merge-tree --write-tree` of their
   parents); if so the PR is still `stamped`. A merge that resolved a conflict by hand, or carries
   any other change, makes the stamp stale, and so does any other commit. That is why autopilot
-  writes and commits the session's learnings and roadmap change before its final review, and
-  its DONE commits nothing and leaves the tree clean.
+  writes and commits the session's learnings before its final review (and each fix commit after
+  it carries its own), never marks the roadmap row done itself (with a sharded roadmap the merge
+  does; with a monolith the human marks it after the merge), and its DONE commits nothing and
+  leaves the tree clean.
+- **A known limit: fleet siblings.** Lanes of one fleet that each append to
+  `.harness/learnings.md` conflict on it when their PRs land one after another. A lane that
+  resolves the conflict by hand makes a merge that is not a clean merge of the base, so its stamp
+  goes stale: it runs its final review again and renders the stamp again, so the stamp is current
+  again.
 - **A PR by number.** A standalone review of a PR by number runs in a worktree on a detached
   HEAD, where no PR can be found from a branch: pass `--pr <number>` to `record`. Without it a
   detached HEAD is recorded as `unknown` (never `unstamped`), with the branch
