@@ -141,7 +141,7 @@ const rows: Row[] = [
     [N(), N()],
     { reviews: 0, findings: 0, notMeasured: 1 },
     [
-      '  standalone reviews not measured: 1 (the receipt failed its gate; their findings are not in the per-PR measure)',
+      '  standalone reviews not measured: 1 (the receipt failed its gate, or its directory name is not a review label; their findings are not in the per-PR measure)',
     ],
   ],
   [

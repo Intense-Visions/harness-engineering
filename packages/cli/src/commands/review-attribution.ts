@@ -19,7 +19,7 @@ export interface ReviewAttributionDeps {
   now?: () => Date;
 }
 
-type RecordFlags = { receipt: string; review?: string; moment?: ReviewMoment };
+type RecordFlags = { receipt: string; review?: string; moment?: ReviewMoment; pr?: string };
 
 /** The injected inputs `record` passes on, only those given. */
 function injected(deps: ReviewAttributionDeps) {
@@ -49,11 +49,17 @@ function createRecordCommand(deps: ReviewAttributionDeps): Command {
         'Which review this is, for a receipt directory that does not say (as check-review-receipt)'
       ).choices([...REVIEW_MOMENTS])
     )
+    .option(
+      '--pr <number>',
+      "The PR a standalone review read (digits only). Default: the checked-out branch's PR; " +
+        'on a detached HEAD without it the stamp state is unknown'
+    )
     .action((opts: RecordFlags, cmd: Command) => {
       const out = runReviewAttributionRecord({
         receiptPath: opts.receipt,
         ...(opts.review !== undefined && { review: opts.review }),
         ...(opts.moment !== undefined && { moment: opts.moment }),
+        ...(opts.pr !== undefined && { pr: opts.pr }),
         ...injected(deps),
       });
       if ((cmd.optsWithGlobals() as { json?: boolean }).json) {

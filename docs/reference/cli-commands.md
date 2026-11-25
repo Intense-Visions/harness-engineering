@@ -1798,6 +1798,7 @@ Append a review's run and its blocking findings to .harness/metrics/review-attri
 - `--receipt` — Path to receipt.json or to its review directory
 - `--review` — The review's label, which is always the receipt directory's name: a different value exits 1
 - `--moment` — Which review this is, for a receipt directory that does not say (as check-review-receipt)
+- `--pr` — The PR a standalone review read (digits only). Default: the checked-out branch's PR; on a detached HEAD without it the stamp state is unknown
 
 ### `harness review-attribution report`
 

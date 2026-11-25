@@ -13,7 +13,9 @@ import { FULL_IDS, stampAt } from './round4-attribution-helpers';
  * the new PR head still measures a stamped PR. Partition of the commits between the final row's
  * head and the PR head: {none, one merge of the base, two merges of the base, a commit of the
  * PR's own, a merge of a branch that is not the base, a merge of the base not yet in the clone's
- * remote-tracking ref}.
+ * remote-tracking ref, a merge of the base that resolved a conflict by hand, a merge of the base
+ * that also carries a change of the PR's own}. Only a merge whose tree is the automatic,
+ * conflict-free merge of its parents (`git merge-tree --write-tree`) keeps `stamped`.
  */
 let tmp: string;
 let root: string;
@@ -135,6 +137,29 @@ describe('commits after the final review that only merge the base branch in', ()
     commit('src/other.ts', 'export const o = 1;\n');
     g('checkout', '-q', 'feat');
     mergeIn('other');
+    expect(record(final)).toMatchObject({ ok: true, stamp: 'stamp-stale' });
+  });
+  it('a merge of the base that resolved a conflict by hand: stamp-stale', () => {
+    const { final } = setup();
+    advanceMain('src/a.ts');
+    try {
+      g('merge', '-q', '--no-ff', '--no-edit', 'main');
+    } catch {
+      // The conflict is the point: resolve it by hand and commit the merge.
+    }
+    fs.writeFileSync(path.join(root, 'src/a.ts'), 'export const a = 2;\n');
+    g('add', 'src/a.ts');
+    g('commit', '-q', '--no-verify', '--no-edit');
+    expect(g('rev-list', '--parents', '-n', '1', 'HEAD').split(' ')).toHaveLength(3);
+    expect(record(final)).toMatchObject({ ok: true, stamp: 'stamp-stale' });
+  });
+  it("a clean merge of the base that also carries a change of the PR's own: stamp-stale", () => {
+    const { final } = setup();
+    advanceMain('b.txt');
+    g('merge', '-q', '--no-ff', '--no-commit', 'main');
+    fs.writeFileSync(path.join(root, 'src/a.ts'), 'export const a = 3;\n');
+    g('add', 'src/a.ts');
+    g('commit', '-q', '--no-verify', '--no-edit');
     expect(record(final)).toMatchObject({ ok: true, stamp: 'stamp-stale' });
   });
   it("a merge of base commits the clone's remote-tracking ref does not hold: stamp-stale", () => {

@@ -1,5 +1,5 @@
 import type { ReviewAttributionRecord } from '@harness-engineering/types';
-import { effectiveAttribution } from './attribution';
+import { effectiveAttribution, findingPlaceKey, reviewAtHeadKey } from './attribution';
 import { countsText, plural } from './stamp-grammar';
 
 export interface StandalonePrLeak {
@@ -81,8 +81,6 @@ function standingOf(run: Extract<ReviewAttributionRecord, { kind: 'review' }>): 
 }
 
 type Finding = Extract<ReviewAttributionRecord, { kind: 'finding' }>;
-const at = (r: ReviewAttributionRecord) => `${r.head}|${r.moment}|${r.review}`;
-const place = (r: Finding) => `${r.file}|${r.line ?? ''}|${r.findingClass}`;
 
 /**
  * The per-PR measure from the full standalone reviews of stamped PRs (`reviews`, by review) and
@@ -101,8 +99,9 @@ function perPrMeasure(
     heads.set(key, labels);
   }
   for (const f of findings) {
-    const counts = heads.get(`${f.ref}|${f.head}`)?.get(at(f));
-    if (counts !== undefined) counts.set(place(f), (counts.get(place(f)) ?? 0) + 1);
+    const counts = heads.get(`${f.ref}|${f.head}`)?.get(reviewAtHeadKey(f));
+    const place = findingPlaceKey(f);
+    if (counts !== undefined) counts.set(place, (counts.get(place) ?? 0) + 1);
   }
   const perPr = new Map<string, StandalonePrLeak>();
   let mergedReviews = 0;
@@ -144,7 +143,7 @@ export function summarizeReviewAttribution(
     const how = standingOf(r);
     if (how !== 'measure' && how !== 'light' && how !== 'other') count[how]++;
     if (how === 'light') light.set(r.ref, (light.get(r.ref) ?? 0) + 1);
-    if (how === 'measure') measured.set(at(r), { ref: r.ref, head: r.head });
+    if (how === 'measure') measured.set(reviewAtHeadKey(r), { ref: r.ref, head: r.head });
   }
   const findings = effective.records.filter((r): r is Finding => r.kind === 'finding');
   for (const r of findings) {
@@ -152,7 +151,8 @@ export function summarizeReviewAttribution(
     bump(byClass, r.findingClass);
   }
   // Counted from the same finding records as the headline total, never from a review record's
-  // own `blocking` claim: the per-PR total can never exceed the headline.
+  // own `blocking` claim, and by the same place key as the union (findingPlaceKey): the per-PR
+  // total can never exceed the headline.
   const { perPr, mergedReviews } = perPrMeasure(measured, findings);
   return {
     reviews: count.reviews,
@@ -244,7 +244,7 @@ const LEFT_OUT: ReadonlyArray<readonly [CountKey, string, string]> = [
   [
     'notMeasured',
     'standalone reviews not measured',
-    'the receipt failed its gate; their findings are not in the per-PR measure',
+    'the receipt failed its gate, or its directory name is not a review label; their findings are not in the per-PR measure',
   ],
   [
     'mergedRuns',
@@ -274,7 +274,7 @@ const LEFT_OUT: ReadonlyArray<readonly [CountKey, string, string]> = [
   [
     'dismissed',
     'dismissed',
-    'blocking findings a recorded dismissal set aside before the review was logged; not counted',
+    'blocking findings a recorded dismissal set aside; not counted, and never also counted as blocking',
   ],
 ];
 
@@ -283,7 +283,10 @@ function leftOutLines(summary: ReviewAttributionSummary, invalid: number): strin
   const lines = LEFT_OUT.filter(([key]) => summary[key] > 0).map(([key, what, why]) =>
     why === '' ? `  ${what}: ${summary[key]}` : `  ${what}: ${summary[key]} (${why})`
   );
-  if (invalid > 0) lines.push(`  WARNING: ${plural(invalid, 'unreadable line')} were skipped`);
+  if (invalid > 0) {
+    const verb = invalid === 1 ? 'was' : 'were';
+    lines.push(`  WARNING: ${plural(invalid, 'unreadable line')} ${verb} skipped`);
+  }
   return lines;
 }
 

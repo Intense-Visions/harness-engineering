@@ -103,8 +103,10 @@ recomputed and the gate compares:
 - The receipt's `blocking` and `advisory` counts are recounted from the findings files, one per
   finding (`critical` and `important` are blocking, `suggestion` is advisory, nothing is merged
   by location). A receipt whose counts differ fails (`COUNTS_MISMATCH`), and a finding id used
-  twice in a review fails (`DUPLICATE_FINDING_ID`). The stamp and the attribution log count by
-  the same rule.
+  twice in a review fails (`DUPLICATE_FINDING_ID`). The stamp counts by the same rule, and so
+  does the attribution log within one run; across runs the log merges: the measured runs of one
+  review at one head are counted as a union by (file, start line, class), and the per-PR
+  measure merges the labels that reviewed one PR head by the same place.
 - The round is counted from the `round-R/` archives beside the receipt (an ended round is
   archived with `harness check-review-receipt --archive-round <review-dir>`): the archives must
   be numbered `round-1` to `round-n` and `round` must be 1 + the archives (`ROUND_MISMATCH`),
@@ -291,7 +293,11 @@ unverified)`. After a rebase or a squash the reviewed commits are gone from the 
   is machine-local and errs high: a standalone review has no dismissal record. A standalone
   review measures a stamped PR only when the stamp describes the commit it read (core
   `attributionStampState`); merges of the base branch after the final review keep the stamp
-  current, and their conflict resolutions are not reviewed, which this threat model accepts.
+  current only when each is clean: its tree is exactly the automatic merge of its parents
+  (`git merge-tree --write-tree`). A merge that resolved a conflict by hand is an honest,
+  routine change of the PR's own that no pipeline review read, so it makes the stamp stale; the
+  threat model does not excuse it. The log itself is used only as a regular file of at most
+  64 MB reached through no symbolic link, like a receipt (a repository can commit such a link).
 - Later phases of the same spec are designed to copy the pattern: the claim-consistency sweep
   and the edge-case contract each write a receipt that a search-only gate recomputes. Neither is
   built yet.

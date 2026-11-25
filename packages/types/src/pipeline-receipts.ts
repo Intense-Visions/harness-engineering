@@ -187,25 +187,24 @@ export type FindingClass = (typeof FINDING_CLASSES)[number];
  * error, a stamp read as ambiguous, conflicting or too large). `not-applicable`: not a
  * standalone review.
  */
-export const REVIEW_STAMP_STATES = [
+export const STANDALONE_STAMP_STATES = [
   'stamped',
   'stamp-stale',
   'stamp-incomplete',
   'unstamped',
   'unknown',
-  'not-applicable',
 ] as const;
+export const REVIEW_STAMP_STATES = [...STANDALONE_STAMP_STATES, 'not-applicable'] as const;
 export type ReviewStampState = (typeof REVIEW_STAMP_STATES)[number];
+/** The stamp states a standalone review can read: every state but `not-applicable`. */
+export type StandaloneStampState = (typeof STANDALONE_STAMP_STATES)[number];
 
 /**
  * Which review a record is about and whether its PR carried a stamp. Only these pairs occur: a
  * standalone review reads its PR, a phase or final review has none to read.
  */
 export type ReviewAttributionContext =
-  | {
-      moment: 'standalone';
-      stamp: 'stamped' | 'stamp-stale' | 'stamp-incomplete' | 'unstamped' | 'unknown';
-    }
+  | { moment: 'standalone'; stamp: StandaloneStampState }
   | { moment: 'phase' | 'final'; stamp: 'not-applicable' };
 
 interface ReviewAttributionCommon {
@@ -220,10 +219,11 @@ interface ReviewAttributionCommon {
   /** The review's label: `phase-0`, `final-all`, or a standalone directory name. */
   review: string;
   /**
-   * The run the record belongs to: a number that grows with every `record` call (a timestamp in
-   * milliseconds, never repeated). Every record of one call carries the same one. For a review at
-   * a head the measured runs are merged as a union, per place (core `effectiveAttribution`). Absent on records
-   * written before runs existed; those are read as run 0.
+   * The run the record belongs to: a number that grows with every `record` call (the append's
+   * time in microseconds plus a random part, and always above every run already in the log, so
+   * two runs do not share one). Every record of one call carries the same one. For a review at a
+   * head the measured runs are merged as a union, per place (core `effectiveAttribution`). Every
+   * append writes it; a record without it is read as run 0 and checked like any other run.
    */
   run?: number;
 }
@@ -240,6 +240,11 @@ export type ReviewRunAttribution = ReviewAttributionBase & {
    * set aside when the run was logged; they have no finding record. Absent: none.
    */
   dismissed?: number;
+  /**
+   * The ids of those findings. A finding an earlier run of the review at the same head logged
+   * and a later run's dismissal set aside is counted as dismissed, not as blocking.
+   */
+  dismissedIds?: string[];
 };
 
 /** One per blocking finding. */

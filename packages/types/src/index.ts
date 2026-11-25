@@ -600,6 +600,7 @@ export {
   REVIEW_DECIDERS,
   REVIEW_SKIP_REASONS,
   REVIEW_STAMP_STATES,
+  STANDALONE_STAMP_STATES,
 } from './pipeline-receipts';
 export type {
   ReviewMoment,
@@ -626,6 +627,7 @@ export type {
   AutopilotSessionState,
   ReviewStampState,
   ReviewAttributionContext,
+  StandaloneStampState,
   ReviewRunAttribution,
   FindingAttribution,
   UnmeasuredReviewAttribution,

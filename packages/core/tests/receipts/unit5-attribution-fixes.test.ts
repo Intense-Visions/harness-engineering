@@ -38,7 +38,9 @@ describe('STANDALONE_REVIEW_LABEL: <sanitised branch>-<40-hex head>, at most 200
     [SHA, false],
     [`-${SHA}`, false],
     [`.hidden-${SHA}`, false],
-    [`main--${SHA}`, false],
+    // A cut that leaves a trailing `-` or `.` before the head's `-` is still a label (round 1).
+    [`main--${SHA}`, true],
+    [`main.-${SHA}`, true],
     [`main-${SHA.slice(1)}`, false],
     [`main-${'A'.repeat(40)}`, false],
     [`ma in-${SHA}`, false],

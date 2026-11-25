@@ -381,14 +381,24 @@ not measured`), and one before it is outweighed (`earlier runs not measured`). A
   measure. The state only upgrades, in that order from `unknown` up: running `record` again at
   the same head once a better stamp can be read upgrades the review, and a later run that
   cannot read the PR never turns it back.
-- **Merges of the base branch keep a stamp current.** GitHub's "Update branch", or a merge of
-  the base into the PR branch, adds commits after the final review but no change of the PR's
-  own. `record` asks git whether every commit between the final row's head and the PR head is
-  such a merge (the PR head's first-parent chain is merge commits whose other parents are all in
-  the default branch's remote-tracking ref); if so the PR is still `stamped`. Any other commit,
-  a learnings or roadmap commit included, makes the stamp stale, which is why autopilot's DONE
-  commits nothing to the PR branch after the stamp. A conflict resolution inside such a merge is
-  not reviewed.
+- **Clean merges of the base branch keep a stamp current.** GitHub's "Update branch", or a
+  `git merge` of the base into the PR branch that needed no conflict resolution, adds commits
+  after the final review but no change of the PR's own. `record` asks git whether every commit
+  between the final row's head and the PR head is such a merge (the PR head's first-parent chain
+  is two-parent merge commits whose second parents are all in the default branch's
+  remote-tracking ref, and whose trees each equal `git merge-tree --write-tree` of their
+  parents); if so the PR is still `stamped`. A merge that resolved a conflict by hand, or carries
+  any other change, makes the stamp stale, and so does any other commit. That is why autopilot
+  writes and commits the session's learnings and roadmap change before its final review, and
+  its DONE commits nothing and leaves the tree clean.
+- **A PR by number.** A standalone review of a PR by number runs in a worktree on a detached
+  HEAD, where no PR can be found from a branch: pass `--pr <number>` to `record`. Without it a
+  detached HEAD is recorded as `unknown` (never `unstamped`), with the branch
+  `(detached:<head sha>)`.
+- **The log is a regular file.** `record` and `report` refuse a `.harness`, `.harness/metrics`
+  or log that is a symbolic link, a log that is not a regular file (a FIFO, a device, a
+  directory) and a log over 64 MB: `record` warns and appends nothing, `report` exits 1 saying
+  why.
 - **The count errs high.** A standalone review has no dismissal record, so a blocking finding
   its own validation step discarded is still logged against the PR. Read a non-zero count
   together with the review's report.

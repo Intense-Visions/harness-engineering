@@ -92,7 +92,7 @@ describe('record leaves dismissed findings out', () => {
     const r = runReviewAttributionReport({ cwd: tmp, git: fakeGit(() => tmp) });
     expect(r.lines[0]).toBe('Review attribution: 1 review, 1 blocking finding');
     expect(r.lines).toContain(
-      '  dismissed: 1 (blocking findings a recorded dismissal set aside before the review was logged; not counted)'
+      '  dismissed: 1 (blocking findings a recorded dismissal set aside; not counted, and never also counted as blocking)'
     );
   });
 });

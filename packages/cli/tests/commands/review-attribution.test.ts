@@ -761,8 +761,8 @@ describe('fix 15: the log is anchored to the clone, not the working directory (r
       const { root } = repo();
       fs.mkdirSync(mainLog(root), { recursive: true });
       const report = runReviewAttributionReport({ cwd: root });
-      expect(report.error).toBe('EISDIR');
-      expect(report.lines[0]).toMatch(/could not be read \(EISDIR\)/);
+      expect(report.error).toMatch(/not a regular file/);
+      expect(report.lines[0]).toMatch(/could not be read \(.*not a regular file\)/);
       expect(report.lines.join('\n')).not.toMatch(/no log file/);
     }
   );

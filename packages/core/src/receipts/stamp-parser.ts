@@ -616,8 +616,10 @@ export function stampCoverage(
  *   head: `stamp-stale`.
  * - `stamp-stale` too when the final row is at an older commit, or counts commits after it,
  *   unless `onlyBaseMergesAfter(finalHead)` says every commit between that row's head (abbreviated,
- *   as the stamp writes it) and the PR head merges the base branch in: GitHub's "Update branch",
- *   a merge of main. Those bring in no change of the PR's own, so the stamp still describes it.
+ *   as the stamp writes it) and the PR head is a clean merge of the base branch in: GitHub's
+ *   "Update branch", or a `git merge` of main that needed no conflict resolution, whose tree is
+ *   exactly the automatic merge of its parents. Those bring in no change of the PR's own, so the
+ *   stamp still describes it; a merge that resolved conflicts or changed anything else is stale.
  *   It is asked only when its answer decides, and `undefined` (git could not say) is stale.
  */
 export function attributionStampState(input: {

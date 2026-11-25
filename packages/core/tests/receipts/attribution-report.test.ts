@@ -189,7 +189,7 @@ describe('renderReviewAttributionReport', () => {
       '  standalone reviews with unknown stamp state: 1 (the PR, its head or its stamp could not be read; not in the per-PR measure)'
     );
     expect(lines).toContain(
-      '  standalone reviews not measured: 1 (the receipt failed its gate; their findings are not in the per-PR measure)'
+      '  standalone reviews not measured: 1 (the receipt failed its gate, or its directory name is not a review label; their findings are not in the per-PR measure)'
     );
     expect(lines).toContain('  WARNING: 2 unreadable lines were skipped');
   });

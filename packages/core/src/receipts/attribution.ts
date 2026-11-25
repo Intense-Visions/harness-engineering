@@ -7,6 +7,7 @@ import {
   FINDING_CLASSES,
   REVIEW_GATE_FAILURE_CODES,
   REVIEW_TIERS,
+  STANDALONE_STAMP_STATES,
   type FindingAttribution,
   type ReviewAttributionContext,
   type ReviewAttributionRecord,
@@ -48,7 +49,7 @@ const common = {
 const context = z.union([
   z.object({
     moment: z.literal('standalone'),
-    stamp: z.enum(['stamped', 'stamp-stale', 'stamp-incomplete', 'unstamped', 'unknown']),
+    stamp: z.enum(STANDALONE_STAMP_STATES),
   }),
   z.object({ moment: z.enum(['phase', 'final']), stamp: z.literal('not-applicable') }),
 ]);
@@ -59,6 +60,7 @@ const kinds = [
     tier: z.enum(REVIEW_TIERS),
     blocking: z.number().int().nonnegative(),
     dismissed: z.number().int().nonnegative().exactOptional(),
+    dismissedIds: z.array(z.string().min(1)).exactOptional(),
   }),
   z.object({
     ...common,
@@ -144,13 +146,13 @@ export function buildAttributionRecords(
   const base = baseOf(input);
   const dismissed = input.dismissedIds ?? new Set<string>();
   const kept = input.blockingFindings.filter((f) => !dismissed.has(f.id));
-  const left = input.blockingFindings.length - kept.length;
+  const left = input.blockingFindings.filter((f) => dismissed.has(f.id)).map((f) => f.id);
   const run: ReviewRunAttribution = {
     ...base,
     kind: 'review',
     tier: input.tier,
     blocking: kept.length,
-    ...(left > 0 && { dismissed: left }),
+    ...(left.length > 0 && { dismissed: left.length, dismissedIds: left }),
   };
   const findings = kept.map(
     (f): FindingAttribution => ({
@@ -185,16 +187,17 @@ type Kind = 'measured' | 'not-measured' | 'incomplete';
 
 /**
  * What kind of run the records of one run id are: measured (a review record and every finding
- * record it claims; an old-format run 0 is taken whole), not measured (a not-measured record and
- * no review record), or incomplete (anything else, including finding records with no review).
+ * record it claims), not measured (a not-measured record and no review record), or incomplete
+ * (anything else, including finding records with no review). A record with no run id is run 0
+ * and is checked the same way.
  */
-function kindOf(run: number, records: readonly ReviewAttributionRecord[]): Kind {
+function kindOf(records: readonly ReviewAttributionRecord[]): Kind {
   const review = records.find((r) => r.kind === 'review');
   if (review === undefined) {
     return records.some((r) => r.kind === 'not-measured') ? 'not-measured' : 'incomplete';
   }
   const findings = records.filter((r) => r.kind === 'finding').length;
-  return run === 0 || findings === review.blocking ? 'measured' : 'incomplete';
+  return findings === review.blocking ? 'measured' : 'incomplete';
 }
 
 /** The runs of one review at one head, earliest first, each with its kind. */
@@ -206,7 +209,7 @@ function runsOf(records: readonly ReviewAttributionRecord[]) {
   }
   return [...byRun]
     .sort((a, b) => a[0] - b[0])
-    .map(([id, rs]) => ({ id, records: rs, kind: kindOf(id, rs) }));
+    .map(([id, rs]) => ({ id, records: rs, kind: kindOf(rs) }));
 }
 
 /** How the runs of one review at one head stand. One function for `record` and `report`. */
@@ -250,34 +253,51 @@ function bestStamp(
 
 type FindingRecord = Extract<ReviewAttributionRecord, { kind: 'finding' }>;
 
-/** Where a finding is: its file, start line and class. Runs at one head raise it there again. */
-const findingKey = (r: FindingRecord) => `${r.file}|${r.line ?? ''}|${r.findingClass}`;
+/**
+ * Which review at which head a record is about: (head, moment, review label). The runs of one
+ * such review are merged; the report's per-PR measure groups by it too. One definition for both.
+ */
+export const reviewAtHeadKey = (r: ReviewAttributionRecord): string =>
+  `${r.head}|${r.moment}|${r.review}`;
 
-/** A run's finding records, an old-format line written twice counted once, grouped by key. */
-function findingsByKey(records: readonly ReviewAttributionRecord[]): Map<string, FindingRecord[]> {
-  const seen = new Set<string>();
+/**
+ * Where a finding is: its file, start line and class. Runs at one head raise it there again, so
+ * the union (and the per-PR measure) counts a place once. One definition for both.
+ */
+export const findingPlaceKey = (r: FindingRecord): string =>
+  `${r.file}|${r.line ?? ''}|${r.findingClass}`;
+
+/** A run's finding records, less those `setAside` names, grouped by place. */
+function findingsByKey(
+  records: readonly ReviewAttributionRecord[],
+  setAside: ReadonlySet<string>
+): Map<string, FindingRecord[]> {
   const out = new Map<string, FindingRecord[]>();
   for (const r of records) {
-    if (r.kind !== 'finding') continue;
-    const id = `${r.findingId}|${r.file}|${r.line ?? ''}`;
-    if (seen.has(id)) continue;
-    seen.add(id);
-    out.set(findingKey(r), [...(out.get(findingKey(r)) ?? []), r]);
+    if (r.kind !== 'finding' || setAside.has(r.findingId)) continue;
+    out.set(findingPlaceKey(r), [...(out.get(findingPlaceKey(r)) ?? []), r]);
   }
   return out;
 }
 
+/** The finding ids a run's review record says a dismissal set aside. */
+const dismissedIdsOf = (records: readonly ReviewAttributionRecord[]): string[] =>
+  records.flatMap((r) => (r.kind === 'review' ? (r.dismissedIds ?? []) : []));
+
 /**
  * The union of measured runs' findings, de-duplicated by (file, start line, class): for each
  * place, as many findings as the run that raised most there (the latest such run's records). A
- * finding raised again by a later run is not counted twice; one a later run missed is kept.
+ * finding raised again by a later run is not counted twice; one a later run missed is kept,
+ * unless a later run's dismissal set it aside (then it is dismissed, never also blocking).
  */
 function unionOf(runsLatestFirst: ReadonlyArray<{ records: ReviewAttributionRecord[] }>) {
   const union = new Map<string, FindingRecord[]>();
+  const dismissedLater = new Set<string>();
   for (const run of runsLatestFirst) {
-    for (const [key, found] of findingsByKey(run.records)) {
+    for (const [key, found] of findingsByKey(run.records, dismissedLater)) {
       if (found.length > (union.get(key)?.length ?? 0)) union.set(key, found);
     }
+    for (const id of dismissedIdsOf(run.records)) dismissedLater.add(id);
   }
   return [...union.values()].flat();
 }
@@ -311,13 +331,24 @@ function unmeasuredRecord(runs: ReturnType<typeof runsOf>, stamp: StampFields) {
   return record === undefined ? [] : [{ ...record, ...stamp }];
 }
 
-/** The latest measured review record, full when any was, counting the union and the most dismissed. */
+/**
+ * The latest measured review record, full when any was, counting the union, and as dismissed
+ * every id any run's dismissal set aside (or the most any run counted, for a run that wrote no ids).
+ */
 function mergedReview(reviews: ReviewRunAttribution[], blocking: number) {
   const latest = reviews[0];
   if (latest === undefined) return undefined;
   const tier = reviews.some((r) => r.tier === 'full') ? ('full' as const) : latest.tier;
-  const dismissed = Math.max(0, ...reviews.map((r) => r.dismissed ?? 0));
-  return { ...latest, tier, blocking, ...(dismissed > 0 ? { dismissed } : {}) };
+  const ids = [...new Set(reviews.flatMap((r) => r.dismissedIds ?? []))];
+  const dismissed = Math.max(ids.length, ...reviews.map((r) => r.dismissed ?? 0));
+  const { dismissed: _d, dismissedIds: _i, ...rest } = latest;
+  return {
+    ...rest,
+    tier,
+    blocking,
+    ...(dismissed > 0 && { dismissed }),
+    ...(ids.length > 0 && { dismissedIds: ids }),
+  };
 }
 
 /** A record's stamp state and ref. Written per branch so the (moment, stamp) pair stays one of the pairs that occur. */
@@ -335,7 +366,7 @@ export interface EffectiveAttribution extends Omit<RunStanding, 'unmeasured'> {
 function groupsOf(records: readonly ReviewAttributionRecord[]) {
   const groups = new Map<string, ReviewAttributionRecord[]>();
   for (const r of records) {
-    const key = `${r.head}|${r.moment}|${r.review}`;
+    const key = reviewAtHeadKey(r);
     groups.set(key, [...(groups.get(key) ?? []), r]);
   }
   return groups;
@@ -369,25 +400,78 @@ export function effectiveAttribution(
   return out;
 }
 
-export interface ReviewAttributionRead {
-  /** False when the log file does not exist. An absent log is not a log of zero findings. */
-  present: boolean;
-  records: ReviewAttributionRecord[];
-  /** Lines that are not valid records. */
-  invalid: number;
-  /** Set when the log exists and could not be read (the errno code). */
-  error?: string;
+/**
+ * The most the log is read at: 64 MB. A larger log is refused (`report` says why; `record` warns
+ * and appends nothing) rather than read whole into memory.
+ */
+export const REVIEW_ATTRIBUTION_LOG_MAX_BYTES = 64 * 1024 * 1024;
+
+/** Open flags that never follow a symbolic link or block on a FIFO (0 where the OS has none). */
+const NO_FOLLOW = (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0);
+
+type LogPlace = { status: 'absent' } | { status: 'present' } | { status: 'refused'; error: string };
+
+/**
+ * Whether the log's place is safe to use. `.harness`, `.harness/metrics` and the log are each
+ * looked at without following links: a symbolic link at any of them, a `.harness` or `metrics`
+ * that is not a directory, or a log that is not a regular file (a FIFO, a device, a directory) is
+ * refused. A checked-out repository can commit any of those, and the log must never be written
+ * outside the repository nor read from a file that never ends.
+ */
+function logPlace(root: string): LogPlace {
+  const harness = path.join(root, '.harness');
+  const steps: ReadonlyArray<readonly [string, string, 'dir' | 'file']> = [
+    [harness, '.harness', 'dir'],
+    [path.join(harness, 'metrics'), '.harness/metrics', 'dir'],
+    [reviewAttributionPath(root), '.harness/metrics/review-attribution.jsonl', 'file'],
+  ];
+  for (const [p, name, want] of steps) {
+    const step = placeStep(p, name, want);
+    if (step !== undefined) return step;
+  }
+  return { status: 'present' };
 }
 
-export function readReviewAttribution(root: string): ReviewAttributionRead {
-  let text: string;
+/** One step of logPlace: undefined when this part of the path is what it should be. */
+function placeStep(p: string, name: string, want: 'dir' | 'file'): LogPlace | undefined {
+  let st: fs.Stats;
   try {
-    text = fs.readFileSync(reviewAttributionPath(root), 'utf-8');
+    st = fs.lstatSync(p);
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code ?? 'unreadable';
-    const absent = code === 'ENOENT' || code === 'ENOTDIR';
-    return { present: !absent, records: [], invalid: 0, ...(!absent && { error: code }) };
+    return code === 'ENOENT'
+      ? { status: 'absent' }
+      : { status: 'refused', error: `${name}: ${code}` };
   }
+  const refused = (why: string): LogPlace => ({ status: 'refused', error: `${name} ${why}` });
+  if (st.isSymbolicLink())
+    return refused('is a symbolic link; the log is never followed through one');
+  if (want === 'dir' && !st.isDirectory()) return refused('is not a directory');
+  if (want === 'file' && !st.isFile()) return refused('is not a regular file');
+  return undefined;
+}
+
+/** The text of an open log, after checking it is a regular file within the size limit. */
+function readOpenLog(fd: number): { text: string } | { error: string } {
+  const st = fs.fstatSync(fd);
+  if (!st.isFile()) return { error: 'the log is not a regular file' };
+  if (st.size > REVIEW_ATTRIBUTION_LOG_MAX_BYTES) {
+    return {
+      error: `the log is ${st.size} bytes, over the ${REVIEW_ATTRIBUTION_LOG_MAX_BYTES}-byte limit`,
+    };
+  }
+  const buf = Buffer.alloc(st.size);
+  let read = 0;
+  while (read < st.size) {
+    const n = fs.readSync(fd, buf, read, st.size - read, read);
+    if (n === 0) break;
+    read += n;
+  }
+  return { text: buf.subarray(0, read).toString('utf-8') };
+}
+
+/** The log's lines as records, and how many lines are not valid records. */
+function parseLog(text: string): { records: ReviewAttributionRecord[]; invalid: number } {
   const records: ReviewAttributionRecord[] = [];
   let invalid = 0;
   for (const line of text.split('\n')) {
@@ -400,7 +484,47 @@ export function readReviewAttribution(root: string): ReviewAttributionRead {
       invalid++;
     }
   }
-  return { present: true, records, invalid };
+  return { records, invalid };
+}
+
+/** The errno code of an error, or its message. */
+const errorText = (err: unknown): string =>
+  (err as NodeJS.ErrnoException).code ?? (err instanceof Error ? err.message : String(err));
+
+export interface ReviewAttributionRead {
+  /** False when the log file does not exist. An absent log is not a log of zero findings. */
+  present: boolean;
+  records: ReviewAttributionRecord[];
+  /** Lines that are not valid records. */
+  invalid: number;
+  /** Set when the log exists and could not be read (the errno code). */
+  error?: string;
+}
+
+/**
+ * Read the log: only a regular file, reached through no symbolic link (logPlace), of at most
+ * REVIEW_ATTRIBUTION_LOG_MAX_BYTES. Anything else is an error, never an empty log.
+ */
+export function readReviewAttribution(root: string): ReviewAttributionRead {
+  const place = logPlace(root);
+  if (place.status === 'absent') return { present: false, records: [], invalid: 0 };
+  const unread = (error: string): ReviewAttributionRead => ({
+    present: true,
+    records: [],
+    invalid: 0,
+    error,
+  });
+  if (place.status === 'refused') return unread(place.error);
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(reviewAttributionPath(root), fs.constants.O_RDONLY | NO_FOLLOW);
+    const read = readOpenLog(fd);
+    return 'error' in read ? unread(read.error) : { present: true, ...parseLog(read.text) };
+  } catch (err) {
+    return unread(errorText(err));
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
 }
 
 export interface AppendAttributionResult {
@@ -414,9 +538,28 @@ export interface AppendAttributionResult {
 }
 
 /**
+ * A new run id: the run's time in microseconds plus a random part below 1000, and always above
+ * every run id already in the log. Two runs appended in the same millisecond, from two worktrees
+ * that read the log before either wrote, get different ids but for a one-in-a-thousand draw.
+ */
+function nextRunId(records: readonly ReviewAttributionRecord[], ts: string | undefined): number {
+  const last = records.reduce((max, r) => Math.max(max, r.run ?? 0), 0);
+  const micros = (Date.parse(ts ?? '') || 0) * 1000;
+  // Not a secret, only a tie-breaker between writers: Math.random is enough.
+  return Math.max(micros, last + 1) + Math.floor(Math.random() * 1000);
+}
+
+/** The directories the log lives in, created where absent (logPlace has refused any link). */
+function ensureLogDirectories(root: string): void {
+  fs.mkdirSync(path.dirname(reviewAttributionPath(root)), { recursive: true });
+}
+
+/**
  * Append one run: every record gets one new run id, greater than any in the log, and the lines
- * are written in one append. A record the log could not read back is refused, with the whole
- * run. Never throws.
+ * are written in one append. The log is opened once, without following a link, and must be a
+ * regular file within the size limit; it is read through that one descriptor (for the run ids
+ * and the trailing newline) and written through it. A record the log could not read back is
+ * refused, with the whole run. Never throws.
  */
 export function appendReviewAttribution(
   root: string,
@@ -427,31 +570,39 @@ export function appendReviewAttribution(
     mergedRuns: 0,
     error,
   });
+  // Checked before the log is touched: a run with a record the log could not read back is
+  // refused whole, and leaves no file behind.
+  const bad = records
+    .map((r) => ReviewAttributionRecordSchema.safeParse({ ...r, run: 0 }))
+    .find((p) => !p.success);
+  if (bad?.error !== undefined) {
+    const issue = bad.error.issues[0];
+    return failed(`a record is not valid (${issue?.path.join('.')}: ${issue?.message})`);
+  }
+  const place = logPlace(root);
+  if (place.status === 'refused') return failed(place.error);
+  let fd: number | undefined;
   try {
-    const file = reviewAttributionPath(root);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    const log = readReviewAttribution(root);
-    if (log.error !== undefined) return failed(log.error);
-    const last = log.records.reduce((max, r) => Math.max(max, r.run ?? 0), 0);
-    const run = Math.max(Date.parse(records[0]?.ts ?? '') || 0, last + 1);
+    ensureLogDirectories(root);
+    const flags = fs.constants.O_RDWR | fs.constants.O_APPEND | fs.constants.O_CREAT | NO_FOLLOW;
+    fd = fs.openSync(reviewAttributionPath(root), flags, 0o644);
+    const existing = readOpenLog(fd);
+    if ('error' in existing) return failed(existing.error);
+    const log = parseLog(existing.text);
+    const run = nextRunId(log.records, records[0]?.ts);
     const lines = records.map((r) => ({ ...r, run }));
-    const bad = lines
-      .map((l) => ReviewAttributionRecordSchema.safeParse(l))
-      .find((p) => !p.success);
-    if (bad?.error !== undefined) {
-      const issue = bad.error.issues[0];
-      return failed(`a record is not valid (${issue?.path.join('.')}: ${issue?.message})`);
-    }
-    const existing = log.present ? fs.readFileSync(file, 'utf-8') : '';
-    const prefix = existing !== '' && !existing.endsWith('\n') ? '\n' : '';
-    fs.appendFileSync(file, prefix + lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
+    const prefix = existing.text !== '' && !existing.text.endsWith('\n') ? '\n' : '';
+    fs.writeSync(fd, prefix + lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
     const first = lines[0];
-    const group = log.records.filter(
-      (r) => r.head === first?.head && r.moment === first.moment && r.review === first.review
-    );
+    const group =
+      first === undefined
+        ? []
+        : log.records.filter((r) => reviewAtHeadKey(r) === reviewAtHeadKey(first));
     const { mergedRuns } = runStanding([...group, ...lines]);
     return { appended: lines.length, run, mergedRuns };
   } catch (err) {
-    return failed(err instanceof Error ? err.message : String(err));
+    return failed(errorText(err));
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
   }
 }

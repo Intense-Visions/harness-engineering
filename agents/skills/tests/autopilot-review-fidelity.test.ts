@@ -495,7 +495,7 @@ describe('review round 2: moment, tier, base and commits after the final review 
     expect(step).toContain('`git rev-list --count <that head>..HEAD`');
     expect(step).toContain('ask "re-review / ship unreviewed / stop."');
     expect(step).toMatch(/`re-review`: return to FINAL_REVIEW step 1/);
-    expect(step).toMatch(/This skill makes no commit of its own in DONE/);
+    expect(step).toMatch(/This skill makes no commit in DONE/);
   });
   it('the older artifact shapes are never written and have one reader', () => {
     expect(review()).toMatch(

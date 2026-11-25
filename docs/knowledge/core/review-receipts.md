@@ -283,10 +283,13 @@ another commit with a commit of the PR's own after it, with `+N commits not revi
 review read another commit than the PR head), `stamp-incomplete` (a stamp with no `final-all`
 row, more than one, or one that neither passed nor was overridden), `unstamped` (no PR, or no
 stamp in its body) or `unknown` (the PR could not be read, it gave no full head sha, or its
-stamp was `ambiguous`, `conflicting` or `too-large`). Commits after the final row that only merge
-the base branch in (GitHub's "Update branch") keep the stamp current: the CLI asks git whether the
-PR head's first-parent chain back to the final row's head is merge commits whose other parents
-are all in the default branch's remote-tracking ref, and core asks only when that answer decides.
+stamp was `ambiguous`, `conflicting` or `too-large`, or HEAD is detached and `record` was given
+no `--pr`). Commits after the final row that are only clean merges of the base branch (GitHub's
+"Update branch", or a `git merge` that needed no conflict resolution) keep the stamp current: the
+CLI asks git whether the PR head's first-parent chain back to the final row's head is two-parent
+merge commits whose second parents are all in the default branch's remote-tracking ref and whose
+trees each equal `git merge-tree --write-tree` of their parents, and core asks only when that
+answer decides. A merge that resolved a conflict, or carries any other change, is stale.
 The state of a review at a head is the best any run read, ranked `unknown`, `unstamped`,
 `stamp-incomplete`, `stamp-stale`, `stamped`, and never downgrades. A phase or final review is
 `not-applicable`.
@@ -416,10 +419,12 @@ standalone review after a fix commit is a new directory and needs no archive.
   attribution log.
 - The per-PR leak counts a finding that is still open once per reviewed head, and the stage and
   class ranking counts a finding that persists across fix rounds once per round.
-- A merge into the PR branch after its final review is read as bringing in only the base's
-  changes when its other parents are in the default branch's remote-tracking ref; a conflict
-  resolution inside such a merge is not reviewed. That fits the threat model (ADR 0139: honest
-  mistakes, not forging), and GitHub's "Update branch" makes no such resolution.
+- A merge into the PR branch after its final review keeps the stamp current only when it is a
+  clean merge of the base: its second parent in the default branch's remote-tracking ref and its
+  tree exactly `git merge-tree --write-tree` of its parents. A conflict resolution is an honest
+  change of the PR's own that no review read, so it makes the stamp stale; a git without
+  `merge-tree --write-tree` (before 2.38) reads every such merge as stale. The check trusts the
+  clone's remote-tracking ref, as the final base does.
 - The reviewer self-check (`harness check-review-receipt --findings`) sees one file: ids
   repeated across two reviewers' files are found only by the gate.
 - FINAL_REVIEW reviews from the merge base while OUTCOME_EVAL still judges

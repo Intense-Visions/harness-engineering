@@ -72,8 +72,13 @@ describe('the label comes from the directory', () => {
     expect(out.ok).toBe(ok);
     if (ok) expect(readLog(tmp)[0]?.review).toBe(label);
     else {
-      expect(readLog(tmp)).toEqual([]);
+      // A standalone review is never left out of the report: one not-measured record, under a
+      // fixed label, since the directory name is no label the log can hold.
+      expect(readLog(tmp)).toEqual([
+        expect.objectContaining({ kind: 'not-measured', review: `unlabelled-${HEAD}`, codes: [] }),
+      ]);
       expect(!out.ok && out.message).toMatch(/not a valid .* review label/);
+      expect(!out.ok && out.message).toMatch(/recorded as not measured/);
     }
   });
   it('a session directory with a lax label (phase-01) is refused with --moment phase too', () => {
@@ -98,8 +103,10 @@ describe('--review may only repeat the directory label', () => {
     writeReview(standaloneDir('zzz'), { moment: 'standalone' });
     const out = record(standaloneDir('zzz'), { review: `main-${HEAD}` });
     expect(out.ok).toBe(false);
-    expect(!out.ok && out.message).toMatch(/Nothing was recorded/);
-    expect(readLog(tmp)).toHaveLength(4);
+    expect(!out.ok && out.message).toMatch(/not a valid standalone review label/);
+    // The earlier review is intact; the unlabelled directory is counted as not measured.
+    expect(readLog(tmp)).toHaveLength(5);
+    expect(readLog(tmp)[4]).toMatchObject({ kind: 'not-measured', review: `unlabelled-${HEAD}` });
     expect(runReviewAttributionReport({ cwd: tmp, git }).lines[0]).toBe(
       'Review attribution: 1 review, 3 blocking findings'
     );

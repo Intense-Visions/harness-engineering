@@ -64,18 +64,66 @@ describe('harness-autopilot records attribution after a passing gate, once dismi
       "and the gate, the stamp's Blocking column and the attribution log never read it."
     );
   });
-  // adversarial-done-commits-starve-measure: DONE commits nothing to the PR branch after the stamp.
-  it('DONE commits nothing to the PR branch after the stamp, and says why the measure needs it', () => {
+  // adversarial-done-commits-starve-measure, and round 1's adversarial-done-dirty-tree-starves-
+  // measure / compliance-done-leaves-learnings-dirty: the learnings are committed before the final
+  // review; DONE commits nothing and leaves the tree clean.
+  it('the last PHASE_COMPLETE writes and commits the learnings and roadmap change before FINAL_REVIEW', () => {
     const text = flat(autopilot());
     expect(text).toContain(
-      'This skill makes no commit of its own in DONE, and steps 5 to 7 commit nothing to the PR branch'
+      '7. No more phases: write what the session learned, commit it, then → FINAL_REVIEW.'
     );
     expect(text).toContain(
-      'leave the learnings and any roadmap change uncommitted on the PR branch'
+      'Commit those tracked changes in one commit of their own (`chore: session learnings`) before FINAL_REVIEW, so the cold final review reads them like any other change of the PR and the stamp covers them.'
     );
-    expect(text).toMatch(/recorded as `stamp-stale` and the PR drops out of the per-PR measure/);
-    expect(text).toMatch(
-      /A merge of the base branch into the PR branch \(GitHub's "Update branch"\) is not such a commit/
+    expect(text).toContain(
+      "The session's learnings and its roadmap change are written and committed at the last PHASE_COMPLETE, before FINAL_REVIEW"
+    );
+    const phaseComplete = text.indexOf('### PHASE_COMPLETE');
+    const finalReview = text.indexOf('### FINAL_REVIEW');
+    const learnings = text.indexOf("Append the session's learnings to `.harness/learnings.md`");
+    expect(learnings).toBeGreaterThan(phaseComplete);
+    expect(learnings).toBeLessThan(finalReview);
+  });
+  it('DONE commits nothing, writes only ignored session files and checks the tree is clean', () => {
+    const text = flat(autopilot());
+    const done = text.slice(text.indexOf('### DONE'), text.indexOf('## Process'));
+    expect(done).toContain('This skill makes no commit in DONE and changes no tracked file');
+    expect(done).toContain('DONE leaves the tree clean');
+    expect(done).toContain(
+      'Anything learned after the final review goes to `{sessionDir}/learnings-after-review.md`, a session file git ignores, never to `.harness/learnings.md` or another tracked file'
+    );
+    expect(done).toContain(
+      '6. Check the tree is clean: `git status --porcelain --untracked-files=no` prints nothing.'
+    );
+    expect(done).not.toMatch(/Append learnings to `\.harness\/learnings\.md`/);
+    expect(done).not.toMatch(/manage_roadmap update/);
+    expect(done).not.toMatch(/uncommitted on the PR branch/);
+    expect(done).toMatch(/recorded as `stamp-stale` and the PR drops out of the per-PR measure/);
+  });
+  it('only a clean base merge keeps the stamp, and the skills say it is checked', () => {
+    const text = flat(autopilot());
+    expect(text).toContain(
+      "attribution checks that the merge's tree is exactly the automatic merge of its two parents"
+    );
+    expect(text).toContain(
+      "A merge that resolved a conflict by hand, or carries any other change, is a commit of the PR's own: `stamp-stale`."
+    );
+    expect(text).not.toMatch(/brings in no change of the PR's own/);
+    const review = flat(codeReview());
+    expect(review).toContain('`git merge-tree --write-tree`');
+    expect(review).toContain(
+      "A merge that resolved a conflict by hand or carries a change of the PR's own is `stamp-stale`"
+    );
+    expect(review).not.toMatch(/brings in no change of the PR's own/);
+  });
+  // bug-5: no main worktree after a passing gate is not a gate refusal.
+  it('REVIEW step 7 and FINAL_REVIEW step 4: an exit 1 for no main worktree is not a gate refusal', () => {
+    const text = flat(autopilot());
+    expect(text).toContain(
+      'An exit 1 that says the repository has no main worktree (a worktree of a bare repository) or is not a git repository, after the gate of step 6 passed, is not a gate refusal either'
+    );
+    expect(text).toContain(
+      'an exit 1 for no main worktree or no git repository after a passing gate records nothing, is not a gate refusal'
     );
   });
   it('lists the attribution log among the files it writes, and skill run never loads it', () => {
@@ -101,10 +149,31 @@ describe('harness-code-review: Record attribution', () => {
       'the session that dispatched it writes the receipt, gates it and records attribution; a run given none owns its review'
     );
   });
-  // compliance-standalone-label-length
-  it('the standalone naming rule states the 200-character cap the label enforces', () => {
+  // compliance-standalone-label-length, and round 1's bug-1: the order is replace, cut, strip;
+  // an empty slug is `branch`; every name the rule makes is a label.
+  it('the standalone naming rule: replace, cut to 200, then strip, and `branch` when empty', () => {
+    const text = flat(codeReview());
+    expect(text).toContain(
+      'replace each run of characters outside `[A-Za-z0-9._-]` in the branch name by `-`; cut it so the whole name is at most 200 characters; then remove any leading or trailing `-` or `.`; if nothing is left'
+    );
+    expect(text).toContain('use `branch`. Every name this rule produces is a review label.');
+    expect(text).toContain('as not measured, under the label `unlabelled-<head>`');
+  });
+  // compliance-detached-worktree-never-stamped
+  it('a PR by number passes --pr; a detached HEAD without it is unknown, never unstamped', () => {
+    const text = flat(codeReview());
+    expect(text).toContain(
+      'for a PR by number, pass `--pr <number>` to `harness review-attribution record` (Record attribution)'
+    );
+    expect(text).toContain(
+      'on a detached HEAD there is no branch, so the stamp state is `unknown` (never `unstamped`) and `gh` is not asked'
+    );
+    expect(text).toContain('`(detached:<head sha>)`, never `HEAD`');
+  });
+  // security-log-follows-links-and-special-files
+  it('the log is used only as a regular file reached through no symbolic link', () => {
     expect(flat(codeReview())).toContain(
-      'the whole name is at most 200 characters, so cut a long branch name to fit (a name over 200 characters is no review label: `harness review-attribution record` records nothing for it and exits 1)'
+      'It is used only as a regular file of at most 64 MB reached through no symbolic link'
     );
   });
   it('the five stamp states, as core decides them', () => {
@@ -124,7 +193,7 @@ describe('harness-code-review: Record attribution', () => {
       /- `unstamped`: `gh` answered, and the branch has no PR or the PR body has no stamp\./
     );
     expect(text).toMatch(
-      /- `unknown`: the PR could not be read .*or the body's stamp was not read \(`ambiguous`, `conflicting` or `too-large`\)\. This is not `unstamped`\./
+      /- `unknown`: HEAD is detached and no `--pr` was given, the PR could not be read .*or the body's stamp was not read \(`ambiguous`, `conflicting` or `too-large`\)\. This is not `unstamped`\./
     );
     expect(text).toMatch(
       /ranked `unknown`, `unstamped`, `stamp-incomplete`, `stamp-stale`, `stamped`, and it only ever upgrades/

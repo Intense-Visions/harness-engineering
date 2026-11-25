@@ -18,11 +18,13 @@ export const SESSION_REVIEW_LABEL = /^(?:final-all|phase-(?:0|[1-9][0-9]{0,8}))$
 
 /**
  * A standalone review directory name: `<branch>-<head sha>`, the branch with each run of
- * characters outside `[A-Za-z0-9._-]` replaced by `-` and no leading or trailing `-` or `.`
- * (harness-code-review), at most 200 characters in all.
+ * characters outside `[A-Za-z0-9._-]` replaced by `-`, cut to fit, then stripped of leading and
+ * trailing `-` and `.`, and `branch` when nothing is left (harness-code-review), at most 200
+ * characters in all. It accepts more than the rule produces: any branch part that does not start
+ * with `-` or `.` (a trailing `-` or `.`, as a cut without the strip leaves, is accepted), so a
+ * directory named a little off the rule is still recorded under its own name.
  */
-export const STANDALONE_REVIEW_LABEL =
-  /^(?=.{42,200}$)[A-Za-z0-9_](?:[A-Za-z0-9._-]*[A-Za-z0-9_])?-[0-9a-f]{40}$/;
+export const STANDALONE_REVIEW_LABEL = /^(?=.{42,200}$)[A-Za-z0-9_][A-Za-z0-9._-]*-[0-9a-f]{40}$/;
 
 /** N of a session review label `phase-N` (SESSION_REVIEW_LABEL); undefined for any other name. */
 export function phaseOfReviewLabel(label: string): number | undefined {

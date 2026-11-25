@@ -230,7 +230,9 @@ describe('appendReviewAttribution / readReviewAttribution', () => {
       project,
       build({ now: new Date('2020-01-01T00:00:00Z') })
     );
-    expect(early.run).toBe((late.run ?? 0) + 1);
+    expect(early.run).toBeGreaterThan(late.run ?? Infinity);
+    // Above the last run by less than the random part: no gap a clock could close.
+    expect((early.run ?? 0) - (late.run ?? 0)).toBeLessThanOrEqual(1000);
   });
   it('repairs a log whose last line has no newline instead of gluing a record onto it', () => {
     appendReviewAttribution(project, build({ blockingFindings: [] }));
@@ -438,7 +440,7 @@ describe('effectiveAttribution: one rule for which run counts', () => {
       { ids: ['a'], stamp: 'stamped', ref: 'pr:12', measured: true, merged: 0, incomplete: 1 }
     ),
     row(
-      'an old-format run (no run id) then a new run: run 0, merged into the union',
+      'a run with no run id then a new run: run 0, merged into the union',
       [m(undefined, 'unstamped', 'a', 'b'), m(5, 'stamped', 'c')],
       { ids: ['a', 'b'], stamp: 'stamped', ref: 'pr:12', measured: true, merged: 1 }
     ),
@@ -465,11 +467,11 @@ describe('effectiveAttribution: one rule for which run counts', () => {
     expect(out.mergedRuns).toBe(expected.merged);
     expect(out.incomplete).toBe(expected.incomplete ?? 0);
   });
-  it('old-format lines of one review at one head are one run: identical lines count once', () => {
+  it('records with no run id are run 0 and are checked like any run: lines written twice are incomplete', () => {
     const old = records(m(undefined, 'stamped', 'a', 'b'));
     const out = effectiveAttribution([...old, ...old]);
-    expect(out.records).toHaveLength(3);
-    expect(out).toMatchObject({ mergedRuns: 0, incomplete: 0 });
+    expect(out.records).toHaveLength(0);
+    expect(out).toMatchObject({ mergedRuns: 0, incomplete: 1 });
   });
   it('runs of other heads and other reviews are never superseded by one another', () => {
     const here = records(m(1, 'stamped', 'a'));

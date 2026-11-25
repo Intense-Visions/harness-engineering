@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/commands'
-sourceHash: '6ae485022a5af25efc032f38dc8b8503ba0a5f3d890c551c565c73de2f4d6065'
+sourceHash: '3867c4c55e2a7742e69e1963e80f6fa8b6827eaded2f99495aa4c68f631bcf2d'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -236,6 +236,7 @@ members:
     'traceability.test.ts',
     'uninstall-constraints.test.ts',
     'uninstall.test.ts',
+    'unit5-round1-record.test.ts',
     'update-cov544.test.ts',
     'update-integrations-sync.test.ts',
     'update-skill-providers.test.ts',

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/types/src'
-sourceHash: 'b198776463d26687c22ca345a8f415404187091879a4549302437f22fea4027c'
+sourceHash: 'c03e5390e221ddbc6ee72aea47a9b7252bbe2f3260e7a3a9977b2490e3ca215c'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -399,6 +399,7 @@ export SDLC_SPECVERSION
 export SDLC_VERIFICATION_GRADES
 export SESSIONS_DEFAULTS
 export SESSION_SECTION_NAMES
+export STANDALONE_STAMP_STATES
 export STANDARD_COGNITIVE_MODES
 export SanitizeFn
 export SanitizedResult
@@ -464,6 +465,7 @@ export StabilityMetadata
 export StabilityTier
 export StageRun
 export StagedWorkflowDecl
+export StandaloneStampState
 export StepOutcome
 export StrategyDoc
 export StrategyFrontmatter
