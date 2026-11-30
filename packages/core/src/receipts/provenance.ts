@@ -8,7 +8,7 @@ import type {
   ReviewSkipReason,
 } from '@harness-engineering/types';
 import type { CheckedReceiptResult } from './review-gate';
-import type { SessionReviewState } from './decisions';
+import { decisionsOfRound, type SessionReviewState } from './decisions';
 import {
   FINAL_REVIEW_LABEL,
   MISSING_REVIEW,
@@ -219,7 +219,7 @@ function dismissalsById(decisions: readonly ReadReviewDecision[]) {
 export function buildProvenanceRow(input: ProvenanceRowInput): ProvenanceRow {
   const { result } = input;
   const { round } = result;
-  const decisions = input.decisions.filter((d) => (d.round ?? 1) === round);
+  const decisions = decisionsOfRound(input.decisions, round);
   const dismissed = dismissalsById(decisions);
   const blocking = result.tally.blocking;
   const decider = (f: { id: string }) => dismissed.get(f.id);
@@ -357,7 +357,7 @@ function byRound(
   round: number | undefined
 ): Pick<UnreadReviewRow, 'decisions' | 'decisionsReadable' | 'round' | 'otherRoundDecisions'> {
   if (round === undefined) return decided;
-  const decisions = decided.decisions.filter((d) => (d.round ?? 1) === round);
+  const decisions = decisionsOfRound(decided.decisions, round);
   const otherRoundDecisions = decided.decisions.length - decisions.length;
   return { ...decided, decisions, round, otherRoundDecisions };
 }

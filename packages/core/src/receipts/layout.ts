@@ -16,6 +16,16 @@ export const FINAL_REVIEW_LABEL = 'final-all';
  */
 export const SESSION_REVIEW_LABEL = /^(?:final-all|phase-(?:0|[1-9][0-9]{0,8}))$/;
 
+/**
+ * A standalone review directory name: `<branch>-<head sha>`, the branch with each run of
+ * characters outside `[A-Za-z0-9._-]` replaced by `-`, cut to fit, then stripped of leading and
+ * trailing `-` and `.`, and `branch` when nothing is left (harness-code-review), at most 200
+ * characters in all. It accepts more than the rule produces: any branch part that does not start
+ * with `-` or `.` (a trailing `-` or `.`, as a cut without the strip leaves, is accepted), so a
+ * directory named a little off the rule is still recorded under its own name.
+ */
+export const STANDALONE_REVIEW_LABEL = /^(?=.{42,200}$)[A-Za-z0-9_][A-Za-z0-9._-]*-[0-9a-f]{40}$/;
+
 /** N of a session review label `phase-N` (SESSION_REVIEW_LABEL); undefined for any other name. */
 export function phaseOfReviewLabel(label: string): number | undefined {
   return SESSION_REVIEW_LABEL.test(label) && label !== FINAL_REVIEW_LABEL
@@ -71,6 +81,19 @@ export function sessionDirOfReviewDir(dir: string): string | undefined {
     return undefined;
   }
   return dir.replace(/[\\/]+$/, '').slice(0, -(label.length + REVIEWS_DIRNAME.length + 2));
+}
+
+/**
+ * The review label a directory gives a review of `moment`: its own name, when that name is a
+ * valid label for the moment (`phase-N`, `final-all`, STANDALONE_REVIEW_LABEL). undefined
+ * otherwise: the label is never taken from anywhere else.
+ */
+export function reviewLabelOfDir(dir: string, moment: ReviewMoment): string | undefined {
+  const [name = ''] = lastSegments(dir);
+  if (moment === 'standalone') return STANDALONE_REVIEW_LABEL.test(name) ? name : undefined;
+  const fits =
+    SESSION_REVIEW_LABEL.test(name) && (name === FINAL_REVIEW_LABEL) === (moment === 'final');
+  return fits ? name : undefined;
 }
 
 /** Which review a receipt is expected to be, and where that comes from. */

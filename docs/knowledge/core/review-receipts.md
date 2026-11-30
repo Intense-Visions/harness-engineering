@@ -8,8 +8,8 @@ tags: [review, receipts, review-tier, stage-attribution, gate, provenance-stamp,
 
 A review receipt is a typed record of what one review did. A coded gate recomputes it, so a
 review that ran fewer reviewers than it claims fails instead of passing quietly. Contract types
-live in `packages/types/src/pipeline-receipts.ts`; validators, the gate and the provenance
-stamp live in `packages/core/src/receipts/`. The reading guide is
+live in `packages/types/src/pipeline-receipts.ts`; validators, the gate, the provenance
+stamp and the attribution log live in `packages/core/src/receipts/`. The reading guide is
 [Reading Review Provenance](../../guides/review-provenance.md). Decisions: ADR
 [0139](../decisions/0139-review-receipts-are-claims-recomputed-by-gates.md) and ADR
 [0140](../decisions/0140-the-final-review-is-cold-and-full.md).
@@ -255,10 +255,62 @@ required on every blocking finding: a blocking finding without both makes its fi
 invalid. The rubric is
 `agents/skills/claude-code/harness-code-review/references/attribution-rubric.md`.
 
+**Attribution log.** `harness review-attribution record --receipt <path>` appends one record for
+the run and one per blocking finding (its file, start line, `findingClass` and `escapedFrom`) to
+the log. `record` runs the receipt gate first and refuses a receipt that fails it: exit 1, no
+finding appended. A review that failed its gate is not a measurement, so a review whose gate was
+overridden is on the stamp and not in the log; a standalone review that fails its gate is logged
+as one `not-measured` record so the report can count it. A failed append (an I/O error) is a
+warning and exit 0. The review's label is its receipt directory's name, as core
+`reviewLabelOfDir` reads it (`phase-N`, `final-all`, or a standalone `<branch>-<head>` of at most
+200 characters, which may start with `_`); `--review` may only repeat it, and another value, or
+a name that is not a valid label, exits 1 with nothing appended. Every `record` call is a new run
+(all its records carry one `run` number). The measured runs of a review at a head (head, moment,
+label) are merged as a union (`effectiveAttribution`): per location (file, start line,
+`findingClass`) the review counts as many findings as the run that raised most there, so
+recording twice never counts a finding twice and a later run never lowers the count. A
+not-measured run changes nothing once a run was measured, and an incomplete run is never counted.
+For a review in a session directory, the blocking findings that the session's `dismissed`
+decisions of that review and round name (core `dismissedFindingIds`, the same round rule as the
+stamp: `decisionsOfRound`), when recorded before `record` runs, get no finding record and are
+counted as `dismissed`; autopilot therefore records attribution after settling dismissals.
+
+**Stamp state.** A standalone review reads its PR's body and head through `gh`, and core
+`attributionStampState` decides one of five states from them and the commit the review read:
+`stamped` (the stamp's one `final-all` row passed or was overridden and covers the PR head, and
+the review read the PR head), `stamp-stale` (such a row, but not at the reviewed commit: at
+another commit with a commit of the PR's own after it, with `+N commits not reviewed`, or the
+review read another commit than the PR head), `stamp-incomplete` (a stamp with no `final-all`
+row, more than one, or one that neither passed nor was overridden), `unstamped` (no PR, or no
+stamp in its body) or `unknown` (the PR could not be read, it gave no full head sha, or its
+stamp was `ambiguous`, `conflicting` or `too-large`, or HEAD is detached and `record` was given
+no `--pr`). Commits after the final row that are only clean merges of the base branch (GitHub's
+"Update branch", or a `git merge` that needed no conflict resolution) keep the stamp current: the
+CLI asks git whether the PR head's first-parent chain back to the final row's head is at most
+200 two-parent merge commits whose second parents are all in the default branch's
+remote-tracking ref (or in the remote-tracking branch a stacked PR's receipt names as
+`diff.target`) and whose trees each equal `git merge-tree --write-tree` of their parents, run
+with repository attributes neutralised (`--attr-source` the empty tree) and the rename settings
+pinned, so a clone's `merge=` drivers or `merge.renames` cannot change the answer; core asks
+only when that answer decides. A merge that resolved a conflict, or carries any other change, is
+stale, and so is a longer chain.
+The state of a review at a head is the best any run read, ranked `unknown`, `unstamped`,
+`stamp-incomplete`, `stamp-stale`, `stamped`, and never downgrades. A phase or final review is
+`not-applicable`.
+
 ## Relationships
 
 - A finding class maps to the earliest stage that could catch it. The mapping is a reviewer's
   estimate and is read as a ranking of stages, not as exact counts.
+- A standalone `/harness:code-review` on a stamped PR is the success measure: its blocking
+  findings are what the pipeline's reviews let through. `harness review-attribution report`
+  prints them per PR, counted from the log's finding records (the same records as its headline
+  total, never a review record's own `blocking` field), per reviewed head: two full reviews of
+  one head under two labels are one union by location, like two runs of one review (`merged
+reviews`), and the heads of one PR are summed. Only `full` reviews of `stamped` PRs are in the
+  per-PR measure; the report lists beside it the `light` standalone reviews, the unstamped,
+  stale, incomplete, unknown and not-measured ones, the merged runs and reviews, the later and
+  earlier runs not measured, the incomplete runs and the dismissed findings.
 - `review.backend` in the repository top's `harness.config.json` selects the agent backend (default) or the coded
   pipeline for the `full` tier. When the pipeline is configured and no runner resolves, the
   review runs on the agent backend and the receipt records `backend: "agent"`
@@ -276,12 +328,18 @@ invalid. The rubric is
 | Final      | `.harness/sessions/<slug>/reviews/final-all/` |
 | Standalone | `.harness/reviews/<branch>-<head sha>/`       |
 
-All three are ignored by git: they are machine-local. `N` in `phase-N` is the phase's 0-based
+All three are ignored by git, and so is the attribution log (`.harness/metrics/*`): they are
+machine-local. `N` in `phase-N` is the phase's 0-based
 position. A standalone directory is one level directly under `.harness/reviews/`: in its name each
 run of characters outside `[A-Za-z0-9._-]` in the branch is replaced by `-` and any leading or
 trailing `-` or `.` is removed, so the branch part is a single path segment. A directory inside a
 session (`sessions/<slug>/reviews/<label>`) is read by the session rule first. Review hooks write `hook-<name>.json` files into the same directory; they are not
 reviewer findings files and are not in the receipt's counts.
+
+**Attribution log.** `.harness/metrics/review-attribution.jsonl` in the main worktree of the
+repository, found through git, so every linked worktree and subdirectory of one clone shares one
+log; a worktree of a bare repository has no main worktree and both subcommands refuse it. The
+stamp carries the counts that have to travel with the PR.
 
 **Fix rounds.** Before a fix round the ended round's files are archived into `round-R/` inside
 the review directory by `harness check-review-receipt --archive-round` (core
@@ -353,12 +411,30 @@ standalone review after a fix commit is a new directory and needs no archive.
   merged by file or line. The gate fails a receipt whose `blocking` or `advisory` differs, and
   requires finding ids to be unique across the review. A finding the review's own validation
   step later discarded stays in its reviewer's file, so it is still counted, and autopilot
-  leaves a review state over it only by a fix or a recorded human override.
+  leaves a review state over it only by a fix or a recorded human override. The attribution log
+  leaves a finding a session dismissed out when `record` runs after the dismissal. A standalone
+  review has no decision record, so such a finding is logged against the PR as it stands: the
+  per-PR measure errs high.
 - The gate's text output prints every string that a receipt, a findings file or a path can
   carry through one helper, `escapeTerminalText`: control characters, DEL, the C1 controls, bidi
   controls and invisible format characters are printed as `\u{XXXX}`, so a receipt cannot
   repaint a `FAIL` line as `PASS`. `--json` prints the strings JSON-encoded, unchanged otherwise.
-- Hook findings (canary detectors, craft domains) are outside the receipt and its counts.
+- Hook findings (canary detectors, craft domains) are outside the receipt, its counts and the
+  attribution log.
+- The per-PR leak counts a finding that is still open once per reviewed head, and the stage and
+  class ranking counts a finding that persists across fix rounds once per round.
+- A merge into the PR branch after its final review keeps the stamp current only when it is a
+  clean merge of the base: its second parent in the default branch's remote-tracking ref and its
+  tree exactly `git merge-tree --write-tree` of its parents. A conflict resolution is an honest
+  change of the PR's own that no review read, so it makes the stamp stale; a git without
+  `merge-tree --write-tree` or `--attr-source` reads every such merge as stale. The check trusts
+  the clone's remote-tracking ref, as the final base does: a stale ref makes a clean merge read
+  as stale, and recording the review again after `git fetch` upgrades it.
+- The log is read up to 8 MB; reading stops after 1,000 unreadable lines (the report says so,
+  and `record` appends nothing), and a line that cannot be a record is never JSON-parsed. A log
+  git tracks is refused: it is a file a repository committed, not this machine's measurement.
+- A dismissal is matched by place (file, start line, class), as the union is, never by finding
+  id: ids are one run's own.
 - The reviewer self-check (`harness check-review-receipt --findings`) sees one file: ids
   repeated across two reviewers' files are found only by the gate.
 - FINAL_REVIEW reviews from the merge base while OUTCOME_EVAL still judges
@@ -369,7 +445,7 @@ standalone review after a fix commit is a new directory and needs no archive.
 
 | File                                                                                      | Holds                                                                                                                                       |
 | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| [pipeline-receipts.ts](../../../packages/types/src/pipeline-receipts.ts)                  | Contract types: receipt, reviewer record, the failure codes                                                                                 |
+| [pipeline-receipts.ts](../../../packages/types/src/pipeline-receipts.ts)                  | Contract types: receipt, reviewer record, the failure codes, the attribution records and stamp states                                       |
 | [schema.ts](../../../packages/core/src/receipts/schema.ts)                                | Zod validators for both files; `tallyReviewFindings`, the counting rule                                                                     |
 | [review-gate.ts](../../../packages/core/src/receipts/review-gate.ts)                      | `validateReviewReceipt`, `finalReviewBase`, `checkReviewerFindingsText` (the self-check)                                                    |
 | [load.ts](../../../packages/core/src/receipts/load.ts)                                    | Reads a receipt; the findings reader confined to the review directory                                                                       |
@@ -381,6 +457,8 @@ standalone review after a fix commit is a new directory and needs no archive.
 | [decisions.ts](../../../packages/core/src/receipts/decisions.ts)                          | `ReviewDecisionRecordSchema`, `readSessionReviewState` (the one reader of the session state)                                                |
 | [autopilot-session-state.ts](../../../packages/core/src/state/autopilot-session-state.ts) | `AutopilotSessionStateSchema`, `AutopilotPhaseEntrySchema`, `AUTOPILOT_STATE_FILENAME`                                                      |
 | [provenance.ts](../../../packages/core/src/receipts/provenance.ts)                        | Renders the provenance stamp; `assembleStamp`, `buildProvenanceRow`                                                                         |
+| [attribution.ts](../../../packages/core/src/receipts/attribution.ts)                      | Builds, appends and reads the attribution log; runs and their union (`effectiveAttribution`)                                                |
+| [attribution-report.ts](../../../packages/core/src/receipts/attribution-report.ts)        | Summarizes the log into the leak report: per PR, one union per reviewed head                                                                |
 | [backend.ts](../../../packages/core/src/receipts/backend.ts)                              | `resolveReviewBackend`                                                                                                                      |
 | [unsafe-text.ts](../../../packages/core/src/shared/unsafe-text.ts)                        | The one unsafe-character rule (exported from receipts as `escapeTerminalText`), shared with the auto-decision log; ZWNJ and ZWJ are allowed |
 | [tier-selector.ts](../../../packages/core/src/review/tier-selector.ts)                    | `selectReviewTier`                                                                                                                          |
@@ -391,3 +469,5 @@ standalone review after a fix commit is a new directory and needs no archive.
 | [review-receipt.ts](../../../packages/cli/src/mcp/tools/review-receipt.ts)                | The `check_review_receipt` MCP tool                                                                                                         |
 | [provenance.ts](../../../packages/cli/src/review-receipts/provenance.ts)                  | `runReviewProvenanceRender`: one read of the session state, each review gated again                                                         |
 | [review-provenance.ts](../../../packages/cli/src/commands/review-provenance.ts)           | `harness review-provenance render`: flags and printing only                                                                                 |
+| [attribution.ts](../../../packages/cli/src/review-receipts/attribution.ts)                | `record` and `report`: the log's place (`mainWorktreeOf`), the gate, the PR read and the base-merge check                                   |
+| [review-attribution.ts](../../../packages/cli/src/commands/review-attribution.ts)         | `harness review-attribution record` and `report`: flags and printing only                                                                   |

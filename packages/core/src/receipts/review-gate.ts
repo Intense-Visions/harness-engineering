@@ -908,7 +908,8 @@ export function checkReviewerFindingsText(
  * is pure and reads no environment, so it passes or fails identically with no model credential.
  *
  * What it cannot prove: that reviewers ran in separate contexts. One context that deliberately
- * writes four files passes. The stamp makes the claim visible.
+ * writes four files passes. The stamp makes the claim visible; the standalone review measures
+ * whether it held.
  */
 export function validateReviewReceipt(
   receipt: unknown,

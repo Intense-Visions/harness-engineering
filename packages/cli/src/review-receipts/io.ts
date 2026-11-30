@@ -75,6 +75,52 @@ export function worktreeClean(git: CwdGit, top: string): boolean | undefined {
   return status === undefined ? undefined : status === '';
 }
 
+/** Whether two paths name one directory, links resolved. */
+function sameDir(a: string, b: string): boolean {
+  const real = (p: string) => {
+    try {
+      return fs.realpathSync(p);
+    } catch {
+      return path.resolve(p);
+    }
+  };
+  return real(a) === real(b);
+}
+
+const commonDir = (git: CwdGit, cwd: string): string | undefined => {
+  const common = tryGit(git, ['rev-parse', '--git-common-dir'], cwd);
+  return common ? path.resolve(cwd, common) : undefined;
+};
+
+function firstListedWorktree(git: CwdGit, cwd: string): string | undefined {
+  const listing = tryGit(git, ['worktree', 'list', '--porcelain'], cwd) ?? '';
+  const first = listing.split('\n\n')[0] ?? '';
+  const line = first.split('\n').find((l) => l.startsWith('worktree '));
+  return line?.slice('worktree '.length);
+}
+
+/**
+ * The repository's main worktree, where the attribution log lives, so that every worktree and
+ * every directory inside one resolve to the same place. It is the current worktree when this is
+ * not a linked one (which covers a separate git dir and a submodule). From a linked worktree it
+ * is the first worktree git lists, taken only when git confirms it is a worktree of this
+ * repository. undefined: there is none (a bare repository's worktrees have no main one), or
+ * `cwd` is in no repository.
+ */
+export function mainWorktreeOf(git: CwdGit, cwd: string): string | undefined {
+  const top = resolveRepoRoots(git, cwd)?.top;
+  const common = commonDir(git, cwd);
+  const gitDir = tryGit(git, ['rev-parse', '--absolute-git-dir'], cwd);
+  if (top === undefined || common === undefined || !gitDir) return undefined;
+  if (sameDir(gitDir, common)) return top;
+  const listed = firstListedWorktree(git, cwd);
+  // A bare repository lists its own directory first, and git names no top level inside it.
+  const main = listed === undefined ? '' : tryGit(git, ['rev-parse', '--show-toplevel'], listed);
+  if (!main) return undefined;
+  const itsCommon = commonDir(git, main);
+  return itsCommon !== undefined && sameDir(itsCommon, common) ? main : undefined;
+}
+
 export interface RepoRoots {
   /** Top level of the worktree `cwd` is in: sessions, config and diff paths are under it. */
   top: string;
@@ -258,14 +304,29 @@ export function reviewMergeBase(
       ? { status: 'resolved', mergeBase: base, with: ref }
       : { status: 'target-unresolved', target };
   }
-  // Full ref names: a local branch named `origin/main` would shadow the short name.
-  const named = tryGit(git, ['symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD'], cwd);
-  const followed = named !== undefined && /^refs\/remotes\//.test(named) ? named : undefined;
-  for (const ref of [followed, 'refs/remotes/origin/main', 'refs/remotes/origin/master']) {
-    const base = ref ? tryGit(git, ['merge-base', '--end-of-options', ref, head], cwd) : undefined;
-    if (base && ref) return { status: 'resolved', mergeBase: base, with: ref };
+  for (const ref of defaultBranchCandidates(git, cwd)) {
+    const base = tryGit(git, ['merge-base', '--end-of-options', ref, head], cwd);
+    if (base) return { status: 'resolved', mergeBase: base, with: ref };
   }
   return { status: 'none' };
+}
+
+/**
+ * The default branch's remote-tracking refs, in the order they are tried: origin/HEAD's target,
+ * then origin/main, then origin/master, each by its full `refs/remotes/` name (a local branch
+ * named `origin/main` would shadow the short name).
+ */
+function defaultBranchCandidates(git: CwdGit, cwd: string): string[] {
+  const named = tryGit(git, ['symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD'], cwd);
+  const followed = named !== undefined && /^refs\/remotes\//.test(named) ? [named] : [];
+  return [...followed, 'refs/remotes/origin/main', 'refs/remotes/origin/master'];
+}
+
+/** The first default-branch remote-tracking ref (`defaultBranchCandidates`) that resolves. */
+export function defaultBranchRef(git: CwdGit, cwd: string): string | undefined {
+  return defaultBranchCandidates(git, cwd).find(
+    (ref) => resolveCommit(git, ref, cwd) !== undefined
+  );
 }
 
 const mergeBaseOf = (lookup: MergeBaseLookup): string | undefined =>

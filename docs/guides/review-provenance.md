@@ -309,6 +309,118 @@ why a fix committed after the final review sends autopilot back to the final rev
 - An override lets a review with a failed gate through, and a dismissal sets a blocking finding
   aside. The stamp shows both; nothing prevents them.
 
+## Measuring the leak
+
+Run `/harness:code-review` on a stamped PR. That standalone review records its blocking findings
+against the PR (`harness review-attribution record`), and `harness review-attribution report`
+prints them. The output has this shape (the numbers here are an illustration):
+
+```text
+Review attribution: 14 reviews, 9 blocking findings
+  escaped from: plan 5, execution 3, verification 1
+  by class: stale-claim 5, edge-case 3, weak-test 1
+  standalone reviews of stamped PRs: 2 PRs, 1 blocking finding
+    pr:2701: 1 blocking across 1 review
+    pr:2710: 0 blocking across 1 review
+  light standalone reviews of stamped PRs: 1 (not in the per-PR measure)
+    pr:2715: light review; not a full measurement
+  standalone reviews recorded as unstamped: 1
+  standalone reviews of PRs with a stale stamp: 1 (the stamp has one final-all row that passed or was overridden, but not at the commit the review read, or not at the PR head, or with commits after it; not in the per-PR measure)
+  standalone reviews with unknown stamp state: 1 (the PR, its head or its stamp could not be read; not in the per-PR measure)
+  standalone reviews not measured: 1 (the receipt failed its gate; their findings are not in the per-PR measure)
+  merged runs: 2 (a review measured again at the same head; the blocking findings of all its measured runs are counted once each, as a union)
+  merged reviews: 1 (a full standalone review of a PR head another label already measured; the blocking findings of both are counted once each per place, as a union)
+  dismissed: 3 (blocking findings a recorded dismissal set aside before the review was logged; not counted)
+```
+
+The per-PR block is the measure that matters: blocking findings a cold, `full` review still
+found after the pipeline's own reviews. The stage ranking shows where to catch them earlier.
+Every line after the per-PR block appears only when its count is above zero, and those lines are
+what the measure leaves out. Things to know when reading it:
+
+- **Where the log is.** `.harness/metrics/review-attribution.jsonl` in the main worktree of the
+  repository. Every linked worktree and every subdirectory of one clone reads and writes the
+  same file. Outside a git repository, and in a worktree of a bare repository, both subcommands
+  fail and write nothing. The file is ignored by git, so it is local to the machine, and
+  attribution is a reviewer's estimate: read the stages as a ranking.
+- **`record` runs the receipt gate first.** A receipt that passes is logged as one `review`
+  record and one `finding` record per blocking finding. A receipt that fails (a missing findings
+  file, a head that moved, a required reviewer that did not run) is refused: exit 1, the failed
+  codes printed, no finding logged. For a standalone review the refusal is itself logged as one
+  `not-measured` record with the failure codes, so the report can count it; for a phase or final
+  review nothing is logged. A failed append (an I/O error) is a warning and exit 0.
+- **Which review it is comes from the receipt directory.** The label is the directory's name
+  (`phase-N`, `final-all`, or the standalone `<branch>-<head sha>` name, at most 200 characters);
+  `--review` can only repeat it, and any other value exits 1 with nothing recorded.
+- **Each `record` is a run, and the measured runs of a review merge as a union.** Recording the
+  same review again at the same head neither adds a finding twice nor lowers the count: for each
+  place (file, start line and class) the review counts as many findings as the run that raised
+  most there, the command says how many runs it merged with, and the report prints
+  `merged runs: N`. A run that failed its gate after a measured one changes nothing (`later runs
+not measured`), and one before it is outweighed (`earlier runs not measured`). A run whose
+  records were not all written is listed as incomplete and is not counted.
+- **Dismissed findings are left out.** For an autopilot review, `record` leaves out the blocking
+  findings that the session's `dismissed` decisions of that review and round name, and the
+  report counts them under `dismissed`. Autopilot records attribution after settling its
+  dismissals for that reason.
+- **Only `full` standalone reviews are the measure, one union per reviewed head.** A `light`
+  standalone review (one reviewer, from a session that could not dispatch) is listed under its
+  own line and is not in the per-PR block: its zero is not a zero leak. Two `full` reviews of
+  one PR head under two labels (two branch names) are one measurement of that head: their
+  findings are counted once per place, as the runs of one review are (`merged reviews`).
+- **Five stamp states.** `record` reads the PR's body and head through `gh`, and core decides
+  the state from them and the commit the review read. `stamped`: the stamp has exactly one
+  `final-all` row, which passed or was overridden at the PR head with no commit counted after
+  it, and the review read the PR head. `stamp-stale`: such a row, but it does not describe the
+  reviewed commit (it is at another commit with a commit of the PR's own after it, it reports
+  commits not reviewed, or the review read another commit than the PR head).
+  `stamp-incomplete`: there is no such row, more than one, or one that neither passed nor was
+  overridden. `unstamped`: the branch has no PR, or the PR body has no stamp. `unknown`: the PR
+  could not be read (`gh` is absent, not authenticated, or failed), gave no head sha, or its
+  stamp was `ambiguous`, `conflicting` or `too-large`. Only `stamped` PRs are in the per-PR
+  measure. The state only upgrades, in that order from `unknown` up: running `record` again at
+  the same head once a better stamp can be read upgrades the review, and a later run that
+  cannot read the PR never turns it back.
+- **Clean merges of the base branch keep a stamp current.** GitHub's "Update branch", or a
+  `git merge` of the base into the PR branch that needed no conflict resolution, adds commits
+  after the final review but no change of the PR's own. `record` asks git whether every commit
+  between the final row's head and the PR head is such a merge (the PR head's first-parent chain
+  is at most 200 two-parent merge commits whose second parents are all in the default branch's
+  remote-tracking ref, or in the parent branch a stacked PR's standalone receipt names as
+  `diff.target`, and whose trees each equal `git merge-tree --write-tree` of their parents, run
+  with repository attributes neutralised and rename settings pinned so every clone answers the
+  same); if so the PR is still `stamped`. The check reads the clone's remote-tracking refs, so
+  fetch the default branch before recording: a review recorded `stamp-stale` because the clone
+  was behind is upgraded by recording it again after `git fetch`. A merge that resolved a conflict by hand, or carries
+  any other change, makes the stamp stale, and so does any other commit. That is why autopilot
+  writes and commits the session's learnings before its final review (and each fix commit after
+  it carries its own), never marks the roadmap row done itself (with a sharded roadmap the merge
+  does; with a monolith the human marks it after the merge), and its DONE commits nothing and
+  leaves the tree clean.
+- **A known limit: fleet siblings.** Lanes of one fleet that each append to
+  `.harness/learnings.md` conflict on it when their PRs land one after another. A lane that
+  resolves the conflict by hand makes a merge that is not a clean merge of the base, so its stamp
+  goes stale: it runs its final review again and renders the stamp again, so the stamp is current
+  again.
+- **A PR by number.** A standalone review of a PR by number runs in a worktree on a detached
+  HEAD, where no PR can be found from a branch: pass `--pr <number>` to `record`. Without it a
+  detached HEAD is recorded as `unknown` (never `unstamped`), with the branch
+  `(detached:<head sha>)`.
+- **The log is a regular file.** `record` and `report` refuse a `.harness`, `.harness/metrics`
+  or log that is a symbolic link, a log that is not a regular file (a FIFO, a device, a
+  directory), a log over 8 MB and a log git tracks (a committed log is not this machine's
+  measurement): `record` warns and appends nothing, `report` exits 1 saying why. Reading stops
+  after 1,000 unreadable lines: the report says so, and `record` appends nothing.
+- **The count errs high.** A standalone review has no dismissal record, so a blocking finding
+  its own validation step discarded is still logged against the PR. Read a non-zero count
+  together with the review's report.
+- The per-PR lines and the headline count the same finding records, so they cannot disagree.
+- A finding that is still open when the PR is reviewed again at a later head is counted once per
+  reviewed head, and a finding that persists across an autopilot review's fix rounds is counted
+  once per round in the stage and class ranking.
+- With no `full` standalone review of a stamped PR on record, the report says
+  `none recorded (no measurement yet, not a zero leak)`.
+
 ## Related
 
 - [Review receipts](../knowledge/core/review-receipts.md)

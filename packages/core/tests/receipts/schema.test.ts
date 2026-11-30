@@ -46,9 +46,11 @@ describe('review receipt schema', () => {
   it.each([
     ['final', true],
     ['phase', false],
-    ['standalone', false],
+    // A standalone review of a stacked PR records the parent it resolved its base against;
+    // attribution reads merges of that branch as base merges (unit 5 round 2, adversarial-8).
+    ['standalone', true],
   ])(
-    'diff.target (the stacked branch a final base is measured against) on a %s receipt: valid %s',
+    'diff.target (the stacked branch a final or standalone base is measured against) on a %s receipt: valid %s',
     (moment, valid) => {
       const T = 'refs/remotes/origin/parent';
       const r = parseReviewReceipt(
@@ -56,7 +58,7 @@ describe('review receipt schema', () => {
       );
       expect(r.ok).toBe(valid);
       if (r.ok) expect(r.value.diff.target).toBe(T);
-      else expect(r.error.message).toMatch(/diff\.target: .*final/);
+      else expect(r.error.message).toMatch(/diff\.target: .*final or standalone/);
     }
   );
   it('accepts a well-formed receipt and keeps diff.baseSource', () => {
