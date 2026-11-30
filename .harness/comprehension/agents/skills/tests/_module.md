@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'agents/skills/tests'
-sourceHash: 'a077285fe591ed214a66dbd7e6c94e4d660f5933b8bd7e497ae7c721635e0cc9'
+sourceHash: '187ba3644dffa810dab9f62a47321c72a123cdf1badb8f739e8454746cb78b64'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -26,6 +26,7 @@ members:
     'platform-parity.test.ts',
     'references.test.ts',
     'review-attribution-skills.test.ts',
+    'review-exploit-proof.test.ts',
     'review-fix-rounds.test.ts',
     'review-json-examples.test.ts',
     'schema.test.ts',
@@ -62,7 +63,7 @@ export section
 ```
 import { MARKER_WINDOW, PAUSE_PREAMBLE, PAUSE_PREAMBLE_HEADING, START_STEP, SUMMARY_STEP, WORKFLOW_SKILLS, marker, pauseMarkerViolations, scanSkill } from './pause-markers'
 import { ALLOWED_PLATFORMS, SkillMetadataSchema } from './schema'
-import { AutopilotSessionStateSchema, BEHAVIORAL_REQUIRED_SECTIONS, CompoundLockHeldError, KNOWLEDGE_REQUIRED_SECTIONS, PROVENANCE_MARKER, REVIEW_DECIDERS, REVIEW_DECISION_KINDS, REVIEW_GATE_FAILURE_CODES, RIGID_SECTIONS, ReviewDecisionRecordSchema, acquireCompoundLock, checkReviewerFindingsText, noteText, parseProvenanceStamp, parseReviewReceipt, parseReviewerFindingsFile, readSessionReviewState, selectReviewTier } from '@harness-engineering/core'
+import { AutopilotSessionStateSchema, BEHAVIORAL_REQUIRED_SECTIONS, CompoundLockHeldError, KNOWLEDGE_REQUIRED_SECTIONS, PROVENANCE_MARKER, REVIEW_DECIDERS, REVIEW_DECISION_KINDS, REVIEW_GATE_FAILURE_CODES, RIGID_SECTIONS, ReviewDecisionRecordSchema, SECURITY_ATTACKERS, acquireCompoundLock, checkReviewerFindingsText, noteText, parseProvenanceStamp, parseReviewReceipt, parseReviewerFindingsFile, readSessionReviewState, selectReviewTier } from '@harness-engineering/core'
 import { spawnSync } from 'child_process'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'fs'
 import { glob } from 'glob'

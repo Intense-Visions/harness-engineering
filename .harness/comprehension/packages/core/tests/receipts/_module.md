@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/tests/receipts'
-sourceHash: '323c23516e1158babab28b9390ebcbde147c7661c28a65453e4f8282955f385e'
+sourceHash: '694136b5f9b85bae4aa866726fea01007c1f1ecb858da88be7137b6d548d4f45'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -48,8 +48,7 @@ members:
     'unit3-fix-round3.test.ts',
     'unit5-attribution-fixes.test.ts',
     'unit5-round1-log.test.ts',
-    'unit5-round2-log.test.ts',
-    'unit5-round2-short-write.test.ts',
+    'unit5b-exploit-proof.test.ts',
   ]
 ---
 
@@ -74,7 +73,7 @@ export record
 ```
 import { MARKER, ParsedProvenanceStamp, attributionStampState, dismissedFindingIds, parseProvenanceStamp, renderProvenanceBlock, renderReviewAttributionReport, reviewLabelOfDir, stampCoverage, summarizeReviewAttribution } from '../../src/receipts'
 import * as receipts from '../../src/receipts'
-import { ATTRIBUTION_REVIEW_LABEL, AttributionSubject, REVIEW_ATTRIBUTION_LOG_MAX_BYTES, REVIEW_ATTRIBUTION_MAX_INVALID_LINES, ReviewAttributionRecordSchema, appendReviewAttribution, buildAttributionRecords, buildUnmeasuredRecord, effectiveAttribution, findingPlaceKey, readReviewAttribution, reviewAtHeadKey, reviewAttributionPath } from '../../src/receipts/attribution'
+import { ATTRIBUTION_REVIEW_LABEL, AttributionSubject, REVIEW_ATTRIBUTION_LOG_MAX_BYTES, ReviewAttributionRecordSchema, appendReviewAttribution, buildAttributionRecords, buildUnmeasuredRecord, effectiveAttribution, findingPlaceKey, readReviewAttribution, reviewAtHeadKey, reviewAttributionPath } from '../../src/receipts/attribution'
 import { renderReviewAttributionReport, summarizeReviewAttribution } from '../../src/receipts/attribution-report'
 import { resolveReviewBackend } from '../../src/receipts/backend'
 import { ReviewDecisionRecordSchema, jsonObjectFields, readSessionReviewState } from '../../src/receipts/decisions'
@@ -92,11 +91,11 @@ import { ReviewFinding, ReviewSubagent } from '../../src/review/types/fan-out'
 import { normalizeReviewPath, pathEscapes } from '../../src/shared/review-paths'
 import { AutopilotSessionStateSchema } from '../../src/state/autopilot-session-state'
 import { BASE, FULL, HEAD, OTHER, START, codesOf, ctx, finding, findingsText, receipt, record } from './round4-helpers'
-import { ArchivedRound, AutopilotPhaseEntry, AutopilotSessionState, CONDITIONAL_REVIEWER_IDS, ESCAPED_FROM_STAGES, FINDING_CLASSES, FULL_TIER_REVIEWER_IDS, LIGHT_TIER_REVIEWER_ID, PIPELINE_DOMAINS_OUTSIDE_RECEIPT, RECEIPT_UNREAD_REASONS, REVIEW_DECIDERS, REVIEW_DECISION_KINDS, REVIEW_GATE_FAILURE_CODES, REVIEW_MOMENTS, REVIEW_SKIP_REASONS, REVIEW_STAMP_STATES, ReadReviewDecision, ReviewAttributionRecord, ReviewDecider, ReviewDecisionRecord, ReviewGateFailureCode, ReviewMoment, ReviewReceipt, ReviewStampState, ReviewTier, STANDALONE_STAMP_STATES } from '@harness-engineering/types'
+import { ArchivedRound, AutopilotPhaseEntry, AutopilotSessionState, CONDITIONAL_REVIEWER_IDS, ESCAPED_FROM_STAGES, FINDING_CLASSES, FULL_TIER_REVIEWER_IDS, LIGHT_TIER_REVIEWER_ID, PIPELINE_DOMAINS_OUTSIDE_RECEIPT, RECEIPT_UNREAD_REASONS, REVIEW_DECIDERS, REVIEW_DECISION_KINDS, REVIEW_GATE_FAILURE_CODES, REVIEW_MOMENTS, REVIEW_SKIP_REASONS, REVIEW_STAMP_STATES, ReadReviewDecision, ReviewAttributionRecord, ReviewDecider, ReviewDecisionRecord, ReviewGateFailureCode, ReviewMoment, ReviewReceipt, ReviewStampState, ReviewTier, SECURITY_ATTACKERS, STANDALONE_STAMP_STATES, SecurityExploit } from '@harness-engineering/types'
 import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it } from 'vitest'
 import { z } from 'zod'
 ```

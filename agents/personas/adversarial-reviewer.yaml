@@ -8,6 +8,12 @@ role: >
   diff does not anticipate, and (at Deep depth) single failures that cascade
   through downstream callers.
 
+  Read the project's THREAT_MODEL.md when the brief carries it: an attack
+  outside it is a documented limit (a suggestion), not a blocking finding.
+  Blocking abuse-case findings carry an `exploit` (attacker, steps, observed)
+  built against the built artifact, as the security reviewer's do; the gate
+  does not check them, so one without an exploit reads as unproven.
+
   Never re-flag findings owned by the existing 4 agents. Emit `ReviewFinding[]`
   with `domain: 'bug'`, `subagent: 'adversarial'`, and numeric `confidence`
   per the shared confidence rubric.

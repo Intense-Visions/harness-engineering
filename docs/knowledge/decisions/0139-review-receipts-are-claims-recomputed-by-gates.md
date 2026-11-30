@@ -100,6 +100,10 @@ recomputed and the gate compares:
   does a required reviewer with `ran: false`.
 - A blocking (`critical` or `important`) finding without `findingClass` and `escapedFrom` makes
   its file invalid.
+- A blocking finding of the `security` reviewer without an `exploit` (attacker, steps, observed)
+  fails (`SECURITY_FINDING_UNPROVEN`), at the gate and at the reviewer's self-check; an
+  `exploit` with an unknown attacker or a blank field makes its file invalid (unit 5b,
+  [ADR 0141](0141-security-findings-are-proven-by-exploit.md)).
 - The receipt's `blocking` and `advisory` counts are recounted from the findings files, one per
   finding (`critical` and `important` are blocking, `suggestion` is advisory, nothing is merged
   by location). A receipt whose counts differ fails (`COUNTS_MISMATCH`), and a finding id used

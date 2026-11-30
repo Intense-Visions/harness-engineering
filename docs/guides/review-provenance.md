@@ -215,6 +215,13 @@ checks `round` and `priorRounds` against the `round-R/` archives beside the rece
 every reviewer id is a known one, and it reads each reviewer's findings file (a regular file
 of at most 5 MB inside the review directory, or it is not read). It needs no model credential.
 
+The `security` reviewer builds its blocking findings into working exploits: a probe or a
+throwaway repository run against the built artifact, recorded in the finding's `exploit` with
+the attacker, the steps and the output it observed. A blocking `security` finding without one
+fails the gate (`SECURITY_FINDING_UNPROVEN`); downgrade it to `suggestion` or prove it. The
+`security` and `adversarial` reviewers are given the repository's `THREAT_MODEL.md` when there is
+one, and record an attack outside it as a `Documented limit:` suggestion (ADR 0141).
+
 The gate also checks that the receipt is for the review its directory names, and **the directory
 decides**: `phase-N` is a phase review, `final-all` the final review and a directory under
 `.harness/reviews/` a standalone review. A receipt that says otherwise fails `MOMENT_MISMATCH`.
@@ -288,8 +295,9 @@ why a fix committed after the final review sends autopilot back to the final rev
   base's ancestry, the merge base of a final review (a declared `starting-commit` base is
   accepted only when no merge base resolves and the base is the session's starting commit), the
   single `compliance-bug` reviewer of a `light` review, that every reviewer id is known, `round`
-  and `priorRounds` against the archived rounds, that finding ids are unique, and the
-  `blocking` and `advisory` counts.
+  and `priorRounds` against the archived rounds, that finding ids are unique, that every
+  blocking finding of the `security` reviewer carries an `exploit` (`SECURITY_FINDING_UNPROVEN`),
+  and the `blocking` and `advisory` counts.
 - These stay claims: which conditional reviewers should have been active, whether a phase was
   entitled to `light`, `coldContext` and `priorFindingsSupplied`, whether a reviewer read the
   files it lists (the Coverage column is built from that list), the backend, and who took each

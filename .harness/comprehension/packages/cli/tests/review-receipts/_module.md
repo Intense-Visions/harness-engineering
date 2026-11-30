@@ -1,11 +1,18 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/review-receipts'
-sourceHash: '26e9203e8f343006e73bfc147be2e39d869b3ba7801aec9a7bad7fa71629f236'
+sourceHash: '278b2c081860a3ca31635fb06c5a883aae883f444e2e7523fc540acf1cb79c7b'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
-members: ['gate-git.test.ts', 'io.test.ts', 'round3-target.test.ts', 'round4-target.test.ts']
+members:
+  [
+    'gate-git.test.ts',
+    'io.test.ts',
+    'round3-target.test.ts',
+    'round4-target.test.ts',
+    'unit5b-exploit-proof.test.ts',
+  ]
 ---
 
 ## Interface Contract

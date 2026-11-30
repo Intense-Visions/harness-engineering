@@ -8,6 +8,7 @@ import {
   REVIEW_MOMENTS,
   REVIEW_TIER_DEMOTIONS,
   REVIEW_TIERS,
+  SECURITY_ATTACKERS,
   Ok,
   Err,
   type EscapedFrom,
@@ -118,6 +119,17 @@ export const ReviewReceiptSchema = z
     }
   });
 
+/** A required text of an exploit: present and not blank. */
+const exploitText = z.string().regex(/\S/, 'must not be blank');
+
+/** The exploit that proves a blocking security finding (unit 5b; the gate requires it there). */
+const SecurityExploitSchema = z.object({
+  attacker: z.enum(SECURITY_ATTACKERS),
+  steps: exploitText,
+  observed: exploitText,
+  reproduction: exploitText.exactOptional(),
+});
+
 export const ReceiptFindingSchema = z
   .looseObject({
     id: z.string().min(1),
@@ -127,6 +139,7 @@ export const ReceiptFindingSchema = z
     title: z.string().min(1),
     findingClass: z.enum(FINDING_CLASSES).exactOptional(),
     escapedFrom: z.enum(ESCAPED_FROM_STAGES).exactOptional(),
+    exploit: SecurityExploitSchema.exactOptional(),
   })
   .superRefine((f, ctx) => {
     if (!isBlockingSeverity(f.severity)) return;

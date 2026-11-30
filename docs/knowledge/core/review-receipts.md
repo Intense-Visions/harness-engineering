@@ -79,7 +79,8 @@ round's blocking count is recounted from its archived findings files), a round
 after the first at the head the round before it reviewed (`ROUND_SAME_HEAD`: only a fix commit
 starts a new round), a `.round-R.partial` staging directory an interrupted archive left beside
 the receipt (`ROUND_ARCHIVE_INTERRUPTED`), a findings file that is absent, invalid, shared, outside the receipt directory (`FINDINGS_PATH_INVALID`), written under another reviewer's id, written at another head or for another base (`FINDINGS_BASE_MISMATCH`), empty of examined files or outside the recomputed diff,
-a finding id used twice in the review, `blocking` or `advisory` counts that differ from what the
+a finding id used twice in the review, a blocking finding of the `security` reviewer without an
+`exploit` (`SECURITY_FINDING_UNPROVEN`, unit 5b; ADR 0141), `blocking` or `advisory` counts that differ from what the
 findings files hold (`COUNTS_MISMATCH`), a head that is not the current HEAD (git runs at the
 top of the worktree that holds the receipt, which must be the caller's: a receipt in another
 worktree, or under a repository planted in the review directory, fails `RECEIPT_OUTSIDE_REPO`), tracked files
@@ -254,6 +255,18 @@ stage that should have caught it: `spec`, `plan`, `execution`, `verification`, o
 required on every blocking finding: a blocking finding without both makes its findings file
 invalid. The rubric is
 `agents/skills/claude-code/harness-code-review/references/attribution-rubric.md`.
+
+**Exploit proof (unit 5b).** A blocking finding of the `security` reviewer carries an `exploit`:
+`attacker` (one of `SECURITY_ATTACKERS`: `outside-contributor`, `third-party-repository`,
+`compromised-dependency`, `other-tenant`, `local-user`, `malicious-session`, `honest-mistake`),
+`steps` and `observed` (the probe run against the built artifact and the output it printed),
+and optionally `reproduction`. Without one the finding is a `suggestion` at most, and the gate
+and the reviewer self-check fail `SECURITY_FINDING_UNPROVEN`; an exploit with an unknown
+attacker or a blank field makes the file invalid. The `security` and `adversarial` briefs carry
+the repository's `THREAT_MODEL.md` when it exists (it is optional, and its absence never blocks
+a review); an attack outside it is a `Documented limit:` suggestion. The `adversarial` reviewer
+is asked for the same exploit on its abuse cases, and is not gated. The gate checks that an
+exploit is there and well formed, not that it ran. See ADR 0141.
 
 **Attribution log.** `harness review-attribution record --receipt <path>` appends one record for
 the run and one per blocking finding (its file, start line, `findingClass` and `escapedFrom`) to

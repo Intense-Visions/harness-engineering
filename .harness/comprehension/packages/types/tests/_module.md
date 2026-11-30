@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/types/tests'
-sourceHash: '00b913604619d1bad268cc9c571a9c528b8a4743fc7437b4e013a1ed6e632a38'
+sourceHash: '108869f45be0a8c8911a7bef72fabf40fa874fded32a1debad5cc79279cf85f0'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -15,6 +15,7 @@ members:
     'index.test.ts',
     'maintenance-findings.test.ts',
     'notifications.test.ts',
+    'pipeline-receipts-exploit.test.ts',
     'pipeline-receipts.test.ts',
     'plan-task.test.ts',
     'proposals-migration.test.ts',
@@ -38,7 +39,7 @@ import { FLEET_CLAIM_VERSION, FleetClaim, FleetClaimSchema } from '../src/fleet-
 import { ContextBudgetSchema, FLEET_CONTEXT_BUDGET_VERSION, LeafContextEstimateSchema, LeafContextSpendSchema, safeParseLeafContextEstimate, validateLeafContextEstimate } from '../src/fleet-context-budget'
 import { FLEET_HANDOFF_BLOCKER_REQUIRED_STATUSES, FLEET_HANDOFF_RECORD_VERSION, FleetHandoffRecord, FleetHandoffRecordSchema, parseFleetHandoffRecord, validateFleetHandoffRecord } from '../src/fleet-handoff'
 import { FLEET_SPEND_BUDGET_VERSION, SpendEnvelopeSchema, validateSpendEnvelope } from '../src/fleet-spend-budget'
-import { AUTONOMY_LEVELS, AUTONOMY_SOURCES, AUTO_DECISION_AUDIT_STATUSES, AUTO_DECISION_PAUSE_CLASSES, AutoDecision, AutoDecisionSummary, AutonomySessionOverride, CONDITIONAL_REVIEWER_IDS, DEFAULT_AUTONOMY_AUDIT, ESCAPED_FROM_STAGES, FINDING_CLASSES, FULL_TIER_REVIEWER_IDS, LIGHT_TIER_REVIEWER_ID, PIPELINE_DOMAINS_OUTSIDE_RECEIPT, REVIEW_BACKENDS, REVIEW_BASE_SOURCES, REVIEW_DECIDERS, REVIEW_DECISION_KINDS, REVIEW_MOMENTS, REVIEW_SKIP_REASONS, REVIEW_STAMP_STATES, REVIEW_TIERS, REVIEW_TIER_DEMOTIONS, ResolvedAutonomy, ReviewReceipt } from '../src/index'
+import { AUTONOMY_LEVELS, AUTONOMY_SOURCES, AUTO_DECISION_AUDIT_STATUSES, AUTO_DECISION_PAUSE_CLASSES, AutoDecision, AutoDecisionSummary, AutonomySessionOverride, CONDITIONAL_REVIEWER_IDS, DEFAULT_AUTONOMY_AUDIT, ESCAPED_FROM_STAGES, FINDING_CLASSES, FULL_TIER_REVIEWER_IDS, LIGHT_TIER_REVIEWER_ID, PIPELINE_DOMAINS_OUTSIDE_RECEIPT, REVIEW_BACKENDS, REVIEW_BASE_SOURCES, REVIEW_DECIDERS, REVIEW_DECISION_KINDS, REVIEW_GATE_FAILURE_CODES, REVIEW_MOMENTS, REVIEW_SKIP_REASONS, REVIEW_STAMP_STATES, REVIEW_TIERS, REVIEW_TIER_DEMOTIONS, ResolvedAutonomy, ReviewReceipt, SECURITY_ATTACKERS, SecurityAttacker, SecurityExploit } from '../src/index'
 import { Err, FAILURE_CATEGORIES, Ok, SESSION_SECTION_NAMES, STANDARD_COGNITIVE_MODES, SessionEntry, SessionEntryStatus, SessionSectionName, SessionSections, isErr, isOk } from '../src/index.js'
 import { MAINTENANCE_FINDINGS_CONTRACT_VERSION, formatFindingsContract, parseFindingsContract } from '../src/maintenance-findings'
 import { NotificationDeliveryResultSchema, NotificationEnvelopeSchema, NotificationSinkConfigSchema, NotificationsConfigSchema } from '../src/notifications'
