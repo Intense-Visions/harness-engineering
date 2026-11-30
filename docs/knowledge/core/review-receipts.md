@@ -299,10 +299,14 @@ stamp in its body) or `unknown` (the PR could not be read, it gave no full head 
 stamp was `ambiguous`, `conflicting` or `too-large`, or HEAD is detached and `record` was given
 no `--pr`). Commits after the final row that are only clean merges of the base branch (GitHub's
 "Update branch", or a `git merge` that needed no conflict resolution) keep the stamp current: the
-CLI asks git whether the PR head's first-parent chain back to the final row's head is two-parent
-merge commits whose second parents are all in the default branch's remote-tracking ref and whose
-trees each equal `git merge-tree --write-tree` of their parents, and core asks only when that
-answer decides. A merge that resolved a conflict, or carries any other change, is stale.
+CLI asks git whether the PR head's first-parent chain back to the final row's head is at most
+200 two-parent merge commits whose second parents are all in the default branch's
+remote-tracking ref (or in the remote-tracking branch a stacked PR's receipt names as
+`diff.target`) and whose trees each equal `git merge-tree --write-tree` of their parents, run
+with repository attributes neutralised (`--attr-source` the empty tree) and the rename settings
+pinned, so a clone's `merge=` drivers or `merge.renames` cannot change the answer; core asks
+only when that answer decides. A merge that resolved a conflict, or carries any other change, is
+stale, and so is a longer chain.
 The state of a review at a head is the best any run read, ranked `unknown`, `unstamped`,
 `stamp-incomplete`, `stamp-stale`, `stamped`, and never downgrades. A phase or final review is
 `not-applicable`.
@@ -436,8 +440,14 @@ standalone review after a fix commit is a new directory and needs no archive.
   clean merge of the base: its second parent in the default branch's remote-tracking ref and its
   tree exactly `git merge-tree --write-tree` of its parents. A conflict resolution is an honest
   change of the PR's own that no review read, so it makes the stamp stale; a git without
-  `merge-tree --write-tree` (before 2.38) reads every such merge as stale. The check trusts the
-  clone's remote-tracking ref, as the final base does.
+  `merge-tree --write-tree` or `--attr-source` reads every such merge as stale. The check trusts
+  the clone's remote-tracking ref, as the final base does: a stale ref makes a clean merge read
+  as stale, and recording the review again after `git fetch` upgrades it.
+- The log is read up to 8 MB; reading stops after 1,000 unreadable lines (the report says so,
+  and `record` appends nothing), and a line that cannot be a record is never JSON-parsed. A log
+  git tracks is refused: it is a file a repository committed, not this machine's measurement.
+- A dismissal is matched by place (file, start line, class), as the union is, never by finding
+  id: ids are one run's own.
 - The reviewer self-check (`harness check-review-receipt --findings`) sees one file: ids
   repeated across two reviewers' files are found only by the gate.
 - FINAL_REVIEW reviews from the merge base while OUTCOME_EVAL still judges

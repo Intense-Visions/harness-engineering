@@ -332,7 +332,7 @@ describe('the report says what each left-out count holds', () => {
   it.each([
     [
       'stamp-stale',
-      '  standalone reviews of PRs with a stale stamp: 1 (the stamp has one final-all row that passed or was overridden, but not at the commit the review read, or not at the PR head, or with commits after it; not in the per-PR measure)',
+      "  standalone reviews of PRs with a stale stamp: 1 (the stamp has one final-all row that passed or was overridden, but not at the commit the review read, or not at the PR head, or with commits after it; not in the per-PR measure. When the clone's default branch was out of date, recording the review again after `git fetch` upgrades it)",
     ],
     [
       'stamp-incomplete',

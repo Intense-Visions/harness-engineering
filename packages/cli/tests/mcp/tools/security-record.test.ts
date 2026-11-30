@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { handleRunSecurityScan } from '../../../src/mcp/tools/security';
+import { handleRunSecurityScan, runSecurityScanDefinition } from '../../../src/mcp/tools/security';
 
 /**
  * Issue #2474: `run_security_scan` appends to the TRACKED
@@ -44,5 +44,13 @@ describe('handleRunSecurityScan timeline recording (#2474)', () => {
     const res = await handleRunSecurityScan({ path: repo });
     expect(res.isError).toBeFalsy();
     expect(fs.readFileSync(timeline, 'utf8')).not.toBe(seeded);
+  });
+
+  // A code review calls the tool with record: false so the review leaves the tree clean; the
+  // parameter must be in the tool's schema, or a client that sends only declared fields drops it.
+  it('declares record as an optional boolean in the tool schema', () => {
+    const props = runSecurityScanDefinition.inputSchema.properties;
+    expect(props.record).toMatchObject({ type: 'boolean' });
+    expect(runSecurityScanDefinition.inputSchema.required).not.toContain('record');
   });
 });

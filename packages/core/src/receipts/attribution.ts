@@ -60,7 +60,7 @@ const kinds = [
     tier: z.enum(REVIEW_TIERS),
     blocking: z.number().int().nonnegative(),
     dismissed: z.number().int().nonnegative().exactOptional(),
-    dismissedIds: z.array(z.string().min(1)).exactOptional(),
+    dismissedPlaces: z.array(z.string().min(1)).exactOptional(),
   }),
   z.object({
     ...common,
@@ -139,20 +139,25 @@ export function buildAttributionRecords(
         lineRange: readonly [number, number];
       }
     >;
-    /** Ids a recorded dismissal of this review and round set aside: not logged, only counted. */
+    /**
+     * Ids a recorded dismissal of this review and round set aside: not logged, only counted. The
+     * review record names them by place (placeKey), which is how a later run's union matches them.
+     */
     dismissedIds?: ReadonlySet<string>;
   }
 ): ReviewAttributionRecord[] {
   const base = baseOf(input);
   const dismissed = input.dismissedIds ?? new Set<string>();
   const kept = input.blockingFindings.filter((f) => !dismissed.has(f.id));
-  const left = input.blockingFindings.filter((f) => dismissed.has(f.id)).map((f) => f.id);
+  const left = input.blockingFindings
+    .filter((f) => dismissed.has(f.id))
+    .map((f) => placeKey(f.file, f.lineRange[0], f.findingClass));
   const run: ReviewRunAttribution = {
     ...base,
     kind: 'review',
     tier: input.tier,
     blocking: kept.length,
-    ...(left.length > 0 && { dismissed: left.length, dismissedIds: left }),
+    ...(left.length > 0 && { dismissed: left.length, dismissedPlaces: left }),
   };
   const findings = kept.map(
     (f): FindingAttribution => ({
@@ -202,11 +207,7 @@ function kindOf(records: readonly ReviewAttributionRecord[]): Kind {
 
 /** The runs of one review at one head, earliest first, each with its kind. */
 function runsOf(records: readonly ReviewAttributionRecord[]) {
-  const byRun = new Map<number, ReviewAttributionRecord[]>();
-  for (const r of records) {
-    const id = r.run ?? 0;
-    byRun.set(id, [...(byRun.get(id) ?? []), r]);
-  }
+  const byRun = groupBy(records, (r) => r.run ?? 0);
   return [...byRun]
     .sort((a, b) => a[0] - b[0])
     .map(([id, rs]) => ({ id, records: rs, kind: kindOf(rs) }));
@@ -260,35 +261,51 @@ type FindingRecord = Extract<ReviewAttributionRecord, { kind: 'finding' }>;
 export const reviewAtHeadKey = (r: ReviewAttributionRecord): string =>
   `${r.head}|${r.moment}|${r.review}`;
 
-/**
- * Where a finding is: its file, start line and class. Runs at one head raise it there again, so
- * the union (and the per-PR measure) counts a place once. One definition for both.
- */
-export const findingPlaceKey = (r: FindingRecord): string =>
-  `${r.file}|${r.line ?? ''}|${r.findingClass}`;
-
-/** A run's finding records, less those `setAside` names, grouped by place. */
-function findingsByKey(
-  records: readonly ReviewAttributionRecord[],
-  setAside: ReadonlySet<string>
-): Map<string, FindingRecord[]> {
-  const out = new Map<string, FindingRecord[]>();
-  for (const r of records) {
-    if (r.kind !== 'finding' || setAside.has(r.findingId)) continue;
-    out.set(findingPlaceKey(r), [...(out.get(findingPlaceKey(r)) ?? []), r]);
+/** Records grouped by a key, in order. Linear: a long log is grouped in one pass. */
+function groupBy<K, T>(items: readonly T[], key: (item: T) => K): Map<K, T[]> {
+  const out = new Map<K, T[]>();
+  for (const item of items) {
+    const k = key(item);
+    const group = out.get(k);
+    if (group === undefined) out.set(k, [item]);
+    else group.push(item);
   }
   return out;
 }
 
-/** The finding ids a run's review record says a dismissal set aside. */
-const dismissedIdsOf = (records: readonly ReviewAttributionRecord[]): string[] =>
-  records.flatMap((r) => (r.kind === 'review' ? (r.dismissedIds ?? []) : []));
+/** A place as the union keys it: file, start line and class. */
+const placeKey = (file: string, line: number | undefined, findingClass: string): string =>
+  `${file}|${line ?? ''}|${findingClass}`;
+
+/**
+ * Where a finding is: its file, start line and class. Runs at one head raise it there again, so
+ * the union (and the per-PR measure) counts a place once, and a dismissal is matched by it too
+ * (never by id: ids are a run's own). One definition for all three.
+ */
+export const findingPlaceKey = (r: FindingRecord): string =>
+  placeKey(r.file, r.line, r.findingClass);
+
+/** A run's finding records, less those at a place `setAside` names, grouped by place. */
+function findingsByKey(
+  records: readonly ReviewAttributionRecord[],
+  setAside: ReadonlySet<string>
+): Map<string, FindingRecord[]> {
+  const found = records.filter(
+    (r): r is FindingRecord => r.kind === 'finding' && !setAside.has(findingPlaceKey(r))
+  );
+  return groupBy(found, findingPlaceKey);
+}
+
+/** The places a run's review record says a dismissal set aside. */
+const dismissedPlacesOf = (records: readonly ReviewAttributionRecord[]): string[] =>
+  records.flatMap((r) => (r.kind === 'review' ? (r.dismissedPlaces ?? []) : []));
 
 /**
  * The union of measured runs' findings, de-duplicated by (file, start line, class): for each
  * place, as many findings as the run that raised most there (the latest such run's records). A
  * finding raised again by a later run is not counted twice; one a later run missed is kept,
- * unless a later run's dismissal set it aside (then it is dismissed, never also blocking).
+ * unless a later run's dismissal set aside a finding at its place (then it is dismissed, never
+ * also blocking).
  */
 function unionOf(runsLatestFirst: ReadonlyArray<{ records: ReviewAttributionRecord[] }>) {
   const union = new Map<string, FindingRecord[]>();
@@ -297,7 +314,7 @@ function unionOf(runsLatestFirst: ReadonlyArray<{ records: ReviewAttributionReco
     for (const [key, found] of findingsByKey(run.records, dismissedLater)) {
       if (found.length > (union.get(key)?.length ?? 0)) union.set(key, found);
     }
-    for (const id of dismissedIdsOf(run.records)) dismissedLater.add(id);
+    for (const place of dismissedPlacesOf(run.records)) dismissedLater.add(place);
   }
   return [...union.values()].flat();
 }
@@ -333,21 +350,22 @@ function unmeasuredRecord(runs: ReturnType<typeof runsOf>, stamp: StampFields) {
 
 /**
  * The latest measured review record, full when any was, counting the union, and as dismissed
- * every id any run's dismissal set aside (or the most any run counted, for a run that wrote no ids).
+ * every place any run's dismissal set aside (or the most any run counted, for a run that wrote
+ * no places).
  */
 function mergedReview(reviews: ReviewRunAttribution[], blocking: number) {
   const latest = reviews[0];
   if (latest === undefined) return undefined;
   const tier = reviews.some((r) => r.tier === 'full') ? ('full' as const) : latest.tier;
-  const ids = [...new Set(reviews.flatMap((r) => r.dismissedIds ?? []))];
-  const dismissed = Math.max(ids.length, ...reviews.map((r) => r.dismissed ?? 0));
-  const { dismissed: _d, dismissedIds: _i, ...rest } = latest;
+  const places = [...new Set(reviews.flatMap((r) => r.dismissedPlaces ?? []))];
+  const dismissed = Math.max(places.length, ...reviews.map((r) => r.dismissed ?? 0));
+  const { dismissed: _d, dismissedPlaces: _p, ...rest } = latest;
   return {
     ...rest,
     tier,
     blocking,
     ...(dismissed > 0 && { dismissed }),
-    ...(ids.length > 0 && { dismissedIds: ids }),
+    ...(places.length > 0 && { dismissedPlaces: places }),
   };
 }
 
@@ -364,12 +382,7 @@ export interface EffectiveAttribution extends Omit<RunStanding, 'unmeasured'> {
 
 /** The records of one review at one head: (head, moment, review). */
 function groupsOf(records: readonly ReviewAttributionRecord[]) {
-  const groups = new Map<string, ReviewAttributionRecord[]>();
-  for (const r of records) {
-    const key = reviewAtHeadKey(r);
-    groups.set(key, [...(groups.get(key) ?? []), r]);
-  }
-  return groups;
+  return groupBy(records, reviewAtHeadKey);
 }
 
 /**
@@ -401,10 +414,31 @@ export function effectiveAttribution(
 }
 
 /**
- * The most the log is read at: 64 MB. A larger log is refused (`report` says why; `record` warns
- * and appends nothing) rather than read whole into memory.
+ * The most the log is read at: 8 MB, tens of thousands of runs. A larger log is refused (`report`
+ * says why; `record` warns and appends nothing) rather than read whole into memory.
  */
-export const REVIEW_ATTRIBUTION_LOG_MAX_BYTES = 64 * 1024 * 1024;
+export const REVIEW_ATTRIBUTION_LOG_MAX_BYTES = 8 * 1024 * 1024;
+
+/**
+ * Unreadable lines after which the log is no longer read: a log that holds this many is not one
+ * `record` wrote, and parsing the rest would only cost time. The report says it stopped, and
+ * `record` appends nothing to it (its run ids could not be checked against the unread rest).
+ */
+export const REVIEW_ATTRIBUTION_MAX_INVALID_LINES = 1000;
+
+/** How the caller found the log in git: a log git tracks is refused (`trackedLogError`). */
+export interface AttributionLogOptions {
+  /** True when git tracks the log (`git ls-files --error-unmatch`, asked by the caller). */
+  tracked?: boolean;
+}
+
+/**
+ * Why a log git tracks is refused: it is a file a repository committed, not this machine's
+ * measurement, so it is neither read as one nor appended to.
+ */
+const TRACKED_LOG =
+  'the log is tracked by git (a committed .harness/metrics/review-attribution.jsonl is not ' +
+  "this machine's measurement): it is neither read nor appended to";
 
 /** Open flags that never follow a symbolic link or block on a FIFO (0 where the OS has none). */
 const NO_FOLLOW = (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0);
@@ -470,18 +504,39 @@ function readOpenLog(fd: number): { text: string } | { error: string } {
   return { text: buf.subarray(0, read).toString('utf-8') };
 }
 
-/** The log's lines as records, and how many lines are not valid records. */
-function parseLog(text: string): { records: ReviewAttributionRecord[]; invalid: number } {
+interface ParsedLog {
+  records: ReviewAttributionRecord[];
+  /** Lines that are not valid records. */
+  invalid: number;
+  /** Set when reading stopped at REVIEW_ATTRIBUTION_MAX_INVALID_LINES unreadable lines. */
+  stopped?: true;
+}
+
+/** One line as a record, or undefined. A line that cannot be one is not parsed at all. */
+function parseLine(line: string): ReviewAttributionRecord | undefined {
+  if (!line.startsWith('{') || !line.includes('"kind"')) return undefined;
+  try {
+    const parsed = ReviewAttributionRecordSchema.safeParse(JSON.parse(line));
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The log's lines as records, and how many lines are not valid records. Reading stops after
+ * REVIEW_ATTRIBUTION_MAX_INVALID_LINES unreadable lines.
+ */
+function parseLog(text: string): ParsedLog {
   const records: ReviewAttributionRecord[] = [];
   let invalid = 0;
-  for (const line of text.split('\n')) {
-    if (line.trim() === '') continue;
-    try {
-      const parsed = ReviewAttributionRecordSchema.safeParse(JSON.parse(line));
-      if (parsed.success) records.push(parsed.data);
-      else invalid++;
-    } catch {
-      invalid++;
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (line === '') continue;
+    const record = parseLine(line);
+    if (record !== undefined) records.push(record);
+    else if (++invalid >= REVIEW_ATTRIBUTION_MAX_INVALID_LINES) {
+      return { records, invalid, stopped: true };
     }
   }
   return { records, invalid };
@@ -497,15 +552,21 @@ export interface ReviewAttributionRead {
   records: ReviewAttributionRecord[];
   /** Lines that are not valid records. */
   invalid: number;
-  /** Set when the log exists and could not be read (the errno code). */
+  /** Set when reading stopped at REVIEW_ATTRIBUTION_MAX_INVALID_LINES unreadable lines. */
+  stopped?: true;
+  /** Set when the log exists and could not be read (the errno code), or is refused. */
   error?: string;
 }
 
 /**
- * Read the log: only a regular file, reached through no symbolic link (logPlace), of at most
- * REVIEW_ATTRIBUTION_LOG_MAX_BYTES. Anything else is an error, never an empty log.
+ * Read the log: only a regular file git does not track, reached through no symbolic link
+ * (logPlace), of at most REVIEW_ATTRIBUTION_LOG_MAX_BYTES. Anything else is an error, never an
+ * empty log.
  */
-export function readReviewAttribution(root: string): ReviewAttributionRead {
+export function readReviewAttribution(
+  root: string,
+  opts: AttributionLogOptions = {}
+): ReviewAttributionRead {
   const place = logPlace(root);
   if (place.status === 'absent') return { present: false, records: [], invalid: 0 };
   const unread = (error: string): ReviewAttributionRead => ({
@@ -515,6 +576,7 @@ export function readReviewAttribution(root: string): ReviewAttributionRead {
     error,
   });
   if (place.status === 'refused') return unread(place.error);
+  if (opts.tracked === true) return unread(TRACKED_LOG);
   let fd: number | undefined;
   try {
     fd = fs.openSync(reviewAttributionPath(root), fs.constants.O_RDONLY | NO_FOLLOW);
@@ -541,12 +603,32 @@ export interface AppendAttributionResult {
  * A new run id: the run's time in microseconds plus a random part below 1000, and always above
  * every run id already in the log. Two runs appended in the same millisecond, from two worktrees
  * that read the log before either wrote, get different ids but for a one-in-a-thousand draw.
+ * undefined when no such id is a safe integer (a log whose last run id is at the limit).
  */
-function nextRunId(records: readonly ReviewAttributionRecord[], ts: string | undefined): number {
+function nextRunId(
+  records: readonly ReviewAttributionRecord[],
+  ts: string | undefined
+): number | undefined {
   const last = records.reduce((max, r) => Math.max(max, r.run ?? 0), 0);
   const micros = (Date.parse(ts ?? '') || 0) * 1000;
   // Not a secret, only a tie-breaker between writers: Math.random is enough.
-  return Math.max(micros, last + 1) + Math.floor(Math.random() * 1000);
+  const run = Math.max(micros, last + 1) + Math.floor(Math.random() * 1000);
+  return Number.isSafeInteger(last + 1) && Number.isSafeInteger(run) ? run : undefined;
+}
+
+/** The first record of a run that the log could not read back, as an error; undefined if none. */
+function invalidRecord(records: readonly ReviewAttributionRecord[]): string | undefined {
+  const bad = records
+    .map((r) => ReviewAttributionRecordSchema.safeParse(r))
+    .find((p) => !p.success);
+  const issue = bad?.error?.issues[0];
+  return bad === undefined ? undefined : `${issue?.path.join('.')}: ${issue?.message}`;
+}
+
+/** Write all of `text` at the descriptor's end, however many writes it takes. */
+function writeAll(fd: number, text: string): void {
+  const buf = Buffer.from(text, 'utf-8');
+  for (let at = 0; at < buf.length; ) at += fs.writeSync(fd, buf, at, buf.length - at);
 }
 
 /** The directories the log lives in, created where absent (logPlace has refused any link). */
@@ -557,13 +639,15 @@ function ensureLogDirectories(root: string): void {
 /**
  * Append one run: every record gets one new run id, greater than any in the log, and the lines
  * are written in one append. The log is opened once, without following a link, and must be a
- * regular file within the size limit; it is read through that one descriptor (for the run ids
- * and the trailing newline) and written through it. A record the log could not read back is
- * refused, with the whole run. Never throws.
+ * regular file within the size limit that git does not track; it is read through that one
+ * descriptor (for the run ids and the trailing newline) and written through it. A record the
+ * log could not read back (with its real run id) is refused, with the whole run, and so is a log
+ * whose reading stopped early. Never throws.
  */
 export function appendReviewAttribution(
   root: string,
-  records: readonly ReviewAttributionRecord[]
+  records: readonly ReviewAttributionRecord[],
+  opts: AttributionLogOptions = {}
 ): AppendAttributionResult {
   const failed = (error: string): AppendAttributionResult => ({
     appended: 0,
@@ -572,15 +656,11 @@ export function appendReviewAttribution(
   });
   // Checked before the log is touched: a run with a record the log could not read back is
   // refused whole, and leaves no file behind.
-  const bad = records
-    .map((r) => ReviewAttributionRecordSchema.safeParse({ ...r, run: 0 }))
-    .find((p) => !p.success);
-  if (bad?.error !== undefined) {
-    const issue = bad.error.issues[0];
-    return failed(`a record is not valid (${issue?.path.join('.')}: ${issue?.message})`);
-  }
+  const bad = invalidRecord(records.map((r) => ({ ...r, run: 0 })));
+  if (bad !== undefined) return failed(`a record is not valid (${bad})`);
   const place = logPlace(root);
   if (place.status === 'refused') return failed(place.error);
+  if (opts.tracked === true) return failed(TRACKED_LOG);
   let fd: number | undefined;
   try {
     ensureLogDirectories(root);
@@ -589,10 +669,19 @@ export function appendReviewAttribution(
     const existing = readOpenLog(fd);
     if ('error' in existing) return failed(existing.error);
     const log = parseLog(existing.text);
+    if (log.stopped === true) {
+      return failed(
+        `the log has ${REVIEW_ATTRIBUTION_MAX_INVALID_LINES} or more unreadable lines; ` +
+          'its run ids cannot be checked'
+      );
+    }
     const run = nextRunId(log.records, records[0]?.ts);
+    if (run === undefined) return failed('the next run id would not be a safe integer');
     const lines = records.map((r) => ({ ...r, run }));
+    const unreadable = invalidRecord(lines);
+    if (unreadable !== undefined) return failed(`a record is not valid (${unreadable})`);
     const prefix = existing.text !== '' && !existing.text.endsWith('\n') ? '\n' : '';
-    fs.writeSync(fd, prefix + lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
+    writeAll(fd, prefix + lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
     const first = lines[0];
     const group =
       first === undefined

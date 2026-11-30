@@ -158,7 +158,11 @@ describe('a finding a later dismissal set aside is dismissed, never also blockin
     const ids = out.records.flatMap((r) => (r.kind === 'finding' ? [r.findingId] : []));
     expect(ids).toEqual(['f2']);
     const review = out.records.find((r) => r.kind === 'review');
-    expect(review).toMatchObject({ blocking: 1, dismissed: 1, dismissedIds: ['f1'] });
+    expect(review).toMatchObject({
+      blocking: 1,
+      dismissed: 1,
+      dismissedPlaces: ['src/a.ts|1|stale-claim'],
+    });
     const summary = summarizeReviewAttribution([...run1, ...run2]);
     expect(summary).toMatchObject({ findings: 1, dismissed: 1 });
   });
@@ -171,12 +175,16 @@ describe('a finding a later dismissal set aside is dismissed, never also blockin
       dismissed: 1,
     });
   });
-  it('the review record names the dismissed ids it set aside', () => {
+  it('the review record names the places of the findings it set aside', () => {
     const [review] = build({
       blockingFindings: [finding('f1'), finding('f2', 2)],
       dismissedIds: new Set(['f2']),
     });
-    expect(review).toMatchObject({ blocking: 1, dismissed: 1, dismissedIds: ['f2'] });
+    expect(review).toMatchObject({
+      blocking: 1,
+      dismissed: 1,
+      dismissedPlaces: ['src/a.ts|2|stale-claim'],
+    });
   });
 });
 

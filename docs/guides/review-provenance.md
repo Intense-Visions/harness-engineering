@@ -393,20 +393,32 @@ not measured`), and one before it is outweighed (`earlier runs not measured`). A
   `git merge` of the base into the PR branch that needed no conflict resolution, adds commits
   after the final review but no change of the PR's own. `record` asks git whether every commit
   between the final row's head and the PR head is such a merge (the PR head's first-parent chain
-  is two-parent merge commits whose second parents are all in the default branch's
-  remote-tracking ref, and whose trees each equal `git merge-tree --write-tree` of their
-  parents); if so the PR is still `stamped`. A merge that resolved a conflict by hand, or carries
+  is at most 200 two-parent merge commits whose second parents are all in the default branch's
+  remote-tracking ref, or in the parent branch a stacked PR's standalone receipt names as
+  `diff.target`, and whose trees each equal `git merge-tree --write-tree` of their parents, run
+  with repository attributes neutralised and rename settings pinned so every clone answers the
+  same); if so the PR is still `stamped`. The check reads the clone's remote-tracking refs, so
+  fetch the default branch before recording: a review recorded `stamp-stale` because the clone
+  was behind is upgraded by recording it again after `git fetch`. A merge that resolved a conflict by hand, or carries
   any other change, makes the stamp stale, and so does any other commit. That is why autopilot
-  writes and commits the session's learnings and roadmap change before its final review, and
-  its DONE commits nothing and leaves the tree clean.
+  writes and commits the session's learnings before its final review (and each fix commit after
+  it carries its own), never marks the roadmap row done itself (with a sharded roadmap the merge
+  does; with a monolith the human marks it after the merge), and its DONE commits nothing and
+  leaves the tree clean.
+- **A known limit: fleet siblings.** Lanes of one fleet that each append to
+  `.harness/learnings.md` conflict on it when their PRs land one after another. A lane that
+  resolves the conflict by hand makes a merge that is not a clean merge of the base, so its stamp
+  goes stale: it runs its final review again and renders the stamp again, so the stamp is current
+  again.
 - **A PR by number.** A standalone review of a PR by number runs in a worktree on a detached
   HEAD, where no PR can be found from a branch: pass `--pr <number>` to `record`. Without it a
   detached HEAD is recorded as `unknown` (never `unstamped`), with the branch
   `(detached:<head sha>)`.
 - **The log is a regular file.** `record` and `report` refuse a `.harness`, `.harness/metrics`
   or log that is a symbolic link, a log that is not a regular file (a FIFO, a device, a
-  directory) and a log over 64 MB: `record` warns and appends nothing, `report` exits 1 saying
-  why.
+  directory), a log over 8 MB and a log git tracks (a committed log is not this machine's
+  measurement): `record` warns and appends nothing, `report` exits 1 saying why. Reading stops
+  after 1,000 unreadable lines: the report says so, and `record` appends nothing.
 - **The count errs high.** A standalone review has no dismissal record, so a blocking finding
   its own validation step discarded is still logged against the PR. Read a non-zero count
   together with the review's report.

@@ -4,6 +4,7 @@ import {
   attributionStampState,
   buildAttributionRecords,
   buildUnmeasuredRecord,
+  computeContentHash,
   dismissedFindingIds,
   escapeTerminalText,
   expectedReviewMoment,
@@ -27,6 +28,7 @@ import {
   isAncestor,
   mainWorktreeOf,
   readSessionStateText,
+  remoteTrackingRef,
   resolveCommit,
   resolveRepoRoots,
   runGitIn,
@@ -50,17 +52,28 @@ const NO_MAIN_WORKTREE =
   'this repository has no main worktree (a bare repository, or one git cannot place): ' +
   'the attribution log is kept in the main worktree, so there is nowhere to keep it';
 
-/** Where the log lives, or why there is no such place. */
-function logRoot(git: CwdGit, cwd: string): { root: string } | { error: string } {
+/**
+ * Where the log lives, or why there is no such place, and whether git tracks the log there (a
+ * committed log is a file the repository holds, not this machine's measurement: core refuses it).
+ */
+function logRoot(
+  git: CwdGit,
+  cwd: string
+): { root: string; log: { tracked: boolean } } | { error: string } {
   if (resolveRepoRoots(git, cwd) === undefined) return { error: NOT_A_REPOSITORY };
   const main = mainWorktreeOf(git, cwd);
-  return main === undefined ? { error: NO_MAIN_WORKTREE } : { root: main };
+  if (main === undefined) return { error: NO_MAIN_WORKTREE };
+  const rel = '.harness/metrics/review-attribution.jsonl';
+  const tracked = tryGit(git, ['ls-files', '--error-unmatch', '--', rel], main) !== undefined;
+  return { root: main, log: { tracked } };
 }
 
 export interface ReviewAttributionReport {
   file: string;
   present: boolean;
   invalid: number;
+  /** Set when reading stopped at too many unreadable lines (core REVIEW_ATTRIBUTION_MAX_INVALID_LINES). */
+  stopped?: boolean;
   /** Set when the log could not be read, or there is no repository to find it in. */
   error?: string;
   summary: ReviewAttributionSummary;
@@ -76,10 +89,13 @@ export function runReviewAttributionReport(
     return { file: '', present: false, invalid: 0, error: at.error, summary, lines: [at.error] };
   }
   const file = reviewAttributionPath(at.root);
-  const read = readReviewAttribution(at.root);
+  const read = readReviewAttribution(at.root, at.log);
   const summary = summarizeReviewAttribution(read.records);
   const log = { present: read.present, invalid: read.invalid, file };
-  const error = read.error === undefined ? {} : { error: read.error };
+  const error = {
+    ...(read.error !== undefined && { error: read.error }),
+    ...(read.stopped === true && { stopped: true }),
+  };
   const lines = renderReviewAttributionReport(summary, { ...log, ...error });
   return { ...log, ...error, summary, lines };
 }
@@ -139,32 +155,42 @@ function gateRefusal(gated: GatedReviewReceipt, noted: string): ReviewAttributio
   };
 }
 
+/** The most merges after the final row that are checked; a longer chain is stale. */
+const MAX_BASE_MERGES = 200;
+
 /**
  * Whether every commit after `finalHead` (abbreviated, as the stamp writes it) up to `prHead` is
  * a clean merge of the base branch in: the PR head's first-parent chain back to the final row's
- * head is two-parent merge commits only, each first parent the commit before it, every second
- * parent in the default branch's remote-tracking ref (the ref the final review's base comes
- * from), and each merge's tree exactly the automatic merge of its parents (`git merge-tree
- * --write-tree`): no conflict resolved by hand, no change of the PR's own added. undefined when
- * git cannot say: a commit not in this clone, no default branch, a final head that is no
- * ancestor of the PR head. false for any other merge, and when `merge-tree` fails (a conflict,
- * or a git too old to have `--write-tree`).
+ * head is at most MAX_BASE_MERGES two-parent merge commits only, each first parent the commit
+ * before it, every second parent in a base ref (the default branch's remote-tracking ref, the
+ * one the final review's base comes from, or `target`, the remote-tracking branch a stacked PR
+ * merges into, from the receipt's `diff.target`), and each merge's tree exactly the automatic
+ * merge of its parents (isCleanMerge): no conflict resolved by hand, no change of the PR's own
+ * added. undefined when git cannot say: a commit not in this clone, no base ref, a final head
+ * that is no ancestor of the PR head. false for any other merge, a longer chain, and when
+ * `merge-tree` fails (a conflict, or a git without `--write-tree` or `--attr-source`).
  */
-function onlyBaseMergesAfter(git: CwdGit, cwd: string, finalHead: string, prHead: string) {
+function onlyBaseMergesAfter(
+  git: CwdGit,
+  cwd: string,
+  heads: { finalHead: string; prHead: string; target?: string | undefined }
+) {
+  const { finalHead, prHead } = heads;
   const final = /^[0-9a-f]{7,40}$/.test(finalHead) ? resolveCommit(git, finalHead, cwd) : undefined;
-  const base = defaultBranchRef(git, cwd);
-  if (final === undefined || base === undefined) return undefined;
+  const target = heads.target === undefined ? undefined : remoteTrackingRef(git, heads.target, cwd);
+  const bases = [defaultBranchRef(git, cwd), target].filter((b) => b !== undefined);
+  if (final === undefined || bases.length === 0) return undefined;
   if (isAncestor(git, final, prHead, cwd) !== true) return undefined;
-  const chain = tryGit(
-    git,
-    ['rev-list', '--first-parent', '--parents', `${final}..${prHead}`],
-    cwd
-  );
+  // One more than the cap is asked for, so a longer chain is seen without listing all of it.
+  const list = ['rev-list', '--first-parent', '--parents', `--max-count=${MAX_BASE_MERGES + 1}`];
+  const chain = tryGit(git, [...list, `${final}..${prHead}`], cwd);
+  if (chain !== undefined && chain.split('\n').length > MAX_BASE_MERGES) return false;
   const merges = chain === undefined ? undefined : baseMergesOf(chain, final);
   if (merges === undefined) return chain === undefined ? undefined : false;
-  return merges.every(
-    (m) => isAncestor(git, m.merged, base, cwd) === true && isCleanMerge(git, cwd, m)
-  );
+  const empty = tryGit(git, ['hash-object', '-t', 'tree', '/dev/null'], cwd);
+  if (empty === undefined || !/^[0-9a-f]{40,64}$/.test(empty)) return false;
+  const fromBase = (m: ChainMerge) => bases.some((b) => isAncestor(git, m.merged, b, cwd) === true);
+  return merges.every((m) => fromBase(m) && isCleanMerge(git, cwd, m, empty));
 }
 
 interface ChainMerge {
@@ -189,9 +215,18 @@ function baseMergesOf(chain: string, final: string): ChainMerge[] | undefined {
   return commits.map(([commit = '', first = '', merged = '']) => ({ commit, first, merged }));
 }
 
-/** Whether a merge commit's tree is the automatic, conflict-free merge of its two parents. */
-function isCleanMerge(git: CwdGit, cwd: string, m: ChainMerge): boolean {
-  const auto = tryGit(git, ['merge-tree', '--write-tree', m.first, m.merged], cwd);
+/**
+ * Whether a merge commit's tree is the automatic, conflict-free merge of its two parents, as
+ * GitHub's server-side merge makes it: repository attributes neutralised (`--attr-source` the
+ * empty tree, so no `merge=` driver in `.gitattributes` and no clone's driver config applies)
+ * and the rename settings pinned to git's defaults, so the answer is the same in every clone.
+ * `empty` is the empty tree's id (`git hash-object -t tree /dev/null`). false when git cannot
+ * say (a git without `--attr-source` or `--write-tree`): stale.
+ */
+function isCleanMerge(git: CwdGit, cwd: string, m: ChainMerge, empty: string): boolean {
+  const pinned = ['merge.renames=true', 'merge.directoryRenames=false', 'diff.renames=true'];
+  const args = [...pinned.flatMap((c) => ['-c', c]), `--attr-source=${empty}`];
+  const auto = tryGit(git, [...args, 'merge-tree', '--write-tree', m.first, m.merged], cwd);
   const tree = tryGit(git, ['rev-parse', '--verify', '--quiet', `${m.commit}^{tree}`], cwd);
   return auto !== undefined && /^[0-9a-f]{40,64}$/.test(auto) && auto === tree;
 }
@@ -204,7 +239,14 @@ function isCleanMerge(git: CwdGit, cwd: string, m: ChainMerge): boolean {
 function subjectOf(
   moment: ReviewMoment,
   reviewedHead: string | undefined,
-  env: { readPr: PrReader; git: CwdGit; cwd: string; pr?: number; detached: boolean }
+  env: {
+    readPr: PrReader;
+    git: CwdGit;
+    cwd: string;
+    pr?: number;
+    detached: boolean;
+    target?: string | undefined;
+  }
 ): AttributionSubject {
   if (moment !== 'standalone') return { moment };
   // On a detached HEAD there is no branch to find a PR by: without --pr the PR is unknown,
@@ -223,7 +265,9 @@ function subjectOf(
     prHead,
     reviewedHead: reviewedHead ?? '',
     onlyBaseMergesAfter: (finalHead) =>
-      prHead === undefined ? undefined : onlyBaseMergesAfter(env.git, env.cwd, finalHead, prHead),
+      prHead === undefined
+        ? undefined
+        : onlyBaseMergesAfter(env.git, env.cwd, { finalHead, prHead, target: env.target }),
   });
   return stamp === 'unknown' ? { moment, stamp } : { moment, stamp, pr: found.number };
 }
@@ -234,7 +278,7 @@ function subjectOf(
  * as the sentence the refusal says.
  */
 function appendUnmeasuredRecord(
-  root: string,
+  at: { root: string; log: { tracked: boolean } },
   run: Omit<Parameters<typeof buildUnmeasuredRecord>[0], 'codes' | 'head'>,
   head: string | undefined,
   gated: GatedReviewReceipt
@@ -242,7 +286,8 @@ function appendUnmeasuredRecord(
   if (run.subject.moment !== 'standalone') return 'nothing was recorded';
   if (!head) return 'nothing was recorded (HEAD could not be resolved)';
   const codes = gated.report.pass ? [] : gated.report.failures.map((f) => f.code);
-  const res = appendReviewAttribution(root, [buildUnmeasuredRecord({ ...run, head, codes })]);
+  const record = buildUnmeasuredRecord({ ...run, head, codes });
+  const res = appendReviewAttribution(at.root, [record], at.log);
   return res.error === undefined
     ? 'the review was recorded as not measured'
     : `nothing was recorded (the append failed: ${res.error})`;
@@ -312,9 +357,11 @@ const BRANCH_LIMIT = 255;
 /**
  * The checked-out branch, as the log can hold it, and whether HEAD is detached. A git branch
  * the log's alphabet cannot hold (whitespace or a format character, more than 255 code points)
- * has each such run replaced by `-` and is cut to fit, never refused. A detached HEAD (or a git
- * that cannot say) is no branch: `(detached:<head>)`, which no git branch can be (`:` is not
- * allowed in one), so detached reviews of different commits are never grouped under one name.
+ * has each such run replaced by `-` and is cut to fit, never refused; a cut name ends in `-` and
+ * eight hex digits of a hash of the whole name, so two long names that share their first 246
+ * code points stay apart. A detached HEAD (or a git that cannot say) is no branch:
+ * `(detached:<head>)`, which no git branch can be (`:` is not allowed in one), so detached
+ * reviews of different commits are never grouped under one name.
  */
 function branchOf(
   git: CwdGit,
@@ -324,9 +371,10 @@ function branchOf(
   const name = tryGit(git, ['rev-parse', '--abbrev-ref', 'HEAD'], cwd);
   if (!name || name === 'HEAD')
     return { branch: `(detached:${head ?? 'unknown'})`, detached: true };
-  const safe = Array.from(name.replace(/[\s\p{C}]+/gu, '-'))
-    .slice(0, BRANCH_LIMIT)
-    .join('');
+  const points = Array.from(name.replace(/[\s\p{C}]+/gu, '-'));
+  const cut = points.length <= BRANCH_LIMIT ? points : points.slice(0, BRANCH_LIMIT - 9);
+  const suffix = cut === points ? '' : `-${computeContentHash(name).slice(0, 8)}`;
+  const safe = cut.join('') + suffix;
   return { branch: safe === '' ? '(unnamed)' : safe, detached: false };
 }
 
@@ -364,6 +412,7 @@ export function runReviewAttributionRecord(
       git,
       cwd,
       detached,
+      target: checked?.receipt.diff.target,
       ...(pr.pr !== undefined && { pr: pr.pr }),
     });
   const now = (opts.now ?? (() => new Date()))();
@@ -375,7 +424,7 @@ export function runReviewAttributionRecord(
     const noted =
       identity.unlabelledStandalone === true
         ? appendUnmeasuredRecord(
-            at.root,
+            at,
             { review: unlabelled(head), branch, subject: subjectFor('standalone'), now },
             head,
             gated
@@ -387,7 +436,7 @@ export function runReviewAttributionRecord(
   }
   const run = { review: identity.label, branch, subject: subjectFor(identity.moment), now };
   if (checked === undefined || !checked.pass) {
-    const noted = appendUnmeasuredRecord(at.root, run, head, gated);
+    const noted = appendUnmeasuredRecord(at, run, head, gated);
     return gateRefusal(gated, noted);
   }
   const findings = checked.tally.blocking;
@@ -399,7 +448,7 @@ export function runReviewAttributionRecord(
     blockingFindings: findings,
     dismissedIds,
   });
-  const res = appendReviewAttribution(at.root, records);
+  const res = appendReviewAttribution(at.root, records, at.log);
   const ref = records[0]?.ref ?? `branch:${run.branch}`;
   return {
     ok: true,
