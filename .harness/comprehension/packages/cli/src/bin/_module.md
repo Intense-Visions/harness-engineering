@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/bin'
-sourceHash: 'b3912960ce0ec9aa7a07967fd64a32a5f37383634b1b328cd0a2345562a003c4'
+sourceHash: '224063610277356cd3a6dd0de7870eb54834b3ec13a63afe1e4ed348824d4a87'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -26,6 +26,7 @@ export _flushTelemetryBackground
 export _resetConfigCache
 export _resetForTest
 export _resolveCommandName
+export _resolvePackagedReporter
 export _writeCommandRecordSync
 export installCommandTelemetry
 export makeStdioPipesBlocking
@@ -58,8 +59,9 @@ import { Command } from 'commander'
 import 'dotenv/config'
 import * as fs from 'fs'
 import { spawn } from 'node:child_process'
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, fsConstants, lstatSync, mkdirSync, openSync, readFileSync, writeSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, parsePath, resolve } from 'node:path'
+import { dirname, join, parsePath, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import * as path from 'path'
 ```
