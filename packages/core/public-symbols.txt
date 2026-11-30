@@ -1318,6 +1318,7 @@ SDLC_CATEGORIES
 SDLC_EVENT_TYPES_V1
 SDLC_SPECVERSION
 SDLC_VERIFICATION_GRADES
+SECURITY_ATTACKERS
 SECURITY_DESCRIPTOR
 SECURITY_SCAN_DEFAULT_IGNORE
 SECURITY_SCAN_EXTENSIONS
@@ -1378,6 +1379,7 @@ SecretBackend
 SecretConfig
 SecretError
 SecretErrorCategory
+SecurityAttacker
 SecurityCategory
 SecurityCategorySnapshot
 SecurityCategorySnapshotSchema
@@ -1386,6 +1388,7 @@ SecurityConfig
 SecurityConfigSchema
 SecurityDirection
 SecurityDirectionSchema
+SecurityExploit
 SecurityFinding
 SecurityRule
 SecurityScanner

@@ -11,6 +11,7 @@ import {
 import type { ExpectedMoment } from './layout';
 import { normalizeReviewPath, pathEscapes } from '../shared/review-paths';
 import {
+  isBlockingSeverity,
   parseReviewReceipt,
   parseReviewerFindingsFile,
   tallyReviewFindings,
@@ -731,7 +732,34 @@ function contentFailures(
       )
     );
   }
+  out.push(...unprovenSecurityFailures(r, file));
   return out;
+}
+
+/**
+ * Unit 5b (ADR 0141): a `critical` or `important` finding of the `security` reviewer is proven by
+ * an exploit (attacker, steps, observed), or it is a `suggestion` at most. The schema checks an
+ * exploit's shape; this checks that every blocking security finding has one.
+ */
+function unprovenSecurityFailures(
+  r: ReviewerRecord,
+  file: ReviewerFindingsFile
+): ReviewGateFailure[] {
+  if (r.id !== 'security') return [];
+  const ids = file.findings
+    .filter((f) => isBlockingSeverity(f.severity) && f.exploit === undefined)
+    .map((f) => f.id);
+  if (ids.length === 0) return [];
+  const more = ids.length > 5 ? ` (+${ids.length - 5} more)` : '';
+  return [
+    reviewGateFailure(
+      'SECURITY_FINDING_UNPROVEN',
+      `reviewer "security" holds blocking findings with no exploit (attacker, steps, observed): ` +
+        `${ids.slice(0, 5).join(', ')}${more}; prove each one against the built artifact or ` +
+        'downgrade it to suggestion',
+      r.id
+    ),
+  ];
 }
 
 function diffFailures(receipt: ReviewReceipt, diffSet: ReadonlySet<string> | undefined) {

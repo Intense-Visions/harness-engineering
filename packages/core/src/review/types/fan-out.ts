@@ -1,7 +1,7 @@
 // --- Phase 4: Fan-Out types ---
 
 import type { ContextBundle, ReviewDomain } from './context';
-import type { EscapedFrom, FindingClass } from '@harness-engineering/types';
+import type { EscapedFrom, FindingClass, SecurityExploit } from '@harness-engineering/types';
 
 /**
  * Model tier — abstract label resolved at runtime from project config.
@@ -116,6 +116,12 @@ export interface ReviewFinding {
    * against references/attribution-rubric.md; read as a ranking of stages, not exact counts.
    */
   escapedFrom?: EscapedFrom;
+  /**
+   * The exploit that proves a `critical` or `important` finding of the `security` reviewer: the
+   * attacker, the steps and what was observed (unit 5b). The receipt gate fails such a finding
+   * without one (`SECURITY_FINDING_UNPROVEN`); other reviewers may set it.
+   */
+  exploit?: SecurityExploit;
   /**
    * Emission-invariant annotations recorded by the finding-integrity layer
    * (Phase 5.75, issue #984). Absent on findings that satisfied every invariant,

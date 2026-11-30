@@ -16,10 +16,11 @@ type SharedKey =
   | 'severity'
   | 'title'
   | 'findingClass'
-  | 'escapedFrom';
+  | 'escapedFrom'
+  | 'exploit';
 
 describe('ReceiptFinding stays compatible with ReviewFinding', () => {
-  it('has exactly the seven shared fields', () => {
+  it('has exactly the eight shared fields', () => {
     expectTypeOf<keyof ReceiptFinding>().toEqualTypeOf<SharedKey>();
   });
 

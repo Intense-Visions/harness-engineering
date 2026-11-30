@@ -160,6 +160,7 @@ export const REVIEW_GATE_FAILURE_CODES = [
   'EXAMINED_FILES_EMPTY',
   'EXAMINED_OUTSIDE_DIFF',
   'DUPLICATE_FINDING_ID',
+  'SECURITY_FINDING_UNPROVEN',
   'COUNTS_MISMATCH',
 ] as const;
 export type ReviewGateFailureCode = (typeof REVIEW_GATE_FAILURE_CODES)[number];
@@ -177,6 +178,45 @@ export const FINDING_CLASSES = [
   'other',
 ] as const;
 export type FindingClass = (typeof FINDING_CLASSES)[number];
+
+/**
+ * Who a security finding's exploit is run as (unit 5b; ADR 0141). Severity is checked against it,
+ * and against the project's threat model (`THREAT_MODEL.md`) when there is one.
+ * - `outside-contributor`: someone who can open a PR or an issue but has no write access.
+ * - `third-party-repository`: content of a repository the tool reads but does not own (a cloned
+ *   dependency, a fork, a PR body, a submodule).
+ * - `compromised-dependency`: a package, action or tool the project installs and runs.
+ * - `other-tenant`: another user or tenant of a shared service or machine the code serves.
+ * - `local-user`: another account on the same machine, with no rights over this checkout.
+ * - `malicious-session`: an agent session acting against the project with the user's own rights.
+ * - `honest-mistake`: no attacker; a well-meant agent or human slip, or a shortcut.
+ */
+export const SECURITY_ATTACKERS = [
+  'outside-contributor',
+  'third-party-repository',
+  'compromised-dependency',
+  'other-tenant',
+  'local-user',
+  'malicious-session',
+  'honest-mistake',
+] as const;
+export type SecurityAttacker = (typeof SECURITY_ATTACKERS)[number];
+
+/**
+ * The proof a `critical` or `important` finding of the `security` reviewer carries: the attacker,
+ * the steps or the probe that was run against the built artifact, and what was observed (the
+ * output that shows the impact). Without one the finding is a `suggestion` at most, and the
+ * receipt gate fails `SECURITY_FINDING_UNPROVEN`.
+ */
+export interface SecurityExploit {
+  attacker: SecurityAttacker;
+  /** What was done, in order: commands, inputs, or the probe that was run. */
+  steps: string;
+  /** What was observed when it ran: the output that proves the impact. */
+  observed: string;
+  /** A path to the probe or a one-line command that reproduces it. */
+  reproduction?: string;
+}
 
 /**
  * What the reviewed PR's provenance stamp says about the commit a standalone review read (core

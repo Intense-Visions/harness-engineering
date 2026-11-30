@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/types/src'
-sourceHash: 'c03e5390e221ddbc6ee72aea47a9b7252bbe2f3260e7a3a9977b2490e3ca215c'
+sourceHash: '39e034cf8b010dbcaa58d6b574777cce910449f20e2e61ca6f6c5fe4eb55b157'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -397,6 +397,7 @@ export SDLC_CATEGORIES
 export SDLC_EVENT_TYPES_V1
 export SDLC_SPECVERSION
 export SDLC_VERIFICATION_GRADES
+export SECURITY_ATTACKERS
 export SESSIONS_DEFAULTS
 export SESSION_SECTION_NAMES
 export STANDALONE_STAMP_STATES
@@ -419,6 +420,8 @@ export SecretBackend
 export SecretConfig
 export SecretError
 export SecretErrorCategory
+export SecurityAttacker
+export SecurityExploit
 export ServerConfig
 export ServerlessBackendDef
 export SessionEntry
