@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/hooks'
-sourceHash: '84ebf9b6ab8fe9b1fe7ad484e11f3e5224795d3292b848e703f3b9915357520c'
+sourceHash: '87bbbf980579b6f0c2c86e7192eb416b061f71fd79a5f9c1f85f0e91d86cd67f'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -68,7 +68,7 @@ import '@harness-engineering/orchestrator'
 import { Buffer } from 'node:buffer'
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import fs, { accessSync, appendFileSync, existsSync, mkdirSync, readFileSync, readSync, readdirSync, realpathSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import fs, { accessSync, appendFileSync, closeSync, existsSync, fsConstants, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs'
 import * as fs from 'node:fs'
 import os from 'node:os'
 import path, { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
