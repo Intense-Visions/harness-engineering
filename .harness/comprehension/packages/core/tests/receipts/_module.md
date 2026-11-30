@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/tests/receipts'
-sourceHash: '8127de25424ebe894e3a0b7d3797ce4f2422780f66410e60a32b986374bef455'
+sourceHash: '323c23516e1158babab28b9390ebcbde147c7661c28a65453e4f8282955f385e'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -48,6 +48,8 @@ members:
     'unit3-fix-round3.test.ts',
     'unit5-attribution-fixes.test.ts',
     'unit5-round1-log.test.ts',
+    'unit5-round2-log.test.ts',
+    'unit5-round2-short-write.test.ts',
   ]
 ---
 
@@ -72,7 +74,7 @@ export record
 ```
 import { MARKER, ParsedProvenanceStamp, attributionStampState, dismissedFindingIds, parseProvenanceStamp, renderProvenanceBlock, renderReviewAttributionReport, reviewLabelOfDir, stampCoverage, summarizeReviewAttribution } from '../../src/receipts'
 import * as receipts from '../../src/receipts'
-import { ATTRIBUTION_REVIEW_LABEL, AttributionSubject, REVIEW_ATTRIBUTION_LOG_MAX_BYTES, ReviewAttributionRecordSchema, appendReviewAttribution, buildAttributionRecords, buildUnmeasuredRecord, effectiveAttribution, findingPlaceKey, readReviewAttribution, reviewAtHeadKey, reviewAttributionPath } from '../../src/receipts/attribution'
+import { ATTRIBUTION_REVIEW_LABEL, AttributionSubject, REVIEW_ATTRIBUTION_LOG_MAX_BYTES, REVIEW_ATTRIBUTION_MAX_INVALID_LINES, ReviewAttributionRecordSchema, appendReviewAttribution, buildAttributionRecords, buildUnmeasuredRecord, effectiveAttribution, findingPlaceKey, readReviewAttribution, reviewAtHeadKey, reviewAttributionPath } from '../../src/receipts/attribution'
 import { renderReviewAttributionReport, summarizeReviewAttribution } from '../../src/receipts/attribution-report'
 import { resolveReviewBackend } from '../../src/receipts/backend'
 import { ReviewDecisionRecordSchema, jsonObjectFields, readSessionReviewState } from '../../src/receipts/decisions'
@@ -95,6 +97,6 @@ import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { afterEach, beforeEach, describe, expect, expectTypeOf, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { z } from 'zod'
 ```

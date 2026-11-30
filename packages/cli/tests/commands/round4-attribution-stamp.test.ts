@@ -105,7 +105,7 @@ describe('the report keeps stale and incomplete stamps out of the per-PR measure
     expect(r.summary.standaloneStamped).toEqual([]);
     expect(r.summary).toMatchObject({ standaloneStampStale: 1, standaloneStampIncomplete: 1 });
     expect(r.lines).toContain(
-      '  standalone reviews of PRs with a stale stamp: 1 (the stamp has one final-all row that passed or was overridden, but not at the commit the review read, or not at the PR head, or with commits after it; not in the per-PR measure)'
+      "  standalone reviews of PRs with a stale stamp: 1 (the stamp has one final-all row that passed or was overridden, but not at the commit the review read, or not at the PR head, or with commits after it; not in the per-PR measure. When the clone's default branch was out of date, recording the review again after `git fetch` upgrades it)"
     );
     expect(r.lines).toContain(
       '  standalone reviews of PRs with an incomplete stamp: 1 (the stamp has no final-all row, more than one, or one that neither passed nor was overridden; not in the per-PR measure)'

@@ -229,7 +229,7 @@ const LEFT_OUT: ReadonlyArray<readonly [CountKey, string, string]> = [
   [
     'standaloneStampStale',
     'standalone reviews of PRs with a stale stamp',
-    'the stamp has one final-all row that passed or was overridden, but not at the commit the review read, or not at the PR head, or with commits after it; not in the per-PR measure',
+    "the stamp has one final-all row that passed or was overridden, but not at the commit the review read, or not at the PR head, or with commits after it; not in the per-PR measure. When the clone's default branch was out of date, recording the review again after `git fetch` upgrades it",
   ],
   [
     'standaloneStampIncomplete',
@@ -279,7 +279,11 @@ const LEFT_OUT: ReadonlyArray<readonly [CountKey, string, string]> = [
 ];
 
 /** One line per count that is above zero: what the measure leaves out, and why. */
-function leftOutLines(summary: ReviewAttributionSummary, invalid: number): string[] {
+function leftOutLines(
+  summary: ReviewAttributionSummary,
+  log: { invalid: number; stopped?: boolean }
+): string[] {
+  const { invalid } = log;
   const lines = LEFT_OUT.filter(([key]) => summary[key] > 0).map(([key, what, why]) =>
     why === '' ? `  ${what}: ${summary[key]}` : `  ${what}: ${summary[key]} (${why})`
   );
@@ -287,12 +291,17 @@ function leftOutLines(summary: ReviewAttributionSummary, invalid: number): strin
     const verb = invalid === 1 ? 'was' : 'were';
     lines.push(`  WARNING: ${plural(invalid, 'unreadable line')} ${verb} skipped`);
   }
+  if (log.stopped === true) {
+    lines.push(
+      `  WARNING: reading stopped after ${plural(invalid, 'unreadable line')}; the rest of the log was not read and is not counted`
+    );
+  }
   return lines;
 }
 
 export function renderReviewAttributionReport(
   summary: ReviewAttributionSummary,
-  log: { present: boolean; invalid: number; file: string; error?: string }
+  log: { present: boolean; invalid: number; file: string; error?: string; stopped?: boolean }
 ): string[] {
   if (log.error !== undefined) {
     return [`Review attribution log at ${log.file} could not be read (${log.error}).`];
@@ -303,6 +312,6 @@ export function renderReviewAttributionReport(
     `  escaped from: ${countsText(summary.byStage)}`,
     `  by class: ${countsText(summary.byClass)}`,
     ...measureLines(summary),
-    ...leftOutLines(summary, log.invalid),
+    ...leftOutLines(summary, log),
   ];
 }

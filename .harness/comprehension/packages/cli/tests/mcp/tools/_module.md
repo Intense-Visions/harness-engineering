@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/mcp/tools'
-sourceHash: 'ac79ee3d39a49eef093c0111f0a446831615e32aa1e7e8218e05350b2c21c1d5'
+sourceHash: 'aef2f7159db41d8242fec53b80c4e270b2ccccfcde0fad34d9a3e8cada4f7a64'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -204,7 +204,7 @@ import { autoSyncRoadmap, triggerScopedExternalSync } from '../../../src/mcp/too
 import * as autoSync from '../../../src/mcp/tools/roadmap-auto-sync'
 import { handleManageRoadmapFileLess } from '../../../src/mcp/tools/roadmap-file-less'
 import { handleSearchSkills, searchSkillsDefinition } from '../../../src/mcp/tools/search-skills.js'
-import { handleRunSecurityScan } from '../../../src/mcp/tools/security'
+import { handleRunSecurityScan, runSecurityScanDefinition } from '../../../src/mcp/tools/security'
 import { handleSecurityCraft, handleSecurityCraftFinalize, securityCraftDefinition, securityCraftFinalizeDefinition } from '../../../src/mcp/tools/security-craft'
 import { createSkillDefinition, handleCreateSkill, handleRunSkill, runSkillDefinition } from '../../../src/mcp/tools/skill'
 import { emitSkillProposalDefinition, handleEmitSkillProposal } from '../../../src/mcp/tools/skill-proposal'

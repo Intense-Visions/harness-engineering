@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/commands'
-sourceHash: '3867c4c55e2a7742e69e1963e80f6fa8b6827eaded2f99495aa4c68f631bcf2d'
+sourceHash: 'e9e2eb04db1f8bc9f276ce7ae5be5cb579ebf78c10eb2fc955196174ca60c40e'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -237,6 +237,7 @@ members:
     'uninstall-constraints.test.ts',
     'uninstall.test.ts',
     'unit5-round1-record.test.ts',
+    'unit5-round2-record.test.ts',
     'update-cov544.test.ts',
     'update-integrations-sync.test.ts',
     'update-skill-providers.test.ts',

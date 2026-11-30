@@ -296,8 +296,11 @@ unverified)`. After a rebase or a squash the reviewed commits are gone from the 
   current only when each is clean: its tree is exactly the automatic merge of its parents
   (`git merge-tree --write-tree`). A merge that resolved a conflict by hand is an honest,
   routine change of the PR's own that no pipeline review read, so it makes the stamp stale; the
-  threat model does not excuse it. The log itself is used only as a regular file of at most
-  64 MB reached through no symbolic link, like a receipt (a repository can commit such a link).
+  threat model does not excuse it. The check neutralises repository attributes and pins the
+  rename settings, so every clone answers as GitHub's merge did. The log itself is used only as
+  a regular file of at most 8 MB that git does not track, reached through no symbolic link, like
+  a receipt (a repository can commit such a link, or a log of its own, which is not this
+  machine's measurement).
 - Later phases of the same spec are designed to copy the pattern: the claim-consistency sweep
   and the edge-case contract each write a receipt that a search-only gate recomputes. Neither is
   built yet.

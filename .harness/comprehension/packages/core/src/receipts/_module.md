@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/src/receipts'
-sourceHash: '1cd76074ecf11e2f8cd90959221f535dcdb7463d8e77f4ee3c1a47de596f6d23'
+sourceHash: '651fd527b7f6f2be2ac08a185c7884d2467d2d3ebccbed0518685f02750868ca'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent

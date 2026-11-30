@@ -241,10 +241,11 @@ export type ReviewRunAttribution = ReviewAttributionBase & {
    */
   dismissed?: number;
   /**
-   * The ids of those findings. A finding an earlier run of the review at the same head logged
-   * and a later run's dismissal set aside is counted as dismissed, not as blocking.
+   * Where those findings are, one `file|start line|class` place each (core `findingPlaceKey`):
+   * a finding an earlier run of the review at the same head logged at a place a later run's
+   * dismissal set aside is counted as dismissed, not as blocking. Matched by place, never by id.
    */
-  dismissedIds?: string[];
+  dismissedPlaces?: string[];
 };
 
 /** One per blocking finding. */

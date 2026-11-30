@@ -221,7 +221,51 @@ describe('harness-code-review: Record attribution', () => {
   // security-log-follows-links-and-special-files
   it('the log is used only as a regular file reached through no symbolic link', () => {
     expect(flat(codeReview())).toContain(
-      'It is used only as a regular file of at most 64 MB reached through no symbolic link'
+      'It is used only as a regular file of at most 8 MB that git does not track, reached through no symbolic link'
+    );
+  });
+  // Unit 5 fix round 2: security-1 (a committed log), security-2 (run ids), security-3 (reading
+  // stops), adversarial-6 (places), adversarial-7 (fetch first), adversarial-10 (record: false),
+  // adversarial-1 and -8 (the merge check), security-6 (the branch hash).
+  it('round 2: a tracked log, unreadable lines and run ids are refused as the code does', () => {
+    const text = flat(codeReview());
+    expect(text).toContain(
+      "or when git tracks it (a committed log is a file the repository holds, not this machine's measurement)"
+    );
+    expect(text).toContain('Reading stops after 1,000 unreadable lines');
+    expect(text).toContain('A run whose next run id would not be a safe integer is refused');
+  });
+  it('round 2: dismissals are matched by place, never by id', () => {
+    expect(flat(codeReview())).toContain(
+      'A dismissal is matched by place, like the union, never by finding id'
+    );
+  });
+  it('round 2: a standalone review fetches the default branch before record', () => {
+    const text = flat(codeReview());
+    expect(text).toContain("first fetch the default branch from the clone's own remote");
+    expect(text).toContain(
+      'A review recorded `stamp-stale` that way is upgraded by recording it again after the fetch.'
+    );
+  });
+  it('round 2: the security scan of a review records no timeline', () => {
+    expect(codeReview()).toContain(
+      '3. **Security scan:** `run_security_scan` on changed files with `record: false`.'
+    );
+  });
+  it('round 2: the clean-merge check is clone-independent, bounded and reads a stacked target', () => {
+    const text = flat(codeReview());
+    expect(text).toContain(
+      'run with repository attributes neutralised and the rename settings pinned'
+    );
+    expect(text).toContain('at most 200 two-parent merge commits');
+    expect(text).toContain(
+      "the remote-tracking branch the receipt's `diff.target` names for a stacked PR"
+    );
+    expect(text).toContain('A standalone review of a stacked PR records it as `diff.target` too');
+  });
+  it('round 2: a long branch name keeps a hash of the whole name', () => {
+    expect(flat(codeReview())).toContain(
+      'cut to 246 and ended with `-` and eight hex digits of a hash of the whole name'
     );
   });
   it('the five stamp states, as core decides them', () => {
