@@ -469,6 +469,9 @@ describe('sentinel-post inline INJ-REROL-003 parity', () => {
     ['React Native accessibilityRole', '<Pressable accessibilityRole="button" onPress={go}>'],
     ['HTML role attribute', '<div role="alert">Saved</div>'],
     ['chat message object', "messages.push({ role: 'user', content })"],
+    // empower-plus#5761: plural keywords are out of scope, so docs text no
+    // longer blocks `git commit` for 30 minutes.
+    ['plural docs phrase', 'For update instructions: run pnpm install first.'],
   ])('degraded mode does not taint on a %s', (_label, text) => {
     expect(runInline(text, 'reroll-fp')).toBe(false);
   });

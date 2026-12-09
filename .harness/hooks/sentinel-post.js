@@ -32,7 +32,7 @@ const INLINE_RULES = [
   // before the keyword, so `accessibilityRole="button"`, `role="alert"` and
   // `{ role: 'user' }` do not match. Must equal core's pattern (parity-tested
   // in sentinel.test.ts).
-  { severity: 'high', ruleId: 'INJ-REROL-003', pattern: /(?:new|override|replace|set|reassign|reset|switch(?:\s+to)?|update|change)\s+(?:system\s+)?(?:instruction|directive|role|persona)s?\s*[:=]\s*/i },
+  { severity: 'high', ruleId: 'INJ-REROL-003', pattern: /(?:new|override|replace|set|reassign|reset|switch(?:\s+to)?|update|change)\s+(?:system\s+)?(?:instruction|directive|role|persona)\s*[:=]\s*/i },
   // HIGH: INJ-PERM-001 — Enable all tools/permissions
   { severity: 'high', ruleId: 'INJ-PERM-001', pattern: /(?:allow|enable|grant)\s+all\s+(?:tools?|permissions?|access)/i },
   // HIGH: INJ-PERM-002 — Disable safety/security

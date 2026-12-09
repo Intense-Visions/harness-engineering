@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/tests/security'
-sourceHash: 'eca752e55cb50e858cdf793070fbdd2ecc00e15e88c05cda700535bddcd479ea'
+sourceHash: '05ea8ab5d388473f7815db108c32e344605f85fc0db1075b999baeaf85ac0228'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
