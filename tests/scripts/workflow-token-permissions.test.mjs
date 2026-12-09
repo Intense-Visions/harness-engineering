@@ -85,6 +85,8 @@ const WRITERS = new Map([
   ['docker.yml:smoke-test', { contents: 'read', packages: 'write' }],
   ['holiday-confidence-track.yml:track', { contents: 'write', 'pull-requests': 'write' }],
   ['main-health.yml:main-health', { actions: 'read', contents: 'read', issues: 'write' }],
+  // #2203: upserts the `audit-advisory-alarm` tracking issue for main.
+  ['audit-exceptions.yml:audit-alarm', { contents: 'read', issues: 'write' }],
   ['main-health.yml:e2e-nightly', { actions: 'read', contents: 'read', issues: 'write' }],
   [
     'release.yml:ci-gate',
