@@ -1,5 +1,14 @@
 # @harness-engineering/intelligence
 
+## 0.15.2
+
+### Patch Changes
+
+- Updated dependencies [b7120a9]
+- Updated dependencies [edcc751]
+  - @harness-engineering/graph@0.16.2
+  - @harness-engineering/types@0.38.0
+
 ## 0.15.1
 
 ### Patch Changes

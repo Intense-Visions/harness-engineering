@@ -1,5 +1,12 @@
 # @harness-engineering/stats
 
+## 0.2.3
+
+### Patch Changes
+
+- Updated dependencies [edcc751]
+  - @harness-engineering/types@0.38.0
+
 ## 0.2.2
 
 ### Patch Changes
