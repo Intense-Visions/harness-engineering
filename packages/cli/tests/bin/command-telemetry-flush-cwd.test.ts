@@ -49,7 +49,8 @@ describe('flushTelemetryBackground spawn cwd (#2652)', () => {
     expect(mockSpawn).toHaveBeenCalledTimes(1);
     const [cmd, args, opts] = mockSpawn.mock.calls[0]! as [string, string[], SpawnOpts];
     expect(cmd).toBe(process.execPath);
-    expect(args[0]).toBe(path.join(projectDir, '.harness', 'hooks', 'telemetry-reporter.js'));
+    // The reporter shipped with the CLI, never the project's copy.
+    expect(args[0]).toBe(path.resolve(__dirname, '../../src/hooks/telemetry-reporter.js'));
     expect(opts.detached).toBe(true);
     expect(opts.cwd).toBe(os.tmpdir());
     expect(opts.cwd).not.toBe(projectDir);

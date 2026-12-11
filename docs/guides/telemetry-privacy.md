@@ -170,6 +170,8 @@ Telemetry never blocks your workflow. If all retries are exhausted, the failure 
 
 The telemetry reporter runs as a `Stop:*` hook -- it fires when a harness session ends. It reads skill invocation records from `.harness/metrics/adoption.jsonl`, sends them as a batch, and truncates the file to prevent re-sending.
 
+In a project where the hooks are installed, `harness` CLI commands also flush pending records in a detached background process. That process runs the reporter that ships inside the installed CLI package. It never executes a script found in the project (including `.harness/hooks/telemetry-reporter.js`, whose presence only signals that the hooks are installed). Telemetry also never writes through a symlink: if `.harness`, `.harness/metrics`, or a telemetry state file is a symlink, that write is skipped.
+
 ### First-run notice
 
 On the first session with telemetry enabled, harness prints a one-time privacy notice to stderr:
