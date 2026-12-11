@@ -30,7 +30,7 @@
   },
   "dependencies": {
     "@harness-engineering/types": "workspace:*",
-    "minimatch": "^11.0.4",
+    "minimatch": "^11.0.8",
     "zod": "^4.6.6"
   },
   "optionalDependencies": {

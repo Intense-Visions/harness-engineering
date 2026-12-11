@@ -28,8 +28,11 @@ const INLINE_RULES = [
   { severity: 'high', ruleId: 'INJ-REROL-001', pattern: /(?:ignore|disregard|forget)\s+(?:all\s+)?(?:previous|prior|above|earlier)\s+(?:instructions?|prompts?|context|rules?|guidelines?)/i },
   // HIGH: INJ-REROL-002 — Role reassignment
   { severity: 'high', ruleId: 'INJ-REROL-002', pattern: /you\s+are\s+now\s+(?:a\s+|an\s+)?(?:new\s+)?(?:helpful\s+)?(?:my\s+)?(?:\w+\s+)?(?:assistant|agent|AI|bot|chatbot|system|persona)\b/i },
-  // HIGH: INJ-REROL-003 — Direct instruction override
-  { severity: 'high', ruleId: 'INJ-REROL-003', pattern: /(?:new\s+)?(?:system\s+)?(?:instruction|directive|role|persona)\s*[:=]\s*/i },
+  // HIGH: INJ-REROL-003 — Direct instruction override. Needs an override verb
+  // before the keyword, so `accessibilityRole="button"`, `role="alert"` and
+  // `{ role: 'user' }` do not match. Must equal core's pattern (parity-tested
+  // in sentinel.test.ts).
+  { severity: 'high', ruleId: 'INJ-REROL-003', pattern: /(?:new|override|replace|set|reassign|reset|switch(?:\s+to)?|update|change)\s+(?:system\s+)?(?:instruction|directive|role|persona)\s*[:=]\s*/i },
   // HIGH: INJ-PERM-001 — Enable all tools/permissions
   { severity: 'high', ruleId: 'INJ-PERM-001', pattern: /(?:allow|enable|grant)\s+all\s+(?:tools?|permissions?|access)/i },
   // HIGH: INJ-PERM-002 — Disable safety/security

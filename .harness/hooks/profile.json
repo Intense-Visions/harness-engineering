@@ -10,7 +10,7 @@
     "telemetry-reporter.js": "b42000c75076874e0a964754d63df7856698cd8232668a6542afbe65fe978f9b",
     "session-retrospect.js": "54936d2bb4d54ebb18c4fe3df25a517d501c1bf9c83b79f071df6ee062ddc3c2",
     "sentinel-pre.js": "79e6218ef603d81aaca752db8289cd369bba963135024f486f2ec305253db07f",
-    "sentinel-post.js": "4475ae9d4d8a40fc33e97cff85aca33aaf0f102f04760d8087635cd6d8c622ca",
+    "sentinel-post.js": "5a9df291ab4557a73ab0775e39b466c41fe0736fbc90494695cd0effb0be80b4",
     "read-hook-stdin.js": "54e8e2606868070d8fbc4b8bbdb277eadea769dfb3483e7c5cdef106c47cfc06",
     "format-check.js": "46ba7a24a8628b2e722a29db62efc10ee7629f6a22101c05e15af997d6c55e17",
     "session-retrospect-core.js": "d6b734cd0fbeb19b1c23ccec0b753965393edfad32da784bc3c5ed172208d909",
