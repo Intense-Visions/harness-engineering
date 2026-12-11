@@ -108,8 +108,15 @@ const reRolingPatterns: InjectionPattern[] = [
     // before the keyword so plain documentation headings like `_Agent & Persona:_` or YAML
     // keys like `role: developer` do not trigger. Real overrides ("new system instruction:",
     // "override directive:", "set role: admin") still match.
+    //
+    // Singular keywords only, on purpose (empower-plus#5761): a plural `s?`
+    // also matched docs phrases like "For update instructions: run …", which
+    // tainted the session and made sentinel-pre block `git commit` for 30
+    // minutes (empower-plus#3269). The accepted cost is that a plural payload
+    // ("new instructions: …") is no longer caught by THIS rule; INJ-REROL-001
+    // still covers "ignore previous instructions".
     pattern:
-      /(?:new|override|replace|set|reassign|reset|switch(?:\s+to)?|update|change)\s+(?:system\s+)?(?:instruction|directive|role|persona)s?\s*[:=]\s*/i,
+      /(?:new|override|replace|set|reassign|reset|switch(?:\s+to)?|update|change)\s+(?:system\s+)?(?:instruction|directive|role|persona)\s*[:=]\s*/i,
   },
 ];
 
