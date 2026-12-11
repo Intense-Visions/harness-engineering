@@ -9,14 +9,37 @@ name: Audit Exceptions
 # covering entry has lapsed (past its `expires` date, or missing one). This is
 # the enforcement the register previously lacked: before this job nothing ran
 # `pnpm audit` and nothing read the register.
+#
+# Issue #2203 — scoped to PRs that change dependency files. An advisory is
+# published against the registry, not introduced by a PR, so running this on
+# every PR turned each new advisory into a repo-wide red on PRs that could not
+# fix it (#2087, #2715). The PR gate stays blocking where a PR can act on it;
+# the nightly `audit-alarm` job below watches `main` and keeps a labelled issue
+# (`audit-advisory-alarm`) current, so new advisories still surface within a day.
+# No required status check names this job, so a PR outside `paths` simply has no
+# such check, rather than a green one that checked nothing.
 
 on:
   pull_request:
     branches: [main]
+    paths:
+      - '**/package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '**/package-lock.json'
+      - '.npmrc'
+      - 'scripts/audit-exceptions.mjs'
+      - 'scripts/audit-alarm.mjs'
+      - 'scripts/override-floors.mjs'
+      - '.github/workflows/audit-exceptions.yml'
+  schedule:
+    - cron: '30 6 * * *' # Daily at 06:30 UTC, ahead of main-health's 07:00
+  workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  # Never cancel an alarm delivery mid-flight; PR runs may supersede each other.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -24,6 +47,7 @@ permissions:
 jobs:
   audit-exceptions:
     name: Reconcile audit exceptions
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -48,3 +72,31 @@ jobs:
       # `pnpm audit --json` itself and exits non-zero on any failure.
       - name: Reconcile auditExceptions
         run: node scripts/audit-exceptions.mjs
+
+  # Nightly watcher (#2203): same gate, run against `main`, delivered as a
+  # labelled tracking issue. Red when main has an uncovered advisory, and red
+  # (exit 3) when the audit could not run: an abstaining check is never green.
+  audit-alarm:
+    name: Advisory alarm (main)
+    # main only: a dispatch from a feature branch must not rewrite main's alarm.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write # upsert the audit-advisory-alarm issue
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v5
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: 'pnpm'
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Reconcile main and update the alarm issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/audit-alarm.mjs

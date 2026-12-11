@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'tests/scripts'
-sourceHash: '6daab0b32e3a685335d8f21471d373fc7338ceb6987cc45d7e3c7f868cf06a51'
+sourceHash: '7677316ecc23c856bfe5a47c6915b2b5b1f43b805096ef214669a6723b290dce'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -9,6 +9,7 @@ members:
   [
     'arch-snapshot-fold.test.mjs',
     'assert-vitest-ran.test.mjs',
+    'audit-alarm.test.mjs',
     'audit-exceptions.test.mjs',
     'baseline-gating.test.mjs',
     'check-changesets.test.mjs',
@@ -44,6 +45,7 @@ members:
 
 ```
 import { EXIT, assessVitestLog, stripAnsi } from '../../scripts/assert-vitest-ran.mjs'
+import { ALARM_LABEL, ALARM_MARKER, classifyGate, deliver, findOpenAlarm, renderAlarmBody } from '../../scripts/audit-alarm.mjs'
 import { classifyLockfiles, extractAdvisories, extractNpmAdvisories, lapseReason, reconcile } from '../../scripts/audit-exceptions.mjs'
 import { mergeBenchmarkBaselines } from '../../scripts/benchmark-check.mjs'
 import { parseChangesetFrontmatter } from '../../scripts/check-changesets.mjs'
