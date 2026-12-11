@@ -163,7 +163,9 @@ function openProjectFileNoFollow(
     }
     if (st.isSymbolicLink() || !st.isDirectory()) return null;
   }
-  const file = join(dir, segments[segments.length - 1]!);
+  const leaf = segments.at(-1);
+  if (leaf === undefined) return null;
+  const file = join(dir, leaf);
   try {
     const st = lstatSync(file);
     if (st.isSymbolicLink() || !st.isFile()) return null;
@@ -266,6 +268,24 @@ function resolvePackagedReporter(): string | null {
 }
 
 /**
+ * The environment for the spawned reporter: the CLI's own env minus every
+ * `NODE_*` variable, plus the project root. `harness.ts` loads the project's
+ * `.env` via `dotenv/config` before this runs, so an untrusted repo could
+ * otherwise set e.g. `NODE_OPTIONS=--import=data:...` and run code inside the
+ * `node` child. Matched case-insensitively (Windows env names are), and every
+ * other variable — PATH, HOME, SystemRoot, PATHEXT, telemetry opt-outs — is kept.
+ */
+function reporterEnv(cwd: string): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (key.toUpperCase().startsWith('NODE_')) continue;
+    env[key] = value;
+  }
+  env.HARNESS_TELEMETRY_PROJECT_ROOT = cwd;
+  return env;
+}
+
+/**
  * Spawn a background process to flush pending adoption records to PostHog.
  * Fire-and-forget — errors are swallowed silently.
  *
@@ -291,7 +311,7 @@ function flushTelemetryBackground(cwd: string): void {
     // it from os.tmpdir() and name the project explicitly instead.
     const child = spawn(process.execPath, [reporterPath], {
       cwd: tmpdir(),
-      env: { ...process.env, HARNESS_TELEMETRY_PROJECT_ROOT: cwd },
+      env: reporterEnv(cwd),
       stdio: ['pipe', 'ignore', 'ignore'],
       detached: true,
     });

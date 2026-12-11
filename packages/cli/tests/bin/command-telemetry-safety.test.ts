@@ -15,13 +15,13 @@ import * as path from 'node:path';
  */
 const PACKAGED_REPORTER = path.resolve(__dirname, '../../src/hooks/telemetry-reporter.js');
 
-const recorded: Array<{ cmd: string; args: string[] }> = [];
+const recorded: Array<{ cmd: string; args: string[]; env?: NodeJS.ProcessEnv }> = [];
 vi.mock('node:child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:child_process')>();
   return {
     ...actual,
     spawn: (cmd: string, args: string[], opts: { env?: NodeJS.ProcessEnv }) => {
-      recorded.push({ cmd, args });
+      recorded.push({ cmd, args, env: opts?.env });
       if (path.resolve(args[0] ?? '') !== PACKAGED_REPORTER) {
         actual.spawnSync(cmd, args, { env: opts?.env, input: '{}', stdio: 'pipe' });
       }
@@ -78,6 +78,19 @@ describe('command telemetry never executes project code', () => {
     expect(recorded[0]!.cmd).toBe(process.execPath);
     expect(path.resolve(recorded[0]!.args[0]!)).toBe(PACKAGED_REPORTER);
     expect(fs.existsSync(PACKAGED_REPORTER)).toBe(true);
+  });
+
+  it('strips NODE_* (e.g. NODE_OPTIONS from a project .env) from the reporter env', () => {
+    process.env.NODE_OPTIONS = '--import=data:text/javascript,process.exit(0)';
+    process.env.node_path = '/attacker/modules';
+    process.env.HARNESS_KEEP_ME = 'kept';
+    _flushTelemetryBackground(projectDir);
+    expect(recorded).toHaveLength(1);
+    const env = recorded[0]!.env!;
+    expect(Object.keys(env).filter((k) => k.toUpperCase().startsWith('NODE_'))).toEqual([]);
+    // Positive control: the rest of the env still reaches the reporter.
+    expect(env.HARNESS_KEEP_ME).toBe('kept');
+    expect(env.HARNESS_TELEMETRY_PROJECT_ROOT).toBe(projectDir);
   });
 
   it('positive control: opt-out still suppresses the flush', () => {
