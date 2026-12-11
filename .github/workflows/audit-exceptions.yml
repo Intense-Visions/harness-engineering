@@ -24,9 +24,16 @@ on:
     branches: [main]
     paths:
       - '**/package.json'
-      - 'pnpm-lock.yaml'
+      # Every lockfile kind audit-exceptions.mjs audits or fails closed on
+      # (classifyLockfiles): a nested pnpm/yarn/bun lockfile or an
+      # npm-shrinkwrap.json must not bypass the gate by leaving package.json alone.
+      - '**/pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - '**/package-lock.json'
+      - '**/npm-shrinkwrap.json'
+      - '**/yarn.lock'
+      - '**/bun.lock'
+      - '**/bun.lockb'
       - '.npmrc'
       - 'scripts/audit-exceptions.mjs'
       - 'scripts/audit-alarm.mjs'

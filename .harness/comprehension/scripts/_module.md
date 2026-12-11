@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'scripts'
-sourceHash: 'ac9f5e3e5f17d10af007e398b0d3b8d59e30dfaa6f17c0f115a804f0256c2e8d'
+sourceHash: 'b1be6f62fd2e2b5a360cc8d766834524b92b1a0d845636693b10254b476447b7'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -89,6 +89,7 @@ export readCliVersion
 export reconcile
 export registryUrl
 export renderAlarmBody
+export renderAlarmTitle
 export renderIssueBody
 export renderSummary
 export runGate

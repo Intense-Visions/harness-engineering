@@ -78,6 +78,19 @@ export function renderAlarmBody(gate, ctx) {
 }
 
 /**
+ * Issue title, shared by `open` and `update` so the count never goes stale.
+ * Counts gate failures (uncovered, lapsed, unaudited lockfile), not advisories:
+ * a covered advisory is not an alarm, and an unaudited lockfile is one.
+ *
+ * @param {ReturnType<typeof runGate>} gate
+ * @param {string} branch
+ */
+export function renderAlarmTitle(gate, branch) {
+  const n = gate.failures.length;
+  return `🚨 ${n} uncovered or lapsed audit finding${n === 1 ? '' : 's'} on ${branch}`;
+}
+
+/**
  * Find the open alarm issue by label (not `gh search`, which lags and turns an
  * upsert into a nightly duplicate).
  *
@@ -131,6 +144,7 @@ export function deliver(args) {
   }
   try {
     if (action === 'open') {
+      let labelled = true;
       try {
         gh([
           'label',
@@ -146,6 +160,7 @@ export function deliver(args) {
         ]);
       } catch {
         // No label scope (e.g. a fork): the issue still lands, without fast lookup.
+        labelled = false;
       }
       const url = gh([
         'issue',
@@ -153,23 +168,25 @@ export function deliver(args) {
         '--repo',
         repo,
         '--title',
-        `🚨 ${gate.advisories.length} active advisor${gate.advisories.length === 1 ? 'y' : 'ies'} on ${args.branch} without an audit exception`,
+        renderAlarmTitle(gate, args.branch),
         '--body',
         renderAlarmBody(gate, ctx),
-        '--label',
-        ALARM_LABEL,
+        // `gh issue create --label` fails outright on a label that doesn't exist.
+        ...(labelled ? ['--label', ALARM_LABEL] : []),
       ]).trim();
       const num = Number(url.split('/').pop());
       return { delivered: true, issueNumber: Number.isFinite(num) ? num : null };
     }
     if (action === 'update') {
-      // Rewrite the body rather than comment nightly: comment noise mutes alarms.
+      // Rewrite title and body rather than comment nightly: comment noise mutes alarms.
       gh([
         'issue',
         'edit',
         String(issue.number),
         '--repo',
         repo,
+        '--title',
+        renderAlarmTitle(gate, args.branch),
         '--body',
         renderAlarmBody(gate, ctx),
       ]);

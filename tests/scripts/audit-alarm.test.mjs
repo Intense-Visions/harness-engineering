@@ -17,6 +17,7 @@ import {
   deliver,
   findOpenAlarm,
   renderAlarmBody,
+  renderAlarmTitle,
 } from '../../scripts/audit-alarm.mjs';
 
 const advisory = {
@@ -110,8 +111,32 @@ test('open creates a labelled issue and returns its number', () => {
   assert.ok(create.includes(ALARM_LABEL));
 });
 
+test('the title counts gate failures, not advisories', () => {
+  // A covered advisory is not an alarm; an unaudited lockfile is one.
+  const g = gate({
+    ok: false,
+    advisories: [advisory, { ...advisory, id: 'GHSA-dddd-eeee-ffff' }],
+    covered: [advisory.id, 'GHSA-dddd-eeee-ffff'],
+    failures: [{ type: 'unaudited-lockfile', detail: 'apps/x/yarn.lock' }],
+  });
+  assert.equal(renderAlarmTitle(g, 'main'), '🚨 1 uncovered or lapsed audit finding on main');
+  assert.match(renderAlarmTitle(failing(), 'main'), /\b1 uncovered/);
+  assert.match(
+    renderAlarmTitle(gate({ failures: [{}, {}] }), 'main'),
+    /2 uncovered or lapsed audit findings/
+  );
+});
+
+test('open titles the issue from the shared helper', () => {
+  const { gh, calls } = fakeGh({ 'issue create': 'https://github.com/o/r/issues/42' });
+  const g = failing();
+  deliver({ gh, repo: 'o/r', branch: 'main', action: 'open', gate: g, issue: null });
+  const create = calls.find((c) => c[0] === 'issue' && c[1] === 'create');
+  assert.equal(create[create.indexOf('--title') + 1], renderAlarmTitle(g, 'main'));
+});
+
 test('open still lands when the label cannot be created', () => {
-  const { gh } = fakeGh({
+  const { gh, calls } = fakeGh({
     'label create': new Error('no scope'),
     'issue create': 'https://github.com/o/r/issues/7',
   });
@@ -124,6 +149,9 @@ test('open still lands when the label cannot be created', () => {
     issue: null,
   });
   assert.equal(res.delivered, true);
+  // `--label` on a label that doesn't exist would fail the create.
+  const create = calls.find((c) => c[0] === 'issue' && c[1] === 'create');
+  assert.ok(!create.includes('--label'));
 });
 
 test('update rewrites the body instead of commenting', () => {
@@ -140,6 +168,16 @@ test('update rewrites the body instead of commenting', () => {
     calls.map((c) => `${c[0]} ${c[1]}`),
     ['issue edit']
   );
+});
+
+test('update rewrites the title too, so the count never goes stale', () => {
+  const { gh, calls } = fakeGh();
+  const g = gate({ ok: false, failures: [{}, {}, {}] });
+  deliver({ gh, repo: 'o/r', branch: 'main', action: 'update', gate: g, issue: { number: 5 } });
+  const edit = calls[0];
+  assert.ok(edit.includes('--title'), 'update must pass --title');
+  assert.equal(edit[edit.indexOf('--title') + 1], renderAlarmTitle(g, 'main'));
+  assert.match(edit[edit.indexOf('--title') + 1], /^🚨 3 /);
 });
 
 test('resolve comments the all-clear and closes', () => {
