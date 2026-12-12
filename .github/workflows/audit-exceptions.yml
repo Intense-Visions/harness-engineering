@@ -37,6 +37,8 @@ on:
       - '.npmrc'
       - 'scripts/audit-exceptions.mjs'
       - 'scripts/audit-alarm.mjs'
+      # audit-alarm.mjs imports decideAction from here.
+      - 'scripts/main-health-check.mjs'
       - 'scripts/override-floors.mjs'
       - '.github/workflows/audit-exceptions.yml'
   schedule:
@@ -44,8 +46,11 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
-  # Never cancel an alarm delivery mid-flight; PR runs may supersede each other.
+  # schedule and workflow_dispatch share one group: both upsert the same alarm
+  # issue, so two concurrent runs could each find no alarm and open duplicates.
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || 'alarm' }}
+  # Never cancel an alarm delivery mid-flight (a second run queues behind it);
+  # PR runs may supersede each other.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:

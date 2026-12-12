@@ -12,6 +12,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import {
   classifyLockfiles,
@@ -19,6 +22,7 @@ import {
   extractNpmAdvisories,
   lapseReason,
   reconcile,
+  runGate,
 } from '../../scripts/audit-exceptions.mjs';
 
 const NOW = new Date('2026-08-15T12:00:00Z');
@@ -302,4 +306,17 @@ test('extractNpmAdvisories: unrecognized output fails closed (throws) instead of
     () => extractNpmAdvisories({ error: { code: 'ENOLOCK', summary: 'no lockfile' } }),
     /ENOLOCK/
   );
+});
+
+test('runGate: a malformed package.json is an error (indeterminate), not a crash or a pass', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'audit-gate-'));
+  try {
+    writeFileSync(join(dir, 'package.json'), '{ not json');
+    const gate = runGate(dir);
+    assert.equal(gate.ok, false);
+    assert.match(gate.error, /JSON/);
+    assert.deepEqual(gate.auditedLockfiles, []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

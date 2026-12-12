@@ -255,12 +255,19 @@ export function reconcile({ activeAdvisoryIds, register, now = new Date() }) {
  * stdout from the thrown error too. Throws only when the output cannot be
  * parsed as JSON (so the caller fails closed rather than passing silently).
  *
+ * Runs in `repoRoot` so the root lockfile is audited whatever the caller's cwd.
+ *
+ * @param {string} repoRoot
  * @returns {unknown}
  */
-function runAudit() {
+function runAudit(repoRoot) {
   let stdout;
   try {
-    stdout = execSync('pnpm audit --json', { encoding: 'utf-8', maxBuffer: 64 * 1024 * 1024 });
+    stdout = execSync('pnpm audit --json', {
+      cwd: repoRoot,
+      encoding: 'utf-8',
+      maxBuffer: 64 * 1024 * 1024,
+    });
   } catch (err) {
     // Non-zero exit (vulnerabilities present) still delivers JSON on stdout.
     stdout = err && typeof err.stdout === 'string' ? err.stdout : '';
@@ -353,8 +360,15 @@ function loadRegister(repoRoot) {
 export function runGate(repoRoot) {
   let advisories;
   let lockfiles;
+  let register;
   try {
-    advisories = extractAdvisories(runAudit()).map((a) => ({ ...a, lockfile: 'pnpm-lock.yaml' }));
+    // Inside the try: a malformed package.json means we cannot judge, so it
+    // reports as `error` (indeterminate), never as a crash or a pass.
+    register = loadRegister(repoRoot);
+    advisories = extractAdvisories(runAudit(repoRoot)).map((a) => ({
+      ...a,
+      lockfile: 'pnpm-lock.yaml',
+    }));
     lockfiles = classifyLockfiles(listTrackedFiles(repoRoot));
     for (const lf of lockfiles.npm) {
       const found = extractNpmAdvisories(runNpmAudit(resolve(repoRoot, lf)));
@@ -373,7 +387,6 @@ export function runGate(repoRoot) {
     };
   }
 
-  const register = loadRegister(repoRoot);
   const result = reconcile({
     activeAdvisoryIds: advisories.map((a) => a.id),
     register,

@@ -94,9 +94,14 @@ export function renderAlarmTitle(gate, branch) {
  * Find the open alarm issue by label (not `gh search`, which lags and turns an
  * upsert into a nightly duplicate).
  *
+ * Only a missing label means "no alarm". Any other lookup failure (auth,
+ * rate limit, 5xx) throws: treating it as "no alarm" would open a second
+ * alarm issue on an unhealthy night.
+ *
  * @param {(args: string[]) => string} gh
  * @param {string} repo
  * @returns {{number: number}|null}
+ * @throws when the lookup fails for any reason other than a missing label
  */
 export function findOpenAlarm(gh, repo) {
   let raw;
@@ -115,13 +120,21 @@ export function findOpenAlarm(gh, repo) {
       '--json',
       'number',
     ]);
-  } catch {
+  } catch (err) {
     // The label may not exist yet on a first run: same meaning as "no alarm".
-    return null;
+    // (Current gh returns [] for an unknown label; older versions error.)
+    if (isMissingLabelError(err)) return null;
+    throw err;
   }
   const issues = JSON.parse(raw || '[]');
   if (!Array.isArray(issues) || issues.length === 0) return null;
   return issues.slice().sort((a, b) => a.number - b.number)[0];
+}
+
+/** @param {unknown} err */
+function isMissingLabelError(err) {
+  const text = [err?.message, err?.stderr].filter((s) => typeof s === 'string').join('\n');
+  return /label/i.test(text) && /not found|does not exist|could not find/i.test(text);
 }
 
 /**
@@ -231,7 +244,17 @@ function main() {
 
   const gate = runGate(repoRoot);
   const state = classifyGate(gate);
-  const issue = dryRun && !repo ? null : findOpenAlarm(gh, repo);
+  let issue;
+  try {
+    issue = dryRun && !repo ? null : findOpenAlarm(gh, repo);
+  } catch (err) {
+    // Can't tell whether an alarm is open, so any upsert risks a duplicate.
+    console.error(
+      `audit-alarm: ${state} — could not look up the open alarm issue: ` +
+        (err instanceof Error ? err.message : String(err))
+    );
+    process.exit(EXIT.DELIVERY_FAILED);
+  }
   const action = decideAction(state, issue !== null);
   const result = deliver({ gh, repo, branch, runUrl, action, gate, issue, dryRun });
 

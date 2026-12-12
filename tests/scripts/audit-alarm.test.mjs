@@ -96,6 +96,20 @@ test('findOpenAlarm treats a missing label as no alarm', () => {
   assert.equal(findOpenAlarm(gh, 'o/r'), null);
 });
 
+test('findOpenAlarm rethrows other lookup failures instead of reporting no alarm', () => {
+  // Reading a transient error as "no alarm" would open a duplicate alarm issue.
+  const { gh } = fakeGh({ 'issue list': new Error('HTTP 502: Bad Gateway') });
+  assert.throws(() => findOpenAlarm(gh, 'o/r'), /502/);
+});
+
+test('findOpenAlarm reads the missing-label signal from stderr too', () => {
+  const err = Object.assign(new Error('Command failed: gh issue list'), {
+    stderr: `could not add label: '${ALARM_LABEL}' not found`,
+  });
+  const { gh } = fakeGh({ 'issue list': err });
+  assert.equal(findOpenAlarm(gh, 'o/r'), null);
+});
+
 test('open creates a labelled issue and returns its number', () => {
   const { gh, calls } = fakeGh({ 'issue create': 'https://github.com/o/r/issues/42\n' });
   const res = deliver({
