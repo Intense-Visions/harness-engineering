@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'tests/scripts'
-sourceHash: '1c9c776be7abeff21c810ddf7de1ecdd25a8dfa9251914bd6d1b43c65dbf5192'
+sourceHash: 'e1824ed58cac43ddcf5f457865c20e395ee530d3ee1937b10c6b948896f5aa46'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -46,7 +46,7 @@ members:
 ```
 import { EXIT, assessVitestLog, stripAnsi } from '../../scripts/assert-vitest-ran.mjs'
 import { ALARM_LABEL, ALARM_MARKER, classifyGate, deliver, findOpenAlarm, renderAlarmBody, renderAlarmTitle } from '../../scripts/audit-alarm.mjs'
-import { classifyLockfiles, extractAdvisories, extractNpmAdvisories, lapseReason, reconcile } from '../../scripts/audit-exceptions.mjs'
+import { classifyLockfiles, extractAdvisories, extractNpmAdvisories, lapseReason, reconcile, runGate } from '../../scripts/audit-exceptions.mjs'
 import { mergeBenchmarkBaselines } from '../../scripts/benchmark-check.mjs'
 import { parseChangesetFrontmatter } from '../../scripts/check-changesets.mjs'
 import { EXIT, evaluateCoverage, inScopeFromTurboDryRun, mergeCoverageBaselines, pruneCoverageSummaries, ratchetVerdict, toleranceFor } from '../../scripts/coverage-ratchet.mjs'

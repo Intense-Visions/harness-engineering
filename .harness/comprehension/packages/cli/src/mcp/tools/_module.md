@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/mcp/tools'
-sourceHash: '2a03438f6f623d29945b8ef50f5a8eaba9285527fabe5fc92e1db6063729a9fd'
+sourceHash: '0b0867c4561eaee5c2f497118003cef7b965485e620e7e611849cbcaa607375b'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -83,6 +83,7 @@ members:
     'refinement-telemetry.ts',
     'review-changes.ts',
     'review-pipeline.ts',
+    'review-receipt.ts',
     'roadmap-auto-sync.ts',
     'roadmap-file-less.ts',
     'roadmap.ts',
@@ -193,6 +194,7 @@ export checkDependenciesDefinition
 export checkDocsDefinition
 export checkPerformanceDefinition
 export checkPhaseGateDefinition
+export checkReviewReceiptDefinition
 export checkTaskIndependenceDefinition
 export checkTraceabilityDefinition
 export cliErgonomicsCraftDefinition
@@ -273,6 +275,7 @@ export handleCheckDependencies
 export handleCheckDocs
 export handleCheckPerformance
 export handleCheckPhaseGate
+export handleCheckReviewReceipt
 export handleCheckTaskIndependence
 export handleCheckTraceability
 export handleCliErgonomicsCraft
@@ -504,6 +507,7 @@ import '../../persona/loader.js'
 import '../../persona/runner.js'
 import '../../persona/skill-executor.js'
 import { DEFAULT_RESPONSIVE_GATE_CONFIG, ResponsiveGateConfig, ResponsiveMetrics } from '../../responsive/index.js'
+import { CwdGit, REVIEW_MOMENTS, ReviewGateFailure, runCheckReviewReceipt } from '../../review-receipts/gate.js'
 import { CollectPromptsOutput, FinalizeSecurityCraftInput, SecurityCraftInput, SecurityCraftMode, SecurityCraftOutput, collectSecurityCraftPrompts, finalizeSecurityCraft, runSecurityCraft } from '../../security-craft/index.js'
 import { craftClumpView } from '../../shared/craft/findings/clumpable.js'
 import { resolveCraftLlmMode } from '../../shared/craft/llm/provider.js'
