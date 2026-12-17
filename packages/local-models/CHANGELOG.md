@@ -1,5 +1,12 @@
 # @harness-engineering/local-models
 
+## 0.8.2
+
+### Patch Changes
+
+- Updated dependencies [edcc751]
+  - @harness-engineering/types@0.38.0
+
 ## 0.8.1
 
 ### Patch Changes

@@ -1,5 +1,20 @@
 # @harness-engineering/orchestrator
 
+## 0.30.2
+
+### Patch Changes
+
+- b7120a9: Raise dependency floors past 15 active advisories (#2203): `minimatch` ^11.0.8, `glob` ^14.0.6, `react-router` ^7.18.5, `ws` ^8.23.0, plus a root `cross-spawn@7` override (>=7.1.1). Installs of these packages no longer resolve a vulnerable range. No API change.
+- Updated dependencies [b7120a9]
+- Updated dependencies [dfdd909]
+- Updated dependencies [edcc751]
+- Updated dependencies [72a16b4]
+  - @harness-engineering/core@0.58.0
+  - @harness-engineering/graph@0.16.2
+  - @harness-engineering/types@0.38.0
+  - @harness-engineering/intelligence@0.15.2
+  - @harness-engineering/local-models@0.8.2
+
 ## 0.30.1
 
 ### Patch Changes
