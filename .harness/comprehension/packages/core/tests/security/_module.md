@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/tests/security'
-sourceHash: '05ea8ab5d388473f7815db108c32e344605f85fc0db1075b999baeaf85ac0228'
+sourceHash: '208b7c3b8371a31d77530e4f2167d6ba15a839d0d87508f188080328a128cd81'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -42,7 +42,7 @@ import { createOsvClient } from '../../src/security/osv-client'
 import { ScanConfigFinding, findFencedCodeLines, isMarkdownPath, normalizeMarkdownTableRow, suppressMarkdownStructureFindings } from '../../src/security/scan-config-shared'
 import { SECURITY_SCAN_DEFAULT_IGNORE, SECURITY_SCAN_EXTENSIONS, SECURITY_SCAN_GLOB } from '../../src/security/scan-targets'
 import { SecurityScanner, parseHarnessIgnore } from '../../src/security/scanner'
-import { extractQuotedSecretValue, isReferenceOnlySecretValue } from '../../src/security/secret-reference'
+import { enclosingQuoteAt, extractQuotedSecretValue, isReferenceOnlySecretValue, quoteClosesEnclosingString } from '../../src/security/secret-reference'
 import { SecurityTimelineManager } from '../../src/security/security-timeline-manager'
 import { EMPTY_SUPPLY_CHAIN, SecurityTimelineFile, UNMEASURED_SUPPLY_CHAIN_SCORE_CEILING, isSupplyChainMeasured, securityFindingId } from '../../src/security/security-timeline-types'
 import { detectStack } from '../../src/security/stack-detector'
