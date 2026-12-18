@@ -721,6 +721,47 @@ describe('runSecurityAgent()', () => {
     expect(runSecurityAgent(bundle).length).toBe(1);
   });
 
+  // Pattern 2 (`'key-…'`, `'token_…'`) on a prefix plus one plain word: an
+  // identifier, not a key (empower-plus#6319).
+  it.each([
+    [
+      'services/neo/scripts/deploy-removal-overrides.json',
+      `"validateRequest -[isSuccess() && getBody('validateRequest')?.mode === 'key-unavailable']-> handleKeyUnavailable"`,
+    ],
+    ['src/errors.ts', "if (code === 'token_expiredsession') return refresh();"],
+    ['src/errors.ts', "const MODE = 'API_UNAVAILABLE';"],
+  ])('does not flag a prefix plus one plain word in %s', (path, content) => {
+    const bundle = makeBundle({
+      changedFiles: [{ path, content, reason: 'changed', lines: 1 }],
+    });
+    expect(runSecurityAgent(bundle).length).toBe(0);
+  });
+
+  it.each([
+    ['mixed case', "const k = 'sk-AbCdEfGhIjKlMn';"],
+    ['digits', "const k = 'key-a1b2c3d4e5f6';"],
+    ['all digits', "const k = 'pk_12345678901234';"],
+  ])('STILL flags a prefixed literal with a %s suffix', (_label, content) => {
+    const bundle = makeBundle({
+      changedFiles: [{ path: 'src/keys.ts', content, reason: 'changed', lines: 1 }],
+    });
+    expect(runSecurityAgent(bundle).length).toBe(1);
+  });
+
+  it('STILL flags a real key later on a line that first quotes a plain-word identifier', () => {
+    const bundle = makeBundle({
+      changedFiles: [
+        {
+          path: 'src/keys.ts',
+          content: "const m = 'key-unavailable', k = 'sk-AbCdEfGhIjKlMn';",
+          reason: 'changed',
+          lines: 1,
+        },
+      ],
+    });
+    expect(runSecurityAgent(bundle).length).toBe(1);
+  });
+
   it('STILL flags a literal secret that itself contains an escaped quote', () => {
     const bundle = makeBundle({
       changedFiles: [
