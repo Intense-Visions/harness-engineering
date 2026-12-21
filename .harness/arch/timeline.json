@@ -350,6 +350,76 @@
           "violationCount": 16
         }
       }
+    },
+    {
+      "capturedAt": "2026-12-15T01:21:30.666Z",
+      "commitHash": "f7d1f3b",
+      "stabilityScore": 43,
+      "metrics": {
+        "circular-deps": {
+          "value": 0,
+          "violationCount": 0
+        },
+        "complexity": {
+          "value": 283,
+          "violationCount": 283
+        },
+        "coupling": {
+          "value": 471,
+          "violationCount": 471
+        },
+        "dependency-depth": {
+          "value": 697,
+          "violationCount": 16
+        },
+        "forbidden-imports": {
+          "value": 0,
+          "violationCount": 0
+        },
+        "layer-violations": {
+          "value": 0,
+          "violationCount": 0
+        },
+        "module-size": {
+          "value": 297724,
+          "violationCount": 16
+        }
+      }
+    },
+    {
+      "capturedAt": "2026-12-21T14:54:25.509Z",
+      "commitHash": "d45a1d5",
+      "stabilityScore": 43,
+      "metrics": {
+        "circular-deps": {
+          "value": 0,
+          "violationCount": 0
+        },
+        "complexity": {
+          "value": 283,
+          "violationCount": 283
+        },
+        "coupling": {
+          "value": 471,
+          "violationCount": 471
+        },
+        "dependency-depth": {
+          "value": 697,
+          "violationCount": 16
+        },
+        "forbidden-imports": {
+          "value": 0,
+          "violationCount": 0
+        },
+        "layer-violations": {
+          "value": 0,
+          "violationCount": 0
+        },
+        "module-size": {
+          "value": 297724,
+          "violationCount": 16
+        }
+      }
     }
   ]
 }
