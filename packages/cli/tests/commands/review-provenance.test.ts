@@ -236,20 +236,25 @@ describe('fix 1: a row is gated as the review its directory names', () => {
 });
 
 describe('fix 9: nothing a directory name, a receipt or a decision holds reaches the PR as markup', () => {
-  it('skips a directory whose name is not a review label, and says how many', () => {
-    state(1);
-    review('phase-0');
-    review(`phase-0 ${PROVENANCE_MARKER}`);
-    review('phase-1 [x](https://evil.example) @octocat');
-    fs.writeFileSync(path.join(session, 'reviews', 'stray.txt'), 'x');
-    const report = render();
-    expect(report.rows.map(labelOf)).toEqual(['phase-0', 'final-all']);
-    expect(report.notes).toContain(
-      'entries under reviews/ that are not review directories, skipped: 3'
-    );
-    expect(report.block.split(PROVENANCE_MARKER)).toHaveLength(3);
-    expect(report.block).not.toMatch(/evil\.example|octocat/);
-  });
+  // The hostile names hold `<`, `>` and `:`, which Windows forbids in a directory
+  // name, so such a directory cannot exist there; the label filter is the same code.
+  it.skipIf(process.platform === 'win32')(
+    'skips a directory whose name is not a review label, and says how many',
+    () => {
+      state(1);
+      review('phase-0');
+      review(`phase-0 ${PROVENANCE_MARKER}`);
+      review('phase-1 [x](https://evil.example) @octocat');
+      fs.writeFileSync(path.join(session, 'reviews', 'stray.txt'), 'x');
+      const report = render();
+      expect(report.rows.map(labelOf)).toEqual(['phase-0', 'final-all']);
+      expect(report.notes).toContain(
+        'entries under reviews/ that are not review directories, skipped: 3'
+      );
+      expect(report.block.split(PROVENANCE_MARKER)).toHaveLength(3);
+      expect(report.block).not.toMatch(/evil\.example|octocat/);
+    }
+  );
   it.skipIf(process.platform === 'win32')(
     'counts a review directory that is a symlink as skipped, never silently dropped',
     () => {
