@@ -114,6 +114,73 @@ describe('scoreSkill', () => {
     expect(score).toBe(0);
   });
 
+  // #1904: the keyword component divided matched SKILL keywords by the QUERY
+  // term count, so six keywords matching one term scored 6.0 and scoreSkill
+  // returned 1.8 against a documented 0-1 range.
+  it('keyword component counts matched query terms, not matched skill keywords (#1904)', () => {
+    const entry = makeEntry({
+      keywords: [
+        'test',
+        'testing',
+        'unit testing',
+        'integration testing',
+        'e2e testing',
+        'testing framework',
+      ],
+    });
+    // 1 of 1 query term matched -> keyword component = 0.30 * (1/1)
+    expect(scoreSkill(entry, ['testing'], null, [], 'unrelated-skill')).toBeCloseTo(0.3);
+  });
+
+  it('keyword-stuffed skill cannot outscore a full match on fewer keywords (#1904)', () => {
+    const stuffed = makeEntry({ keywords: ['testing', 'testing-a', 'testing-b', 'testing-c'] });
+    const exact = makeEntry({ keywords: ['testing', 'database'] });
+    const terms = ['testing', 'database'];
+    // stuffed matches 1 of 2 terms; exact matches 2 of 2.
+    expect(scoreSkill(stuffed, terms, null, [], 'x')).toBeLessThan(
+      scoreSkill(exact, terms, null, [], 'x')
+    );
+  });
+
+  it('property: scoreSkill stays within [0, 1] for arbitrary inputs (#1904)', () => {
+    // Seeded LCG so the property run is deterministic and reproducible.
+    let seed = 0x1904;
+    const rand = (): number => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed / 0x7fffffff;
+    };
+    const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]!;
+    const vocab = ['test', 'testing', 'unit', 'react', 'api', 'db', 'database', 'lint', 'ts', 'go'];
+    const words = (max: number): string[] =>
+      Array.from({ length: Math.floor(rand() * (max + 1)) }, () => pick(vocab));
+    const signals = ['react', 'typescript', 'go', 'docker'];
+
+    for (let i = 0; i < 2000; i++) {
+      const entry = makeEntry({
+        keywords: words(12).concat(rand() < 0.3 ? ['testing framework', 'unit testing'] : []),
+        description: words(8).join(' '),
+        stackSignals: words(3).map(() => pick(signals)),
+        paths: rand() < 0.5 ? ['**/*.ts'] : [],
+        addresses: rand() < 0.5 ? [{ signal: 'circular-deps', weight: rand() }] : [],
+      });
+      const queryTerms = words(5);
+      const profile =
+        rand() < 0.5
+          ? makeProfile({ signals: { react: true, docker: true }, detectedDomains: ['database'] })
+          : null;
+      const recent = rand() < 0.5 ? ['src/a.ts', 'react/x.tsx'] : [];
+      const name = words(3).join('-') || 'skill';
+      const snap = rand() < 0.5 ? makeSnapshot({ signals: ['circular-deps'] }) : undefined;
+
+      const score = scoreSkill(entry, queryTerms, profile, recent, name, snap);
+      if (!(score >= 0 && score <= 1)) {
+        throw new Error(
+          `scoreSkill out of [0,1]: ${score} for keywords=${JSON.stringify(entry.keywords)} terms=${JSON.stringify(queryTerms)}`
+        );
+      }
+    }
+  });
+
   it('scores stack signal matches', () => {
     const entry = makeEntry({
       keywords: [],

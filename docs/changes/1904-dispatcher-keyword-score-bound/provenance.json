@@ -1,0 +1,18 @@
+{
+  "issues": [1904],
+  "route": "bug",
+  "stages": ["debugging"],
+  "reproducingTest": "packages/cli/tests/skill/dispatcher.test.ts",
+  "assumptions": [
+    "The fix normalises the keyword component as matched query terms / query terms (the same shape as nameScore and descScore) rather than clamping, so a keyword-stuffed skill no longer outranks a skill that matches more of the query.",
+    "This intentionally re-scores skills whose keyword list matched one query term several times; results can move across suggest()'s 0.7 / 0.4 thresholds. That is the correction the issue describes, not a side effect.",
+    "The property test uses a seeded LCG (2000 cases) instead of adding fast-check, which is not a dependency of the cli package.",
+    "The substring keyword-to-term match itself (kw.includes(term) || term.includes(kw)) is left as it is; #1905 covers the unanchored-substring class for domain markers."
+  ],
+  "rootCause": "scoreSkill computed keywordScore = matchedKeywords.length / queryTerms.length: the numerator counted matching SKILL keywords while the denominator counted QUERY terms, so N keywords matching one term scored N.",
+  "reproduction": {
+    "before": "3 of 60 dispatcher tests fail: the issue's 6-keyword case returns 1.7999999999999998; the property run finds 1.14 on its first out-of-range case",
+    "after": "60 of 60 pass; 8 files that exercise the dispatcher / search_skills / recommend_skills: 209/209"
+  },
+  "closingKeyword": "Closes #1904"
+}

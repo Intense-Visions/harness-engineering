@@ -81,12 +81,15 @@ export function computeHealthScore(entry: SkillIndexEntry, snapshot: HealthSnaps
  * Score a single catalog skill against the current task context.
  *
  * Weights:
- *   0.30 — keyword match (skill keywords ∩ query terms)
+ *   0.30 — keyword match (fraction of query terms matched by a skill keyword)
  *   0.15 — name match (skill name segments ∩ query terms)
  *   0.10 — description match (query terms found in description)
  *   0.15 — stack signal match (project signals ∩ skill signals)
  *   0.10 — recency boost (agent recently touched matching files)
  *   0.20 — paths glob match (skill paths ∩ recent files)
+ *
+ * Every component is in [0, 1] and the weights sum to 1, so the result is in
+ * [0, 1]; with a health snapshot it is a 0.7/0.3 blend of two [0, 1] values.
  */
 export function scoreSkill(
   entry: SkillIndexEntry,
@@ -96,15 +99,17 @@ export function scoreSkill(
   skillName: string,
   healthSnapshot?: HealthSnapshot
 ): number {
-  // Keyword match
-  const matchedKeywords = entry.keywords.filter((kw) =>
-    queryTerms.some(
-      (term) =>
-        kw.toLowerCase().includes(term.toLowerCase()) ||
-        term.toLowerCase().includes(kw.toLowerCase())
-    )
-  );
-  const keywordScore = queryTerms.length > 0 ? matchedKeywords.length / queryTerms.length : 0;
+  // Keyword match — the fraction of QUERY TERMS that some skill keyword matches.
+  // Numerator and denominator both count query terms (like name/description
+  // below), so the component stays in [0, 1] however many keywords a skill
+  // lists. Counting matched skill keywords instead let a keyword-stuffed skill
+  // score above 1 (#1904).
+  const keywordsLower = entry.keywords.map((kw) => kw.toLowerCase());
+  const matchedKeywordTerms = queryTerms.filter((term) => {
+    const t = term.toLowerCase();
+    return keywordsLower.some((kw) => kw.includes(t) || t.includes(kw));
+  });
+  const keywordScore = queryTerms.length > 0 ? matchedKeywordTerms.length / queryTerms.length : 0;
 
   // Name match — skill name segments matched against query terms
   let nameScore = 0;
