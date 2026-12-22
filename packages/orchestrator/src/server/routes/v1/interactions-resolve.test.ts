@@ -4,11 +4,57 @@ import { Socket } from 'node:net';
 import { handleV1InteractionsResolveRoute } from './interactions-resolve';
 import type { InteractionQueue, PendingInteraction } from '../../../core/interaction-queue';
 
+/**
+ * Resolve the instant the handler calls `res.end()` (#1870), bounded so a
+ * genuine hang fails loudly instead of timing out the suite. This replaces a
+ * fixed sleep that guessed how long the async handler would take: a loaded
+ * runner can outlast any guess, and then the assertion reads a response that
+ * was never written.
+ */
+const RESPONSE_END_TIMEOUT_MS = 10_000;
+
+function endedSignal(res: ServerResponse): () => Promise<void> {
+  let markEnded: () => void = () => {};
+  const ended = new Promise<void>((resolve) => {
+    markEnded = resolve;
+  });
+  const inner = res.end.bind(res);
+  res.end = ((...args: unknown[]) => {
+    const out = (inner as (...a: unknown[]) => ServerResponse)(...args);
+    markEnded();
+    return out;
+  }) as typeof res.end;
+  return async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        ended,
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(
+            () =>
+              reject(
+                new Error(`handler did not end the response within ${RESPONSE_END_TIMEOUT_MS}ms`)
+              ),
+            RESPONSE_END_TIMEOUT_MS
+          );
+        }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+}
+
 function makeReqRes(
   method: string,
   url: string,
   body?: string
-): { req: IncomingMessage; res: ServerResponse; sent: () => { status: number; body: string } } {
+): {
+  req: IncomingMessage;
+  res: ServerResponse;
+  sent: () => { status: number; body: string };
+  whenEnded: () => Promise<void>;
+} {
   const socket = new Socket();
   const req = new IncomingMessage(socket);
   req.method = method;
@@ -34,7 +80,7 @@ function makeReqRes(
     if (typeof chunk === 'string') buf += chunk;
     return origEnd(chunk as never);
   }) as typeof res.end;
-  return { req, res, sent: () => ({ status, body: buf }) };
+  return { req, res, sent: () => ({ status, body: buf }), whenEnded: endedSignal(res) };
 }
 
 function fakeQueue(
@@ -62,10 +108,13 @@ describe('POST /api/v1/interactions/{id}/resolve', () => {
   it('returns 200 on valid POST and calls updateStatus(id, "resolved")', async () => {
     const update = vi.fn().mockResolvedValue(undefined);
     const queue = fakeQueue([pending('int_abc')], update);
-    const { req, res, sent } = makeReqRes('POST', '/api/v1/interactions/int_abc/resolve');
+    const { req, res, sent, whenEnded } = makeReqRes(
+      'POST',
+      '/api/v1/interactions/int_abc/resolve'
+    );
     const handled = handleV1InteractionsResolveRoute(req, res, queue);
     expect(handled).toBe(true);
-    await new Promise((r) => setTimeout(r, 10));
+    await whenEnded();
     expect(sent().status).toBe(200);
     expect(update).toHaveBeenCalledWith('int_abc', 'resolved');
   });
@@ -90,29 +139,35 @@ describe('POST /api/v1/interactions/{id}/resolve', () => {
 
   it('returns 404 when interaction is missing', async () => {
     const queue = fakeQueue([]); // no interactions
-    const { req, res, sent } = makeReqRes('POST', '/api/v1/interactions/int_missing/resolve');
+    const { req, res, sent, whenEnded } = makeReqRes(
+      'POST',
+      '/api/v1/interactions/int_missing/resolve'
+    );
     handleV1InteractionsResolveRoute(req, res, queue);
-    await new Promise((r) => setTimeout(r, 10));
+    await whenEnded();
     expect(sent().status).toBe(404);
   });
 
   it('returns 409 when interaction is already resolved', async () => {
     const queue = fakeQueue([pending('int_done', { status: 'resolved' })]);
-    const { req, res, sent } = makeReqRes('POST', '/api/v1/interactions/int_done/resolve');
+    const { req, res, sent, whenEnded } = makeReqRes(
+      'POST',
+      '/api/v1/interactions/int_done/resolve'
+    );
     handleV1InteractionsResolveRoute(req, res, queue);
-    await new Promise((r) => setTimeout(r, 10));
+    await whenEnded();
     expect(sent().status).toBe(409);
   });
 
   it('returns 400 on invalid JSON body', async () => {
     const queue = fakeQueue([pending('int_abc')]);
-    const { req, res, sent } = makeReqRes(
+    const { req, res, sent, whenEnded } = makeReqRes(
       'POST',
       '/api/v1/interactions/int_abc/resolve',
       'not-json'
     );
     handleV1InteractionsResolveRoute(req, res, queue);
-    await new Promise((r) => setTimeout(r, 10));
+    await whenEnded();
     expect(sent().status).toBe(400);
   });
 });

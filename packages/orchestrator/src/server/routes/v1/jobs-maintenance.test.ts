@@ -4,11 +4,57 @@ import { Socket } from 'node:net';
 import { handleV1JobsMaintenanceRoute } from './jobs-maintenance';
 import type { MaintenanceRouteDeps } from '../maintenance';
 
+/**
+ * Resolve the instant the handler calls `res.end()` (#1870), bounded so a
+ * genuine hang fails loudly instead of timing out the suite. This replaces a
+ * fixed sleep that guessed how long the async handler would take: a loaded
+ * runner can outlast any guess, and then the assertion reads a response that
+ * was never written.
+ */
+const RESPONSE_END_TIMEOUT_MS = 10_000;
+
+function endedSignal(res: ServerResponse): () => Promise<void> {
+  let markEnded: () => void = () => {};
+  const ended = new Promise<void>((resolve) => {
+    markEnded = resolve;
+  });
+  const inner = res.end.bind(res);
+  res.end = ((...args: unknown[]) => {
+    const out = (inner as (...a: unknown[]) => ServerResponse)(...args);
+    markEnded();
+    return out;
+  }) as typeof res.end;
+  return async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        ended,
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(
+            () =>
+              reject(
+                new Error(`handler did not end the response within ${RESPONSE_END_TIMEOUT_MS}ms`)
+              ),
+            RESPONSE_END_TIMEOUT_MS
+          );
+        }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+}
+
 function makeReqRes(
   method: string,
   url: string,
   body?: string
-): { req: IncomingMessage; res: ServerResponse; sent: () => { status: number; body: string } } {
+): {
+  req: IncomingMessage;
+  res: ServerResponse;
+  sent: () => { status: number; body: string };
+  whenEnded: () => Promise<void>;
+} {
   const socket = new Socket();
   const req = new IncomingMessage(socket);
   req.method = method;
@@ -35,7 +81,7 @@ function makeReqRes(
     if (typeof chunk === 'string') buf += chunk;
     return origEnd(chunk as never);
   }) as typeof res.end;
-  return { req, res, sent: () => ({ status, body: buf }) };
+  return { req, res, sent: () => ({ status, body: buf }), whenEnded: endedSignal(res) };
 }
 
 function fakeDeps(triggerFn: MaintenanceRouteDeps['triggerFn']): MaintenanceRouteDeps {
@@ -49,14 +95,14 @@ function fakeDeps(triggerFn: MaintenanceRouteDeps['triggerFn']): MaintenanceRout
 describe('POST /api/v1/jobs/maintenance', () => {
   it('returns 200 and runId on valid POST', async () => {
     const trigger = vi.fn().mockResolvedValue(undefined);
-    const { req, res, sent } = makeReqRes(
+    const { req, res, sent, whenEnded } = makeReqRes(
       'POST',
       '/api/v1/jobs/maintenance',
       JSON.stringify({ taskId: 'cleanup-sessions' })
     );
     const handled = handleV1JobsMaintenanceRoute(req, res, fakeDeps(trigger));
     expect(handled).toBe(true);
-    await new Promise((r) => setTimeout(r, 10));
+    await whenEnded();
     const { status, body } = sent();
     expect(status).toBe(200);
     const parsed = JSON.parse(body) as { ok: boolean; taskId: string; runId: string };
@@ -67,22 +113,22 @@ describe('POST /api/v1/jobs/maintenance', () => {
   });
 
   it('returns 400 on missing taskId', async () => {
-    const { req, res, sent } = makeReqRes('POST', '/api/v1/jobs/maintenance', '{}');
+    const { req, res, sent, whenEnded } = makeReqRes('POST', '/api/v1/jobs/maintenance', '{}');
     handleV1JobsMaintenanceRoute(req, res, fakeDeps(vi.fn()));
-    await new Promise((r) => setTimeout(r, 10));
+    await whenEnded();
     expect(sent().status).toBe(400);
   });
 
   it('returns 404 when triggerFn throws "Unknown task" (real orchestrator wording)', async () => {
     // Mirrors the actual throw at orchestrator.ts:593 — `Unknown task: ${taskId}`.
     const trigger = vi.fn().mockRejectedValue(new Error('Unknown task: bogus'));
-    const { req, res, sent } = makeReqRes(
+    const { req, res, sent, whenEnded } = makeReqRes(
       'POST',
       '/api/v1/jobs/maintenance',
       JSON.stringify({ taskId: 'bogus' })
     );
     handleV1JobsMaintenanceRoute(req, res, fakeDeps(trigger));
-    await new Promise((r) => setTimeout(r, 10));
+    await whenEnded();
     expect(sent().status).toBe(404);
   });
 
@@ -90,25 +136,25 @@ describe('POST /api/v1/jobs/maintenance', () => {
     // Defensive: keep the generic-substring path covered for callers that
     // surface their own "not found" error variants.
     const trigger = vi.fn().mockRejectedValue(new Error('task not found: bogus'));
-    const { req, res, sent } = makeReqRes(
+    const { req, res, sent, whenEnded } = makeReqRes(
       'POST',
       '/api/v1/jobs/maintenance',
       JSON.stringify({ taskId: 'bogus' })
     );
     handleV1JobsMaintenanceRoute(req, res, fakeDeps(trigger));
-    await new Promise((r) => setTimeout(r, 10));
+    await whenEnded();
     expect(sent().status).toBe(404);
   });
 
   it('returns 409 when triggerFn throws "already running"', async () => {
     const trigger = vi.fn().mockRejectedValue(new Error('task cleanup-sessions already running'));
-    const { req, res, sent } = makeReqRes(
+    const { req, res, sent, whenEnded } = makeReqRes(
       'POST',
       '/api/v1/jobs/maintenance',
       JSON.stringify({ taskId: 'cleanup-sessions' })
     );
     handleV1JobsMaintenanceRoute(req, res, fakeDeps(trigger));
-    await new Promise((r) => setTimeout(r, 10));
+    await whenEnded();
     expect(sent().status).toBe(409);
   });
 
