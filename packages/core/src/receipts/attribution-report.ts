@@ -50,6 +50,11 @@ export interface ReviewAttributionSummary {
   incompleteRuns: number;
   /** Blocking findings a recorded dismissal set aside before the review was logged. Not counted. */
   dismissed: number;
+  /**
+   * `security` findings written as `Unproven:` suggestions because the reviewer could not prove
+   * them with an exploit. They never block and have no finding record: not counted.
+   */
+  unprovenSecurity: number;
 }
 
 function ranked(counts: Map<string, number>): Record<string, number> {
@@ -134,12 +139,14 @@ export function summarizeReviewAttribution(
     'stamp-incomplete': 0,
     notMeasured: 0,
     dismissed: 0,
+    unprovenSecurity: 0,
   };
   for (const r of effective.records) {
     if (r.kind === 'not-measured') count.notMeasured++;
     if (r.kind !== 'review') continue;
     count.reviews++;
     count.dismissed += r.dismissed ?? 0;
+    count.unprovenSecurity += r.unprovenSecurity ?? 0;
     const how = standingOf(r);
     if (how !== 'measure' && how !== 'light' && how !== 'other') count[how]++;
     if (how === 'light') light.set(r.ref, (light.get(r.ref) ?? 0) + 1);
@@ -172,6 +179,7 @@ export function summarizeReviewAttribution(
     earlierNotMeasured: effective.earlierNotMeasured,
     incompleteRuns: effective.incomplete,
     dismissed: count.dismissed,
+    unprovenSecurity: count.unprovenSecurity,
   };
 }
 
@@ -221,7 +229,8 @@ type CountKey =
   | 'laterNotMeasured'
   | 'earlierNotMeasured'
   | 'incompleteRuns'
-  | 'dismissed';
+  | 'dismissed'
+  | 'unprovenSecurity';
 
 /** What the measure leaves out, and why: a count of the summary and the sentence after it. */
 const LEFT_OUT: ReadonlyArray<readonly [CountKey, string, string]> = [
@@ -275,6 +284,11 @@ const LEFT_OUT: ReadonlyArray<readonly [CountKey, string, string]> = [
     'dismissed',
     'dismissed',
     'blocking findings a recorded dismissal set aside; not counted, and never also counted as blocking',
+  ],
+  [
+    'unprovenSecurity',
+    'unproven security findings',
+    'security findings the reviewer could not prove with an exploit and wrote as `Unproven:` suggestions; they neither block nor count, so a real vulnerability among them is missing from the measure',
   ],
 ];
 

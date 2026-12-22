@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/tests/receipts'
-sourceHash: '694136b5f9b85bae4aa866726fea01007c1f1ecb858da88be7137b6d548d4f45'
+sourceHash: '4a4ff046e0f2af61e73fc8f4f62409bf16a393751e5f45f43879c0a5dd7c9bda'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -42,12 +42,15 @@ members:
     'session-review-label.test.ts',
     'session-state.test.ts',
     'stamp-round3.test.ts',
+    'u5b-unproven-security.test.ts',
     'unit3-findings.test.ts',
     'unit3-fix-round1.test.ts',
     'unit3-fix-round2.test.ts',
     'unit3-fix-round3.test.ts',
     'unit5-attribution-fixes.test.ts',
     'unit5-round1-log.test.ts',
+    'unit5-round2-log.test.ts',
+    'unit5-round2-short-write.test.ts',
     'unit5b-exploit-proof.test.ts',
   ]
 ---
@@ -73,7 +76,7 @@ export record
 ```
 import { MARKER, ParsedProvenanceStamp, attributionStampState, dismissedFindingIds, parseProvenanceStamp, renderProvenanceBlock, renderReviewAttributionReport, reviewLabelOfDir, stampCoverage, summarizeReviewAttribution } from '../../src/receipts'
 import * as receipts from '../../src/receipts'
-import { ATTRIBUTION_REVIEW_LABEL, AttributionSubject, REVIEW_ATTRIBUTION_LOG_MAX_BYTES, ReviewAttributionRecordSchema, appendReviewAttribution, buildAttributionRecords, buildUnmeasuredRecord, effectiveAttribution, findingPlaceKey, readReviewAttribution, reviewAtHeadKey, reviewAttributionPath } from '../../src/receipts/attribution'
+import { ATTRIBUTION_REVIEW_LABEL, AttributionSubject, REVIEW_ATTRIBUTION_LOG_MAX_BYTES, REVIEW_ATTRIBUTION_MAX_INVALID_LINES, ReviewAttributionRecordSchema, appendReviewAttribution, buildAttributionRecords, buildUnmeasuredRecord, effectiveAttribution, findingPlaceKey, readReviewAttribution, reviewAtHeadKey, reviewAttributionPath } from '../../src/receipts/attribution'
 import { renderReviewAttributionReport, summarizeReviewAttribution } from '../../src/receipts/attribution-report'
 import { resolveReviewBackend } from '../../src/receipts/backend'
 import { ReviewDecisionRecordSchema, jsonObjectFields, readSessionReviewState } from '../../src/receipts/decisions'
@@ -82,7 +85,7 @@ import { REVIEW_FILE_MAX_BYTES, errnoReason, readRegularFile, readReviewReceiptF
 import { ProvenanceRow, ProvenanceRowInput, ReviewDirRead, STARTING_COMMIT_GAP, StampGit, StampRow, UnreadReview, UnreadReviewRow, assembleStamp, buildProvenanceRow, renderProvenanceBlock } from '../../src/receipts/provenance'
 import { CheckedReceiptResult, PhaseReviewBase, ReviewGateContext, checkReviewerFindingsText, finalReviewBase, phaseReviewBase, validateReviewReceipt } from '../../src/receipts/review-gate'
 import { ArchiveRoundIo, archiveReviewRound, listArchivedRounds, listInterruptedArchives, readArchivedRounds } from '../../src/receipts/rounds'
-import { BLOCKING_SEVERITIES, BlockingReceiptFinding, ReceiptFinding, ReviewReceiptSchema, ReviewerFindingsFile, isBlockingSeverity, parseReviewReceipt, parseReviewerFindingsFile } from '../../src/receipts/schema'
+import { BLOCKING_SEVERITIES, BlockingReceiptFinding, ReceiptFinding, ReviewReceiptSchema, ReviewerFindingsFile, isBlockingSeverity, parseReviewReceipt, parseReviewerFindingsFile, tallyReviewFindings } from '../../src/receipts/schema'
 import { HEADER, MARKER, NO_PIPELINE_REVIEW, OVERRIDE_CELL_MAX, PROVENANCE_MARKER, RULE, STAMP_COLUMNS, STAMP_LIMITS, STAMP_NOTES, StampNote, StampNoteId, inert, isInert, noteText, parseStampRow } from '../../src/receipts/stamp-grammar'
 import { parseProvenanceStamp } from '../../src/receipts/stamp-parser'
 import { ConditionalSubagent } from '../../src/review/depth-calibrator'
@@ -96,6 +99,6 @@ import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { afterEach, beforeEach, describe, expect, expectTypeOf, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { z } from 'zod'
 ```

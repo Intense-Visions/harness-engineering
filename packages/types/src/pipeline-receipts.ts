@@ -286,6 +286,12 @@ export type ReviewRunAttribution = ReviewAttributionBase & {
    * dismissal set aside is counted as dismissed, not as blocking. Matched by place, never by id.
    */
   dismissedPlaces?: string[];
+  /**
+   * `security` findings the reviewer could not prove with an exploit and wrote as a `suggestion`
+   * whose title begins `Unproven:`. They neither block nor have a finding record, so the measure
+   * can miss a real vulnerability; the report counts them as left out. Absent: none.
+   */
+  unprovenSecurity?: number;
 };
 
 /** One per blocking finding. */

@@ -186,7 +186,16 @@ export interface ReviewFindingTally {
   blocking: BlockingReceiptFinding[];
   /** How many `suggestion` findings the files hold. */
   advisory: number;
+  /**
+   * How many of those suggestions are the `security` reviewer's and have a title that begins
+   * `Unproven:`: security findings it could not prove with an exploit (unit 5b). They are in
+   * `advisory`, never in `blocking`. Always set by tallyReviewFindings; absent reads as 0.
+   */
+  unprovenSecurity?: number;
 }
+
+/** The title prefix of a security finding downgraded to a suggestion for want of an exploit. */
+const UNPROVEN_SECURITY_TITLE_PREFIX = 'Unproven:';
 
 /**
  * The one counting rule the receipt and the gate share: every
@@ -197,5 +206,17 @@ export interface ReviewFindingTally {
 export function tallyReviewFindings(files: readonly ReviewerFindingsFile[]): ReviewFindingTally {
   const all = files.flatMap((file) => file.findings);
   const blocking = all.filter(isBlockingFinding);
-  return { blocking, advisory: all.filter((f) => !isBlockingSeverity(f.severity)).length };
+  const unprovenSecurity = files
+    .filter((file) => file.reviewerId === 'security')
+    .flatMap((file) => file.findings)
+    .filter(
+      (f) =>
+        !isBlockingSeverity(f.severity) &&
+        f.title.trimStart().startsWith(UNPROVEN_SECURITY_TITLE_PREFIX)
+    ).length;
+  return {
+    blocking,
+    advisory: all.filter((f) => !isBlockingSeverity(f.severity)).length,
+    unprovenSecurity,
+  };
 }
