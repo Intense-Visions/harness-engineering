@@ -1,7 +1,7 @@
 {
   "packages/core": {
     "lines": 96.16,
-    "branches": 84.58,
+    "branches": 85.26,
     "functions": 97.15,
     "statements": 93.8
   },
@@ -13,7 +13,7 @@
   },
   "packages/cli": {
     "lines": 91.72,
-    "branches": 82.61,
+    "branches": 82.72,
     "functions": 93.5,
     "statements": 90.47
   },
