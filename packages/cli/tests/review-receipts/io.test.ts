@@ -28,24 +28,28 @@ describe('mainWorktreeOf', () => {
     list?: string;
     listedTop?: string;
     listedCommon?: string;
+    /** `--path-format=absolute --git-common-dir`: absent, git (< 2.31) has no such flag. */
+    absCommon?: string;
   };
   const git =
     (a: Answers): CwdGit =>
     (args, cwd) => {
       const listed = cwd === '/primary';
-      const answer = args.includes('--show-toplevel')
-        ? listed
-          ? a.listedTop
-          : a.top
-        : args.includes('--absolute-git-dir')
-          ? a.gitDir
-          : args.includes('--git-common-dir')
-            ? listed
-              ? a.listedCommon
-              : a.common
-            : args[0] === 'worktree'
-              ? a.list
-              : undefined;
+      const answer = args.includes('--path-format=absolute')
+        ? a.absCommon
+        : args.includes('--show-toplevel')
+          ? listed
+            ? a.listedTop
+            : a.top
+          : args.includes('--absolute-git-dir')
+            ? a.gitDir
+            : args.includes('--git-common-dir')
+              ? listed
+                ? a.listedCommon
+                : a.common
+              : args[0] === 'worktree'
+                ? a.list
+                : undefined;
       if (answer === undefined) throw new Error(`no answer for git ${args.join(' ')}`);
       return answer;
     };
@@ -106,6 +110,30 @@ describe('mainWorktreeOf', () => {
       undefined,
     ],
     ['a linked worktree git lists nothing for', { ...linked, list: '' }, '/wt/x', undefined],
+    [
+      // Windows CI: cwd in 8.3 short-name form, git printing the long name. Resolving `.git`
+      // against the short cwd made the one git dir look like two, and the log had no home.
+      'the main worktree from a win32 short-name cwd',
+      {
+        top: 'C:/Users/runneradmin/r',
+        gitDir: 'C:/Users/runneradmin/r/.git',
+        common: '.git',
+        absCommon: 'C:/Users/runneradmin/r/.git',
+      },
+      'C:\\Users\\RUNNER~1\\r',
+      'C:/Users/runneradmin/r',
+    ],
+    [
+      'a git that echoes --path-format back (older than 2.31): the relative answer is resolved',
+      {
+        top: '/main',
+        gitDir: '/main/.git',
+        common: '.git',
+        absCommon: '--path-format=absolute\n.git',
+      },
+      '/main',
+      '/main',
+    ],
   ])('%s', (_name, answers, cwd, expected) => {
     expect(mainWorktreeOf(git(answers), cwd)).toEqual(expected);
   });

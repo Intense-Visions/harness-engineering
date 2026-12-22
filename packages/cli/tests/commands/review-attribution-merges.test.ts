@@ -100,16 +100,19 @@ const record = (final: string) => {
   });
 };
 
+/** The whole outcome in the failure message: a refusal's `message` says why it refused. */
+const expectOutcome = (out: ReturnType<typeof record>) => expect(out, JSON.stringify(out));
+
 describe('commits after the final review that only merge the base branch in', () => {
   it('none: stamped', () => {
     const { final } = setup();
-    expect(record(final)).toMatchObject({ ok: true, stamp: 'stamped', ref: 'pr:7' });
+    expectOutcome(record(final)).toMatchObject({ ok: true, stamp: 'stamped', ref: 'pr:7' });
   });
   it('one merge of the base (GitHub "Update branch"): stamped', () => {
     const { final } = setup();
     advanceMain('b.txt');
     mergeIn('main');
-    expect(record(final)).toMatchObject({ ok: true, stamp: 'stamped' });
+    expectOutcome(record(final)).toMatchObject({ ok: true, stamp: 'stamped' });
   });
   it('two merges of the base: stamped', () => {
     const { final } = setup();
@@ -117,19 +120,19 @@ describe('commits after the final review that only merge the base branch in', ()
     mergeIn('main');
     advanceMain('c.txt');
     mergeIn('main');
-    expect(record(final)).toMatchObject({ ok: true, stamp: 'stamped' });
+    expectOutcome(record(final)).toMatchObject({ ok: true, stamp: 'stamped' });
   });
   it("a commit of the PR's own (a DONE step committed after the stamp): stamp-stale", () => {
     const { final } = setup();
     commit('docs/learnings.md', 'learned\n');
-    expect(record(final)).toMatchObject({ ok: true, stamp: 'stamp-stale' });
+    expectOutcome(record(final)).toMatchObject({ ok: true, stamp: 'stamp-stale' });
   });
   it('a merge of the base and then a commit of its own: stamp-stale', () => {
     const { final } = setup();
     advanceMain('b.txt');
     mergeIn('main');
     commit('src/b.ts', 'export const b = 1;\n');
-    expect(record(final)).toMatchObject({ ok: true, stamp: 'stamp-stale' });
+    expectOutcome(record(final)).toMatchObject({ ok: true, stamp: 'stamp-stale' });
   });
   it('a merge of a branch that is not the base: stamp-stale', () => {
     const { final } = setup();
@@ -137,7 +140,7 @@ describe('commits after the final review that only merge the base branch in', ()
     commit('src/other.ts', 'export const o = 1;\n');
     g('checkout', '-q', 'feat');
     mergeIn('other');
-    expect(record(final)).toMatchObject({ ok: true, stamp: 'stamp-stale' });
+    expectOutcome(record(final)).toMatchObject({ ok: true, stamp: 'stamp-stale' });
   });
   it('a merge of the base that resolved a conflict by hand: stamp-stale', () => {
     const { final } = setup();
@@ -151,7 +154,7 @@ describe('commits after the final review that only merge the base branch in', ()
     g('add', 'src/a.ts');
     g('commit', '-q', '--no-verify', '--no-edit');
     expect(g('rev-list', '--parents', '-n', '1', 'HEAD').split(' ')).toHaveLength(3);
-    expect(record(final)).toMatchObject({ ok: true, stamp: 'stamp-stale' });
+    expectOutcome(record(final)).toMatchObject({ ok: true, stamp: 'stamp-stale' });
   });
   it("a clean merge of the base that also carries a change of the PR's own: stamp-stale", () => {
     const { final } = setup();
@@ -160,12 +163,12 @@ describe('commits after the final review that only merge the base branch in', ()
     fs.writeFileSync(path.join(root, 'src/a.ts'), 'export const a = 3;\n');
     g('add', 'src/a.ts');
     g('commit', '-q', '--no-verify', '--no-edit');
-    expect(record(final)).toMatchObject({ ok: true, stamp: 'stamp-stale' });
+    expectOutcome(record(final)).toMatchObject({ ok: true, stamp: 'stamp-stale' });
   });
   it("a merge of base commits the clone's remote-tracking ref does not hold: stamp-stale", () => {
     const { final } = setup();
     advanceMain('b.txt', false);
     mergeIn('main');
-    expect(record(final)).toMatchObject({ ok: true, stamp: 'stamp-stale' });
+    expectOutcome(record(final)).toMatchObject({ ok: true, stamp: 'stamp-stale' });
   });
 });

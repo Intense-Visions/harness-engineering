@@ -694,7 +694,9 @@ describe('fix 15: the log is anchored to the clone, not the working directory (r
     for (const cwd of [work, path.join(work, 'sub')]) {
       const report = runReviewAttributionReport({ cwd });
       expect(report.error).toBeUndefined();
-      expect(fs.realpathSync(path.dirname(path.dirname(path.dirname(report.file))))).toBe(work);
+      // Native realpaths: only they expand win32 8.3 short names, which git prints long.
+      const logHome = path.dirname(path.dirname(path.dirname(report.file)));
+      expect(fs.realpathSync.native(logHome)).toBe(fs.realpathSync.native(work));
     }
   });
   it('worktrees of a bare repository have no main worktree: record and report refuse, and write nothing', () => {

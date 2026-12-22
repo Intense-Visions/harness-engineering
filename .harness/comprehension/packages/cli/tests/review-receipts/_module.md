@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/review-receipts'
-sourceHash: '26e9203e8f343006e73bfc147be2e39d869b3ba7801aec9a7bad7fa71629f236'
+sourceHash: 'fe74eee413dc5ffe40529cae4beee0efee7940c200f3baaab7c435412977b4d6'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
