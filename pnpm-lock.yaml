@@ -36,7 +36,9 @@ overrides:
   brace-expansion@5: '>=5.0.12 <6'
   js-yaml@3: '>=3.15.2 <4'
   js-yaml@4: '>=4.3.2 <5'
-  vite: '>=6.4.5 <7'
+  vite: '>=6.4.6 <7'
+  semver@6: '>=6.3.2 <7'
+  semver@7: '>=7.8.6 <8'
   esbuild@0.27: '>=0.28.1'
   uuid: ^11.1.1
   proxy-addr: '>=2.0.8'
@@ -108,7 +110,7 @@ importers:
         version: 1.6.4(@algolia/client-search@5.52.1)(search-insights@2.17.3)(tsx@4.23.11)(typescript@5.9.3)(yaml@2.8.3)
       vitest:
         specifier: '>=4.1.12 <5'
-        version: 4.1.12(@vitest/coverage-v8@4.1.12)(vite@6.4.5)
+        version: 4.1.12(@vitest/coverage-v8@4.1.12)(vite@6.4.6)
       yaml:
         specifier: ^2.8.3
         version: 2.8.3
@@ -126,7 +128,7 @@ importers:
         version: 14.0.9
       vitest:
         specifier: '>=4.1.12 <5'
-        version: 4.1.12(@vitest/coverage-v8@4.1.12)(vite@6.4.5)
+        version: 4.1.12(@vitest/coverage-v8@4.1.12)(vite@6.4.6)
       yaml:
         specifier: ^2.8.3
         version: 2.8.3
@@ -159,7 +161,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: '>=4.1.12 <5'
-        version: 4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(jsdom@29.0.1)(vite@6.4.5)
+        version: 4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(jsdom@29.0.1)(vite@6.4.6)
 
   packages/cli:
     dependencies:
@@ -230,8 +232,8 @@ importers:
         specifier: ^1.48.0
         version: 1.62.1
       semver:
-        specifier: ^7.7.4
-        version: 7.7.4
+        specifier: '>=7.8.6 <8'
+        version: 7.8.6
       tree-sitter-wasms:
         specifier: 0.1.13
         version: 0.1.13
@@ -262,7 +264,7 @@ importers:
         version: 8.5.1(tsx@4.23.11)(typescript@5.9.3)(yaml@2.8.3)
       vitest:
         specifier: '>=4.1.12 <5'
-        version: 4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(jsdom@29.0.1)(vite@6.4.5)
+        version: 4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(jsdom@29.0.1)(vite@6.4.6)
 
   packages/core:
     dependencies:
@@ -320,7 +322,7 @@ importers:
         version: 4.23.11
       vitest:
         specifier: '>=4.1.12 <5'
-        version: 4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(vite@6.4.5)
+        version: 4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(vite@6.4.6)
 
   packages/dashboard:
     dependencies:
@@ -390,7 +392,7 @@ importers:
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.1.0
-        version: 4.2.2(vite@6.4.5)
+        version: 4.2.2(vite@6.4.6)
       '@testing-library/react':
         specifier: ^16.3.2
         version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@18.3.7)(@types/react@18.3.28)(react-dom@18.3.1)(react@18.3.1)
@@ -408,7 +410,7 @@ importers:
         version: 15.5.13
       '@vitejs/plugin-react':
         specifier: ^4.5.2
-        version: 4.7.0(vite@6.4.5)
+        version: 4.7.0(vite@6.4.6)
       '@vitest/coverage-v8':
         specifier: '>=4.1.12 <5'
         version: 4.1.12(vitest@4.1.12)
@@ -428,11 +430,11 @@ importers:
         specifier: ^4.23.11
         version: 4.23.11
       vite:
-        specifier: '>=6.4.5 <7'
-        version: 6.4.5(@types/node@22.19.15)(tsx@4.23.11)(yaml@2.8.3)
+        specifier: '>=6.4.6 <7'
+        version: 6.4.6(@types/node@22.19.15)(tsx@4.23.11)(yaml@2.8.3)
       vitest:
         specifier: '>=4.1.12 <5'
-        version: 4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(jsdom@29.0.1)(vite@6.4.5)
+        version: 4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(jsdom@29.0.1)(vite@6.4.6)
 
   packages/eslint-plugin:
     dependencies:
@@ -469,7 +471,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: '>=4.1.12 <5'
-        version: 4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(jsdom@29.0.1)(vite@6.4.5)
+        version: 4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(jsdom@29.0.1)(vite@6.4.6)
 
   packages/graph:
     dependencies:
@@ -504,7 +506,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: '>=4.1.12 <5'
-        version: 4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(jsdom@29.0.1)(vite@6.4.5)
+        version: 4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(jsdom@29.0.1)(vite@6.4.6)
 
   packages/intelligence:
     dependencies:
@@ -539,7 +541,7 @@ importers:
         version: 8.5.1(tsx@4.23.11)(typescript@5.9.3)(yaml@2.8.3)
       vitest:
         specifier: '>=4.1.12 <5'
-        version: 4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(jsdom@29.0.1)(vite@6.4.5)
+        version: 4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(jsdom@29.0.1)(vite@6.4.6)
 
   packages/linter-gen:
     dependencies:
@@ -567,7 +569,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: '>=4.1.12 <5'
-        version: 4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(jsdom@29.0.1)(vite@6.4.5)
+        version: 4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(jsdom@29.0.1)(vite@6.4.6)
 
   packages/local-models:
     dependencies:
@@ -589,7 +591,7 @@ importers:
         version: 8.5.1(tsx@4.23.11)(typescript@5.9.3)(yaml@2.8.3)
       vitest:
         specifier: '>=4.1.12 <5'
-        version: 4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(jsdom@29.0.1)(vite@6.4.5)
+        version: 4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(jsdom@29.0.1)(vite@6.4.6)
 
   packages/orchestrator:
     dependencies:
@@ -677,7 +679,7 @@ importers:
         version: 8.5.1(tsx@4.23.11)(typescript@5.9.3)(yaml@2.8.3)
       vitest:
         specifier: '>=4.1.12 <5'
-        version: 4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(jsdom@29.0.1)(vite@6.4.5)
+        version: 4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(jsdom@29.0.1)(vite@6.4.6)
 
   packages/signals:
     dependencies:
@@ -702,7 +704,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: '>=4.1.12 <5'
-        version: 4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(jsdom@29.0.1)(vite@6.4.5)
+        version: 4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(jsdom@29.0.1)(vite@6.4.6)
 
   packages/stats:
     dependencies:
@@ -724,7 +726,7 @@ importers:
         version: 5.9.3
       vitest:
         specifier: '>=4.1.12 <5'
-        version: 4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(jsdom@29.0.1)(vite@6.4.5)
+        version: 4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(jsdom@29.0.1)(vite@6.4.6)
 
   packages/types:
     dependencies:
@@ -740,7 +742,7 @@ importers:
         version: 8.5.1(tsx@4.23.11)(typescript@5.9.3)(yaml@2.8.3)
       vitest:
         specifier: '>=4.1.12 <5'
-        version: 4.1.12(@vitest/coverage-v8@4.1.12)(vite@6.4.5)
+        version: 4.1.12(@vitest/coverage-v8@4.1.12)(vite@6.4.6)
 
 packages:
 
@@ -1336,7 +1338,7 @@ packages:
       debug: 4.4.3
       gensync: 1.0.0-beta.2
       json5: 2.2.3
-      semver: 6.3.1
+      semver: 6.3.2
     transitivePeerDependencies:
       - supports-color
     dev: true
@@ -1360,7 +1362,7 @@ packages:
       '@babel/helper-validator-option': 7.29.7
       browserslist: 4.28.8
       lru-cache: 5.1.1
-      semver: 6.3.1
+      semver: 6.3.2
     dev: true
 
   /@babel/helper-globals@7.29.7:
@@ -1562,7 +1564,7 @@ packages:
       outdent: 0.5.0
       prettier: 2.8.8
       resolve-from: 5.0.0
-      semver: 7.7.4
+      semver: 7.8.6
     dev: true
 
   /@changesets/assemble-release-plan@6.0.9:
@@ -1573,7 +1575,7 @@ packages:
       '@changesets/should-skip-package': 0.1.2
       '@changesets/types': 6.1.0
       '@manypkg/get-packages': 1.1.3
-      semver: 7.7.4
+      semver: 7.8.6
     dev: true
 
   /@changesets/changelog-git@0.2.1:
@@ -1609,7 +1611,7 @@ packages:
       package-manager-detector: 0.2.11
       picocolors: 1.1.1
       resolve-from: 5.0.0
-      semver: 7.7.4
+      semver: 7.8.6
       spawndamnit: 3.0.1
       term-size: 2.2.1
     transitivePeerDependencies:
@@ -1641,7 +1643,7 @@ packages:
       '@changesets/types': 6.1.0
       '@manypkg/get-packages': 1.1.3
       picocolors: 1.1.1
-      semver: 7.7.4
+      semver: 7.8.6
     dev: true
 
   /@changesets/get-release-plan@4.0.15:
@@ -1900,7 +1902,7 @@ packages:
       jiti: 2.7.0
       minimatch: 11.0.12
       proper-lockfile: 4.1.2
-      semver: 7.8.0
+      semver: 7.8.6
       typebox: 1.1.38
       undici: 7.30.1
       yaml: 2.9.0
@@ -3382,15 +3384,15 @@ packages:
       tailwindcss: 4.2.2
     dev: false
 
-  /@tailwindcss/vite@4.2.2(vite@6.4.5):
+  /@tailwindcss/vite@4.2.2(vite@6.4.6):
     resolution: {integrity: sha512-mEiF5HO1QqCLXoNEfXVA1Tzo+cYsrqV7w9Juj2wdUFyW07JRenqMG225MvPwr3ZD9N1bFQj46X7r33iHxLUW0w==}
     peerDependencies:
-      vite: '>=6.4.5 <7'
+      vite: '>=6.4.6 <7'
     dependencies:
       '@tailwindcss/node': 4.2.2
       '@tailwindcss/oxide': 4.2.2
       tailwindcss: 4.2.2
-      vite: 6.4.5(@types/node@22.19.15)(tsx@4.23.11)(yaml@2.8.3)
+      vite: 6.4.6(@types/node@22.19.15)(tsx@4.23.11)(yaml@2.8.3)
     dev: true
 
   /@testing-library/dom@10.4.1:
@@ -3785,7 +3787,7 @@ packages:
       eslint: 10.2.1
       json-stable-stringify-without-jsonify: 1.0.1
       lodash.merge: 4.6.2
-      semver: 7.7.4
+      semver: 7.8.6
     transitivePeerDependencies:
       - supports-color
       - typescript
@@ -3860,7 +3862,7 @@ packages:
       '@typescript-eslint/visitor-keys': 8.59.0
       debug: 4.4.3
       minimatch: 11.0.12
-      semver: 7.7.4
+      semver: 7.8.6
       tinyglobby: 0.2.16
       ts-api-utils: 2.5.0(typescript@5.9.3)
       typescript: 5.9.3
@@ -3879,7 +3881,7 @@ packages:
       '@typescript-eslint/visitor-keys': 8.59.2
       debug: 4.4.3
       minimatch: 11.0.12
-      semver: 7.7.4
+      semver: 7.8.6
       tinyglobby: 0.2.16
       ts-api-utils: 2.5.0(typescript@5.9.3)
       typescript: 5.9.3
@@ -3936,11 +3938,11 @@ packages:
   /@ungap/structured-clone@1.3.0:
     resolution: {integrity: sha512-WmoN8qaIAo7WTYWbAZuG8PYEhn5fkz7dZrqTBZ7dtt//lL2Gwms1IcnQ5yHqjDfX8Ft5j4YzDM23f87zBfDe9g==}
 
-  /@vitejs/plugin-react@4.7.0(vite@6.4.5):
+  /@vitejs/plugin-react@4.7.0(vite@6.4.6):
     resolution: {integrity: sha512-gUu9hwfWvvEDBBmgtAowQCojwZmJ5mcLn3aufeCsitijs3+f2NsrPtlAWIR6OPiqljl96GVCUbLe0HyqIpVaoA==}
     engines: {node: ^14.18.0 || >=16.0.0}
     peerDependencies:
-      vite: '>=6.4.5 <7'
+      vite: '>=6.4.6 <7'
     dependencies:
       '@babel/core': 7.29.7
       '@babel/plugin-transform-react-jsx-self': 7.27.1(@babel/core@7.29.7)
@@ -3948,19 +3950,19 @@ packages:
       '@rolldown/pluginutils': 1.0.0-beta.27
       '@types/babel__core': 7.20.5
       react-refresh: 0.17.0
-      vite: 6.4.5(@types/node@22.19.15)(tsx@4.23.11)(yaml@2.8.3)
+      vite: 6.4.6(@types/node@22.19.15)(tsx@4.23.11)(yaml@2.8.3)
     transitivePeerDependencies:
       - supports-color
     dev: true
 
-  /@vitejs/plugin-vue@5.2.4(vite@6.4.5)(vue@3.5.44):
+  /@vitejs/plugin-vue@5.2.4(vite@6.4.6)(vue@3.5.44):
     resolution: {integrity: sha512-7Yx/SXSOcQq5HiiV3orevHUFn+pmMB4cgbEkDYgnkUWb0WfeQ/wa2yFv6D5ICiCQOVpjA7vYDXrC7AGO8yjDHA==}
     engines: {node: ^18.0.0 || >=20.0.0}
     peerDependencies:
-      vite: '>=6.4.5 <7'
+      vite: '>=6.4.6 <7'
       vue: '>=3.5.42'
     dependencies:
-      vite: 6.4.5(@types/node@22.19.15)(tsx@4.23.11)(yaml@2.8.3)
+      vite: 6.4.6(@types/node@22.19.15)(tsx@4.23.11)(yaml@2.8.3)
       vue: 3.5.44(typescript@5.9.3)
     dev: true
 
@@ -3983,7 +3985,7 @@ packages:
       obug: 2.1.1
       std-env: 4.0.0
       tinyrainbow: 3.1.0
-      vitest: 4.1.12(@vitest/coverage-v8@4.1.12)(vite@6.4.5)
+      vitest: 4.1.12(@vitest/coverage-v8@4.1.12)(vite@6.4.6)
     dev: true
 
   /@vitest/expect@4.1.12:
@@ -3997,11 +3999,11 @@ packages:
       tinyrainbow: 3.1.0
     dev: true
 
-  /@vitest/mocker@4.1.12(vite@6.4.5):
+  /@vitest/mocker@4.1.12(vite@6.4.6):
     resolution: {integrity: sha512-fKShNpKZzupWZuY0z7egydvL0sqW4INEZBEExMBMAa6izlENEVHwoXgdaTCaBZ5fwlr4xf2o1wXC83n9RpO+NA==}
     peerDependencies:
       msw: ^2.4.9
-      vite: '>=6.4.5 <7'
+      vite: '>=6.4.6 <7'
     peerDependenciesMeta:
       msw:
         optional: true
@@ -4011,7 +4013,7 @@ packages:
       '@vitest/spy': 4.1.12
       estree-walker: 3.0.3
       magic-string: 0.30.21
-      vite: 6.4.5(@types/node@22.19.15)(tsx@4.23.11)(yaml@2.8.3)
+      vite: 6.4.6(@types/node@22.19.15)(tsx@4.23.11)(yaml@2.8.3)
     dev: true
 
   /@vitest/pretty-format@4.1.12:
@@ -4052,7 +4054,7 @@ packages:
       sirv: 3.0.2
       tinyglobby: 0.2.17
       tinyrainbow: 3.1.0
-      vitest: 4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(vite@6.4.5)
+      vitest: 4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(vite@6.4.6)
     dev: true
 
   /@vitest/utils@4.1.12:
@@ -6799,7 +6801,7 @@ packages:
     resolution: {integrity: sha512-hXdUTZYIVOt1Ex//jAQi+wTZZpUpwBj/0QsOzqegb3rGMMeJiSEu5xLHnYfBrRV4RH2+OCSOO95Is/7x1WJ4bw==}
     engines: {node: '>=10'}
     dependencies:
-      semver: 7.8.0
+      semver: 7.8.6
     dev: true
 
   /mark.js@8.11.1:
@@ -7410,7 +7412,7 @@ packages:
     resolution: {integrity: sha512-KdHvFWZjEKDf0cakgFjebl371GPsISX2oZHcuyKqM7DtogIsHrqKeLTo8wBHxaXRAQlY2PsPlZmfo+9ZCxEREQ==}
     engines: {node: '>=10'}
     dependencies:
-      semver: 7.7.4
+      semver: 7.8.6
     dev: false
 
   /node-addon-api@8.7.0:
@@ -8271,18 +8273,13 @@ packages:
       kind-of: 6.0.3
     dev: false
 
-  /semver@6.3.1:
-    resolution: {integrity: sha512-BR7VvDCVHO+q2xBEWskxS6DJE1qRnb7DxzUrogb71CWoSficBxYsiAGd+Kl0mmq/MprG9yArRkyrQxTO6XjMzA==}
+  /semver@6.3.2:
+    resolution: {integrity: sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ==}
     hasBin: true
     dev: true
 
-  /semver@7.7.4:
-    resolution: {integrity: sha512-vFKC2IEtQnVhpT78h1Yp8wzwrf8CM+MzKMHGJZfBtzhZNycRFnXsHk6E5TxIkkMsgNS7mdX3AGB7x2QM2di4lA==}
-    engines: {node: '>=10'}
-    hasBin: true
-
-  /semver@7.8.0:
-    resolution: {integrity: sha512-AcM7dV/5ul4EekoQ29Agm5vri8JNqRyj39o0qpX6vDF2GZrtutZl5RwgD1XnZjiTAfncsJhMI48QQH3sN87YNA==}
+  /semver@7.8.6:
+    resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
     engines: {node: '>=10'}
     hasBin: true
 
@@ -9189,8 +9186,8 @@ packages:
       '@types/unist': 3.0.3
       vfile-message: 4.0.3
 
-  /vite@6.4.5(@types/node@22.19.15)(tsx@4.23.11)(yaml@2.8.3):
-    resolution: {integrity: sha512-4enwjFfi4IwtEh0w+jPzpLVOFQiPHmmzPxcHXQOyEur47o6u0jE573DmGpjA+7irXoMLYRZD5ZaFUEneS3abPg==}
+  /vite@6.4.6(@types/node@22.19.15)(tsx@4.23.11)(yaml@2.8.3):
+    resolution: {integrity: sha512-RtsraAwEG68idOA6iUOoIpOlcSKROnf815aIq9qHTSrDNpLoBrBa12suyfcEd8qn0xwOVQI1Yhm1GbmTjF600A==}
     engines: {node: ^18.0.0 || ^20.0.0 || >=22.0.0}
     hasBin: true
     peerDependencies:
@@ -9261,7 +9258,7 @@ packages:
       '@shikijs/transformers': 2.5.0
       '@shikijs/types': 2.5.0
       '@types/markdown-it': 14.1.2
-      '@vitejs/plugin-vue': 5.2.4(vite@6.4.5)(vue@3.5.44)
+      '@vitejs/plugin-vue': 5.2.4(vite@6.4.6)(vue@3.5.44)
       '@vue/devtools-api': 7.7.9
       '@vue/shared': 3.5.31
       '@vueuse/core': 12.8.2(typescript@5.9.3)
@@ -9270,7 +9267,7 @@ packages:
       mark.js: 8.11.1
       minisearch: 7.2.0
       shiki: 2.5.0
-      vite: 6.4.5(@types/node@22.19.15)(tsx@4.23.11)(yaml@2.8.3)
+      vite: 6.4.6(@types/node@22.19.15)(tsx@4.23.11)(yaml@2.8.3)
       vue: 3.5.44(typescript@5.9.3)
     transitivePeerDependencies:
       - '@algolia/client-search'
@@ -9303,7 +9300,7 @@ packages:
       - yaml
     dev: true
 
-  /vitest@4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(vite@6.4.5):
+  /vitest@4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(vite@6.4.6):
     resolution: {integrity: sha512-5eWdz2yb3ajxWF3C8C4TjkXl7FGm3n2E/VlazALrQHzK7nYMSGFnCZto0bbPNl77AwkOZVLk0YnBAejUu0NiWA==}
     engines: {node: ^20.0.0 || ^22.0.0 || >=24.0.0}
     hasBin: true
@@ -9319,7 +9316,7 @@ packages:
       '@vitest/ui': '>=4.1.12 <5'
       happy-dom: '*'
       jsdom: '*'
-      vite: '>=6.4.5 <7'
+      vite: '>=6.4.6 <7'
     peerDependenciesMeta:
       '@edge-runtime/vm':
         optional: true
@@ -9347,7 +9344,7 @@ packages:
       '@types/node': 22.19.15
       '@vitest/coverage-v8': 4.1.12(vitest@4.1.12)
       '@vitest/expect': 4.1.12
-      '@vitest/mocker': 4.1.12(vite@6.4.5)
+      '@vitest/mocker': 4.1.12(vite@6.4.6)
       '@vitest/pretty-format': 4.1.12
       '@vitest/runner': 4.1.12
       '@vitest/snapshot': 4.1.12
@@ -9365,13 +9362,13 @@ packages:
       tinyexec: 1.0.4
       tinyglobby: 0.2.17
       tinyrainbow: 3.1.0
-      vite: 6.4.5(@types/node@22.19.15)(tsx@4.23.11)(yaml@2.8.3)
+      vite: 6.4.6(@types/node@22.19.15)(tsx@4.23.11)(yaml@2.8.3)
       why-is-node-running: 2.3.0
     transitivePeerDependencies:
       - msw
     dev: true
 
-  /vitest@4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(jsdom@29.0.1)(vite@6.4.5):
+  /vitest@4.1.12(@types/node@22.19.15)(@vitest/coverage-v8@4.1.12)(jsdom@29.0.1)(vite@6.4.6):
     resolution: {integrity: sha512-5eWdz2yb3ajxWF3C8C4TjkXl7FGm3n2E/VlazALrQHzK7nYMSGFnCZto0bbPNl77AwkOZVLk0YnBAejUu0NiWA==}
     engines: {node: ^20.0.0 || ^22.0.0 || >=24.0.0}
     hasBin: true
@@ -9387,7 +9384,7 @@ packages:
       '@vitest/ui': '>=4.1.12 <5'
       happy-dom: '*'
       jsdom: '*'
-      vite: '>=6.4.5 <7'
+      vite: '>=6.4.6 <7'
     peerDependenciesMeta:
       '@edge-runtime/vm':
         optional: true
@@ -9415,7 +9412,7 @@ packages:
       '@types/node': 22.19.15
       '@vitest/coverage-v8': 4.1.12(vitest@4.1.12)
       '@vitest/expect': 4.1.12
-      '@vitest/mocker': 4.1.12(vite@6.4.5)
+      '@vitest/mocker': 4.1.12(vite@6.4.6)
       '@vitest/pretty-format': 4.1.12
       '@vitest/runner': 4.1.12
       '@vitest/snapshot': 4.1.12
@@ -9433,13 +9430,13 @@ packages:
       tinyexec: 1.0.4
       tinyglobby: 0.2.17
       tinyrainbow: 3.1.0
-      vite: 6.4.5(@types/node@22.19.15)(tsx@4.23.11)(yaml@2.8.3)
+      vite: 6.4.6(@types/node@22.19.15)(tsx@4.23.11)(yaml@2.8.3)
       why-is-node-running: 2.3.0
     transitivePeerDependencies:
       - msw
     dev: true
 
-  /vitest@4.1.12(@vitest/coverage-v8@4.1.12)(vite@6.4.5):
+  /vitest@4.1.12(@vitest/coverage-v8@4.1.12)(vite@6.4.6):
     resolution: {integrity: sha512-5eWdz2yb3ajxWF3C8C4TjkXl7FGm3n2E/VlazALrQHzK7nYMSGFnCZto0bbPNl77AwkOZVLk0YnBAejUu0NiWA==}
     engines: {node: ^20.0.0 || ^22.0.0 || >=24.0.0}
     hasBin: true
@@ -9455,7 +9452,7 @@ packages:
       '@vitest/ui': '>=4.1.12 <5'
       happy-dom: '*'
       jsdom: '*'
-      vite: '>=6.4.5 <7'
+      vite: '>=6.4.6 <7'
     peerDependenciesMeta:
       '@edge-runtime/vm':
         optional: true
@@ -9482,7 +9479,7 @@ packages:
     dependencies:
       '@vitest/coverage-v8': 4.1.12(vitest@4.1.12)
       '@vitest/expect': 4.1.12
-      '@vitest/mocker': 4.1.12(vite@6.4.5)
+      '@vitest/mocker': 4.1.12(vite@6.4.6)
       '@vitest/pretty-format': 4.1.12
       '@vitest/runner': 4.1.12
       '@vitest/snapshot': 4.1.12
@@ -9499,7 +9496,7 @@ packages:
       tinyexec: 1.0.4
       tinyglobby: 0.2.17
       tinyrainbow: 3.1.0
-      vite: 6.4.5(@types/node@22.19.15)(tsx@4.23.11)(yaml@2.8.3)
+      vite: 6.4.6(@types/node@22.19.15)(tsx@4.23.11)(yaml@2.8.3)
       why-is-node-running: 2.3.0
     transitivePeerDependencies:
       - msw

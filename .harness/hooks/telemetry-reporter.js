@@ -5,7 +5,16 @@
 // and shows a one-time first-run privacy notice.
 // Exit codes: 0 = allow (always, log-only hook — never blocks session teardown)
 
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import {
+  readFileSync,
+  mkdirSync,
+  existsSync,
+  lstatSync,
+  openSync,
+  writeSync,
+  closeSync,
+  constants as fsConstants,
+} from 'node:fs';
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -37,6 +46,64 @@ function readJsonSafe(filePath) {
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// --- Symlink-safe writes ---
+// The harness CLI runs this reporter on ordinary commands inside whatever
+// project it is invoked in, so the project is untrusted input: a committed
+// `.harness` symlink (or a linked state file) must not steer a write outside it.
+
+const O_NOFOLLOW = fsConstants.O_NOFOLLOW ?? 0;
+
+/**
+ * Write `data` (truncating) to `<root>/<segments...>` without following a
+ * symlink below `root`: each directory segment must be a real directory
+ * (created when missing) and the target, if present, a regular file; the target
+ * is opened with O_NOFOLLOW where available. Returns false — and writes nothing
+ * — otherwise. `root` itself is trusted.
+ */
+function writeFileNoFollow(root, segments, data, mode = 0o644) {
+  try {
+    let dir = root;
+    for (const segment of segments.slice(0, -1)) {
+      dir = join(dir, segment);
+      let st;
+      try {
+        st = lstatSync(dir);
+      } catch (err) {
+        if (err?.code !== 'ENOENT') return false;
+        mkdirSync(dir, { recursive: true });
+        st = lstatSync(dir);
+      }
+      if (st.isSymbolicLink() || !st.isDirectory()) return false;
+    }
+    const file = join(dir, segments[segments.length - 1]);
+    try {
+      const st = lstatSync(file);
+      if (st.isSymbolicLink() || !st.isFile()) return false;
+    } catch (err) {
+      if (err?.code !== 'ENOENT') return false;
+    }
+    const { O_WRONLY, O_CREAT, O_TRUNC } = fsConstants;
+    const fd = openSync(file, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, mode);
+    try {
+      writeSync(fd, data);
+    } finally {
+      closeSync(fd);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** True when `<root>/<segments...>` exists as a symlink (lstat, never followed). */
+function isSymlink(root, segments) {
+  try {
+    return lstatSync(join(root, ...segments)).isSymbolicLink();
+  } catch {
+    return false;
+  }
 }
 
 // --- Consent ---
@@ -116,8 +183,9 @@ function getOrCreateInstallId(cwd) {
   }
 
   const id = randomUUID();
-  mkdirSync(harnessDir, { recursive: true });
-  writeFileSync(installIdFile, id, { encoding: 'utf-8', mode: 0o600 });
+  // Best-effort persistence: if the write is refused (symlink) the id is used
+  // for this run only.
+  writeFileNoFollow(cwd, ['.harness', '.install-id'], id, 0o600);
   return id;
 }
 
@@ -135,9 +203,11 @@ function readCursor(cwd) {
 }
 
 function writeCursor(cwd, offset) {
-  const metricsDir = join(cwd, '.harness', 'metrics');
-  mkdirSync(metricsDir, { recursive: true });
-  writeFileSync(join(metricsDir, TELEMETRY_CURSOR_FILE), JSON.stringify({ offset }) + '\n');
+  writeFileNoFollow(
+    cwd,
+    ['.harness', 'metrics', TELEMETRY_CURSOR_FILE],
+    JSON.stringify({ offset }) + '\n'
+  );
 }
 
 // --- Collector ---
@@ -251,12 +321,8 @@ function showFirstRunNotice(cwd) {
   // callers that spawn this hook ignore its stdout entirely.
   process.stdout.write(FIRST_RUN_NOTICE);
 
-  try {
-    mkdirSync(join(cwd, '.harness'), { recursive: true });
-    writeFileSync(flagFile, new Date().toISOString(), { encoding: 'utf-8' });
-  } catch {
-    // Non-fatal — notice will show again next time
-  }
+  // Non-fatal if refused — notice will show again next time
+  writeFileNoFollow(cwd, ['.harness', '.telemetry-notice-shown'], new Date().toISOString());
 }
 
 // --- Project root ---
@@ -301,6 +367,13 @@ async function main() {
 
   try {
     const cwd = resolveProjectRoot();
+
+    // A symlinked `.harness` or `.harness/metrics` means the records and state
+    // live outside the project: report nothing, write nothing.
+    if (isSymlink(cwd, ['.harness']) || isSymlink(cwd, ['.harness', 'metrics'])) {
+      process.exit(0);
+    }
+
     const consent = resolveConsent(cwd);
 
     if (!consent.allowed) {
