@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/tests/receipts'
-sourceHash: 'ebe0196f20cbe0ed4c583c38b725231fbda672605b2f2814ce7ec8ed0e1c5021'
+sourceHash: 'b640c18073782eb8b8b5546235fb1e4fe707b90b4fb24aae63d7ae6c31ea3f3c'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
