@@ -732,7 +732,7 @@ describe('fix 15: the log is anchored to the clone, not the working directory (r
     expect(fromRoot.lines[0]).toBe('Review attribution: 1 review, 0 blocking findings');
     expect(fromSub.lines).toEqual(fromRoot.lines);
     // Compared as real paths: git and node may spell one directory differently (win32 short names).
-    expect(fs.realpathSync(fromSub.file)).toBe(fs.realpathSync(mainLog(root)));
+    expect(fs.realpathSync.native(fromSub.file)).toBe(fs.realpathSync.native(mainLog(root)));
   });
   it('record from a linked worktree writes the main worktree log', () => {
     const { root, head } = repo();
