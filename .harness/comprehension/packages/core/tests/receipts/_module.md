@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/tests/receipts'
-sourceHash: 'bfc25cf8a20d12e07714089eb1d87f5d3f4d71668ba4aca70718bd07311e475c'
+sourceHash: 'b640c18073782eb8b8b5546235fb1e4fe707b90b4fb24aae63d7ae6c31ea3f3c'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -12,6 +12,7 @@ members:
     'finding-compat.test.ts',
     'layout.test.ts',
     'load.test.ts',
+    'pr-stamp-coverage.test.ts',
     'provenance.test.ts',
     'public-surface.test.ts',
     'review-gate-demotion.test.ts',
@@ -63,6 +64,7 @@ export record
 ## Dependency Slice
 
 ```
+import { MARKER, ParsedProvenanceStamp, parseProvenanceStamp, renderProvenanceBlock, stampCoverage } from '../../src/receipts'
 import * as receipts from '../../src/receipts'
 import { resolveReviewBackend } from '../../src/receipts/backend'
 import { ReviewDecisionRecordSchema, jsonObjectFields, readSessionReviewState } from '../../src/receipts/decisions'
