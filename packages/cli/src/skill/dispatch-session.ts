@@ -64,13 +64,60 @@ export function readLastHead(projectPath: string): string | null {
  */
 export function writeLastHead(projectPath: string, head: string): void {
   const root = resolveGitRoot(projectPath);
-  const filePath = path.join(root, LAST_HEAD_FILE);
-  const dir = path.dirname(filePath);
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
+  const fd = openUnderRootNoFollow(root);
+  if (fd === null) return;
+  try {
+    fs.writeSync(fd, head + '\n');
+  } finally {
+    fs.closeSync(fd);
   }
-  // harness-ignore SEC-PTH-001: filePath is path.join(resolved, constant); concatenation is file content, not path
-  fs.writeFileSync(filePath, head + '\n', 'utf8');
+}
+
+/**
+ * Open `<root>/.harness/dispatch-last-head.txt` for writing (truncating) without
+ * following a symlink: `.harness` must be a real directory (created when
+ * missing) and the file, if present, a regular file; it is opened with
+ * O_NOFOLLOW where the platform has it. Returns null — the caller skips the
+ * write, which is advisory — when a symlink or other non-regular entry is found,
+ * so a repository cannot steer this write outside itself.
+ */
+function openUnderRootNoFollow(root: string): number | null {
+  const dir = path.join(root, path.dirname(LAST_HEAD_FILE));
+  const filePath = path.join(dir, path.basename(LAST_HEAD_FILE));
+  try {
+    if (!ensureRealDir(dir) || !isAbsentOrRegularFile(filePath)) return null;
+    const { O_WRONLY, O_CREAT, O_TRUNC } = fs.constants;
+    const noFollow = fs.constants.O_NOFOLLOW ?? 0;
+    return fs.openSync(filePath, O_WRONLY | O_CREAT | O_TRUNC | noFollow, 0o644);
+  } catch {
+    return null;
+  }
+}
+
+/** lstat that maps ENOENT to null and rethrows anything else. */
+function lstatOrNull(p: string): fs.Stats | null {
+  try {
+    return fs.lstatSync(p);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw err;
+  }
+}
+
+/** True when `dir` is (or, when missing, was just created as) a real directory. */
+function ensureRealDir(dir: string): boolean {
+  let st = lstatOrNull(dir);
+  if (!st) {
+    fs.mkdirSync(dir, { recursive: true });
+    st = fs.lstatSync(dir);
+  }
+  return !st.isSymbolicLink() && st.isDirectory();
+}
+
+/** True when `file` does not exist or is a regular file (never a symlink). */
+function isAbsentOrRegularFile(file: string): boolean {
+  const st = lstatOrNull(file);
+  return st === null || (!st.isSymbolicLink() && st.isFile());
 }
 
 /**
