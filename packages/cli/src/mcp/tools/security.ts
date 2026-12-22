@@ -23,6 +23,11 @@ export const runSecurityScanDefinition = {
         type: 'boolean',
         description: 'Override strict mode — promotes all warnings to errors',
       },
+      record: {
+        type: 'boolean',
+        description:
+          'Append this scan to the tracked .harness/security/timeline.json (default true). Pass false for a read-only scan, such as a code review, that must leave the working tree clean.',
+      },
     },
     required: ['path'],
   },

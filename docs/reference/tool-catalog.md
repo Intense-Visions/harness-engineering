@@ -4640,6 +4640,10 @@ Run the built-in security scanner on a project or specific files. Detects secret
       "description": "Path to project root",
       "type": "string"
     },
+    "record": {
+      "description": "Append this scan to the tracked .harness/security/timeline.json (default true). Pass false for a read-only scan, such as a code review, that must leave the working tree clean.",
+      "type": "boolean"
+    },
     "strict": {
       "description": "Override strict mode — promotes all warnings to errors",
       "type": "boolean"

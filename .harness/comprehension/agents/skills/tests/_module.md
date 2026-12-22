@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'agents/skills/tests'
-sourceHash: 'eb44584d409333ea8c3c57787bb7ba2283ebc27bb1e2f8d7bed9cb2d4892ccac'
+sourceHash: 'a077285fe591ed214a66dbd7e6c94e4d660f5933b8bd7e497ae7c721635e0cc9'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -25,6 +25,7 @@ members:
     'pause-protocol.test.ts',
     'platform-parity.test.ts',
     'references.test.ts',
+    'review-attribution-skills.test.ts',
     'review-fix-rounds.test.ts',
     'review-json-examples.test.ts',
     'schema.test.ts',

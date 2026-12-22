@@ -1,4 +1,4 @@
-import { FULL_SHA_PATTERN } from '@harness-engineering/types';
+import { FULL_SHA_PATTERN, type ReviewStampState } from '@harness-engineering/types';
 import {
   FINAL_REVIEW_LABEL,
   NO_PIPELINE_REVIEW,
@@ -601,4 +601,49 @@ export function stampCoverage(
   if (head === undefined) return { state: 'head-unknown', ...final };
   const current = row.head === head && unreviewed === undefined;
   return { state: current ? 'current' : 'stale', head, ...final };
+}
+
+/**
+ * The stamp state a standalone review is recorded under (D26): the one policy, applied to the PR
+ * body and head `gh` returned and the commit the review read.
+ *
+ * - `unstamped`: the body holds no stamp. `unknown`: there is no PR head (a full sha), or the
+ *   stamp was not read (`ambiguous`, `conflicting`, `too-large`); never `unstamped`.
+ * - `stamp-incomplete`: the stamp has no final-all row, more than one, or one that neither passed
+ *   nor was overridden.
+ * - `stamped`: its one final-all row passed or was overridden at the PR head (`current`), and the
+ *   review read the PR head. A review of any other commit is not a measurement of the stamped
+ *   head: `stamp-stale`.
+ * - `stamp-stale` too when the final row is at an older commit, or counts commits after it,
+ *   unless `onlyBaseMergesAfter(finalHead)` says every commit between that row's head (abbreviated,
+ *   as the stamp writes it) and the PR head is a clean merge of the base branch in: GitHub's
+ *   "Update branch", or a `git merge` of main that needed no conflict resolution, whose tree is
+ *   exactly the automatic merge of its parents. Those bring in no change of the PR's own, so the
+ *   stamp still describes it; a merge that resolved conflicts or changed anything else is stale.
+ *   It is asked only when its answer decides, and `undefined` (git could not say) is stale.
+ */
+export function attributionStampState(input: {
+  stamp: ParsedProvenanceStamp | undefined;
+  prHead: string | undefined;
+  reviewedHead: string;
+  onlyBaseMergesAfter: (finalHead: string) => boolean | undefined;
+}): Exclude<ReviewStampState, 'not-applicable'> {
+  if (input.stamp === undefined) return 'unstamped';
+  // No PR head to measure against: unknown, whatever the stamp says.
+  if (input.prHead === undefined || !FULL_SHA_PATTERN.test(input.prHead)) return 'unknown';
+  const coverage = stampCoverage(input.stamp, input.prHead);
+  switch (coverage.state) {
+    case 'not-read':
+    case 'head-unknown':
+      return 'unknown';
+    case 'no-final-row':
+    case 'several-final-rows':
+      return 'stamp-incomplete';
+  }
+  if (!coverage.accepted) return 'stamp-incomplete';
+  if (input.reviewedHead !== input.prHead) return 'stamp-stale';
+  if (coverage.state === 'current') return 'stamped';
+  const { finalHead, unreviewed } = coverage;
+  const merged = unreviewed === undefined && finalHead !== undefined;
+  return merged && input.onlyBaseMergesAfter(finalHead) === true ? 'stamped' : 'stamp-stale';
 }

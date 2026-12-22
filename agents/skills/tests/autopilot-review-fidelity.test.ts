@@ -184,7 +184,7 @@ describe('REVIEW: tier, fan-out, receipt, gate (SC1, SC2)', () => {
       at('**5. Run each effective `after:REVIEW` hook.**'),
       at('**6. Gate the receipt.**'),
       gateFail,
-      at('**7. Settle dismissals.**'),
+      at('**7. Settle dismissals, then record attribution.**'),
       at('**8. Decide on the blocking findings**'),
       at('Blocking → ask "fix / override / stop."'),
     ];
@@ -495,7 +495,7 @@ describe('review round 2: moment, tier, base and commits after the final review 
     expect(step).toContain('`git rev-list --count <that head>..HEAD`');
     expect(step).toContain('ask "re-review / ship unreviewed / stop."');
     expect(step).toMatch(/`re-review`: return to FINAL_REVIEW step 1/);
-    expect(step).toMatch(/This skill makes no commit of its own in DONE/);
+    expect(step).toMatch(/This skill makes no commit in DONE/);
   });
   it('the older artifact shapes are never written and have one reader', () => {
     expect(review()).toMatch(
@@ -1193,8 +1193,12 @@ describe('unit 3: review decisions and the provenance stamp', () => {
     expect(text).toMatch(/running out of fix attempts is never a reason to dismiss/);
   });
   it('A4: REVIEW step 7 and FINAL_REVIEW step 4 are that pause, each under a judgment marker', () => {
-    expect(markersAbove(review(), '**7. Settle dismissals.**')).toEqual([JUDGMENT]);
-    expect(markersAbove(final(), '4. Settle dismissals, then set the status.')).toEqual([JUDGMENT]);
+    expect(markersAbove(review(), '**7. Settle dismissals, then record attribution.**')).toEqual([
+      JUDGMENT,
+    ]);
+    expect(
+      markersAbove(final(), '4. Settle dismissals, record attribution, then set the status.')
+    ).toEqual([JUDGMENT]);
     expect(review()).toMatch(/with `phase: \{N\}`, the round of this review and `decidedBy`/);
     // The two pinned fix-or-override questions stay gate pauses.
     expect(markersAbove(review(), 'Blocking → ask "fix / override / stop."')).toEqual([GATE]);
@@ -1280,7 +1284,7 @@ describe('unit 3: review decisions and the provenance stamp', () => {
   // security-hidden-stamp-link-definition: the rule is stated in terms of what renders.
   it('A9: the stamp reader is best effort over an unauthenticated stamp', () => {
     expect(records()).toMatch(
-      /A stamp read back out of a PR body \(by `harness pre-merge-brief`\) is unauthenticated: anyone who can edit the body can write any stamp, so it is shown as stated, never as verified\. The reader is best effort and does not render the page\./
+      /A stamp read back out of a PR body \(by `harness pre-merge-brief` and by `harness review-attribution record`\) is unauthenticated: anyone who can edit the body can write any stamp, so it is shown as stated, never as verified\. The reader is best effort and does not render the page\./
     );
     expect(records()).toMatch(
       /A body crafted to show one stamp and hide another is not caught in every form/

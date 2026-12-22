@@ -53,7 +53,7 @@ cli:
       description: "Git commit range for diff scope (e.g., abc123..HEAD)"
       required: false
     - name: review-dir
-      description: "Review directory named by a dispatching session. When set, this run writes only its findings file there; the dispatching session writes the receipt and gates it"
+      description: "Review directory named by a dispatching session. When set, this run writes only its findings file there; the dispatching session writes the receipt, gates it and records attribution"
       required: false
     - name: moment
       description: "Which review this is, named with review-dir: phase or final (a direct run is standalone)"
@@ -76,11 +76,12 @@ tier: 2
 catalog_tier: 0
 state:
   # Not persistent: nothing is loaded back into a later run. The files are what a run writes:
-  # a receipt and one findings file per reviewer.
+  # a receipt and one findings file per reviewer, and the attribution log.
   persistent: false
   files:
     - .harness/reviews/*/*.json
     - .harness/sessions/*/reviews/*/*.json
+    - .harness/metrics/review-attribution.jsonl
 depends_on: []
 addresses:
   - signal: high-complexity

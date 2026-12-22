@@ -62,6 +62,7 @@ Read the review stamp autopilot places in a PR body, and check it:
 - What each column means: tier, reviewers run of required, diff range, gate result, overrides
 - Gating a receipt with `harness check-review-receipt`
 - What the stamp does not prove
+- Measuring what the pipeline's reviews let through with `harness review-attribution report`
 
 **Best for:** Reviewers deciding how much to trust a pipeline-built PR
 

@@ -1282,6 +1282,7 @@ Run the built-in security scanner on a project or specific files. Detects secret
 - `path` (string, required) — Path to project root
 - `files` (array, optional) — Optional list of specific files to scan. If omitted, scans all source files.
 - `strict` (boolean, optional) — Override strict mode — promotes all warnings to errors
+- `record` (boolean, optional) — Append this scan to the tracked .harness/security/timeline.json (default true). Pass false for a read-only scan, such as a code review, that must leave the working tree clean.
 
 **CLI equivalent:** [`harness check-security`](cli-commands.md#harness-check-security)
 

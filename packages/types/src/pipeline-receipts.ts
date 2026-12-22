@@ -1,5 +1,5 @@
 /**
- * Shift-left pipeline fidelity: review receipt contract
+ * Shift-left pipeline fidelity: review receipt, provenance and attribution contract
  * (docs/changes/shift-left-pipeline-fidelity/proposal.md, "Shared: receipts and attribution").
  * Zod validators and the gate live in packages/core/src/receipts/.
  */
@@ -20,7 +20,7 @@ export type ReviewTierDemotion = (typeof REVIEW_TIER_DEMOTIONS)[number];
 export const REVIEW_BACKENDS = ['agent', 'pipeline'] as const;
 export type ReviewBackend = (typeof REVIEW_BACKENDS)[number];
 
-/** A resolved commit id: the only form of a sha a receipt carries. */
+/** A resolved commit id: the only form of a sha a receipt or an attribution record carries. */
 export const FULL_SHA_PATTERN = /^[0-9a-f]{40}$/;
 
 /** How `diff.base` was resolved. `starting-commit` is the fallback when no default branch resolves. */
@@ -177,6 +177,99 @@ export const FINDING_CLASSES = [
   'other',
 ] as const;
 export type FindingClass = (typeof FINDING_CLASSES)[number];
+
+/**
+ * What the reviewed PR's provenance stamp says about the commit a standalone review read (core
+ * `attributionStampState`). `stamped`: one final-all row passed or was overridden at the PR
+ * head, which is the reviewed commit. `stamp-stale`: such a row, but not at that commit, or with
+ * commits after it. `stamp-incomplete`: no such row. `unstamped`: no PR, or no stamp in its body.
+ * `unknown`: the PR, its head or its stamp could not be read (no `gh`, no authentication, an API
+ * error, a stamp read as ambiguous, conflicting or too large). `not-applicable`: not a
+ * standalone review.
+ */
+export const STANDALONE_STAMP_STATES = [
+  'stamped',
+  'stamp-stale',
+  'stamp-incomplete',
+  'unstamped',
+  'unknown',
+] as const;
+export const REVIEW_STAMP_STATES = [...STANDALONE_STAMP_STATES, 'not-applicable'] as const;
+export type ReviewStampState = (typeof REVIEW_STAMP_STATES)[number];
+/** The stamp states a standalone review can read: every state but `not-applicable`. */
+export type StandaloneStampState = (typeof STANDALONE_STAMP_STATES)[number];
+
+/**
+ * Which review a record is about and whether its PR carried a stamp. Only these pairs occur: a
+ * standalone review reads its PR, a phase or final review has none to read.
+ */
+export type ReviewAttributionContext =
+  | { moment: 'standalone'; stamp: StandaloneStampState }
+  | { moment: 'phase' | 'final'; stamp: 'not-applicable' };
+
+interface ReviewAttributionCommon {
+  schemaVersion: 1;
+  /** ISO timestamp of the append. */
+  ts: string;
+  /** `pr:N` when the PR is known (always, for a stamped PR), else `branch:<name>`. */
+  ref: string;
+  branch: string;
+  /** The 40-character SHA that was reviewed. */
+  head: string;
+  /** The review's label: `phase-0`, `final-all`, or a standalone directory name. */
+  review: string;
+  /**
+   * The run the record belongs to: a number that grows with every `record` call (the append's
+   * time in microseconds plus a random part, and always above every run already in the log, so
+   * two runs do not share one). Every record of one call carries the same one. For a review at a
+   * head the measured runs are merged as a union, per place (core `effectiveAttribution`). Every
+   * append writes it; a record without it is read as run 0 and checked like any other run.
+   */
+  run?: number;
+}
+type ReviewAttributionBase = ReviewAttributionCommon & ReviewAttributionContext;
+
+/** One per review run, written even when the review found nothing blocking. */
+export type ReviewRunAttribution = ReviewAttributionBase & {
+  kind: 'review';
+  tier: ReviewTier;
+  /** Blocking findings logged for the run: the gate's count less `dismissed`. */
+  blocking: number;
+  /**
+   * Blocking findings a dismissal recorded in the session (same review, same round) had already
+   * set aside when the run was logged; they have no finding record. Absent: none.
+   */
+  dismissed?: number;
+  /**
+   * Where those findings are, one `file|start line|class` place each (core `findingPlaceKey`):
+   * a finding an earlier run of the review at the same head logged at a place a later run's
+   * dismissal set aside is counted as dismissed, not as blocking. Matched by place, never by id.
+   */
+  dismissedPlaces?: string[];
+};
+
+/** One per blocking finding. */
+export type FindingAttribution = ReviewAttributionBase & {
+  kind: 'finding';
+  findingId: string;
+  file: string;
+  /** The finding's start line. Absent on records written before it was logged. */
+  line?: number;
+  findingClass: FindingClass;
+  escapedFrom: EscapedFrom;
+};
+
+/** A review whose receipt failed its gate: no findings are logged, and the report counts it. */
+export type UnmeasuredReviewAttribution = ReviewAttributionBase & {
+  kind: 'not-measured';
+  /** The gate failure codes. */
+  codes: ReviewGateFailureCode[];
+};
+
+export type ReviewAttributionRecord =
+  | ReviewRunAttribution
+  | FindingAttribution
+  | UnmeasuredReviewAttribution;
 
 export const REVIEW_DECISION_KINDS = ['gate', 'findings', 'dismissed', 'skipped'] as const;
 export type ReviewDecisionKind = (typeof REVIEW_DECISION_KINDS)[number];

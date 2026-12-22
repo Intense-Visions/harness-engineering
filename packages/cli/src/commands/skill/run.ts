@@ -46,10 +46,16 @@ function readMostRecentFileInDir(dirPath: string): string | undefined {
   return undefined;
 }
 
+/**
+ * An append-only log (`.jsonl`, such as the review attribution log) is something a skill writes,
+ * never its prior state: it can be large and it is not a phase's output.
+ */
+const isAppendOnlyLog = (file: string): boolean => /\.jsonl$/i.test(file);
+
 function loadPriorState(metadata: SkillMetadata | null, projectPath: string): string | undefined {
   if (!metadata?.state.persistent || metadata.state.files.length === 0) return undefined;
 
-  for (const stateFilePath of metadata.state.files) {
+  for (const stateFilePath of metadata.state.files.filter((f) => !isAppendOnlyLog(f))) {
     const fullPath = path.join(projectPath, stateFilePath);
     if (!fs.existsSync(fullPath)) continue;
 

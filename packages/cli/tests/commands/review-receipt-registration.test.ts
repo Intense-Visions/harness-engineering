@@ -3,7 +3,7 @@ import { commandCreators } from '../../src/commands/_registry';
 
 describe('review receipt commands are registered', () => {
   const names = commandCreators.map((create) => create().name());
-  it.each(['check-review-receipt', 'review-provenance'])(
+  it.each(['check-review-receipt', 'review-provenance', 'review-attribution'])(
     'registers %s as a top-level command',
     (name) => {
       expect(names).toContain(name);

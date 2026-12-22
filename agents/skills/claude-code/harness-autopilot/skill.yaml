@@ -65,7 +65,9 @@ phases:
 state:
   persistent: true
   # What the skill writes. `harness skill run` also reads this list: it loads the first entry that
-  # exists as a literal path as prior state. A pattern with `*` never loads.
+  # exists as a literal path as prior state. A pattern with `*` never loads, and neither does a
+  # `.jsonl` file such as the attribution log (it is an append-only log, never prior state), so
+  # the order of the entries below does not matter for the log.
   files:
     - .harness/sessions/*/autopilot-state.json
     - .harness/sessions/*/state.json
@@ -73,6 +75,7 @@ state:
     - .harness/sessions/*/reviews/*/*.json
     - .harness/learnings.md
     - .harness/failures.md
+    - .harness/metrics/review-attribution.jsonl
 depends_on:
   - harness-planning
   - harness-execution

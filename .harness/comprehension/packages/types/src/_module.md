@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/types/src'
-sourceHash: 'f0106a80b6ba1c5a42d88bbc0bc6be8292fdfe4c81f77d3c4e8f84ee2cb48e32'
+sourceHash: '5074c10c21fab3fdbbd195d185a35c3384be353ba597a61ad9863438a7253986'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -169,6 +169,7 @@ export FULL_SHA_PATTERN
 export FULL_TIER_REVIEWER_IDS
 export FailureCategory
 export FeatureStatus
+export FindingAttribution
 export FindingClass
 export FleetBudgetStatus
 export FleetClaim
@@ -333,6 +334,7 @@ export REVIEW_DECISION_KINDS
 export REVIEW_GATE_FAILURE_CODES
 export REVIEW_MOMENTS
 export REVIEW_SKIP_REASONS
+export REVIEW_STAMP_STATES
 export REVIEW_TIERS
 export REVIEW_TIER_DEMOTIONS
 export ReadReviewDecision
@@ -351,6 +353,8 @@ export RetrospectionProposalDraft
 export RetrospectionProposalDraftSchema
 export RetrospectionProposalsResponse
 export RetrospectionProposalsResponseSchema
+export ReviewAttributionContext
+export ReviewAttributionRecord
 export ReviewBackend
 export ReviewBaseSource
 export ReviewDecider
@@ -360,7 +364,9 @@ export ReviewGateFailureCode
 export ReviewMoment
 export ReviewPriorRound
 export ReviewReceipt
+export ReviewRunAttribution
 export ReviewSkipReason
+export ReviewStampState
 export ReviewTier
 export ReviewTierDemotion
 export ReviewerRecord
@@ -393,6 +399,7 @@ export SDLC_SPECVERSION
 export SDLC_VERIFICATION_GRADES
 export SESSIONS_DEFAULTS
 export SESSION_SECTION_NAMES
+export STANDALONE_STAMP_STATES
 export STANDARD_COGNITIVE_MODES
 export SanitizeFn
 export SanitizedResult
@@ -458,6 +465,7 @@ export StabilityMetadata
 export StabilityTier
 export StageRun
 export StagedWorkflowDecl
+export StandaloneStampState
 export StepOutcome
 export StrategyDoc
 export StrategyFrontmatter
@@ -488,6 +496,7 @@ export TrajectoryMetadataSchema
 export TurnContext
 export TurnParams
 export TurnResult
+export UnmeasuredReviewAttribution
 export UsageRecord
 export UsageSection
 export VerdictCacheEntry

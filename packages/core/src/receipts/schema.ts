@@ -112,8 +112,8 @@ export const ReviewReceiptSchema = z
           'full, or a final or standalone review)',
       });
     }
-    if (r.diff.target !== undefined && r.moment !== 'final') {
-      const message = 'target is set only on a final receipt';
+    if (r.diff.target !== undefined && r.moment === 'phase') {
+      const message = 'target is set only on a final or standalone receipt';
       ctx.addIssue({ code: 'custom', path: ['diff', 'target'], message });
     }
   });

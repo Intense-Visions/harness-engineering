@@ -846,12 +846,14 @@ describe('unit 1 fix round 1: a demotion to light is visible (fix 3)', () => {
 
 describe('unit 1 fix round 1: no later-unit promise, the pipeline files, cold honesty (fixes 4, 13)', () => {
   const tiers = () => section(md(), '#### Review tier and dispatch');
-  it('fix 13: dispatched mode and the single-context run promise no attribution step', () => {
-    expect(tiers()).toMatch(/writes no receipt, runs no gate and skips Review Acceptance;/);
+  // Unit 5: the attribution step exists, so both modes now say who records it.
+  it('fix 13 (unit 5): dispatched mode records no attribution; the single-context run records its own', () => {
     expect(tiers()).toMatch(
-      /then its own receipt \(`tier: "light"`, that single reviewer\) and gate\./
+      /writes no receipt, runs no gate, records no attribution and skips Review Acceptance;/
     );
-    expect(md()).not.toMatch(/records no attribution|gate and attribution/);
+    expect(tiers()).toMatch(
+      /then its own receipt \(`tier: "light"`, that single reviewer\), gate and attribution\./
+    );
   });
   it('fix 13: the pipeline backend writes a findings file for every required reviewer', () => {
     expect(tiers()).toMatch(
