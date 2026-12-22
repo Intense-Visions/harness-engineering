@@ -71,7 +71,15 @@ export class WebhookDelivery {
 
   start(): void {
     if (this.tickTimer !== null) return;
-    this.tickTimer = setInterval(() => void this.tick(), this.tickIntervalMs);
+    // A timer-fired tick must never reject unobserved (#1868): a throw from
+    // the queue (e.g. a SQLite error) would otherwise surface as a
+    // process-level unhandled rejection every interval with no owner. Log it
+    // with attribution; the next interval retries.
+    this.tickTimer = setInterval(() => {
+      this.tick().catch((err: unknown) => {
+        console.error('[webhooks] delivery tick failed:', err);
+      });
+    }, this.tickIntervalMs);
   }
 
   async stop(): Promise<void> {
