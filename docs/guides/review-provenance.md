@@ -425,7 +425,9 @@ not measured`), and one before it is outweighed (`earlier runs not measured`). A
   direction, a `security` finding the reviewer could not prove with an exploit is written as a
   suggestion titled `Unproven: …` (ADR 0141): it neither blocks nor is counted, so a real
   vulnerability among them is missing from the measure. The report prints how many as
-  `unproven security findings: N`.
+  `unproven security findings: N`. That count is summed over review labels: an unproven
+  finding raised at a phase review and again at the final review counts twice, so the line
+  itself errs high.
 - The per-PR lines and the headline count the same finding records, so they cannot disagree.
 - A finding that is still open when the PR is reviewed again at a later head is counted once per
   reviewed head, and a finding that persists across an autopilot review's fix rounds is counted

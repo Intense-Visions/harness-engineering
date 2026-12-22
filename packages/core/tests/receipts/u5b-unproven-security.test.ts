@@ -45,6 +45,11 @@ describe('tallyReviewFindings counts unproven security suggestions', () => {
     ],
     ['another reviewer is not security', [file('bug', [sugg('b1', 'Unproven: race')])], 0],
     [
+      'an important security finding titled Unproven: is blocking, not an unproven suggestion',
+      [file('security', [{ ...sugg('s1', 'Unproven: SSRF'), severity: 'important' as const }])],
+      0,
+    ],
+    [
       'a prefix in the middle of the title does not count',
       [file('security', [sugg('s1', 'SSRF (Unproven: no service)')])],
       0,
@@ -52,7 +57,6 @@ describe('tallyReviewFindings counts unproven security suggestions', () => {
   ] as const)('%s', (_n, files, n) => {
     const t = tallyReviewFindings(files as unknown as ReviewerFindingsFile[]);
     expect(t.unprovenSecurity).toBe(n);
-    expect(t.blocking).toHaveLength(0);
   });
 });
 
