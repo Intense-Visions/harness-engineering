@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands'
-sourceHash: '1bcdff33ea65253d2b1dcf8a47ed89dcb466ea9c3dcda871f389e22dbfbb21af'
+sourceHash: '80ebaa6ff16ca95fc61e5d0595d46bfd1f06800b97ccbf4656b6e263de57d186'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -477,7 +477,7 @@ import { DriftFinding } from '../drift/findings/finding'
 import { DriftStrictness } from '../drift/findings/finding.js'
 import { runComprehensionMergeDriver } from '../git/comprehension-merge-driver'
 import { configureComprehensionMergeDriver, configureMergeOursDriver } from '../git/merge-driver-setup'
-import { PrRead, commentsOf, defaultPrReader, resolvePrNumber } from '../github/pr'
+import { PrRead, defaultPrReader, listPrComments, resolvePrNumber } from '../github/pr'
 import { HookProfile } from '../hooks/profiles'
 import { readIntegrationsConfig, readMcpConfig, writeMcpEntry, writeOpencodeMcpEntry } from '../integrations/config'
 import { reconcileIntegrations } from '../integrations/reconcile'

@@ -1,7 +1,7 @@
 {
   "reason": "shift-left unit 4: PR stamp reader (module-size only)",
   "categories": {
-    "module-size": 300725
+    "module-size": 300746
   },
   "violationIds": [],
   "violationReasons": {},

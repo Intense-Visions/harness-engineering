@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/commands'
-sourceHash: '4df8881a4d7a6ea7d4a0716c1c518ca18806ca8945ba7b4c085895a1282e8258'
+sourceHash: 'd556e8b6822b9fb961c9f4d8cedc708fb913f6660b8414dcb286cf32c48e122f'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -161,6 +161,7 @@ members:
     'pre-merge-brief-guardian.test.ts',
     'pre-merge-brief-maxbuffer.test.ts',
     'pre-merge-brief-provenance.test.ts',
+    'pre-merge-brief-sticky.test.ts',
     'pre-merge-brief.test.ts',
     'predict.test.ts',
     'proposals-cov544b.test.ts',

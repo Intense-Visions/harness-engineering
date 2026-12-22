@@ -6,7 +6,7 @@ vi.mock('node:child_process', async (importOriginal) => ({
   execFileSync: (...args: unknown[]) => gh(...args),
 }));
 
-import { commentsOf, defaultPrReader } from '../../src/github/pr';
+import { commentsOf, defaultPrReader, listPrComments } from '../../src/github/pr';
 
 beforeEach(() => {
   gh.mockReset();
@@ -17,12 +17,7 @@ describe('defaultPrReader, against a stub gh', () => {
   it('asks gh for the PR of the checked-out branch when no number is given', () => {
     gh.mockReturnValue('{"number":4,"body":"hello","headRefOid":"abc"}');
     expect(defaultPrReader('/repo')).toEqual({ number: 4, body: 'hello', headSha: 'abc' });
-    expect(argsOf(gh.mock.calls[0]!)).toEqual([
-      'pr',
-      'view',
-      '--json',
-      'number,body,headRefOid,comments',
-    ]);
+    expect(argsOf(gh.mock.calls[0]!)).toEqual(['pr', 'view', '--json', 'number,body,headRefOid']);
     expect(gh.mock.calls[0]![2]).toMatchObject({ cwd: '/repo' });
   });
   it('names the PR when a number is given, as a detached merge ref needs', () => {
@@ -33,7 +28,7 @@ describe('defaultPrReader, against a stub gh', () => {
       'view',
       '31',
       '--json',
-      'number,body,headRefOid,comments',
+      'number,body,headRefOid',
     ]);
   });
   it.each([
@@ -77,31 +72,54 @@ describe('defaultPrReader, against a stub gh', () => {
 });
 
 /**
- * Fix round 1 (architecture-4): the brief and its poster share one `gh pr view` a run. Input
- * partition for the comments of a reply: absent, not a list, a list with entries of each shape
- * (numeric id and string body; a string id; no body; not an object).
+ * #2693 review: the poster reads comments through REST, because `gh pr view --json comments`
+ * gives GraphQL node ids (`IC_kw…`) that the REST PATCH cannot take. The reader no longer asks
+ * for comments, and a reply that carries them anyway does not pass them on.
  */
-describe('defaultPrReader: the comments the poster reuses', () => {
-  it('reads the comments with a numeric id and a string body, and leaves the rest out', () => {
+describe('listPrComments: numeric REST ids, every page', () => {
+  it("asks the REST API for every page of the named PR's comments", () => {
+    gh.mockReturnValue('[[]]');
+    listPrComments(31, '/repo');
+    expect(argsOf(gh.mock.calls[0]!)).toEqual([
+      'api',
+      '--paginate',
+      '--slurp',
+      'repos/{owner}/{repo}/issues/31/comments?per_page=100',
+    ]);
+    expect(gh.mock.calls[0]![2]).toMatchObject({ cwd: '/repo' });
+  });
+  it('flattens the pages and keeps the comments with a numeric id and a string body', () => {
     gh.mockReturnValue(
-      JSON.stringify({
-        number: 4,
-        body: 'b',
-        comments: [{ id: 1, body: 'one' }, { id: 'IC_x', body: 'two' }, { id: 3 }, null, 'x'],
-      })
+      JSON.stringify([
+        [
+          { id: 1, node_id: 'IC_a', body: 'one' },
+          { id: 'IC_x', body: 'two' },
+        ],
+        [{ id: 3 }, null, { id: 4, body: 'four' }],
+      ])
     );
-    expect(defaultPrReader('/repo')?.comments).toEqual([{ id: 1, body: 'one' }]);
+    expect(listPrComments(31)).toEqual([
+      { id: 1, body: 'one' },
+      { id: 4, body: 'four' },
+    ]);
   });
   it.each([
-    ['absent', '{"number":4,"body":"b"}'],
-    ['not a list', '{"number":4,"body":"b","comments":{}}'],
-  ])('comments that are %s are left out, so the poster lists them itself', (_n, out) => {
+    ['not JSON', 'oops'],
+    ['an object', '{"message":"Not Found"}'],
+    ['a list that is not of pages', '[{"id":1,"body":"x"}]'],
+  ])('throws on a reply that is %s: unknown comments are not "no comments"', (_n, out) => {
     gh.mockReturnValue(out);
+    expect(() => listPrComments(31)).toThrow();
+  });
+  it('a gh pr view reply that carries comments does not pass them on', () => {
+    gh.mockReturnValue(
+      JSON.stringify({ number: 4, body: 'b', comments: [{ id: 'IC_x', body: 'two' }] })
+    );
     expect(defaultPrReader('/repo')).toEqual({ number: 4, body: 'b' });
   });
   it('commentsOf keeps only entries the upsert can use', () => {
-    expect(commentsOf([{ id: 2, body: 'x', url: 'u' }, { id: 2.5 }, []])).toEqual([
-      { id: 2, body: 'x' },
-    ]);
+    expect(
+      commentsOf([{ id: 2, body: 'x', url: 'u' }, { id: 2.5 }, { id: 'IC_y', body: 'y' }, []])
+    ).toEqual([{ id: 2, body: 'x' }]);
   });
 });
