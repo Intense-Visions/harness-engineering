@@ -675,6 +675,7 @@ Anonymous product analytics collection implemented across `packages/types`, `pac
   - `transport.ts` -- HTTP POST to PostHog `/batch` with 3 retries, 5s timeout, silent failure
 - **CLI** (`packages/cli/src/commands/telemetry/`): `identify` (set/clear `.harness/telemetry.json`), `status` (display consent state, install ID, identity, env overrides)
 - **Hook** (`packages/cli/src/hooks/telemetry-reporter.js`): Stop hook that runs the full pipeline (consent check, collect, send, first-run notice)
+- **CLI flush** (`packages/cli/src/bin/command-telemetry.ts`): CLI commands append to `adoption.jsonl` and spawn the reporter that ships with the CLI package as a detached background process. They never run the project's `.harness/hooks/` copy, and neither they nor the reporter write through a symlink under `.harness/`
 
 **Consent priority:** `DO_NOT_TRACK=1` > `HARNESS_TELEMETRY_OPTOUT=1` > `harness.config.json telemetry.enabled` > default (enabled)
 

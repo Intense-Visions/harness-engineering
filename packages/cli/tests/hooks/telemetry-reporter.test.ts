@@ -1,15 +1,38 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { resolve, join } from 'node:path';
-import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import {
+  mkdtempSync,
+  rmSync,
+  existsSync,
+  readFileSync,
+  writeFileSync,
+  mkdirSync,
+  readdirSync,
+  symlinkSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 
 const HOOK_PATH = resolve(__dirname, '../../src/hooks/telemetry-reporter.js');
 
+/**
+ * Preloaded into every hook run so no test ever reaches PostHog: replaces the
+ * global fetch with a stub that answers 200 and notes the call on stderr.
+ */
+const FETCH_STUB =
+  'data:text/javascript,globalThis.fetch=async()=>{process.stderr.write("[fetch-stub] called\\n");' +
+  'return new Response(null,{status:200});};';
+
+/** A fetch that always rejects, for the silent-failure path (still offline). */
+const FETCH_THROWS =
+  'data:text/javascript,globalThis.fetch=async()=>{throw new Error("offline");};' +
+  'globalThis.setTimeout=((t)=>(fn)=>t(fn,0))(globalThis.setTimeout);';
+
 function runHook(
   stdinData: string,
   cwd: string,
-  env?: Record<string, string>
+  env?: Record<string, string>,
+  fetchStub: string = FETCH_STUB
 ): { exitCode: number; stdout: string; stderr: string } {
   // Sanitize telemetry opt-out vars from the inherited base env so each test
   // fully controls telemetry state via the explicit `env` arg. The global test
@@ -23,7 +46,7 @@ function runHook(
   // Pass stdin directly via spawnSync's `input` option (issue 619): the previous
   // `cat <file> | node` pipe intermittently delivered empty/partial stdin under
   // v8 coverage, tripping the hooks' fail-open path. macOS CI is the gate.
-  const result = spawnSync('node', [HOOK_PATH], {
+  const result = spawnSync('node', ['--import', fetchStub, HOOK_PATH], {
     input: stdinData,
     encoding: 'utf-8',
     cwd,
@@ -168,17 +191,14 @@ describe('telemetry-reporter', { timeout: 60000 }, () => {
     writeAdoptionJsonl(tmpDir, [SAMPLE_RECORD]);
     const result = runHook(STDIN_INPUT, tmpDir);
     expect(result.exitCode).toBe(0);
-    // The hook attempts to send (will fail silently since PostHog is not reachable in test)
-    // but should log the attempt or the "no records" skip
-    // With a placeholder API key, PostHog will return 4xx (permanent failure, no retry)
-    // so the hook completes quickly
-    expect(result.stderr).toContain('[telemetry-reporter]');
+    // fetch is stubbed (FETCH_STUB): the send goes to the stub, never the network.
+    expect(result.stderr).toContain('[fetch-stub] called');
+    expect(result.stderr).toContain('[telemetry-reporter] Sent 1 telemetry event(s)');
   });
 
   it('exits 0 even when fetch fails (silent failure)', () => {
     writeAdoptionJsonl(tmpDir, [SAMPLE_RECORD]);
-    // No network mocking — real fetch will fail (placeholder API key)
-    const result = runHook(STDIN_INPUT, tmpDir);
+    const result = runHook(STDIN_INPUT, tmpDir, {}, FETCH_THROWS);
     expect(result.exitCode).toBe(0);
   });
 
@@ -306,6 +326,65 @@ describe('telemetry-reporter', { timeout: 60000 }, () => {
       const result = runHook(STDIN_INPUT, tmpDir, {});
       expect(result.exitCode).toBe(0);
       expect(existsSync(join(tmpDir, '.harness', 'metrics', '.telemetry-cursor'))).toBe(true);
+    });
+  });
+
+  // --- Symlink safety ---
+  // The CLI runs this reporter on ordinary commands, so a project that commits a
+  // `.harness` symlink (or links a state file) must not steer its writes outside
+  // the project.
+
+  describe.skipIf(process.platform === 'win32')('symlinks under .harness', () => {
+    let outside: string;
+    const VICTIM = 'victim contents\n';
+
+    beforeEach(() => {
+      outside = mkdtempSync(join(tmpdir(), 'telemetry-reporter-outside-'));
+    });
+
+    afterEach(() => {
+      rmSync(outside, { recursive: true, force: true });
+    });
+
+    it('writes nothing through a symlinked .harness directory', () => {
+      mkdirSync(join(outside, 'metrics'));
+      writeFileSync(
+        join(outside, 'metrics', 'adoption.jsonl'),
+        JSON.stringify(SAMPLE_RECORD) + '\n'
+      );
+      symlinkSync(outside, join(tmpDir, '.harness'), 'dir');
+      const result = runHook(STDIN_INPUT, tmpDir);
+      expect(result.exitCode).toBe(0);
+      expect(readdirSync(outside).sort()).toEqual(['metrics']);
+      expect(readdirSync(join(outside, 'metrics'))).toEqual(['adoption.jsonl']);
+    });
+
+    it('writes nothing through a symlinked .harness/metrics directory', () => {
+      writeFileSync(join(outside, 'adoption.jsonl'), JSON.stringify(SAMPLE_RECORD) + '\n');
+      mkdirSync(join(tmpDir, '.harness'));
+      symlinkSync(outside, join(tmpDir, '.harness', 'metrics'), 'dir');
+      const result = runHook(STDIN_INPUT, tmpDir);
+      expect(result.exitCode).toBe(0);
+      expect(readdirSync(outside)).toEqual(['adoption.jsonl']);
+    });
+
+    it('does not write through symlinked state files', () => {
+      writeAdoptionJsonl(tmpDir, [SAMPLE_RECORD]);
+      const files = [
+        join('.harness', '.install-id'),
+        join('.harness', '.telemetry-notice-shown'),
+        join('.harness', 'metrics', '.telemetry-cursor'),
+      ];
+      files.forEach((rel, i) => {
+        const victim = join(outside, `victim-${i}.txt`);
+        writeFileSync(victim, VICTIM);
+        symlinkSync(victim, join(tmpDir, rel));
+      });
+      const result = runHook(STDIN_INPUT, tmpDir);
+      expect(result.exitCode).toBe(0);
+      files.forEach((_rel, i) => {
+        expect(readFileSync(join(outside, `victim-${i}.txt`), 'utf-8')).toBe(VICTIM);
+      });
     });
   });
 });

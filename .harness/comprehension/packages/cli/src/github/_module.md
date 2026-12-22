@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/github'
-sourceHash: 'c061ce6caed51b56d9d0876ca3586022effab9bd0418491b64cb16f8d5c4d694'
+sourceHash: '5fee73bfa035413821918c453fc4aafd34bceed2aed0db9f57c11ae684c37eaa'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -13,6 +13,7 @@ members: ['pr.ts']
 ```ts
 export commentsOf
 export defaultPrReader
+export listPrComments
 export resolvePrNumber
 ```
 

@@ -93,6 +93,44 @@ describe('dispatch-session', () => {
         fs.readFileSync(path.join(freshDir, '.harness', 'dispatch-last-head.txt'), 'utf8').trim()
       ).toBe('ghi789');
     });
+
+    describe.skipIf(process.platform === 'win32')('symlinks', () => {
+      const OUTSIDE = path.join(process.cwd(), '.test-dispatch-session-outside');
+      const VICTIM = 'victim contents\n';
+
+      beforeEach(() => {
+        fs.rmSync(OUTSIDE, { recursive: true, force: true });
+        fs.mkdirSync(OUTSIDE, { recursive: true });
+      });
+
+      afterEach(() => {
+        fs.rmSync(OUTSIDE, { recursive: true, force: true });
+      });
+
+      it('does not write through a symlinked dispatch-last-head.txt', () => {
+        const victim = path.join(OUTSIDE, 'victim.txt');
+        fs.writeFileSync(victim, VICTIM);
+        fs.symlinkSync(victim, LAST_HEAD_PATH);
+        mockGitCalls('unused');
+
+        writeLastHead(TEST_DIR, 'abc123');
+
+        expect(fs.readFileSync(victim, 'utf8')).toBe(VICTIM);
+      });
+
+      it('does not write through a symlinked .harness directory', () => {
+        const freshDir = path.join(TEST_DIR, 'linked');
+        fs.mkdirSync(freshDir);
+        fs.writeFileSync(path.join(OUTSIDE, 'dispatch-last-head.txt'), VICTIM);
+        fs.symlinkSync(OUTSIDE, path.join(freshDir, '.harness'), 'dir');
+        mockGitCalls('unused', freshDir);
+
+        writeLastHead(freshDir, 'abc123');
+
+        expect(fs.readFileSync(path.join(OUTSIDE, 'dispatch-last-head.txt'), 'utf8')).toBe(VICTIM);
+        expect(fs.readdirSync(OUTSIDE)).toEqual(['dispatch-last-head.txt']);
+      });
+    });
   });
 
   describe('detectHeadDelta', () => {

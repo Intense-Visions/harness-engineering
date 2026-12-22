@@ -28,7 +28,7 @@
   },
   "dependencies": {
     "@typescript-eslint/utils": "^8.59.0",
-    "minimatch": "^11.0.4",
+    "minimatch": "^11.0.8",
     "zod": "^4.6.6"
   },
   "devDependencies": {
