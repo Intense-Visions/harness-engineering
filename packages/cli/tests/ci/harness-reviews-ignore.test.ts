@@ -2,11 +2,13 @@ import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 /** git's own resolution: exit 0 = ignored, 1 = not ignored. */
 const ignored = (p: string) =>
-  spawnSync('git', ['check-ignore', '-q', '--no-index', p], { cwd: repoRoot }).status;
+  spawnSync('git', ['check-ignore', '-q', '--no-index', p], { ...SPAWN_BOUND, cwd: repoRoot })
+    .status;
 
 describe('.harness/reviews ignore contract', () => {
   it('ignores standalone review artifacts', () => {

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/mcp/tools'
-sourceHash: 'aef2f7159db41d8242fec53b80c4e270b2ccccfcde0fad34d9a3e8cada4f7a64'
+sourceHash: '0875da264257da10db11047861bab175c36dbf4714e354dae260cef7cc84ff7e'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -234,6 +234,7 @@ import { loadOrGenerateProfile } from '../../../src/skill/stack-profile'
 import { TemplateEngine } from '../../../src/templates/engine'
 import { NAMED_TEMPLATE_DEFAULTS } from '../../../src/templates/named-template-vars'
 import { resolveTemplatesDir } from '../../../src/utils/paths'
+import { SPAWN_BOUND } from '../../e2e/support/spawn-bound'
 import { COMPILER_VERSION, ComprehensionSourceFile, ComprehensionStore, ComprehensionUnit, ConflictError, Err, ExtractStatic, FeaturePatch, HistoryEvent, NewFeatureInput, Ok, PnyonTrackerAdapter, REVIEW_GATE_FAILURE_CODES, Result, RoadmapTrackerClient, SCHEMA_VERSION, TrackedFeature, compileModule, computeSourceHash, createNodeComprehensionIO, createNodeModuleSourceReader, detectStaleConstraints, loadTrackerConfig, parseDiff, parseRoadmap, resolveAutonomyForSession, roadmapToShards, serializeMeta, serializeShard, sessionOverridePath, writeSessionOverride } from '@harness-engineering/core'
 import { queryTraceability } from '@harness-engineering/graph'
 import { deriveAcceptanceAuthority } from '@harness-engineering/intelligence'

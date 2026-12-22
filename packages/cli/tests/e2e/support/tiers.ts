@@ -5,6 +5,7 @@
 // for `describe.skipIf(...)` so tier membership is consistent and greppable.
 import { spawnSync } from 'node:child_process';
 import { HAS_HARNESS_BIN } from './harness-cli';
+import { SPAWN_BOUND } from './spawn-bound';
 
 /** A fake executable on PATH is only reliable on posix; win32 uses the static path. */
 export const POSIX = process.platform !== 'win32';
@@ -17,6 +18,7 @@ export function isTierBEnabled(): boolean {
 /** Whether a real `claude` binary is discoverable on PATH (Tier B precondition). */
 export function hasClaudeCli(): boolean {
   const probe = spawnSync(process.platform === 'win32' ? 'where' : 'which', ['claude'], {
+    ...SPAWN_BOUND,
     encoding: 'utf8',
   });
   return probe.status === 0;

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/commands'
-sourceHash: '01b4d9aa3c3a93843a30f2001607b1d72cca8d98e6a6cc274bd9ad62942fd637'
+sourceHash: '8617c18d657449f5767bdf81fbf1f2e5c90641b21b3aeb0cadbe1c056b59b4eb'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -516,6 +516,7 @@ import { markSetupComplete } from '../../src/utils/first-run'
 import { CLI_VERSION } from '../../src/version'
 import { VocabularyRule, formatViolations, scanFiles, scanText } from '../../src/vocabulary/scanner'
 import { runHarness } from '../e2e/support/harness-cli'
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound'
 import { resolveProjectFrom } from '../helpers/resolve-project-mock'
 import { ConsoleCapture, captureConsole, runToExit, stubProcessExit } from './cli-command-harness'
 import { CraftCommandRun, DEFAULT_CWD, runCraftCommand } from './craft-command-harness-cohort-b'

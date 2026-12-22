@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/integration'
-sourceHash: '64a89255023ffb8997b6457c12d089e83eda17526f7ac869b151d3115956cbda'
+sourceHash: 'f443afcbf95bd0de4b13e0af434051998a103ee71103545e0008b7fb9826befb'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -56,8 +56,9 @@ import { RecommendationResult } from '../../src/skill/recommendation-types'
 import { SkillSource, normalizeSkills } from '../../src/slash-commands/normalize'
 import { TemplateEngine } from '../../src/templates/engine'
 import { resolveTemplatesDir } from '../../src/utils/paths'
-import { HARNESS_BIN, cleanup, runHarness, scaffoldProject, skipUnlessBin } from '../e2e/support'
+import { HARNESS_BIN, cleanup, runHarness, scaffoldProject, skipUnlessBin, throwIfSpawnIncomplete } from '../e2e/support'
 import { runHarness } from '../e2e/support/harness-cli'
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound'
 import { scaffoldInitFixture } from './_helpers/init-fixture'
 import { ALLOWED_FIELD_KEYS, CRAFT_REVIEW_DOMAINS, CRAFT_REVIEW_EVENTS_BY_HOST, Clump, ClumpResult, ClumpableItem, Confidence, CraftTier, DEFAULT_CLUMP_POLICY, Grade, Impact, PII_FIELD_DENYLIST, REQUIRED_SECTIONS, clearPulseAdapters, formClumps, parseRoadmap, planCraftReviewDomains, registerMockAdapter, registerPulseAdapter, resolveFloor, resolveReviewHooksWithCraft, runCIChecks, validateAgentsMap } from '@harness-engineering/core'
 import * as core from '@harness-engineering/core'

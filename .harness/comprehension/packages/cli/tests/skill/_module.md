@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/skill'
-sourceHash: '26571bdee0873e9bb2f1a937a1882cfbf738aaf8c5bc79f4224f730d3e8203f2'
+sourceHash: '943c80360b406e762deef86bfdc9d82a30cd6783a5809cef65347c4b32167c32'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -67,6 +67,7 @@ import { detectStackFromDeps, extractSignals, extractSpecKeywords, inferDomain, 
 import { generateSkillsMd, parseSkillsMd } from '../../src/skill/skills-md-writer.js'
 import { StackProfile, detectDomainsFromFiles, generateStackProfile, loadOrGenerateProfile } from '../../src/skill/stack-profile'
 import { SkillsDirWithSource, resolveAllSkillsDirsWithSource } from '../../src/utils/paths'
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound'
 import { HEALTH_SIGNAL_NAMES, SIGNAL_CATEGORY_MAP, reconcilePassed } from '@harness-engineering/core'
 import { realExecSync } from 'child_process'
 import * as fs from 'fs'

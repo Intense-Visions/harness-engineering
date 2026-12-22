@@ -11,6 +11,7 @@ import {
   copyFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /**
  * Per-agent session-retrospect entry points (Gemini CLI, Codex CLI, Cursor).
@@ -215,6 +216,7 @@ function assertFailSoftOnMalformed(dir: string, spec: AgentSpec): void {
   const args =
     spec.delivery === 'argv' ? [join(dir, spec.script), 'not json'] : [join(dir, spec.script)];
   const result = spawnSync('node', args, {
+    ...SPAWN_BOUND,
     input: spec.delivery === 'stdin' ? 'not json' : undefined,
     encoding: 'utf-8',
     cwd: dir,

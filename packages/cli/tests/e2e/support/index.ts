@@ -2,6 +2,7 @@
 // for E2E tests. See docs/guides/e2e-testing.md for the framework overview and
 // copy-paste templates.
 export * from './harness-cli';
+export * from './spawn-bound';
 export * from './temp-project';
 export * from './fake-provider';
 export * from './fixtures';

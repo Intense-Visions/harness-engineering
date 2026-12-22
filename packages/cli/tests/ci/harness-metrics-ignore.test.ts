@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /**
  * Guards the `.harness/metrics/` ignore contract that the Holiday Confidence
@@ -55,6 +56,7 @@ type IgnoreCheck = { ignored: boolean; rule: string };
 
 function runCheckIgnore(args: string[], repoRelPath: string) {
   const res = spawnSync('git', ['check-ignore', ...args, '--no-index', repoRelPath], {
+    ...SPAWN_BOUND,
     cwd: repoRoot,
     encoding: 'utf8',
   });

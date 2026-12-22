@@ -8,6 +8,7 @@ import { runInit } from '../../../src/commands/init';
 import { TemplateEngine } from '../../../src/templates/engine';
 import { resolveTemplatesDir } from '../../../src/utils/paths';
 import { NAMED_TEMPLATE_DEFAULTS } from '../../../src/templates/named-template-vars';
+import { SPAWN_BOUND } from '../../e2e/support/spawn-bound';
 
 // #2630: init_project could not render the opt-in ci-* templates — it had no
 // `template` input, and routing the name through `level` failed strict
@@ -23,7 +24,7 @@ const dirs: string[] = [];
 function gitRepo(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-mcp-init-ci-'));
   dirs.push(dir);
-  execFileSync('git', ['init', '-q'], { cwd: dir });
+  execFileSync('git', ['init', '-q'], { ...SPAWN_BOUND, cwd: dir });
   return dir;
 }
 

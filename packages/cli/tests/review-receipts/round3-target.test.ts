@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { runCheckReviewReceipt } from '../../src/review-receipts/gate';
 import { runReviewTier } from '../../src/commands/review-tier';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /**
  * Review round 3, fix 1, against real git: a final review's --target / diff.target may not be the
@@ -20,7 +21,7 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync(
     'git',
     ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args],
-    { cwd, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
+    { ...SPAWN_BOUND, cwd, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
   ).trim();
 const g = (...args: string[]) => git(tmp, ...args);
 const commit = (name: string) => {

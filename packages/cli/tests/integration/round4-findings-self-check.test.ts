@@ -4,6 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { runHarness } from '../e2e/support/harness-cli';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /**
  * Round 4, fix 9: the reviewer self-check is the built CLI, run from the REPOSITORY ROOT (where
@@ -17,7 +18,7 @@ const g = (...args: string[]) =>
   execFileSync(
     'git',
     ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args],
-    { cwd: tmp, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
+    { ...SPAWN_BOUND, cwd: tmp, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
   ).trim();
 let base: string;
 let head: string;

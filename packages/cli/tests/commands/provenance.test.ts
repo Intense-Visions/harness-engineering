@@ -8,6 +8,7 @@ import {
   createProvenanceCommand,
   type RunGit,
 } from '../../src/commands/provenance';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 const WELL_FORMED = [
   'feat: something',
@@ -240,7 +241,12 @@ describe('harness provenance — against real git', () => {
   beforeEach(() => {
     repo = mkdtempSync(join(tmpdir(), 'harness-provenance-'));
     const git = (args: string[], input?: string): void => {
-      execFileSync('git', args, { cwd: repo, input, stdio: ['pipe', 'ignore', 'ignore'] });
+      execFileSync('git', args, {
+        ...SPAWN_BOUND,
+        cwd: repo,
+        input,
+        stdio: ['pipe', 'ignore', 'ignore'],
+      });
     };
     git(['init', '-q']);
     git(['config', 'user.email', 'lane@example.com']);
