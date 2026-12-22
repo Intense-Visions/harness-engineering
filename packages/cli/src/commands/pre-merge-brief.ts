@@ -24,7 +24,7 @@ import {
   guardianFileLines,
 } from '@harness-engineering/intelligence';
 import { buildDiffInfo, defaultRunGit, resolveDiffRange, type RunGit } from './review-ci';
-import { commentsOf, defaultPrReader, resolvePrNumber, type PrRead } from '../github/pr';
+import { defaultPrReader, listPrComments, resolvePrNumber, type PrRead } from '../github/pr';
 
 /** Hidden HTML marker used to find + upsert the sticky comment. */
 export const BRIEF_MARKER = '<!-- harness:pre-merge-brief -->';
@@ -429,11 +429,11 @@ export function buildBriefBody(inputs: BriefInputs): string {
 }
 
 /**
- * Seam for delivering the brief to a PR — real impl shells out to `gh`. `comments`: the PR's
- * comments when the run already read them with its body (one `gh pr view` a run); the poster
- * lists them itself otherwise.
+ * Seam for delivering the brief to a PR — real impl shells out to `gh`. `pr`: the PR to comment
+ * on, when the run knows it (`--pr`, GITHUB_REF, or the number its PR read returned); the
+ * checked-out branch's PR otherwise.
  */
-export type PostBrief = (body: string, pr?: number, comments?: MarkedComment[]) => void;
+export type PostBrief = (body: string, pr?: number) => void;
 
 /** The minimal comment shape the upsert logic needs: an id and a body. */
 export interface MarkedComment {
@@ -462,29 +462,28 @@ export function upsertComment(
   }
 }
 
-/** The PR's comments through `gh pr view --json comments`, for a run that did not read them. */
-function listComments(target: string[]): MarkedComment[] {
-  const raw = execFileSync('gh', ['pr', 'view', ...target, '--json', 'comments'], {
-    encoding: 'utf-8',
-  }).toString();
-  const parsed = JSON.parse(raw) as { comments?: unknown };
-  return Array.isArray(parsed?.comments) ? commentsOf(parsed.comments) : [];
+/** The checked-out branch's PR number. Throws when there is none or it cannot be read. */
+function branchPrNumber(): number {
+  const read = defaultPrReader(process.cwd());
+  if (read === undefined) throw new Error('no pull request found for the current branch');
+  return read.number;
 }
 
 /**
  * Default poster: upsert the brief as a single sticky PR comment via `gh`.
  *
- * Takes the PR's comments the run read with its body, else lists them
- * (`gh pr view --json comments`), finds the one carrying {@link BRIEF_MARKER},
- * and either PATCHes it in place (`gh api ... -X PATCH`) or posts a fresh one
- * (`gh pr comment --body-file -`, piping the body via stdin so a long brief
+ * Lists the PR's comments through the REST API ({@link listPrComments}: numeric ids, which
+ * the PATCH needs; `gh pr view --json comments` gives GraphQL node ids), finds the one
+ * carrying {@link BRIEF_MARKER}, and either PATCHes it in place (`gh api ... -X PATCH`) or
+ * posts a fresh one (`gh pr comment --body-file -`, piping the body via stdin so a long brief
  * never hits the shell arg-length limit). Contains NO `process.exit`; the
  * caller owns exit codes.
  */
-export const defaultPostBrief: PostBrief = (body, pr, known) => {
-  // On a detached merge ref (the pull_request event) gh cannot find the PR from the checkout.
-  const target = pr === undefined ? [] : [String(pr)];
-  const comments = known ?? listComments(target);
+export const defaultPostBrief: PostBrief = (body, pr) => {
+  // On a detached merge ref (the pull_request event) gh cannot find the PR from the checkout,
+  // so a run that knows the number names it.
+  const number = pr ?? branchPrNumber();
+  const comments: MarkedComment[] = listPrComments(number);
 
   upsertComment(
     comments,
@@ -500,7 +499,7 @@ export const defaultPostBrief: PostBrief = (body, pr, known) => {
       );
     },
     (postBody) => {
-      execFileSync('gh', ['pr', 'comment', ...target, '--body-file', '-'], {
+      execFileSync('gh', ['pr', 'comment', String(number), '--body-file', '-'], {
         input: postBody,
         stdio: ['pipe', 'pipe', 'pipe'],
         encoding: 'utf-8',
@@ -672,18 +671,18 @@ export interface PreMergeBriefOptions {
    * Read the PR's body and head; undefined when there is no PR, a throw when it could not be
    * read. Defaults to no read; the command action injects the `gh` reader.
    */
-  readPr?: () => Pick<PrRead, 'body' | 'headSha' | 'comments'> | undefined;
+  readPr?: () => (Pick<PrRead, 'body' | 'headSha'> & Partial<Pick<PrRead, 'number'>>) | undefined;
   /** The PR to read and comment on (`--pr`, else GITHUB_REF). Default: the checked-out branch's PR. */
   pr?: number;
 }
 
 /**
  * The stamp parsed from the PR body (undefined: none; `'unavailable'`: a failed read), the PR
- * head, and the PR's comments when the read listed them (the poster reuses them).
+ * head, and the PR number the read returned (the poster comments on that PR).
  */
 function readProvenanceSafe(
   read: PreMergeBriefOptions['readPr']
-): Pick<BriefInputs, 'provenance' | 'prHead'> & { comments?: MarkedComment[] } {
+): Pick<BriefInputs, 'provenance' | 'prHead'> & { prNumber?: number } {
   if (read === undefined) return {};
   try {
     const pr = read();
@@ -691,7 +690,7 @@ function readProvenanceSafe(
     return {
       provenance,
       ...(pr?.headSha !== undefined && { prHead: pr.headSha }),
-      ...(pr?.comments !== undefined && { comments: pr.comments }),
+      ...(pr?.number !== undefined && { prNumber: pr.number }),
     };
   } catch {
     return { provenance: 'unavailable' };
@@ -729,7 +728,7 @@ export async function runPreMergeBrief(opts: PreMergeBriefOptions): Promise<{ bo
   const signals = await gatherSignalsSafe(cwd, opts.gather);
   const outcome = findOutcomeVerdict(opts.store, opts.headSha);
   const guardian = await gatherGuardianSafe(cwd, opts.readGuardian);
-  const { comments, ...stated } = readProvenanceSafe(opts.readPr);
+  const { prNumber, ...stated } = readProvenanceSafe(opts.readPr);
 
   const body = buildBriefBody({ diff, review, signals, outcome, guardian, ...stated });
 
@@ -739,7 +738,7 @@ export async function runPreMergeBrief(opts: PreMergeBriefOptions): Promise<{ bo
     // unauthenticated, API error) we still print the rendered brief + a
     // one-line warning to stderr and let the caller exit 0.
     try {
-      (opts.postBrief ?? defaultPostBrief)(body, opts.pr, comments);
+      (opts.postBrief ?? defaultPostBrief)(body, opts.pr ?? prNumber);
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       (opts.warn ?? ((m: string) => process.stderr.write(m + '\n')))(

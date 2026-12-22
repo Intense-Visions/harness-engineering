@@ -37,25 +37,21 @@ export function resolvePrNumber(
   return { ok: false, error: `GITHUB_REF ${JSON.stringify(ref)} is not a pull request ref` };
 }
 
-/** A PR comment as the sticky upsert needs it: an id and a body. */
+/** A PR comment as the sticky upsert needs it: its REST (numeric) id and its body. */
 export interface PrComment {
   id: number;
   body: string;
 }
 
-/**
- * A pull request as the review commands read it. `headSha`: the PR's head commit, when known.
- * `comments`: its comments, when the reply listed them (the poster lists them itself otherwise).
- */
+/** A pull request as the review commands read it. `headSha`: the PR's head commit, when known. */
 export interface PrRead {
   number: number;
   body: string;
   headSha?: string;
-  comments?: PrComment[];
 }
 
 /**
- * A PR's number, body, head and comments: the PR `pr` names, else the current branch's.
+ * A PR's number, body and head: the PR `pr` names, else the current branch's.
  * undefined when the branch has no PR (gh says so). Throws when `gh` is absent, unauthenticated
  * or fails for any other reason, and on a reply it cannot make sense of (not JSON, not an
  * object, no positive integer `number`, a `body` that is not a string): that is "unknown", which
@@ -65,7 +61,7 @@ export type PrReader = (cwd: string, pr?: number) => PrRead | undefined;
 
 export const defaultPrReader: PrReader = (cwd, pr) => {
   const target = pr === undefined ? [] : [String(pr)];
-  const args = ['pr', 'view', ...target, '--json', 'number,body,headRefOid,comments'];
+  const args = ['pr', 'view', ...target, '--json', 'number,body,headRefOid'];
   let raw: string;
   try {
     raw = execFileSync('gh', args, { cwd, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -79,7 +75,7 @@ export const defaultPrReader: PrReader = (cwd, pr) => {
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error('gh pr view: the reply is not a JSON object');
   }
-  const { number, body, headRefOid, comments } = { ...parsed } as Record<string, unknown>;
+  const { number, body, headRefOid } = { ...parsed } as Record<string, unknown>;
   if (typeof number !== 'number' || !Number.isSafeInteger(number) || number < 1) {
     throw new Error('gh pr view: the reply has no pull request number');
   }
@@ -88,11 +84,30 @@ export const defaultPrReader: PrReader = (cwd, pr) => {
     number,
     body,
     ...(typeof headRefOid === 'string' && { headSha: headRefOid }),
-    ...(Array.isArray(comments) && { comments: commentsOf(comments) }),
   };
 };
 
-/** The comments of a `gh` reply that carry a numeric id and a string body. */
+/**
+ * PR `pr`'s comments through the REST API, every page. Not `gh pr view --json comments`: that
+ * reply carries GraphQL node ids (`IC_kw…`), which the REST PATCH of a comment cannot take, so a
+ * sticky comment read from it could never be found and updated. Throws when `gh` fails or the
+ * reply is not a list of pages.
+ */
+export function listPrComments(pr: number, cwd?: string): PrComment[] {
+  const path = `repos/{owner}/{repo}/issues/${pr}/comments?per_page=100`;
+  const raw = execFileSync('gh', ['api', '--paginate', '--slurp', path], {
+    ...(cwd !== undefined && { cwd }),
+    encoding: 'utf-8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const pages: unknown = JSON.parse(raw);
+  if (!Array.isArray(pages) || !pages.every(Array.isArray)) {
+    throw new Error('gh api: the comments reply is not a list of pages');
+  }
+  return commentsOf(pages.flat());
+}
+
+/** The comments of a REST reply that carry a numeric id and a string body. */
 export function commentsOf(list: readonly unknown[]): PrComment[] {
   return list.flatMap((c) => {
     const { id, body } = { ...(c !== null && typeof c === 'object' ? c : {}) } as Record<

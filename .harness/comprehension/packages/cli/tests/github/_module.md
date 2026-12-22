@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/github'
-sourceHash: '732d4f7b6a8978789aed0b578e8c3b6aaaf649b6e6807f40994f420c340673e7'
+sourceHash: '3f3ccb760d82a54dc139f3e5f1fc1b19c8d7a63fd868222bacd96584d12f6ce1'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -17,6 +17,6 @@ members: ['pr.test.ts']
 ## Dependency Slice
 
 ```
-import { commentsOf, defaultPrReader } from '../../src/github/pr'
+import { commentsOf, defaultPrReader, listPrComments } from '../../src/github/pr'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 ```

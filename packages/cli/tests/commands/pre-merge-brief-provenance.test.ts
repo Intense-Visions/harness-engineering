@@ -588,27 +588,36 @@ describe('fix 21: the PR is named, because a pull_request run is on a detached m
     });
     expect(seen).toEqual([31]);
   });
-  it('hands the poster the comments the run read with the body: one gh pr view a run', async () => {
-    const seen: unknown[] = [];
-    const comments = [{ id: 9, body: 'old brief' }];
+  it('with no --pr, hands the poster the number the PR read returned', async () => {
+    const seen: Array<number | undefined> = [];
+    await runPreMergeBrief({
+      ...quiet,
+      comment: true,
+      readPr: () => ({ number: 12, body: BLOCK }),
+      postBrief: (_b, pr) => seen.push(pr),
+    });
+    expect(seen).toEqual([12]);
+  });
+  it('--pr wins over the number the read returned', async () => {
+    const seen: Array<number | undefined> = [];
     await runPreMergeBrief({
       ...quiet,
       comment: true,
       pr: 31,
-      readPr: () => ({ body: BLOCK, comments }),
-      postBrief: (_b, _pr, known) => seen.push(known),
+      readPr: () => ({ number: 12, body: BLOCK }),
+      postBrief: (_b, pr) => seen.push(pr),
     });
-    expect(seen).toEqual([comments]);
+    expect(seen).toEqual([31]);
   });
-  it('a read that failed hands the poster no comments, so it lists them itself', async () => {
-    const seen: unknown[] = [];
+  it('a read that failed hands the poster no number, so it asks gh for the branch PR', async () => {
+    const seen: Array<number | undefined> = [];
     await runPreMergeBrief({
       ...quiet,
       comment: true,
       readPr: () => {
         throw new Error('gh failed');
       },
-      postBrief: (_b, _pr, known) => seen.push(known),
+      postBrief: (_b, pr) => seen.push(pr),
     });
     expect(seen).toEqual([undefined]);
   });

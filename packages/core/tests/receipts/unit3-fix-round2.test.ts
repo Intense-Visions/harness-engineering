@@ -115,6 +115,12 @@ describe('the parser reads nothing where a comment opener may be text', () => {
       rows: [],
     });
   });
+  /**
+   * A budget that tells linear from quadratic, not a speed target: locally these
+   * take ~30 ms, v8 coverage on a shared CI runner measured 2.06 s, and a
+   * quadratic scan of the ~131k lines STAMP_LIMITS.input allows runs far past 10 s.
+   */
+  const LINEAR_BUDGET_MS = 10_000;
   it.each([
     ['a block comment at the start of its line (a PR template)', ['<!--\nDescribe it\n-->', PASS]],
     ['a whole comment on one line', ['text <!-- note --> more', PASS]],
@@ -127,14 +133,14 @@ describe('the parser reads nothing where a comment opener may be text', () => {
     const text = `${'<!--`'.repeat(40000)}\n\n${PASS}`;
     const start = performance.now();
     expect(parseProvenanceStamp(text)?.status).toBe('ambiguous');
-    expect(performance.now() - start).toBeLessThan(2000);
+    expect(performance.now() - start).toBeLessThan(LINEAR_BUDGET_MS);
   });
   it('the scan stays linear: many short lines before the marker', () => {
     const text = `${'x\n'.repeat((STAMP_LIMITS.input - PASS.length) / 2 - 10)}\n${PASS}`;
     expect(text.length).toBeLessThanOrEqual(STAMP_LIMITS.input);
     const start = performance.now();
     expect(parseProvenanceStamp(text)?.status).toBe('read');
-    expect(performance.now() - start).toBeLessThan(2000);
+    expect(performance.now() - start).toBeLessThan(LINEAR_BUDGET_MS);
   });
 });
 
