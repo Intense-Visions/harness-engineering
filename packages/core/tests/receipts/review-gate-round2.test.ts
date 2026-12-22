@@ -172,11 +172,14 @@ describe('fix 4: diff.base is checked as far as git allows', () => {
   });
 });
 
+/** A blocking security finding is proven by an exploit (unit 5b); these rows are about counting. */
+const exploit = { attacker: 'outside-contributor', steps: 'probe', observed: 'impact' };
+
 describe('fix 5: one count per finding, and finding ids are unique across a review', () => {
   it('counts two distinct blocking findings at one file and start line as two', () => {
     const readFindings = files({
       bug: { findings: [finding('b1')] },
-      security: { findings: [finding('s1', { severity: 'critical' })] },
+      security: { findings: [finding('s1', { severity: 'critical', exploit })] },
     });
     const two = validateReviewReceipt(receipt({ blocking: 2 }), ctx({ readFindings }));
     expect(two.failures).toEqual([]);
@@ -194,7 +197,7 @@ describe('fix 5: one count per finding, and finding ids are unique across a revi
   it('fails a finding id used by two reviewers, and names the id', () => {
     const readFindings = files({
       bug: { findings: [finding('f1')] },
-      security: { findings: [finding('f1', { file: 'src/b.ts' })] },
+      security: { findings: [finding('f1', { file: 'src/b.ts', exploit })] },
     });
     const r = validateReviewReceipt(receipt({ blocking: 2 }), ctx({ readFindings }));
     expect(codes(r)).toEqual(['DUPLICATE_FINDING_ID']);

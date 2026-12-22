@@ -61,6 +61,7 @@ const kinds = [
     blocking: z.number().int().nonnegative(),
     dismissed: z.number().int().nonnegative().exactOptional(),
     dismissedPlaces: z.array(z.string().min(1)).exactOptional(),
+    unprovenSecurity: z.number().int().nonnegative().exactOptional(),
   }),
   z.object({
     ...common,
@@ -144,6 +145,11 @@ export function buildAttributionRecords(
      * review record names them by place (placeKey), which is how a later run's union matches them.
      */
     dismissedIds?: ReadonlySet<string>;
+    /**
+     * The review's `Unproven:` security suggestions (the gate's tally): no finding record, only
+     * counted on the review record, so the report can say the measure left them out.
+     */
+    unprovenSecurity?: number;
   }
 ): ReviewAttributionRecord[] {
   const base = baseOf(input);
@@ -158,6 +164,7 @@ export function buildAttributionRecords(
     tier: input.tier,
     blocking: kept.length,
     ...(left.length > 0 && { dismissed: left.length, dismissedPlaces: left }),
+    ...((input.unprovenSecurity ?? 0) > 0 && { unprovenSecurity: input.unprovenSecurity }),
   };
   const findings = kept.map(
     (f): FindingAttribution => ({
@@ -359,14 +366,21 @@ function mergedReview(reviews: ReviewRunAttribution[], blocking: number) {
   const tier = reviews.some((r) => r.tier === 'full') ? ('full' as const) : latest.tier;
   const places = [...new Set(reviews.flatMap((r) => r.dismissedPlaces ?? []))];
   const dismissed = Math.max(places.length, ...reviews.map((r) => r.dismissed ?? 0));
-  const { dismissed: _d, dismissedPlaces: _p, ...rest } = latest;
+  const { dismissed: _d, dismissedPlaces: _p, unprovenSecurity: _u, ...rest } = latest;
   return {
     ...rest,
     tier,
     blocking,
     ...(dismissed > 0 && { dismissed }),
     ...(places.length > 0 && { dismissedPlaces: places }),
+    ...mergedUnproven(reviews),
   };
+}
+
+/** Unproven suggestions have no place in the log, so runs merge by the most any one counted. */
+function mergedUnproven(reviews: ReviewRunAttribution[]): { unprovenSecurity?: number } {
+  const most = Math.max(...reviews.map((r) => r.unprovenSecurity ?? 0));
+  return most > 0 ? { unprovenSecurity: most } : {};
 }
 
 /** A record's stamp state and ref. Written per branch so the (moment, stamp) pair stays one of the pairs that occur. */

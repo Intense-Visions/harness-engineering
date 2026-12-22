@@ -284,8 +284,8 @@ describe('validateReviewReceipt: the receipt counts are recomputed from the find
   it('counts every finding once, whatever its location: two blocking findings on one line are two', () => {
     const files = {
       bug: [f('b1', 3, 'critical'), f('s1', 9, 'suggestion')],
-      security: [f('x1', 3, 'important'), f('s2', 3, 'suggestion'), f('s3', 9, 'suggestion')],
-      architecture: [f('a1', 3, 'suggestion', 'src/b.ts')],
+      security: [f('s2', 3, 'suggestion'), f('s3', 9, 'suggestion')],
+      architecture: [f('a1', 3, 'suggestion', 'src/b.ts'), f('x1', 3, 'important')],
     };
     const ok = validateReviewReceipt(receipt({ blocking: 2, advisory: 4 }), withFindings(files));
     expect(ok.failures).toEqual([]);

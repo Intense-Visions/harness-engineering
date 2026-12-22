@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/commands'
-sourceHash: '6dee251ab30c1042b3a230c23b14b3a3062af2ab7e0195684e3f8466e7ff94ff'
+sourceHash: '01b4d9aa3c3a93843a30f2001607b1d72cca8d98e6a6cc274bd9ad62942fd637'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -235,6 +235,7 @@ members:
     'test-craft-cov544.test.ts',
     'traceability-cov544b.test.ts',
     'traceability.test.ts',
+    'u5b-attribution-unproven.test.ts',
     'uninstall-constraints.test.ts',
     'uninstall.test.ts',
     'unit5-round1-record.test.ts',

@@ -79,7 +79,8 @@ round's blocking count is recounted from its archived findings files), a round
 after the first at the head the round before it reviewed (`ROUND_SAME_HEAD`: only a fix commit
 starts a new round), a `.round-R.partial` staging directory an interrupted archive left beside
 the receipt (`ROUND_ARCHIVE_INTERRUPTED`), a findings file that is absent, invalid, shared, outside the receipt directory (`FINDINGS_PATH_INVALID`), written under another reviewer's id, written at another head or for another base (`FINDINGS_BASE_MISMATCH`), empty of examined files or outside the recomputed diff,
-a finding id used twice in the review, `blocking` or `advisory` counts that differ from what the
+a finding id used twice in the review, a blocking finding of the `security` reviewer without an
+`exploit` (`SECURITY_FINDING_UNPROVEN`, unit 5b; ADR 0141), `blocking` or `advisory` counts that differ from what the
 findings files hold (`COUNTS_MISMATCH`), a head that is not the current HEAD (git runs at the
 top of the worktree that holds the receipt, which must be the caller's: a receipt in another
 worktree, or under a repository planted in the review directory, fails `RECEIPT_OUTSIDE_REPO`), tracked files
@@ -255,6 +256,18 @@ required on every blocking finding: a blocking finding without both makes its fi
 invalid. The rubric is
 `agents/skills/claude-code/harness-code-review/references/attribution-rubric.md`.
 
+**Exploit proof (unit 5b).** A blocking finding of the `security` reviewer carries an `exploit`:
+`attacker` (one of `SECURITY_ATTACKERS`: `outside-contributor`, `third-party-repository`,
+`compromised-dependency`, `other-tenant`, `local-user`, `malicious-session`, `honest-mistake`),
+`steps` and `observed` (the probe run against the built artifact and the output it printed),
+and optionally `reproduction`. Without one the finding is a `suggestion` at most, and the gate
+and the reviewer self-check fail `SECURITY_FINDING_UNPROVEN`; an exploit with an unknown
+attacker or a blank field makes the file invalid. The `security` and `adversarial` briefs carry
+the repository's `THREAT_MODEL.md` when it exists (it is optional, and its absence never blocks
+a review); an attack outside it is a `Documented limit:` suggestion. The `adversarial` reviewer
+is asked for the same exploit on its abuse cases, and is not gated. The gate checks that an
+exploit is there and well formed, not that it ran. See ADR 0141.
+
 **Attribution log.** `harness review-attribution record --receipt <path>` appends one record for
 the run and one per blocking finding (its file, start line, `findingClass` and `escapedFrom`) to
 the log. `record` runs the receipt gate first and refuses a receipt that fails it: exit 1, no
@@ -414,7 +427,12 @@ standalone review after a fix commit is a new directory and needs no archive.
   leaves a review state over it only by a fix or a recorded human override. The attribution log
   leaves a finding a session dismissed out when `record` runs after the dismissal. A standalone
   review has no decision record, so such a finding is logged against the PR as it stands: the
-  per-PR measure errs high.
+  per-PR measure errs high there. It errs low for security: a `security` finding the reviewer
+  could not prove with an exploit is an `Unproven:` suggestion (ADR 0141), which neither blocks
+  nor is counted; `record` logs how many on the review record (`unprovenSecurity`, counted by
+  `tallyReviewFindings`) and `report` prints them as a left-out line. That line is summed over
+  review labels (one finding seen at a phase review and at the final review counts twice), so it
+  errs high; runs of one review at one head merge by the highest count.
 - The gate's text output prints every string that a receipt, a findings file or a path can
   carry through one helper, `escapeTerminalText`: control characters, DEL, the C1 controls, bidi
   controls and invisible format characters are printed as `\u{XXXX}`, so a receipt cannot

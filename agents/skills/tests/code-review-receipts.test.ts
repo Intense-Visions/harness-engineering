@@ -607,8 +607,18 @@ describe('review round 3: craft, dispatched mode and the reviewer self-check (A6
     add(example, { ...range, base: '3'.repeat(40) });
     add(JSON.stringify({ ...file, reviewerId: 'not-a-reviewer' }), { ranged: false });
     add(example, { ...range, diffFiles: ['other.ts'] });
+    // Unit 5b: a blocking finding of the security reviewer with no exploit.
+    const unproven = {
+      ...finding,
+      severity: 'critical',
+      findingClass: 'other',
+      escapedFrom: 'none',
+    };
+    add(JSON.stringify({ ...file, reviewerId: 'security', findings: [unproven] }), {
+      ranged: false,
+    });
     expect([...raised].sort()).toEqual([...named].sort());
-    expect(named).toHaveLength(12);
+    expect(named).toHaveLength(13);
   });
 });
 
@@ -944,7 +954,7 @@ describe('unit 1 review round 4, fix 4: the self-check loop stops on a range or 
   it('the self-check paragraph separates file codes from range and tree codes', () => {
     const receipt = section(md(), '### Review Receipt');
     expect(receipt).toMatch(
-      /Correct the file and run it again only for a code about the file's content \(`FINDINGS_FILE_MISSING`, `FINDINGS_FILE_INVALID`, `UNKNOWN_REVIEWER`, `EXAMINED_FILES_EMPTY`, `DUPLICATE_FINDING_ID`, `FINDINGS_HEAD_MISMATCH`, `FINDINGS_BASE_MISMATCH`, `EXAMINED_OUTSIDE_DIFF`\), until it passes\. For `HEAD_MISMATCH`, `WORKTREE_DIRTY`, `EMPTY_DIFF`, `DIFF_UNRESOLVED` or any other code that is not about the file's content, do not edit the file: stop and report the code to the session that dispatched you, which owns the range and the tree\./
+      /Correct the file and run it again only for a code about the file's content \(`FINDINGS_FILE_MISSING`, `FINDINGS_FILE_INVALID`, `UNKNOWN_REVIEWER`, `EXAMINED_FILES_EMPTY`, `DUPLICATE_FINDING_ID`, `SECURITY_FINDING_UNPROVEN`, `FINDINGS_HEAD_MISMATCH`, `FINDINGS_BASE_MISMATCH`, `EXAMINED_OUTSIDE_DIFF`\), until it passes\. For `HEAD_MISMATCH`, `WORKTREE_DIRTY`, `EMPTY_DIFF`, `DIFF_UNRESOLVED` or any other code that is not about the file's content, do not edit the file: stop and report the code to the session that dispatched you, which owns the range and the tree\./
     );
     expect(receipt).not.toMatch(/Correct the file and run it again until it passes/);
   });

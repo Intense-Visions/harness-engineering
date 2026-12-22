@@ -447,6 +447,9 @@ export function runReviewAttributionRecord(
     tier: checked.receipt.tier,
     blockingFindings: findings,
     dismissedIds,
+    // Unproven security suggestions neither block nor count: logged as a number, so the report
+    // can say what the measure left out.
+    unprovenSecurity: checked.tally.unprovenSecurity ?? 0,
   });
   const res = appendReviewAttribution(at.root, records, at.log);
   const ref = records[0]?.ref ?? `branch:${run.branch}`;

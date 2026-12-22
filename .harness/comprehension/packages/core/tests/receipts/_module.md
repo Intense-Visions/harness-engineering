@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/tests/receipts'
-sourceHash: 'a3707fb071fbb624562e138ccaa6fe67f078f2aa5e9ba62e3ada3ab16d324ceb'
+sourceHash: '5720945b9a4eab0bc767474bfcff17310071fbb0a29ae71a5de3eeab05eb8b9f'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -42,6 +42,7 @@ members:
     'session-review-label.test.ts',
     'session-state.test.ts',
     'stamp-round3.test.ts',
+    'u5b-unproven-security.test.ts',
     'unit3-findings.test.ts',
     'unit3-fix-round1.test.ts',
     'unit3-fix-round2.test.ts',
@@ -50,6 +51,7 @@ members:
     'unit5-round1-log.test.ts',
     'unit5-round2-log.test.ts',
     'unit5-round2-short-write.test.ts',
+    'unit5b-exploit-proof.test.ts',
   ]
 ---
 
@@ -83,7 +85,7 @@ import { REVIEW_FILE_MAX_BYTES, errnoReason, readRegularFile, readReviewReceiptF
 import { ProvenanceRow, ProvenanceRowInput, ReviewDirRead, STARTING_COMMIT_GAP, StampGit, StampRow, UnreadReview, UnreadReviewRow, assembleStamp, buildProvenanceRow, renderProvenanceBlock } from '../../src/receipts/provenance'
 import { CheckedReceiptResult, PhaseReviewBase, ReviewGateContext, checkReviewerFindingsText, finalReviewBase, phaseReviewBase, validateReviewReceipt } from '../../src/receipts/review-gate'
 import { ArchiveRoundIo, archiveReviewRound, listArchivedRounds, listInterruptedArchives, readArchivedRounds } from '../../src/receipts/rounds'
-import { BLOCKING_SEVERITIES, BlockingReceiptFinding, ReceiptFinding, ReviewReceiptSchema, ReviewerFindingsFile, isBlockingSeverity, parseReviewReceipt, parseReviewerFindingsFile } from '../../src/receipts/schema'
+import { BLOCKING_SEVERITIES, BlockingReceiptFinding, ReceiptFinding, ReviewReceiptSchema, ReviewerFindingsFile, isBlockingSeverity, parseReviewReceipt, parseReviewerFindingsFile, tallyReviewFindings } from '../../src/receipts/schema'
 import { HEADER, MARKER, NO_PIPELINE_REVIEW, OVERRIDE_CELL_MAX, PROVENANCE_MARKER, RULE, STAMP_COLUMNS, STAMP_LIMITS, STAMP_NOTES, StampNote, StampNoteId, inert, isInert, noteText, parseStampRow } from '../../src/receipts/stamp-grammar'
 import { parseProvenanceStamp } from '../../src/receipts/stamp-parser'
 import { ConditionalSubagent } from '../../src/review/depth-calibrator'
@@ -92,7 +94,7 @@ import { ReviewFinding, ReviewSubagent } from '../../src/review/types/fan-out'
 import { normalizeReviewPath, pathEscapes } from '../../src/shared/review-paths'
 import { AutopilotSessionStateSchema } from '../../src/state/autopilot-session-state'
 import { BASE, FULL, HEAD, OTHER, START, codesOf, ctx, finding, findingsText, receipt, record } from './round4-helpers'
-import { ArchivedRound, AutopilotPhaseEntry, AutopilotSessionState, CONDITIONAL_REVIEWER_IDS, ESCAPED_FROM_STAGES, FINDING_CLASSES, FULL_TIER_REVIEWER_IDS, LIGHT_TIER_REVIEWER_ID, PIPELINE_DOMAINS_OUTSIDE_RECEIPT, RECEIPT_UNREAD_REASONS, REVIEW_DECIDERS, REVIEW_DECISION_KINDS, REVIEW_GATE_FAILURE_CODES, REVIEW_MOMENTS, REVIEW_SKIP_REASONS, REVIEW_STAMP_STATES, ReadReviewDecision, ReviewAttributionRecord, ReviewDecider, ReviewDecisionRecord, ReviewGateFailureCode, ReviewMoment, ReviewReceipt, ReviewStampState, ReviewTier, STANDALONE_STAMP_STATES } from '@harness-engineering/types'
+import { ArchivedRound, AutopilotPhaseEntry, AutopilotSessionState, CONDITIONAL_REVIEWER_IDS, ESCAPED_FROM_STAGES, FINDING_CLASSES, FULL_TIER_REVIEWER_IDS, LIGHT_TIER_REVIEWER_ID, PIPELINE_DOMAINS_OUTSIDE_RECEIPT, RECEIPT_UNREAD_REASONS, REVIEW_DECIDERS, REVIEW_DECISION_KINDS, REVIEW_GATE_FAILURE_CODES, REVIEW_MOMENTS, REVIEW_SKIP_REASONS, REVIEW_STAMP_STATES, ReadReviewDecision, ReviewAttributionRecord, ReviewDecider, ReviewDecisionRecord, ReviewGateFailureCode, ReviewMoment, ReviewReceipt, ReviewStampState, ReviewTier, SECURITY_ATTACKERS, STANDALONE_STAMP_STATES, SecurityExploit } from '@harness-engineering/types'
 import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as os from 'node:os'

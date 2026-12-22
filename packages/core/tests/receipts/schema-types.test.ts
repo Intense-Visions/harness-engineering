@@ -4,6 +4,8 @@ import type {
   CONDITIONAL_REVIEWER_IDS,
   FULL_TIER_REVIEWER_IDS,
   PIPELINE_DOMAINS_OUTSIDE_RECEIPT,
+  SECURITY_ATTACKERS,
+  SecurityExploit,
 } from '@harness-engineering/types';
 import type { ConditionalSubagent } from '../../src/review/depth-calibrator';
 import type { ReviewDomain } from '../../src/review/types/context';
@@ -40,10 +42,15 @@ describe('runtime schemas match their contract types', () => {
     >();
   });
   it('ReviewerFindingsFile, derived from its schema, has exactly the six documented fields', () => {
-    // ReceiptFinding is derived the same way; finding-compat.test.ts pins its seven fields.
+    // ReceiptFinding is derived the same way; finding-compat.test.ts pins its eight fields.
     expectTypeOf<keyof ReviewerFindingsFile>().toEqualTypeOf<
       'schemaVersion' | 'reviewerId' | 'base' | 'head' | 'examinedFiles' | 'findings'
     >();
+  });
+  it("a finding's exploit, as the schema reads it, is SecurityExploit (unit 5b)", () => {
+    type Exploit = NonNullable<ReviewerFindingsFile['findings'][number]['exploit']>;
+    expectTypeOf<Exploit>().toEqualTypeOf<SecurityExploit>();
+    expectTypeOf<Exploit['attacker']>().toEqualTypeOf<(typeof SECURITY_ATTACKERS)[number]>();
   });
   it('the conditional reviewer ids of the receipt contract are the ones depth calibration activates', () => {
     // Three places name them (types, depth-calibrator, fan-out); this ties the first two, so
