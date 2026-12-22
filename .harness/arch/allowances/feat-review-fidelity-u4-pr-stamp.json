@@ -1,9 +1,0 @@
-{
-  "reason": "shift-left unit 4: PR stamp reader (module-size only)\nmerge main after #2692 landed (+50 bytes from unit-3 test fixes)",
-  "categories": {
-    "module-size": 300796
-  },
-  "violationIds": [],
-  "violationReasons": {},
-  "createdFrom": "a3d764d77"
-}
