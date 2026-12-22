@@ -75,19 +75,35 @@ export function worktreeClean(git: CwdGit, top: string): boolean | undefined {
   return status === undefined ? undefined : status === '';
 }
 
-/** Whether two paths name one directory, links resolved. */
+/**
+ * Whether two paths name one directory, links resolved. The native realpath, because on win32
+ * only it expands 8.3 short names (`C:\Users\RUNNER~1`) to the long ones git prints; the JS
+ * realpath keeps the short spelling, and one directory would compare unequal to itself.
+ */
 function sameDir(a: string, b: string): boolean {
   const real = (p: string) => {
     try {
-      return fs.realpathSync(p);
+      return fs.realpathSync.native(p);
     } catch {
-      return path.resolve(p);
+      try {
+        return fs.realpathSync(p);
+      } catch {
+        return path.resolve(p);
+      }
     }
   };
   return real(a) === real(b);
 }
 
+/**
+ * The common git dir as an absolute path, spelled by git itself (`--path-format=absolute`, git
+ * 2.31+) like `--absolute-git-dir`, so the two compare without node re-spelling either one (a
+ * `cwd` given in win32 short-name form would otherwise resolve `.git` against that spelling). An
+ * older git echoes the unknown flag back: then the relative answer is resolved against `cwd`.
+ */
 const commonDir = (git: CwdGit, cwd: string): string | undefined => {
+  const absolute = tryGit(git, ['rev-parse', '--path-format=absolute', '--git-common-dir'], cwd);
+  if (absolute && !absolute.includes('\n') && path.win32.isAbsolute(absolute)) return absolute;
   const common = tryGit(git, ['rev-parse', '--git-common-dir'], cwd);
   return common ? path.resolve(cwd, common) : undefined;
 };
