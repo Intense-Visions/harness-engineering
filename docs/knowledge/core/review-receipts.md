@@ -427,7 +427,10 @@ standalone review after a fix commit is a new directory and needs no archive.
   leaves a review state over it only by a fix or a recorded human override. The attribution log
   leaves a finding a session dismissed out when `record` runs after the dismissal. A standalone
   review has no decision record, so such a finding is logged against the PR as it stands: the
-  per-PR measure errs high.
+  per-PR measure errs high there. It errs low for security: a `security` finding the reviewer
+  could not prove with an exploit is an `Unproven:` suggestion (ADR 0141), which neither blocks
+  nor is counted; `record` logs how many on the review record (`unprovenSecurity`, counted by
+  `tallyReviewFindings`) and `report` prints them as a left-out line.
 - The gate's text output prints every string that a receipt, a findings file or a path can
   carry through one helper, `escapeTerminalText`: control characters, DEL, the C1 controls, bidi
   controls and invisible format characters are printed as `\u{XXXX}`, so a receipt cannot

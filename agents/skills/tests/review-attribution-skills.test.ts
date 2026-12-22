@@ -320,8 +320,12 @@ describe('harness-code-review: Record attribution', () => {
       /in a worktree of a bare repository \(which has no main worktree\), the command fails with exit 1 and writes nothing/
     );
   });
-  it('the measure errs high, and says why', () => {
-    expect(flat(codeReview())).toMatch(/The per-PR count therefore errs high, never low\./);
+  it('the measure errs high on dismissals and low on unproven security findings, and says why', () => {
+    expect(flat(codeReview())).toMatch(/The per-PR count therefore errs high on this account\./);
+    expect(flat(codeReview())).toMatch(
+      /It errs low for security: a `security` finding the reviewer could not prove with an exploit is an `Unproven:` suggestion, which neither blocks nor is counted/
+    );
+    expect(flat(codeReview())).not.toMatch(/errs high, never low/);
   });
   it('lists the log among the files it writes, and the review-dir input says who records attribution', () => {
     const yaml = read('harness-code-review', 'skill.yaml');

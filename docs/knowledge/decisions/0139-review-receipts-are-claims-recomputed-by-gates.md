@@ -294,7 +294,10 @@ unverified)`. After a rebase or a squash the reviewed commits are gone from the 
 - The attribution log (`harness review-attribution record`) is written only after the receipt
   gate passes, so a review whose gate failed or was overridden is not a measurement; a
   standalone one that failed is logged as `not-measured` so the report can count it. The log
-  is machine-local and errs high: a standalone review has no dismissal record. A standalone
+  is machine-local and errs high: a standalone review has no dismissal record. It errs low for
+  security: a `security` finding the reviewer could not prove with an exploit is an `Unproven:`
+  suggestion (ADR 0141) that neither blocks nor is counted, and the report prints how many as a
+  left-out line. A standalone
   review measures a stamped PR only when the stamp describes the commit it read (core
   `attributionStampState`); merges of the base branch after the final review keep the stamp
   current only when each is clean: its tree is exactly the automatic merge of its parents

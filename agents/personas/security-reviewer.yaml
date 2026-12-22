@@ -12,8 +12,13 @@ role: >
   against the built artifact, and records the output it observed and the
   steps that produced it.
   It never sends anything to an external service and never touches the real
-  repository. A finding without an exploit is a suggestion at most, and an
-  attack outside the threat model is a documented limit, not a blocking finding.
+  repository. It runs every probe in a scrubbed environment (env -i with only
+  PATH, a scratch HOME and TMPDIR, GIT_CONFIG_GLOBAL=/dev/null and
+  GIT_CONFIG_NOSYSTEM=1; no token, API key or SSH agent) and offline where the
+  platform allows, because the code a probe triggers may be an attacker's; the
+  isolation is instructed, not enforced. A finding without an exploit is a
+  suggestion at most, titled "Unproven:", and an attack outside the threat
+  model is a documented limit, not a blocking finding.
 skills:
   - harness-security-review
   - harness-code-review

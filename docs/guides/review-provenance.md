@@ -419,9 +419,13 @@ not measured`), and one before it is outweighed (`earlier runs not measured`). A
   directory), a log over 8 MB and a log git tracks (a committed log is not this machine's
   measurement): `record` warns and appends nothing, `report` exits 1 saying why. Reading stops
   after 1,000 unreadable lines: the report says so, and `record` appends nothing.
-- **The count errs high.** A standalone review has no dismissal record, so a blocking finding
-  its own validation step discarded is still logged against the PR. Read a non-zero count
-  together with the review's report.
+- **The count errs high, except for unproven security findings.** A standalone review has no
+  dismissal record, so a blocking finding its own validation step discarded is still logged
+  against the PR. Read a non-zero count together with the review's report. In the other
+  direction, a `security` finding the reviewer could not prove with an exploit is written as a
+  suggestion titled `Unproven: …` (ADR 0141): it neither blocks nor is counted, so a real
+  vulnerability among them is missing from the measure. The report prints how many as
+  `unproven security findings: N`.
 - The per-PR lines and the headline count the same finding records, so they cannot disagree.
 - A finding that is still open when the PR is reviewed again at a later head is counted once per
   reviewed head, and a finding that persists across an autopilot review's fix rounds is counted
