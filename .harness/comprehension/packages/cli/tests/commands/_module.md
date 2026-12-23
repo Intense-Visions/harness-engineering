@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/commands'
-sourceHash: '02fb9f55e31464b0ef107989f375daa86ed506dd6d53f5e2bd23cd26e2a3752a'
+sourceHash: 'c5d64f6fb1a654921326611b5f50fc7c289eaf1b6c892eeb65bd3ab63b08c6fc'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -152,6 +152,7 @@ members:
     'models.test.ts',
     'naming-craft-command.test.ts',
     'naming-craft-cov544.test.ts',
+    'orchestrator-run-start-failure.test.ts',
     'outcome-eval-ci-cov544b.test.ts',
     'outcome-eval-ci-maxbuffer.test.ts',
     'outcome-eval-ci.test.ts',
@@ -389,6 +390,7 @@ import { createBackendsSubcommand, runMigrateBackends } from '../../src/commands
 import { createModelsCommand, refreshExitCode, runModelsApprove, runModelsProbe, runModelsProposals, runModelsRefresh, runModelsReject } from '../../src/commands/models'
 import { createNamingCraftCommand } from '../../src/commands/naming-craft'
 import '../../src/commands/naming-craft.js'
+import { createOrchestratorCommand } from '../../src/commands/orchestrator'
 import { GIT_DIFF_MAX_BUFFER, OutcomeEvaluatorLike, buildOutcomeBody, createOutcomeEvalCiCommand, deriveExitCode, emitOutcomeEvalCi, resolveSpecPath, runOutcomeEvalCi } from '../../src/commands/outcome-eval-ci'
 import { createPerfCommand } from '../../src/commands/perf'
 import { createPersonaCommand } from '../../src/commands/persona/index'
@@ -525,6 +527,7 @@ import { markSetupComplete } from '../../src/utils/first-run'
 import { CLI_VERSION } from '../../src/version'
 import { VocabularyRule, formatViolations, scanFiles, scanText } from '../../src/vocabulary/scanner'
 import { runHarness } from '../e2e/support/harness-cli'
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound'
 import { resolveProjectFrom } from '../helpers/resolve-project-mock'
 import { ConsoleCapture, captureConsole, runToExit, stubProcessExit } from './cli-command-harness'
 import { CraftCommandRun, DEFAULT_CWD, runCraftCommand } from './craft-command-harness-cohort-b'
