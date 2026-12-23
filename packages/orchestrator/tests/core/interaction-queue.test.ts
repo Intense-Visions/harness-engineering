@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as os from 'node:os';
+import { EventEmitter } from 'node:events';
 import { InteractionQueue } from '../../src/core/interaction-queue';
 import type { PendingInteraction } from '../../src/core/interaction-queue';
 
@@ -182,6 +183,54 @@ describe('InteractionQueue', () => {
       const result = await queue.listPending();
       expect(result).toHaveLength(1);
       expect(result[0].id).toBe('int-1');
+    });
+  });
+
+  describe('updateStatus idempotency', () => {
+    const make = (): PendingInteraction => ({
+      id: 'int-dup',
+      issueId: 'issue-dup',
+      type: 'needs-human',
+      reasons: ['test'],
+      context: {
+        issueTitle: 't',
+        issueDescription: null,
+        specPath: null,
+        planPath: null,
+        relatedFiles: [],
+      },
+      createdAt: '2026-01-01T00:00:00Z',
+      status: 'pending',
+    });
+
+    it('two concurrent resolves transition once and emit once', async () => {
+      const bus = new EventEmitter();
+      const emits = vi.fn();
+      bus.on('interaction.resolved', emits);
+      const q = new InteractionQueue(tmpDir, bus);
+      await q.push(make());
+
+      const results = await Promise.all([
+        q.updateStatus('int-dup', 'resolved'),
+        q.updateStatus('int-dup', 'resolved'),
+      ]);
+
+      expect(results.filter(Boolean)).toHaveLength(1);
+      expect(emits).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not rewrite the file when the status is unchanged', async () => {
+      const q = new InteractionQueue(tmpDir);
+      await q.push(make());
+      await q.updateStatus('int-dup', 'resolved');
+      const file = path.join(tmpDir, 'int-dup.json');
+      const before = (await fs.stat(file)).mtimeMs;
+      const past = new Date(before - 60_000);
+      await fs.utimes(file, past, past);
+      const pinned = (await fs.stat(file)).mtimeMs;
+
+      expect(await q.updateStatus('int-dup', 'resolved')).toBe(false);
+      expect((await fs.stat(file)).mtimeMs).toBe(pinned);
     });
   });
 });

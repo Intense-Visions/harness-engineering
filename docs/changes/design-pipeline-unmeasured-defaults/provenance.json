@@ -1,0 +1,17 @@
+{
+  "issues": [1958],
+  "route": "bug",
+  "stages": ["debugging"],
+  "closingKeyword": "Closes",
+  "assumptions": [
+    "Remedy: the explicit skip marker (phasesSkipped), as the issue's round-2 correction recommends. 'Always probe' alone could not work while FILL overwrote inputs; removing --no-freshen is a product call, so this PR does not make it",
+    "inputs is FRESHEN's measurement only: FILL records what it scaffolds in bootstrapped and no longer writes inputs, so a bare run on an empty project reports the inputs as absent, which is what FRESHEN found",
+    "phasesSkipped covers every skippable phase: freshen (--no-freshen), fix (no --fix), fill (--no-fill). That labels the zero-value FIX counters and the shrunken verifiersRun under --no-fill, which the round-2 comment raised",
+    "graphAvailable (round-2 item 2) was already probed unconditionally on main before this PR; it is not touched here",
+    "A verifier that failed already appears in verifiersFailed/degradedBy and the 'Verifiers failed (degraded)' block; this PR does not change the per-line rendering of its zero counts"
+  ],
+  "reproducingTest": [
+    "packages/cli/tests/design-pipeline/integration/end-to-end.test.ts",
+    "packages/cli/tests/commands/design-pipeline-command.test.ts"
+  ]
+}

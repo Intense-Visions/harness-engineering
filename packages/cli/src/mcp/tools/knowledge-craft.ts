@@ -25,7 +25,7 @@ import {
   type FinalizeKnowledgeCraftInput,
 } from '../../knowledge-craft/index.js';
 import { resolveCraftLlmMode } from '../../shared/craft/llm/provider.js';
-import { craftPathError } from '../../shared/craft/scope.js';
+import { craftInputError } from '../../shared/craft/scope.js';
 
 interface ToolResponse {
   content: Array<{ type: 'text'; text: string }>;
@@ -58,7 +58,7 @@ export const knowledgeCraftDefinition = {
         description:
           'Extra subdir names to skip under docs/knowledge/ (decisions is always excluded)',
       },
-      maxFiles: { type: 'number', description: 'Cap entry count (default: 50)' },
+      maxFiles: { type: 'integer', minimum: 1, description: 'Cap entry count (default: 50)' },
       mode: {
         type: 'string',
         enum: ['inline', 'in-session'],
@@ -68,7 +68,8 @@ export const knowledgeCraftDefinition = {
           "'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).",
       },
       promptBudget: {
-        type: 'number',
+        type: 'integer',
+        minimum: 1,
         description: 'Cap prompt count in in-session mode (default: 100)',
       },
     },
@@ -124,7 +125,7 @@ function effectiveMode(input: KnowledgeCraftInput): KnowledgeCraftMode {
 export async function handleKnowledgeCraft(
   input: KnowledgeCraftInput & { promptBudget?: number }
 ): Promise<ToolResponse> {
-  const pathError = craftPathError('knowledge_craft', input?.path);
+  const pathError = craftInputError('knowledge_craft', input);
   if (pathError !== null) return fail(JSON.stringify({ error: pathError }));
   try {
     if (effectiveMode(input) === 'in-session') {

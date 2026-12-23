@@ -173,10 +173,35 @@ export class InteractionQueue {
     return all.filter((i) => i.status === 'pending');
   }
 
+  /** Per-interaction serialization of {@link updateStatus}, so two concurrent
+   *  callers cannot both read the old status and both emit. */
+  private statusLocks = new Map<string, Promise<unknown>>();
+
   /**
    * Update the status of an interaction.
+   *
+   * Idempotent: when the interaction already has `status`, nothing is written and
+   * nothing is emitted. Calls for the same id are serialized, so of two concurrent
+   * `resolved` updates exactly one performs the transition and emits
+   * `interaction.resolved`.
+   *
+   * @returns true when the status changed, false when it already had `status`.
    */
-  async updateStatus(id: string, status: PendingInteraction['status']): Promise<void> {
+  async updateStatus(id: string, status: PendingInteraction['status']): Promise<boolean> {
+    const prior = this.statusLocks.get(id) ?? Promise.resolve();
+    const run = prior.then(
+      () => this.applyStatus(id, status),
+      () => this.applyStatus(id, status)
+    );
+    this.statusLocks.set(id, run);
+    try {
+      return await run;
+    } finally {
+      if (this.statusLocks.get(id) === run) this.statusLocks.delete(id);
+    }
+  }
+
+  private async applyStatus(id: string, status: PendingInteraction['status']): Promise<boolean> {
     const filePath = path.join(this.dir, `${id}.json`);
     let raw: string;
     try {
@@ -188,8 +213,20 @@ export class InteractionQueue {
       throw err;
     }
     const interaction = JSON.parse(raw) as PendingInteraction;
+    if (interaction.status === status) return false;
     interaction.status = status;
-    await fs.writeFile(filePath, JSON.stringify(interaction, null, 2), 'utf-8');
+    // Write-then-rename so a concurrent `list()` never reads a half-written file
+    // (an in-place `writeFile` truncates first, and `JSON.parse` of the partial
+    // content throws out of `list()`). The temp name does not end in `.json`, so
+    // `list()` never picks it up.
+    const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+    await fs.writeFile(tmpPath, JSON.stringify(interaction, null, 2), 'utf-8');
+    try {
+      await fs.rename(tmpPath, filePath);
+    } catch (err) {
+      await fs.unlink(tmpPath).catch(() => {});
+      throw err;
+    }
     // Phase 2 Task 8: emit `interaction.resolved` on resolution so SSE
     // subscribers can clear stale UI without polling.
     if (status === 'resolved') {
@@ -199,5 +236,6 @@ export class InteractionQueue {
         resolvedAt: new Date().toISOString(),
       });
     }
+    return true;
   }
 }
