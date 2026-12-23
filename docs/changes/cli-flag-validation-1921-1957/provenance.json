@@ -1,0 +1,16 @@
+{
+  "issues": [1921, 1957],
+  "route": "bug",
+  "stages": ["debugging"],
+  "closingKeyword": "Closes #1921; Closes #1957",
+  "reproducingTest": "packages/cli/tests/commands/cli-flag-validation.test.ts",
+  "assumptions": [
+    "#1921 and #1957 are one defect class (a flag value the command cannot honour reaches the engine unvalidated and the run reports success over zero work) and share one new validator module, packages/cli/src/utils/flag-parsers.ts (integerFlag, choiceListFlag), so they ship as one PR. No shared validator existed before (mcp.ts and ci/attribute-failure.ts have private ones).",
+    "Invalid values are refused by Commander at parse time: exit 1 (VALIDATION_FAILED) with a message naming the flag and the value; the action never runs.",
+    "Integer caps require >= 1, except copy-craft --pr-limit which accepts 0 (current behaviour for 0 is unchanged).",
+    "usage keeps its documented upper clamps (90 days, 100 sessions); only invalid or < 1 values are now refused instead of coerced.",
+    "#1921 destructive default: `adoption retrospective` still writes by default (the documented skill contract), but no longer overwrites an existing file without --force. Changing the default to not-write was judged a larger contract change than the defect needs.",
+    "#1921 flag-naming and table-output findings (CLI-R001, CLI-R005) are polish, not the coercion/destructive defects, and are not changed here.",
+    "Sweep scope: adoption (4 flags), search --limit, usage daily --limit/--days and sessions --limit, and every craft command's --max-*/--pr-limit (17 flags) plus the four craft enum casts (test --frameworks, naming --kinds, spec --kinds, copy --surfaces). Other parseInt/Number/enum-cast flag sites elsewhere in the CLI are listed in the PR body, not changed."
+  ]
+}
