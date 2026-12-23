@@ -26,6 +26,18 @@ export function parseBudget(arg: string, baselineMedian: number | null): number 
   return value !== null && value > 0 ? value : null;
 }
 
+/**
+ * Why `arg` could not become a budget. Only blame a missing baseline when there is
+ * none and the multiple itself is readable: `250mx` is a typo, not a baseline gap.
+ */
+function unreadableBudgetHint(arg: string, baselineMedian: number | null): string {
+  const isMultiple = arg.trim().toLowerCase().endsWith('x');
+  if (baselineMedian === null && isMultiple && parseBudget(arg, 1) !== null) {
+    return 'No baseline yet — set an absolute number instead.';
+  }
+  return `Could not read '${arg}'. Try: 250M, 1.2x, or off`;
+}
+
 export function setBudget(arg: string | undefined): number {
   const paths = resolvePaths();
 
@@ -50,15 +62,7 @@ export function setBudget(arg: string | undefined): number {
   const median = readSummary(paths)?.baseline.median_units ?? null;
   const value = parseBudget(arg, median);
   if (value === null) {
-    console.log(
-      chalk.yellow(
-        // Only blame a missing baseline when there is none and the multiple
-        // itself is readable; `250mx` with a baseline is a typo, not a gap.
-        median === null && arg.trim().toLowerCase().endsWith('x') && parseBudget(arg, 1) !== null
-          ? 'No baseline yet — set an absolute number instead.'
-          : `Could not read '${arg}'. Try: 250M, 1.2x, or off`
-      )
-    );
+    console.log(chalk.yellow(unreadableBudgetHint(arg, median)));
     return 1;
   }
 
