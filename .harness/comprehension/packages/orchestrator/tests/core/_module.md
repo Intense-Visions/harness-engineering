@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/orchestrator/tests/core'
-sourceHash: 'de40e0294477ea94b3321323daf0a86e1c0d0233d6bf437a0d18256b16e41eb7'
+sourceHash: 'fd71439fc1f0a40e283c8d9fa7849ea987a643b9e5f864c15b73e493c3519c25'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -39,6 +39,7 @@ members:
     'state-machine.diagnostic-stall-budget.test.ts',
     'state-machine.prune-completed.test.ts',
     'state-machine.test.ts',
+    'stop-drains-in-flight-tick.test.ts',
     'stream-recorder.test.ts',
     'tick-jitter.test.ts',
     'triage-router.test.ts',

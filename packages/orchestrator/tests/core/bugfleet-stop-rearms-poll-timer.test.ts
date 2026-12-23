@@ -50,10 +50,16 @@ function createMockConfig(): WorkflowConfig {
 
 describe('Orchestrator.stop() vs the self-rearming poll timer', () => {
   let orchestrator: Orchestrator;
-  // Never resolved: pins the very first tick in-flight for the whole test.
-  const pinned = new Promise<never>(() => {});
+  // Pins the very first tick in-flight until the test releases it. `stop()` drains
+  // the in-flight tick (bounded), so the test releases the pin only AFTER `stop()`
+  // has raised its latch and cleared the timer — the window this test is about.
+  let releasePin: () => void;
+  let pinned: Promise<unknown>;
 
   beforeEach(() => {
+    pinned = new Promise((resolve) => {
+      releasePin = () => resolve({ ok: false, error: new Error('released by test') });
+    });
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-bf-a5-stop-'));
     execSync(
       'git init && git config user.email "test@test" && git config user.name "test" && git commit --allow-empty -m "init"',
@@ -116,8 +122,11 @@ describe('Orchestrator.stop() vs the self-rearming poll timer', () => {
     vi.advanceTimersByTime(INTERVAL_MS);
 
     // Shut down. `stop()` clears `this.interval` synchronously, before its
-    // first await — i.e. strictly before that queued `.finally` can run.
-    await orchestrator.stop();
+    // first await — i.e. strictly before that queued `.finally` can run. It then
+    // drains the in-flight tick, so release the pin to let that tick settle.
+    const stopping = orchestrator.stop();
+    releasePin();
+    await stopping;
 
     // Let the in-flight tick's `.finally` run.
     for (let i = 0; i < 20; i++) await Promise.resolve();

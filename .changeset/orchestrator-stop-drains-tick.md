@@ -1,0 +1,5 @@
+---
+'@harness-engineering/orchestrator': patch
+---
+
+`Orchestrator.stop()` now waits for the in-flight polling tick to settle before tearing down, bounded at 10 s so a tick stuck on a hung tracker or LLM call cannot hang shutdown (a warning is logged if the bound is hit). Previously `start()` ran its first tick fire-and-forget and `stop()` resolved while that tick was still running, so it kept logging and touching the workspace after shutdown. This failed main CI run 51224186402 with a vitest `EnvironmentTeardownError`.
