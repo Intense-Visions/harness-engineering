@@ -29,11 +29,57 @@ function waitInstallTerminal(bus: EventEmitter): Promise<{ phase: string; code?:
   });
 }
 
+/**
+ * Resolve the instant the handler calls `res.end()` (#1870), bounded so a
+ * genuine hang fails loudly instead of timing out the suite. This replaces a
+ * fixed sleep that guessed how long the async handler would take: a loaded
+ * runner can outlast any guess, and then the assertion reads a response that
+ * was never written.
+ */
+const RESPONSE_END_TIMEOUT_MS = 10_000;
+
+function endedSignal(res: ServerResponse): () => Promise<void> {
+  let markEnded: () => void = () => {};
+  const ended = new Promise<void>((resolve) => {
+    markEnded = resolve;
+  });
+  const inner = res.end.bind(res);
+  res.end = ((...args: unknown[]) => {
+    const out = (inner as (...a: unknown[]) => ServerResponse)(...args);
+    markEnded();
+    return out;
+  }) as typeof res.end;
+  return async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        ended,
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(
+            () =>
+              reject(
+                new Error(`handler did not end the response within ${RESPONSE_END_TIMEOUT_MS}ms`)
+              ),
+            RESPONSE_END_TIMEOUT_MS
+          );
+        }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+}
+
 function makeReqRes(
   method: string,
   url: string,
   body?: string
-): { req: IncomingMessage; res: ServerResponse; sent: () => { status: number; body: string } } {
+): {
+  req: IncomingMessage;
+  res: ServerResponse;
+  sent: () => { status: number; body: string };
+  whenEnded: () => Promise<void>;
+} {
   const socket = new Socket();
   const req = new IncomingMessage(socket);
   req.method = method;
@@ -59,12 +105,7 @@ function makeReqRes(
     if (typeof chunk === 'string') buf += chunk;
     return origEnd(chunk as never);
   }) as typeof res.end;
-  return { req, res, sent: () => ({ status, body: buf }) };
-}
-
-async function settle(): Promise<void> {
-  // Wait one macrotask + microtask flush for the async route to write.
-  await new Promise((r) => setTimeout(r, 20));
+  return { req, res, sent: () => ({ status, body: buf }), whenEnded: endedSignal(res) };
 }
 
 let tmpDir: string;
@@ -93,19 +134,19 @@ afterEach(() => {
 
 describe('GET /api/v1/proposals', () => {
   it('returns an empty array when no proposals exist', async () => {
-    const { req, res, sent } = makeReqRes('GET', '/api/v1/proposals');
+    const { req, res, sent, whenEnded } = makeReqRes('GET', '/api/v1/proposals');
     const handled = handleV1ProposalsRoute(req, res, { projectPath: tmpDir, bus });
     expect(handled).toBe(true);
-    await settle();
+    await whenEnded();
     expect(sent().status).toBe(200);
     expect(JSON.parse(sent().body)).toEqual([]);
   });
 
   it('returns the open proposals', async () => {
     await createProposal(tmpDir, NEW_SKILL_INPUT);
-    const { req, res, sent } = makeReqRes('GET', '/api/v1/proposals?status=open');
+    const { req, res, sent, whenEnded } = makeReqRes('GET', '/api/v1/proposals?status=open');
     handleV1ProposalsRoute(req, res, { projectPath: tmpDir, bus });
-    await settle();
+    await whenEnded();
     const body = JSON.parse(sent().body) as Array<{ status: string }>;
     expect(body).toHaveLength(1);
     expect(body[0]?.status).toBe('open');
@@ -115,17 +156,17 @@ describe('GET /api/v1/proposals', () => {
 describe('GET /api/v1/proposals/:id', () => {
   it('returns the proposal by id', async () => {
     const p = await createProposal(tmpDir, NEW_SKILL_INPUT);
-    const { req, res, sent } = makeReqRes('GET', `/api/v1/proposals/${p.id}`);
+    const { req, res, sent, whenEnded } = makeReqRes('GET', `/api/v1/proposals/${p.id}`);
     handleV1ProposalsRoute(req, res, { projectPath: tmpDir, bus });
-    await settle();
+    await whenEnded();
     expect(sent().status).toBe(200);
     expect(JSON.parse(sent().body)).toMatchObject({ id: p.id });
   });
 
   it('returns 404 for an unknown id', async () => {
-    const { req, res, sent } = makeReqRes('GET', '/api/v1/proposals/proposal_missing');
+    const { req, res, sent, whenEnded } = makeReqRes('GET', '/api/v1/proposals/proposal_missing');
     handleV1ProposalsRoute(req, res, { projectPath: tmpDir, bus });
-    await settle();
+    await whenEnded();
     expect(sent().status).toBe(404);
   });
 });
@@ -133,9 +174,9 @@ describe('GET /api/v1/proposals/:id', () => {
 describe('POST /api/v1/proposals/:id/run-gate', () => {
   it('runs the gate and returns findings', async () => {
     const p = await createProposal(tmpDir, NEW_SKILL_INPUT);
-    const { req, res, sent } = makeReqRes('POST', `/api/v1/proposals/${p.id}/run-gate`);
+    const { req, res, sent, whenEnded } = makeReqRes('POST', `/api/v1/proposals/${p.id}/run-gate`);
     handleV1ProposalsRoute(req, res, { projectPath: tmpDir, bus });
-    await settle();
+    await whenEnded();
     expect(sent().status).toBe(200);
     const out = JSON.parse(sent().body) as { status: string };
     expect(out.status).toBe('gate-running');
@@ -145,13 +186,13 @@ describe('POST /api/v1/proposals/:id/run-gate', () => {
 describe('POST /api/v1/proposals/:id/approve', () => {
   it('refuses when the gate has not run', async () => {
     const p = await createProposal(tmpDir, NEW_SKILL_INPUT);
-    const { req, res, sent } = makeReqRes(
+    const { req, res, sent, whenEnded } = makeReqRes(
       'POST',
       `/api/v1/proposals/${p.id}/approve`,
       JSON.stringify({ decidedBy: 'cwarner' })
     );
     handleV1ProposalsRoute(req, res, { projectPath: tmpDir, bus });
-    await settle();
+    await whenEnded();
     expect(sent().status).toBe(409);
   });
 
@@ -160,13 +201,13 @@ describe('POST /api/v1/proposals/:id/approve', () => {
     await runGate(tmpDir, p.id);
     const seen: unknown[] = [];
     bus.on('proposal.approved', (d) => seen.push(d));
-    const { req, res, sent } = makeReqRes(
+    const { req, res, sent, whenEnded } = makeReqRes(
       'POST',
       `/api/v1/proposals/${p.id}/approve`,
       JSON.stringify({ decidedBy: 'cwarner' })
     );
     handleV1ProposalsRoute(req, res, { projectPath: tmpDir, bus });
-    await settle();
+    await whenEnded();
     expect(sent().status).toBe(200);
     expect(seen).toHaveLength(1);
     expect(
@@ -180,13 +221,13 @@ describe('POST /api/v1/proposals/:id/reject', () => {
     const p = await createProposal(tmpDir, NEW_SKILL_INPUT);
     const seen: unknown[] = [];
     bus.on('proposal.rejected', (d) => seen.push(d));
-    const { req, res, sent } = makeReqRes(
+    const { req, res, sent, whenEnded } = makeReqRes(
       'POST',
       `/api/v1/proposals/${p.id}/reject`,
       JSON.stringify({ reason: 'duplicate of existing skill' })
     );
     handleV1ProposalsRoute(req, res, { projectPath: tmpDir, bus });
-    await settle();
+    await whenEnded();
     expect(sent().status).toBe(200);
     const out = JSON.parse(sent().body) as { status: string };
     expect(out.status).toBe('rejected');
@@ -195,9 +236,13 @@ describe('POST /api/v1/proposals/:id/reject', () => {
 
   it('requires a reason in the body', async () => {
     const p = await createProposal(tmpDir, NEW_SKILL_INPUT);
-    const { req, res, sent } = makeReqRes('POST', `/api/v1/proposals/${p.id}/reject`, '{}');
+    const { req, res, sent, whenEnded } = makeReqRes(
+      'POST',
+      `/api/v1/proposals/${p.id}/reject`,
+      '{}'
+    );
     handleV1ProposalsRoute(req, res, { projectPath: tmpDir, bus });
-    await settle();
+    await whenEnded();
     expect(sent().status).toBe(400);
   });
 });
@@ -292,9 +337,12 @@ describe('POST /api/v1/proposals/:id/approve (model kind)', () => {
     });
     const before = pool.ops.snapshot().entries.slice();
     const terminal = waitInstallTerminal(bus);
-    const { req, res, sent } = makeReqRes('POST', '/api/v1/proposals/proposal_model1/approve');
+    const { req, res, sent, whenEnded } = makeReqRes(
+      'POST',
+      '/api/v1/proposals/proposal_model1/approve'
+    );
     handleV1ProposalsRoute(req, res, { projectPath: tmpDir, bus, modelPool: pool.ops });
-    await settle();
+    await whenEnded();
 
     // Returns 202 without awaiting the pull (no proxy headersTimeout 502).
     expect(sent().status).toBe(202);
@@ -315,14 +363,17 @@ describe('POST /api/v1/proposals/:id/approve (model kind)', () => {
     const poolEvents: Array<{ phase?: string; deferred?: string }> = [];
     bus.on('local-models:pool', (d) => poolEvents.push(d as { phase?: string; deferred?: string }));
     const terminal = waitInstallTerminal(bus);
-    const { req, res, sent } = makeReqRes('POST', '/api/v1/proposals/proposal_model_defer/approve');
+    const { req, res, sent, whenEnded } = makeReqRes(
+      'POST',
+      '/api/v1/proposals/proposal_model_defer/approve'
+    );
     handleV1ProposalsRoute(req, res, {
       projectPath: tmpDir,
       bus,
       modelPool: pool.ops,
       isModelInUse: (name) => name === 'qwen2.5:32b',
     });
-    await settle();
+    await whenEnded();
 
     expect(sent().status).toBe(202);
     await terminal;
@@ -336,9 +387,12 @@ describe('POST /api/v1/proposals/:id/approve (model kind)', () => {
 
   it('returns 501 when model handlers are not configured', async () => {
     writeModelProposal(tmpDir, 'proposal_model2');
-    const { req, res, sent } = makeReqRes('POST', '/api/v1/proposals/proposal_model2/approve');
+    const { req, res, sent, whenEnded } = makeReqRes(
+      'POST',
+      '/api/v1/proposals/proposal_model2/approve'
+    );
     handleV1ProposalsRoute(req, res, { projectPath: tmpDir, bus });
-    await settle();
+    await whenEnded();
     expect(sent().status).toBe(501);
   });
 
@@ -347,9 +401,12 @@ describe('POST /api/v1/proposals/:id/approve (model kind)', () => {
     const pool = fakePool({});
     const poolEvents: unknown[] = [];
     bus.on('local-models:pool', (d) => poolEvents.push(d));
-    const { req, res, sent } = makeReqRes('POST', '/api/v1/proposals/proposal_approved/approve');
+    const { req, res, sent, whenEnded } = makeReqRes(
+      'POST',
+      '/api/v1/proposals/proposal_approved/approve'
+    );
     handleV1ProposalsRoute(req, res, { projectPath: tmpDir, bus, modelPool: pool.ops });
-    await settle();
+    await whenEnded();
 
     expect(sent().status).toBe(409);
     expect(sent().body).toContain('already approved');
@@ -364,9 +421,12 @@ describe('POST /api/v1/proposals/:id/approve (model kind)', () => {
     const pool = fakePool({});
     const proposalEvents: unknown[] = [];
     bus.on('local-models:proposal', (d) => proposalEvents.push(d));
-    const { req, res, sent } = makeReqRes('POST', '/api/v1/proposals/proposal_stale/approve');
+    const { req, res, sent, whenEnded } = makeReqRes(
+      'POST',
+      '/api/v1/proposals/proposal_stale/approve'
+    );
     handleV1ProposalsRoute(req, res, { projectPath: tmpDir, bus, modelPool: pool.ops });
-    await settle();
+    await whenEnded();
 
     expect(sent().status).toBe(409);
     expect(sent().body).toContain('already failed_target_missing');
@@ -381,13 +441,13 @@ describe('POST /api/v1/proposals/:id/reject (model kind)', () => {
   it('records a rejection decision on the model proposal', async () => {
     writeModelProposal(tmpDir, 'proposal_model3');
     const pool = fakePool({});
-    const { req, res, sent } = makeReqRes(
+    const { req, res, sent, whenEnded } = makeReqRes(
       'POST',
       '/api/v1/proposals/proposal_model3/reject',
       JSON.stringify({ reason: 'operator prefers the current pool member' })
     );
     handleV1ProposalsRoute(req, res, { projectPath: tmpDir, bus, modelPool: pool.ops });
-    await settle();
+    await whenEnded();
 
     expect(sent().status).toBe(200);
     const out = JSON.parse(sent().body) as { status: string; decision?: { action: string } };
@@ -402,7 +462,7 @@ describe('PATCH /api/v1/proposals/:id', () => {
   it('edits content and resets gate to not-run', async () => {
     const p = await createProposal(tmpDir, NEW_SKILL_INPUT);
     await runGate(tmpDir, p.id);
-    const { req, res, sent } = makeReqRes(
+    const { req, res, sent, whenEnded } = makeReqRes(
       'PATCH',
       `/api/v1/proposals/${p.id}`,
       JSON.stringify({
@@ -410,7 +470,7 @@ describe('PATCH /api/v1/proposals/:id', () => {
       })
     );
     handleV1ProposalsRoute(req, res, { projectPath: tmpDir, bus });
-    await settle();
+    await whenEnded();
     expect(sent().status).toBe(200);
     const updated = JSON.parse(sent().body) as { status: string; gate?: { lastRunAt?: string } };
     expect(updated.status).toBe('open');
