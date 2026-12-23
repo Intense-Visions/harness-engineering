@@ -28,9 +28,12 @@ export function isHarnessHookEntry(entry: unknown): boolean {
 
 /**
  * Return a copy of a settings `hooks` value with every harness-owned entry
- * removed. Matcher groups left with no entries, and events left with no
- * groups, are dropped. Anything whose shape is not understood is kept as-is:
- * an entry we cannot read is not an entry we can prove we own.
+ * removed. A matcher group or an event is dropped only when stripping
+ * emptied it: one the user left empty themselves (`"Notification": []`,
+ * `{ "hooks": [] }`) is theirs and is kept, so a settings file holding no
+ * harness entries comes back exactly as it was. Anything whose shape is not
+ * understood is kept as-is: an entry we cannot read is not an entry we can
+ * prove we own.
  */
 export function stripHarnessHooks(hooks: unknown): Record<string, unknown> {
   if (!isPlainObject(hooks)) return {};
@@ -41,6 +44,7 @@ export function stripHarnessHooks(hooks: unknown): Record<string, unknown> {
       continue;
     }
     const keptGroups: unknown[] = [];
+    let strippedGroup = false;
     for (const group of groups) {
       if (!isPlainObject(group) || !Array.isArray((group as MatcherGroup).hooks)) {
         keptGroups.push(group);
@@ -52,9 +56,11 @@ export function stripHarnessHooks(hooks: unknown): Record<string, unknown> {
         keptGroups.push(group);
       } else if (userEntries.length > 0) {
         keptGroups.push({ ...group, hooks: userEntries });
+      } else {
+        strippedGroup = true;
       }
     }
-    if (keptGroups.length > 0) kept[event] = keptGroups;
+    if (keptGroups.length > 0 || !strippedGroup) kept[event] = keptGroups;
   }
   return kept;
 }

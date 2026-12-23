@@ -278,7 +278,7 @@ harness hooks remove
 
 1. **Copies hook scripts** to `.harness/hooks/` in your project. Each hook is a self-contained `.js` file.
 2. **Writes the profile** to `.harness/hooks/profile.json` so subsequent runs remember your choice.
-3. **Configures `.claude/settings.json`** with the hooks configuration that tells Claude Code when to run each script. The hooks key is fully managed by harness -- existing non-hooks settings are preserved.
+3. **Configures `.claude/settings.json`** with the hooks configuration that tells Claude Code when to run each script. Harness owns only the hook entries it writes (each runs a script under `.harness/hooks/`): your own hook entries, including empty event lists you left there, and every non-hooks setting are preserved, and `harness hooks remove` deletes only the harness entries.
 
 When switching profiles (e.g., from `standard` to `strict`), `harness hooks init` cleans stale scripts before copying the new set. Downgrading from `strict` to `standard` removes sentinel and cost-tracker scripts.
 

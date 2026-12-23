@@ -159,10 +159,22 @@ describe('mergeSettings', () => {
     expect(result.hooks).toEqual({ PreToolUse: [] });
   });
 
-  it('drops empty or harness-owned existing hook entries', () => {
-    const existing = { hooks: { OldEvent: [] } };
+  it('drops an event that only held harness-owned entries', () => {
+    const existing = {
+      hooks: {
+        OldEvent: [
+          { matcher: '*', hooks: [{ type: 'command', command: buildHookCommand('old') }] },
+        ],
+      },
+    };
     const result = mergeSettings(existing, { PreToolUse: [] });
     expect(result.hooks).toEqual({ PreToolUse: [] });
+  });
+
+  it('keeps an event the user left empty themselves', () => {
+    const existing = { hooks: { Notification: [] } };
+    const result = mergeSettings(existing, { PreToolUse: [] });
+    expect(result.hooks).toEqual({ Notification: [], PreToolUse: [] });
   });
 
   // #1931: harness owns its OWN entries, not the whole hooks key. A user's
@@ -622,13 +634,22 @@ describe('removeHooks', () => {
     expect(fs.readFileSync(path.join(claudeDir, 'settings.json'), 'utf-8')).toBe(raw);
   });
 
-  it('removes hooks key from settings.json preserving other keys', () => {
-    // Set up settings with both hooks and other content
+  it('removes the hooks key, preserving other keys, once stripping empties it', () => {
     const claudeDir = path.join(tmpDir, '.claude');
     fs.mkdirSync(claudeDir, { recursive: true });
     fs.writeFileSync(
       path.join(claudeDir, 'settings.json'),
-      JSON.stringify({ permissions: { allow: ['Read'] }, hooks: { PreToolUse: [] } })
+      JSON.stringify({
+        permissions: { allow: ['Read'] },
+        hooks: {
+          PreToolUse: [
+            {
+              matcher: '*',
+              hooks: [{ type: 'command', command: buildHookCommand('block-no-verify') }],
+            },
+          ],
+        },
+      })
     );
     fs.mkdirSync(path.join(tmpDir, '.harness', 'hooks'), { recursive: true });
 
@@ -638,6 +659,45 @@ describe('removeHooks', () => {
     const settings = JSON.parse(fs.readFileSync(path.join(claudeDir, 'settings.json'), 'utf-8'));
     expect(settings.hooks).toBeUndefined();
     expect(settings.permissions).toEqual({ allow: ['Read'] });
+  });
+
+  // A user's own empty event list or empty matcher group holds no harness
+  // entry, so it is theirs: it is neither dropped nor a reason to rewrite.
+  it('leaves a user-authored empty event and empty group untouched and does not rewrite', () => {
+    const claudeDir = path.join(tmpDir, '.claude');
+    fs.mkdirSync(claudeDir, { recursive: true });
+    const raw = JSON.stringify({
+      permissions: { allow: ['Read'] },
+      hooks: { Notification: [], Stop: [{ matcher: '*', hooks: [] }] },
+    });
+    fs.writeFileSync(path.join(claudeDir, 'settings.json'), raw);
+
+    const result = removeHooks(tmpDir);
+    expect(result.settingsCleaned).toBe(false);
+    expect(fs.readFileSync(path.join(claudeDir, 'settings.json'), 'utf-8')).toBe(raw);
+  });
+
+  it('keeps a user-authored empty event while stripping harness entries elsewhere', () => {
+    const claudeDir = path.join(tmpDir, '.claude');
+    fs.mkdirSync(claudeDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(claudeDir, 'settings.json'),
+      JSON.stringify({
+        hooks: {
+          Notification: [],
+          Stop: [
+            {
+              matcher: '*',
+              hooks: [{ type: 'command', command: buildHookCommand('cost-tracker') }],
+            },
+          ],
+        },
+      })
+    );
+    const result = removeHooks(tmpDir);
+    expect(result.settingsCleaned).toBe(true);
+    const settings = JSON.parse(fs.readFileSync(path.join(claudeDir, 'settings.json'), 'utf-8'));
+    expect(settings).toEqual({ hooks: { Notification: [] } });
   });
 
   it('keeps settings.json (emptied) even if hooks was the only key', () => {
