@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/design-pipeline/integration'
-sourceHash: '34c225f8ba9ac41b63cc1e729e1f96c11101db02e0ec439e695dbb0098b73725'
+sourceHash: '0f5a0987afeca9c41060d08568eafa078653ed090a02cac13941b7f9fcc7cbb3'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent

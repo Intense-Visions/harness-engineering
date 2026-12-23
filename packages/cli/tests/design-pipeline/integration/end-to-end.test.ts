@@ -86,10 +86,44 @@ describe('runDesignPipeline (integration)', () => {
     expect(out.verdict).toBe('fail');
   });
 
-  it('--no-freshen skips Phase 1 (inputs.* stays default false)', async () => {
+  // #1958: this test used to pin `inputs.designMdExists === false` with the file
+  // on disk — the unmeasured default reported as a measurement. The skip is now
+  // labelled, so a consumer can tell "never looked" from "looked, absent".
+  it('--no-freshen skips Phase 1 and says so: inputs are labelled unmeasured (#1958)', async () => {
     writeFile('design-system/DESIGN.md', '# Design');
     const out = await runDesignPipeline({ path: tmpDir, noFreshen: true });
-    expect(out.inputs.designMdExists).toBe(false);
+    expect(out.phasesSkipped).toContain('freshen');
+  });
+
+  it('a bare run measures every phase it runs: only the unrequested FIX is skipped (#1958)', async () => {
+    const out = await runDesignPipeline({ path: tmpDir });
+    expect(out.phasesSkipped).toEqual(['fix']);
+  });
+
+  it('--fix runs FIX, so FIX is not reported skipped (#1958)', async () => {
+    const out = await runDesignPipeline({ path: tmpDir, fix: true });
+    expect(out.phasesSkipped).not.toContain('fix');
+  });
+
+  it('--no-fill marks FILL skipped, which is why design-craft-critique is absent (#1958)', async () => {
+    const out = await runDesignPipeline({ path: tmpDir, noFill: true });
+    expect(out.phasesSkipped).toContain('fill');
+    expect(out.verifiersRun).not.toContain('design-craft-critique');
+  });
+
+  it("FILL's bootstrap does not overwrite FRESHEN's measurement of the inputs (#1958)", async () => {
+    // Empty project: FRESHEN measures every input absent, then FILL scaffolds
+    // them. `inputs` used to be overwritten to all-true by FILL, so the FRESHEN
+    // line claimed a design system the project did not have when FRESHEN looked.
+    const out = await runDesignPipeline({ path: tmpDir });
+    expect(out.inputs).toEqual({
+      designMdExists: false,
+      tokensJsonExists: false,
+      componentRegistryExists: false,
+      brandRulesExist: false,
+    });
+    expect(out.bootstrapped.designMd).toBe(true);
+    expect(out.bootstrapped.tokensJson).toBe(true);
   });
 
   it('--no-fill skips Phase 5 (no bootstrap, no craft suggestions)', async () => {

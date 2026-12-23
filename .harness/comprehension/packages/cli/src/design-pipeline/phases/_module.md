@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/design-pipeline/phases'
-sourceHash: '756d57a8eb0977fb9a92d64b98d6d4ae40583e6a78850c7a1302e1578c7f7d86'
+sourceHash: '410e5bc7f17c8cff60b609ddedb02a9d142dac064344cbef85eff147b06cd777'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent

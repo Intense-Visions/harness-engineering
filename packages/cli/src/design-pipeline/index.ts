@@ -79,6 +79,9 @@ export async function runDesignPipeline(
   // PHASE 1: FRESHEN (skipped if --no-freshen)
   if (input.noFreshen !== true) {
     runFreshen({ projectRoot, context });
+  } else {
+    // `context.inputs` keeps its defaults; this is what labels them unmeasured.
+    context.phasesSkipped.push('freshen');
   }
 
   // PHASE 2: DETECT
@@ -99,6 +102,8 @@ export async function runDesignPipeline(
       ...(input.files !== undefined && { files: input.files }),
       ...(input.designStrictness !== undefined && { designStrictness: input.designStrictness }),
     });
+  } else {
+    context.phasesSkipped.push('fix');
   }
 
   // PHASE 4: AUDIT (generic registry loop)
@@ -131,6 +136,8 @@ export async function runDesignPipeline(
       mode,
       ...(input.files !== undefined && { files: input.files }),
     });
+  } else {
+    context.phasesSkipped.push('fill');
   }
 
   // PHASE 6: REPORT
@@ -140,4 +147,4 @@ export async function runDesignPipeline(
   return context;
 }
 
-export type { DesignPipelineContext, Verdict, FixStopReason } from './context.js';
+export type { DesignPipelineContext, Verdict, FixStopReason, SkippablePhase } from './context.js';
