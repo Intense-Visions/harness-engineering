@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/craft'
-sourceHash: 'f8973079a97c68224cf02c4274601e4075d54fb2e3f26586903a65f9ab539fe6'
+sourceHash: 'e928fbd4cf540b0d7a4e98c79fbba0575430e914813336212ec23c2d4414c903'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -43,13 +43,14 @@ import { collectSecurityCraftPrompts, finalizeSecurityCraft, runSecurityCraft } 
 import { detectSignals } from '../../src/security-craft/extract/signals'
 import { CraftSourceParseError } from '../../src/shared/craft/extract/parse-ts'
 import { MockLlmProvider } from '../../src/shared/craft/llm/provider'
-import { craftEmptyResultLine, formatCraftUnanalyzable } from '../../src/shared/craft/scope'
+import { craftEmptyResultLine, extractCraftFileSync, formatCraftUnanalyzable, readCraftFile, withCraftAbstention } from '../../src/shared/craft/scope'
 import { collectSpecCraftPrompts, finalizeSpecCraft, runSpecCraft } from '../../src/spec-craft'
 import { collectTestCraftPrompts, finalizeTestCraft, runTestCraft } from '../../src/test-craft'
 import { detectFramework } from '../../src/test-craft/extract/framework'
 import { extractPythonTests } from '../../src/test-craft/extract/python-tests'
 import { extractTests } from '../../src/test-craft/extract/tests'
 import { CRAFT_ANY_LANGUAGE, CRAFT_REVIEW_DOMAINS, EXTENSION_MAP, SupportedLanguage } from '@harness-engineering/core'
+import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'

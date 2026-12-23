@@ -17,6 +17,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { CraftSourceParseError } from './extract/parse-ts.js';
 
 /**
  * Validate a craft tool's `path` input. Returns an error message, or `null`
@@ -80,15 +81,22 @@ function messageOf(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+/** A filesystem error (ENOENT, EISDIR, EACCES, ...): it carries a string `code`. */
+function isFsError(err: unknown): boolean {
+  return err instanceof Error && typeof (err as NodeJS.ErrnoException).code === 'string';
+}
+
 /**
  * Read one candidate file as UTF-8, keeping "could not look" apart from
- * "nothing found": a read failure is returned as an unanalyzable entry, never
- * swallowed into a skip.
+ * "nothing found": a filesystem error is returned as an unanalyzable entry,
+ * never swallowed into a skip. Anything else is not a property of the file and
+ * is rethrown.
  */
 export function readCraftFile(file: string): CraftFileRead<string> {
   try {
     return { ok: true, value: fs.readFileSync(file, 'utf-8') };
   } catch (err) {
+    if (!isFsError(err)) throw err;
     return {
       ok: false,
       unanalyzable: { file, reason: `could not read ${file}: ${messageOf(err)}` },
@@ -97,9 +105,11 @@ export function readCraftFile(file: string): CraftFileRead<string> {
 }
 
 /**
- * Run a file's extractor, turning a throw (a `CraftSourceParseError`, or any
- * other failure to extract) into an unanalyzable entry for that file alone, so
- * one bad file neither aborts the run nor passes as a file with nothing in it.
+ * Run a file's extractor, turning a `CraftSourceParseError` (the parser could
+ * not build a tree for this file) into an unanalyzable entry for that file
+ * alone, so one bad file neither aborts the run nor passes as a file with
+ * nothing in it. Any other throw is an extractor bug, not a property of the
+ * file, and is rethrown rather than filed as "could not parse".
  */
 export async function extractCraftFile<T>(
   file: string,
@@ -108,7 +118,8 @@ export async function extractCraftFile<T>(
   try {
     return { ok: true, value: await extract() };
   } catch (err) {
-    return { ok: false, unanalyzable: { file, reason: messageOf(err) } };
+    if (!(err instanceof CraftSourceParseError)) throw err;
+    return { ok: false, unanalyzable: { file, reason: err.message } };
   }
 }
 
@@ -117,7 +128,8 @@ export function extractCraftFileSync<T>(file: string, extract: () => T): CraftFi
   try {
     return { ok: true, value: extract() };
   } catch (err) {
-    return { ok: false, unanalyzable: { file, reason: messageOf(err) } };
+    if (!(err instanceof CraftSourceParseError)) throw err;
+    return { ok: false, unanalyzable: { file, reason: err.message } };
   }
 }
 
@@ -131,19 +143,35 @@ export function extractCraftFileSync<T>(file: string, extract: () => T): CraftFi
  * `candidates` is the number of units the run had to examine (discovered, or
  * passed as `files`) — the denominator, not the number that produced findings.
  * `undefined` (a run-state file from before the count existed) never abstains.
- * `candidateFiles` is the number of candidate files, for a craft whose
- * `candidates` counts something else (copy-craft counts copy items); it
- * defaults to `candidates`.
+ *
+ * `opts.sourceFiles` is for a craft whose `candidates` counts examined units
+ * that are not all files (copy-craft counts copy items, some from commit
+ * subjects and PR descriptions). Such a run abstains as `no-analyzable-files`
+ * only when it examined nothing at all (`candidates === 0`) AND every source
+ * file was unanalyzable: an unreadable file never hides what the other
+ * surfaces did examine.
+ *
+ * Unanalyzable entries are counted by distinct file, so a file listed twice
+ * cannot stand in for a second candidate.
  */
 export function withCraftAbstention(
   skill: string,
   candidates: number | undefined,
   unit = 'files',
   unanalyzable: readonly CraftUnanalyzableFile[] = [],
-  candidateFiles: number | undefined = candidates
+  opts: { sourceFiles?: number | undefined } = {}
 ): { abstention?: CraftAbstention; unanalyzable?: CraftUnanalyzableFile[] } {
-  const listed = unanalyzable.length > 0 ? { unanalyzable: [...unanalyzable] } : {};
-  if (candidateFiles !== undefined && candidateFiles > 0 && unanalyzable.length >= candidateFiles) {
+  const distinct = dedupeUnanalyzable(unanalyzable);
+  const listed = distinct.length > 0 ? { unanalyzable: distinct } : {};
+  const nonFileSurfaces = 'sourceFiles' in opts;
+  const candidateFiles = nonFileSurfaces ? opts.sourceFiles : candidates;
+  const examinedNothingElse = !nonFileSurfaces || candidates === 0;
+  if (
+    examinedNothingElse &&
+    candidateFiles !== undefined &&
+    candidateFiles > 0 &&
+    distinct.length >= candidateFiles
+  ) {
     return {
       ...listed,
       abstention: {
@@ -166,6 +194,20 @@ export function withCraftAbstention(
         '`files` explicitly or point `path` at the directory that holds them.',
     },
   };
+}
+
+/** One entry per file, keeping the first reason recorded for it. */
+function dedupeUnanalyzable(
+  unanalyzable: readonly CraftUnanalyzableFile[]
+): CraftUnanalyzableFile[] {
+  const seen = new Set<string>();
+  const out: CraftUnanalyzableFile[] = [];
+  for (const entry of unanalyzable) {
+    if (seen.has(entry.file)) continue;
+    seen.add(entry.file);
+    out.push(entry);
+  }
+  return out;
 }
 
 /**

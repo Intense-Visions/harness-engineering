@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/shared/craft'
-sourceHash: '0c2dde5b15a9486d57202fa8a9111105cf5080ed5bb6227bb73ede263bfe85aa'
+sourceHash: 'f7cca79579919e4716a44b913c0e273290dc391bfb1ccaa368eb8f9c4b80d6fc'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -29,6 +29,7 @@ export withCraftAbstention
 ## Dependency Slice
 
 ```
+import { CraftSourceParseError } from './extract/parse-ts.js'
 import { extractFencedJsonPayload } from './fenced-json.js'
 import { CraftLlmResolution } from './llm/provider.js'
 import * as fs from 'node:fs'

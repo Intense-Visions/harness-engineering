@@ -664,9 +664,12 @@ async function runPipeline(
     input.benchmarkTargets,
     readsBenchmarkSource ? sources : null
   );
-  // The abstention denominator: every target the run was given, examined or not.
+  // The abstention denominator: every distinct source file the run was given,
+  // examined or not, plus the captures (which are not source files). A file
+  // named in both `files` and `benchmarkTargets` is one candidate.
   const candidateCount =
-    (input.files?.length ?? 0) + (input.benchmarkTargets?.length ?? 0) + captures.length;
+    new Set([...(input.files ?? []), ...(input.benchmarkTargets ?? []).map((t) => t.file)]).size +
+    captures.length;
   const recordMeasurement = input.__recordMeasurement ?? true;
   const measurementRoot = input.path;
 

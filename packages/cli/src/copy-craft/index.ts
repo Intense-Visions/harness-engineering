@@ -228,7 +228,9 @@ export async function runCopyCraft(input: CopyCraftInput): Promise<CopyCraftOutp
       counts: tallyCounts(items),
       skippedSurfaces,
       runId: randomUUID(),
-      ...withCraftAbstention('copy-craft', items.length, 'copy items', unanalyzable, sourceFiles),
+      ...withCraftAbstention('copy-craft', items.length, 'copy items', unanalyzable, {
+        sourceFiles,
+      }),
     },
   };
 }
@@ -275,7 +277,9 @@ export async function collectCopyCraftPrompts(
       hint:
         `Projected at least ${pending.length} LLM prompts (budget: ${budget}). ` +
         'Re-invoke with fewer surfaces / smaller maxFiles / maxItemsPerFile, or pass promptBudget to raise the ceiling.',
-      ...withCraftAbstention('copy-craft', items.length, 'copy items', unanalyzable, sourceFiles),
+      ...withCraftAbstention('copy-craft', items.length, 'copy items', unanalyzable, {
+        sourceFiles,
+      }),
     };
   }
 
@@ -307,7 +311,7 @@ export async function collectCopyCraftPrompts(
     pendingPrompts: pending,
     projection: { promptCount: pending.length, budget },
     runFile,
-    ...withCraftAbstention('copy-craft', items.length, 'copy items', unanalyzable, sourceFiles),
+    ...withCraftAbstention('copy-craft', items.length, 'copy items', unanalyzable, { sourceFiles }),
   };
 }
 
@@ -360,7 +364,7 @@ export async function finalizeCopyCraft(input: FinalizeCopyCraftInput): Promise<
         Object.values(state.meta.counts).reduce((sum, n) => sum + n, 0),
         'copy items',
         state.meta.unanalyzable,
-        state.meta.sourceFiles
+        { sourceFiles: state.meta.sourceFiles }
       ),
       runId: input.runId,
     },
