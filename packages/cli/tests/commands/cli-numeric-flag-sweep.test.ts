@@ -17,6 +17,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import { Command, CommanderError, InvalidArgumentError, type Option } from 'commander';
+import { integerFlag, parseIntegerValue } from '../../src/utils/flag-parsers.js';
 
 const { createSnapshotCommand } = await import('../../src/commands/snapshot.js');
 const { createRecommendCommand } = await import('../../src/commands/recommend.js');
@@ -368,5 +369,21 @@ describe('numeric readers outside the option parser use the strict helpers', () 
 
   it.each(['9', '-1', '5abc', '1.5', '7'])('burn reset-day %j is refused', (bad) => {
     expect(parseWeekday(bad)).toBeNull();
+  });
+});
+
+describe('integers beyond Number.MAX_SAFE_INTEGER are refused, not rounded', () => {
+  // `9007199254740993` passes the digit regex but is not representable: Number()
+  // rounds it to ...992. Only the isSafeInteger check refuses it.
+  const unsafe = '9007199254740993';
+
+  it('integerFlag refuses it', () => {
+    expect(() => integerFlag()(unsafe)).toThrow(InvalidArgumentError);
+    expect(integerFlag()(String(Number.MAX_SAFE_INTEGER))).toBe(Number.MAX_SAFE_INTEGER);
+  });
+
+  it('parseIntegerValue refuses it', () => {
+    expect(parseIntegerValue(unsafe, 1)).toBeNull();
+    expect(parseIntegerValue(`-${unsafe}`, -Infinity)).toBeNull();
   });
 });

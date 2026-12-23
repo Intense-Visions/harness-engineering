@@ -52,7 +52,9 @@ export function setBudget(arg: string | undefined): number {
   if (value === null) {
     console.log(
       chalk.yellow(
-        arg.trim().toLowerCase().endsWith('x')
+        // Only blame a missing baseline when there is none and the multiple
+        // itself is readable; `250mx` with a baseline is a typo, not a gap.
+        median === null && arg.trim().toLowerCase().endsWith('x') && parseBudget(arg, 1) !== null
           ? 'No baseline yet — set an absolute number instead.'
           : `Could not read '${arg}'. Try: 250M, 1.2x, or off`
       )

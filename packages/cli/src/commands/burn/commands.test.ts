@@ -169,6 +169,13 @@ describe('budget', () => {
     expect(logged.join('\n')).toContain('not set');
   });
 
+  it('calls an unreadable multiplier unreadable, not a missing baseline', () => {
+    // `250mx` is a typo; blaming the baseline would send the user to fix the wrong thing.
+    expect(setBudget('250mx')).toBe(1);
+    expect(logged.join('\n')).toContain("Could not read '250mx'");
+    expect(logged.join('\n')).not.toContain('No baseline yet');
+  });
+
   it('refuses a multiplier when there is no baseline to multiply', () => {
     // Deriving a ceiling from no baseline is the fabricated precision the HUD
     // exists to refuse.

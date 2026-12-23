@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/commands'
-sourceHash: '06f4774ca8cd00c82d61cba0bb35e03cda2611f3d3088c6a06311161917e4b10'
+sourceHash: 'b46bc98888efad9bfccfaef08e98b2dcfcc5fe9735bd609f23d8bcd6ba95e307'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -552,6 +552,7 @@ import { SpecCraftInput, SpecCraftOutput } from '../../src/spec-craft/index.js'
 import { TestCraftInput, TestCraftOutput } from '../../src/test-craft/index.js'
 import { CLIError, ExitCode } from '../../src/utils/errors'
 import { markSetupComplete } from '../../src/utils/first-run'
+import { integerFlag, parseIntegerValue } from '../../src/utils/flag-parsers.js'
 import { CLI_VERSION } from '../../src/version'
 import { VocabularyRule, formatViolations, scanFiles, scanText } from '../../src/vocabulary/scanner'
 import { runHarness } from '../e2e/support/harness-cli'
