@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { spawnSync } from 'node:child_process';
+import { exitStatusOf } from '../e2e/support/spawn-bound';
 import { resolve, join } from 'node:path';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,7 +19,7 @@ function runHook(stdinData: string, cwd?: string): { exitCode: number; stderr: s
     timeout: 60000,
   });
   return {
-    exitCode: result.signal ? 0 : (result.status ?? 1),
+    exitCode: exitStatusOf(result, 'quality-warner hook'),
     stderr: result.stderr ?? '',
   };
 }
