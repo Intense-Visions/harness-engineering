@@ -25,7 +25,7 @@ import {
   type FinalizeSpecCraftInput,
 } from '../../spec-craft/index.js';
 import { resolveCraftLlmMode } from '../../shared/craft/llm/provider.js';
-import { craftPathError } from '../../shared/craft/scope.js';
+import { craftInputError } from '../../shared/craft/scope.js';
 
 interface ToolResponse {
   content: Array<{ type: 'text'; text: string }>;
@@ -59,9 +59,10 @@ export const specCraftDefinition = {
         items: { type: 'string' },
         description: 'Restrict to canonical section names (e.g., decisions, scope)',
       },
-      maxFiles: { type: 'number', description: 'Cap doc count (default: 50)' },
+      maxFiles: { type: 'integer', minimum: 1, description: 'Cap doc count (default: 50)' },
       maxSectionsPerFile: {
-        type: 'number',
+        type: 'integer',
+        minimum: 1,
         description: 'Cap per-doc section critique (default: 10)',
       },
       mode: {
@@ -73,7 +74,8 @@ export const specCraftDefinition = {
           "'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).",
       },
       promptBudget: {
-        type: 'number',
+        type: 'integer',
+        minimum: 1,
         description: 'Cap prompt count in in-session mode (default: 100)',
       },
     },
@@ -128,7 +130,7 @@ function effectiveMode(input: SpecCraftInput): SpecCraftMode {
 export async function handleSpecCraft(
   input: SpecCraftInput & { promptBudget?: number }
 ): Promise<ToolResponse> {
-  const pathError = craftPathError('spec_craft', input?.path);
+  const pathError = craftInputError('spec_craft', input);
   if (pathError !== null) return fail(JSON.stringify({ error: pathError }));
   try {
     if (effectiveMode(input) === 'in-session') {
