@@ -254,10 +254,11 @@ export function scoreSkill(
   // Description match — query terms found in description text
   let descScore = 0;
   if (queryTerms.length > 0) {
-    const descLower = entry.description.toLowerCase();
     // A whole word of the description, not a substring: `form` must not match
-    // "performance" or "platform".
-    const matchedDescTerms = queryTerms.filter((term) => containsMarker(descLower, term));
+    // "performance" or "platform". Pass the description as written:
+    // containsMarker lower-cases it itself, and needs the original case to split
+    // camelCase words, so `svelte` still matches "SvelteKit".
+    const matchedDescTerms = queryTerms.filter((term) => containsMarker(entry.description, term));
     descScore = matchedDescTerms.length / queryTerms.length;
   }
 

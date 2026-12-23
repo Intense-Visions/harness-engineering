@@ -56,6 +56,16 @@ const RECALL: ReadonlyArray<readonly [string, string]> = [
   ['docker deploy kubernetes', 'harness-containerization'],
   ['security scan', 'harness-security-review'],
   ['code review', 'harness-pre-commit-review'],
+  // Whole-word matching ended the substring matches that found these; each skill
+  // now carries the keyword (#2790).
+  ['debug', 'harness-debugging'],
+  ['perf', 'harness-perf'],
+  ['perf', 'perf-fleet'],
+  ['performance', 'harness-perf'],
+  ['performance', 'perf-fleet'],
+  ['plan', 'harness-planning'],
+  ['workflow audit', 'harness-workflow-audit'],
+  ['security cryptographic randomness', 'security-cryptographic-randomness'],
 ];
 
 describe('skill search recall on the real index (#1904)', () => {

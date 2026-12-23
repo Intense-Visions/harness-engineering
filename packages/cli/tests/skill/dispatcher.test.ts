@@ -243,6 +243,14 @@ describe('scoreSkill', () => {
     expect(scoreSkill(entry, ['platform'], null, [], '')).toBeCloseTo(0.1);
   });
 
+  it('a description word written in camelCase still matches its parts', () => {
+    // The camelCase split needs the description's original case: lower-casing it
+    // first turns "SvelteKit" into "sveltekit", which `svelte` does not match.
+    const entry = makeEntry({ keywords: [], description: 'Routing in SvelteKit apps' });
+    expect(scoreSkill(entry, ['svelte'], null, [], '')).toBeCloseTo(0.1);
+    expect(scoreSkill(entry, ['kit'], null, [], '')).toBeCloseTo(0.1);
+  });
+
   it('a blank keyword matches no query term', () => {
     const entry = makeEntry({ keywords: ['', '   '], description: '' });
     expect(scoreSkill(entry, ['database', 'test'], null, [], '')).toBe(0);

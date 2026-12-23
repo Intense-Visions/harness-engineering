@@ -9,4 +9,6 @@ fix(cli): skill matching uses whole words in names, descriptions and match reaso
 - `matchContent` match reasons no longer list a skill keyword that is only a substring of a spec keyword (`orm` inside `brainstorming`), or a blank keyword.
 - A blank or whitespace-only keyword matches nothing.
 - `harness-auth` gains the keyword `login`. "add oauth login" used to find it only because the name segment `auth` is a substring of `oauth`.
+- Skills that substring matching had been finding gain the keywords for those queries. `debug` finds `harness-debugging`. `perf` and `performance` find `harness-perf` and `perf-fleet`. `plan` finds `harness-planning`. "workflow audit" finds `harness-workflow-audit`. A skill's own name finds `security-cryptographic-randomness` again. Searching each skill's own name now finds 746 of the 787 skills, against 744 before.
+- A camelCase word in a description matches its parts: `svelte` matches "SvelteKit".
 - Faster: `containsMarker` skips the regex when the marker is not in the text at all. On the bundled catalog, `suggest` and `matchContent` take less time than before this change, despite the extra whole-word checks.

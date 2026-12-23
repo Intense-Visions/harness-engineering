@@ -684,6 +684,11 @@ mcp:
 type: rigid
 tier: 1
 catalog_tier: 0
+keywords:
+  - plan
+  - planning
+  - implementation plan
+  - task breakdown
 phases:
   - name: scope
     description: Define goals and constraints
