@@ -48,6 +48,51 @@ export function simpleStem(word: string): string {
 }
 
 // ---------------------------------------------------------------------------
+// Anchored marker matching
+// ---------------------------------------------------------------------------
+
+/**
+ * Inflections a marker may carry and still count as the same word
+ * (`test` -> `testing`, `encrypt` -> `encryption`, `sanitiz` -> `sanitization`).
+ * Short markers (<= 3 chars: `ui`, `ci`, `api`, ...) only take a plural `s`.
+ */
+const MARKER_INFLECTIONS =
+  '(?:s|es|e|ed|d|er|ers|r|rs|ing|ings|ion|ions|ation|ations|ment|ments|ful|ity|al|ness|ability)?';
+const SHORT_MARKER_INFLECTIONS = 's?';
+
+const markerPatternCache = new Map<string, RegExp>();
+
+function markerPattern(marker: string): RegExp {
+  const cached = markerPatternCache.get(marker);
+  if (cached) return cached;
+  const escaped = marker.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+  const inflections = marker.length <= 3 ? SHORT_MARKER_INFLECTIONS : MARKER_INFLECTIONS;
+  // Left edge: not preceded by a letter or digit. Right edge: not followed by a
+  // letter (a trailing digit is allowed, so `oauth` still matches `oauth2`).
+  const re = new RegExp(`(?<![a-z0-9])${escaped}${inflections}(?![a-z])`);
+  markerPatternCache.set(marker, re);
+  return re;
+}
+
+/**
+ * True when `marker` occurs in `text` as a whole word (or an inflection of one),
+ * never as a substring inside another word. Both arguments are compared
+ * case-insensitively. This is what stops the two-letter design marker `ui`
+ * from matching `build` / `guide` (#1905).
+ */
+export function containsMarker(text: string, marker: string): boolean {
+  const m = marker.toLowerCase();
+  if (m.length === 0) return false;
+  const re = markerPattern(m);
+  if (re.test(text.toLowerCase())) return true;
+  // Also try camelCase words split apart, so `useQuery` / `loadComponent`
+  // still carry the words `query` / `component`. The unsplit form is tried
+  // first so glued acronyms like `GraphQL` / `OAuth` keep matching.
+  const split = text.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
+  return split !== text && re.test(split.toLowerCase());
+}
+
+// ---------------------------------------------------------------------------
 // Keyword extraction
 // ---------------------------------------------------------------------------
 
@@ -135,11 +180,10 @@ export function detectStackFromDeps(
  * Requires at least 2 marker hits per domain to reduce noise.
  */
 export function inferDomain(specText: string): string[] {
-  const lower = specText.toLowerCase();
   const domains: string[] = [];
 
   for (const [domain, markers] of Object.entries(DOMAIN_KEYWORD_MAP)) {
-    const hits = markers.filter((m) => lower.includes(m)).length;
+    const hits = markers.filter((m) => containsMarker(specText, m)).length;
     if (hits >= 2) {
       domains.push(domain);
     }
