@@ -29,6 +29,7 @@ vi.mock('../../../src/mcp/tools/design-craft', () => ({
 }));
 
 import { runDesignPipeline } from '../../../src/design-pipeline';
+import { newContext } from '../../../src/design-pipeline/context';
 
 describe('runDesignPipeline (integration)', () => {
   let tmpDir: string;
@@ -93,6 +94,10 @@ describe('runDesignPipeline (integration)', () => {
     writeFile('design-system/DESIGN.md', '# Design');
     const out = await runDesignPipeline({ path: tmpDir, noFreshen: true });
     expect(out.phasesSkipped).toContain('freshen');
+    // `inputs` keeps its unmeasured defaults (DESIGN.md is on disk): nothing
+    // after FRESHEN writes them, FILL included. The label above is what says
+    // they were never measured.
+    expect(out.inputs).toEqual(newContext().inputs);
   });
 
   it('a bare run measures every phase it runs: only the unrequested FIX is skipped (#1958)', async () => {
