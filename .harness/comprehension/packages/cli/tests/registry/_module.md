@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/registry'
-sourceHash: 'b2e8a5632ab8f59a36ae07468a07508cde253bb7dcda80092e39fc9249cfc97f'
+sourceHash: '7c5bf8181844e0951f7e076bcbbb542264e7281e6c3d94fb6675691330bd1ea2'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -37,6 +37,7 @@ import { NpmPackageMetadata, downloadTarball, fetchPackageMetadata, readNpmrcTok
 import { findDependentsOf, resolveVersion } from '../../src/registry/resolver'
 import { cleanupTempDir, extractTarball, placeSkillContent } from '../../src/registry/tarball'
 import { ValidationResult, validateForPublish } from '../../src/registry/validator'
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound'
 import { execFileSync } from 'child_process'
 import * as fs from 'fs'
 import * as os from 'os'

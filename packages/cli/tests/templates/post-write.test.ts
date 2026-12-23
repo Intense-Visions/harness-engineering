@@ -8,11 +8,12 @@ import {
   applyEcosystemAfterCreate,
 } from '../../src/templates/post-write';
 import { COMPREHENSION_ROOT } from '@harness-engineering/core';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /** Whether `rg` (ripgrep) is on PATH — the true-repro assertions need it. */
 function ripgrepAvailable(): boolean {
   try {
-    return spawnSync('rg', ['--version'], { stdio: 'ignore' }).status === 0;
+    return spawnSync('rg', ['--version'], { ...SPAWN_BOUND, stdio: 'ignore' }).status === 0;
   } catch {
     return false;
   }
@@ -172,7 +173,7 @@ describe('ensureHarnessGitignore', () => {
   });
 
   it('keeps a negated ledger under an ignored dir stageable after a run (#2474)', () => {
-    spawnSync('git', ['init', '-q'], { cwd: tmpDir });
+    spawnSync('git', ['init', '-q'], { ...SPAWN_BOUND, cwd: tmpDir });
     fs.mkdirSync(path.join(tmpDir, '.harness'), { recursive: true });
     fs.writeFileSync(
       path.join(tmpDir, '.harness', '.gitignore'),
@@ -182,7 +183,8 @@ describe('ensureHarnessGitignore', () => {
     ensureHarnessGitignore(tmpDir);
 
     const check = (rel: string) =>
-      spawnSync('git', ['check-ignore', '-q', '--no-index', rel], { cwd: tmpDir }).status;
+      spawnSync('git', ['check-ignore', '-q', '--no-index', rel], { ...SPAWN_BOUND, cwd: tmpDir })
+        .status;
     expect(check('.harness/metrics/ledger.jsonl')).toBe(1); // not ignored
     expect(check('.harness/metrics/adoption.jsonl')).toBe(0); // still ignored
   });
@@ -209,13 +211,16 @@ describe('ensureHarnessGitignore', () => {
 
     /** Whether git ignores `rel` (check-ignore exits 0 = ignored, 1 = not ignored). */
     const ignored = (rel: string): boolean => {
-      const r = spawnSync('git', ['check-ignore', '-q', '--no-index', rel], { cwd: tmpDir });
+      const r = spawnSync('git', ['check-ignore', '-q', '--no-index', rel], {
+        ...SPAWN_BOUND,
+        cwd: tmpDir,
+      });
       if (r.status !== 0 && r.status !== 1) throw new Error(`check-ignore failed: ${r.stderr}`);
       return r.status === 0;
     };
 
     beforeEach(() => {
-      spawnSync('git', ['init', '-q'], { cwd: tmpDir });
+      spawnSync('git', ['init', '-q'], { ...SPAWN_BOUND, cwd: tmpDir });
     });
 
     it('a freshly initialised project tracks the ledger and hooks, ignores other security files', () => {
@@ -352,6 +357,7 @@ describe('ensureComprehensionSearchIgnore (issue #1692)', () => {
 
       const rgFiles = (): string[] => {
         const res = spawnSync('rg', ['--hidden', '-l', symbol, '.'], {
+          ...SPAWN_BOUND,
           cwd: tmpDir,
           encoding: 'utf8',
         });

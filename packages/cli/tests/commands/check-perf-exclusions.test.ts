@@ -12,6 +12,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runCheckPerf } from '../../src/commands/check-perf';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /** A function far over the default cyclomatic-complexity error threshold (15). */
 function overComplexSource(name: string): string {
@@ -24,7 +25,7 @@ function overComplexSource(name: string): string {
 }
 
 function git(cwd: string, args: string[]): void {
-  execFileSync('git', args, { cwd, stdio: 'ignore' });
+  execFileSync('git', args, { ...SPAWN_BOUND, cwd, stdio: 'ignore' });
 }
 
 /** Files (posix-relative) that carry a complexity violation. */

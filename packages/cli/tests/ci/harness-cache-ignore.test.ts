@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /**
  * Guards the `.harness/cache/` ignore contract (#2094).
@@ -35,6 +36,7 @@ const MUST_NOT_BE_IGNORED = '.harness/metrics/holiday-confidence.jsonl';
 
 function isIgnored(repoRelPath: string): boolean {
   const res = spawnSync('git', ['check-ignore', '-q', '--no-index', repoRelPath], {
+    ...SPAWN_BOUND,
     cwd: repoRoot,
     encoding: 'utf8',
   });

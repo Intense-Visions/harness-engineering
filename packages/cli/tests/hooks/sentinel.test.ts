@@ -11,6 +11,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 const PROJECT_ROOT = resolve(import.meta.dirname, '../../../..');
 const TEST_ROOT = join(PROJECT_ROOT, '.tmp-sentinel-hook-test');
@@ -23,6 +24,7 @@ function runHook(
 ): { exitCode: number; stderr: string } {
   try {
     const result = spawnSync('node', [join(HOOKS_DIR, hookScript)], {
+      ...SPAWN_BOUND,
       cwd: cwd || TEST_ROOT,
       env: { ...process.env, NODE_PATH: join(PROJECT_ROOT, 'node_modules') },
       input: JSON.stringify(stdinData),
@@ -454,6 +456,7 @@ describe('sentinel-post inline INJ-REROL-003 parity', () => {
         copyFileSync(join(HOOKS_DIR, f), join(dir, f));
       mkdirSync(join(dir, '.harness'), { recursive: true });
       const r = spawnSync('node', [join(dir, 'sentinel-post.js')], {
+        ...SPAWN_BOUND,
         cwd: dir,
         env: { ...process.env, NODE_PATH: '' },
         input: JSON.stringify({ tool_name: 'Bash', tool_output: output, session_id: sessionId }),

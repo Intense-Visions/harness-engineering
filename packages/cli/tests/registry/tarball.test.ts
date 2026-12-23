@@ -4,6 +4,7 @@ import * as path from 'path';
 import * as os from 'os';
 import { execFileSync } from 'child_process';
 import { extractTarball, placeSkillContent, cleanupTempDir } from '../../src/registry/tarball';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 describe('extractTarball', () => {
   let tmpDir: string;
@@ -25,7 +26,7 @@ describe('extractTarball', () => {
 
     // Create a tarball from tmpDir
     const tarballPath = path.join(os.tmpdir(), `test-${Date.now()}.tgz`);
-    execFileSync('tar', ['-czf', tarballPath, '-C', tmpDir, 'package']);
+    execFileSync('tar', ['-czf', tarballPath, '-C', tmpDir, 'package'], SPAWN_BOUND);
     const tarballBuffer = fs.readFileSync(tarballPath);
     fs.unlinkSync(tarballPath);
 

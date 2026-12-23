@@ -7,6 +7,7 @@ import { runCheckReviewReceipt } from '../../src/review-receipts/gate';
 import { resolveFinalReviewBase } from '../../src/review-receipts/io';
 import { runReviewProvenanceRender } from '../../src/commands/review-provenance';
 import { formatReviewTier, runReviewTier } from '../../src/commands/review-tier';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /**
  * Round 4, fixes 1 and 2, against real git. The reviewer's reproduction: five commits, no
@@ -18,7 +19,7 @@ const g = (...args: string[]) =>
   execFileSync(
     'git',
     ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args],
-    { cwd: tmp, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
+    { ...SPAWN_BOUND, cwd: tmp, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
   ).trim();
 let commits: string[];
 const sessionDir = () => path.join(tmp, '.harness', 'sessions', 's1');

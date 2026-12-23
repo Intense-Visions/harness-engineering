@@ -12,9 +12,10 @@ import {
   collectDesignScanFiles,
   resolveDesignExcludePatterns,
 } from '../../src/shared/design-scan-targets';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 function git(args: string[], cwd: string): string {
-  return execFileSync('git', args, { cwd, encoding: 'utf-8' }).trim();
+  return execFileSync('git', args, { ...SPAWN_BOUND, cwd, encoding: 'utf-8' }).trim();
 }
 
 function writeFile(dir: string, rel: string, contents: string): void {

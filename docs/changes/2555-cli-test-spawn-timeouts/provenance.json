@@ -1,0 +1,20 @@
+{
+  "issues": [2555],
+  "route": "bug",
+  "stages": ["debugging"],
+  "reproducingTest": "packages/cli/tests/e2e/support/spawn-bounds.test.ts",
+  "assumptions": [
+    "#2556 already routed the three sites named in the issue through runHarness and made it throw; this PR is the sweep of every remaining synchronous spawn in packages/cli/tests.",
+    "Scope is synchronous spawns (spawnSync / execFileSync / execSync): they block the event loop so testTimeout cannot fire. The asynchronous spawn/exec matches in the suite are all fixture strings, not real calls.",
+    "Spawns that are not the built CLI (git, hook scripts, tar, rg, mkfifo) get the shared SPAWN_BOUND (60 s, SIGKILL). spawnSync sites among them are now bounded but still report a timeout in result.error rather than throwing; execFileSync / execSync throw ETIMEDOUT.",
+    "Built-CLI spawns that redirect stdout to a file (so cannot use runHarness) now pass killSignal SIGKILL and call the new throwIfSpawnIncomplete helper; comprehend-smoke now uses runHarness.",
+    "A vi.mock factory is hoisted above imports, so the one real spawn inside a factory (command-telemetry-safety) uses an inline bound; the vi.fn forwarder in rollback/io-cov544b opts out with a spawn-bound comment.",
+    "The product-side cause of the original 15-minute validate --json hang is still not identified; this change makes any recurrence fail within the bound with the output captured."
+  ],
+  "rootCause": "Synchronous child-process spawns in the cli test suite passed no timeout. spawnSync / execFileSync / execSync block the vitest worker's event loop, so testTimeout cannot fire and a hung child stalls the run (and the pre-push gate) until it exits.",
+  "reproduction": {
+    "before": "spawn-bounds.test.ts fails listing 125 unbounded synchronous spawns across 59 files",
+    "after": "spawn-bounds.test.ts passes; the 62 touched/support test files pass (879 passed, 1 skipped)"
+  },
+  "closingKeyword": "Closes #2555"
+}
