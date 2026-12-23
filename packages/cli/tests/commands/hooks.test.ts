@@ -742,6 +742,36 @@ describe('addHooks', () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
+  // #1931: harness owns only its own entries, so a user's group of any shape
+  // survives `hooks add`, and one it cannot read must not make it throw.
+  it('keeps user groups it cannot read and does not throw on a non-list hooks', () => {
+    const claudeDir = path.join(tmpDir, '.claude');
+    fs.mkdirSync(claudeDir, { recursive: true });
+    const userGroups = [{ matcher: '*', hooks: 'not-a-list' }, { matcher: 'x', hooks: [] }, null];
+    fs.writeFileSync(
+      path.join(claudeDir, 'settings.json'),
+      JSON.stringify({ hooks: { PreToolUse: userGroups } })
+    );
+
+    const result = addHooks('sentinel-pre', tmpDir);
+    expect(result.added).toEqual(['sentinel-pre']);
+    const settings = JSON.parse(fs.readFileSync(path.join(claudeDir, 'settings.json'), 'utf-8'));
+    expect(settings.hooks.PreToolUse.slice(0, 3)).toEqual(userGroups);
+    expect(settings.hooks.PreToolUse).toHaveLength(4);
+    expect(settings.hooks.PreToolUse[3].hooks[0].command).toBe(buildHookCommand('sentinel-pre'));
+  });
+
+  it('refuses an event value that is not a list, before copying or writing anything', () => {
+    const claudeDir = path.join(tmpDir, '.claude');
+    fs.mkdirSync(claudeDir, { recursive: true });
+    const raw = JSON.stringify({ hooks: { PreToolUse: { matcher: '*', hooks: [] } } });
+    fs.writeFileSync(path.join(claudeDir, 'settings.json'), raw);
+
+    expect(() => addHooks('sentinel-pre', tmpDir)).toThrow(/hooks\.PreToolUse" is not a list/);
+    expect(fs.readFileSync(path.join(claudeDir, 'settings.json'), 'utf-8')).toBe(raw);
+    expect(fs.existsSync(path.join(tmpDir, '.harness', 'hooks'))).toBe(false);
+  });
+
   it('adds sentinel alias (both sentinel-pre and sentinel-post)', () => {
     const result = addHooks('sentinel', tmpDir);
     expect(result.added).toContain('sentinel-pre');

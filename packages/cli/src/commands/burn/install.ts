@@ -24,8 +24,72 @@ export function resolveHudBinary(): string {
   return path.join(path.dirname(entry), 'bin', 'burn-hud.mjs');
 }
 
-interface HookEntry {
-  hooks?: { type?: string; command?: string }[];
+/** The two hook events this HUD writes to, with the subcommand each runs. */
+const HUD_EVENTS = [
+  ['SessionStart', 'session-start'],
+  ['Stop', 'stop'],
+] as const;
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** True for one hook entry (`{ type, command }`) that runs either HUD generation. */
+function isBurnHudEntry(entry: unknown): boolean {
+  return (
+    isPlainObject(entry) && typeof entry.command === 'string' && isBurnHudCommand(entry.command)
+  );
+}
+
+/** The HUD's own entries inside one event's matcher groups, whatever else they hold. */
+function burnHudEntries(groups: unknown): { command?: unknown }[] {
+  if (!Array.isArray(groups)) return [];
+  return groups.flatMap((group) =>
+    isPlainObject(group) && Array.isArray(group.hooks)
+      ? (group.hooks as unknown[]).filter(isBurnHudEntry).map((h) => h as { command?: unknown })
+      : []
+  );
+}
+
+/**
+ * Strip this HUD's entries from one event's matcher groups.
+ *
+ * The file is the user's global Claude Code configuration, so this HUD owns
+ * only the entries it (or its predecessor) wrote. A group is dropped only when
+ * stripping emptied it; a group the user left empty (`{ "hooks": [] }`), and a
+ * group whose shape is not understood (no `hooks` array, not an object), holds
+ * no entry we can prove is ours and is kept exactly as it was.
+ */
+function stripBurnHudGroups(groups: unknown[]): unknown[] {
+  const kept: unknown[] = [];
+  for (const group of groups) {
+    if (!isPlainObject(group) || !Array.isArray(group.hooks)) {
+      kept.push(group);
+      continue;
+    }
+    const entries = group.hooks as unknown[];
+    const others = entries.filter((h) => !isBurnHudEntry(h));
+    if (others.length === entries.length) kept.push(group);
+    else if (others.length > 0) kept.push({ ...group, hooks: others });
+  }
+  return kept;
+}
+
+/**
+ * Why `settings` cannot be merged into without discarding something of the
+ * user's, or null when it can. A `hooks` value that is not an object, or an
+ * event this HUD writes to whose value is not a list, has nowhere to put the
+ * HUD's entry: writing one would replace the user's value, so install refuses.
+ */
+export function unmergeableHooks(settings: Record<string, unknown>): string | null {
+  const hooks = settings.hooks;
+  if (hooks === undefined) return null;
+  if (!isPlainObject(hooks)) return '"hooks" is not an object';
+  for (const [event] of HUD_EVENTS) {
+    const groups = hooks[event];
+    if (groups !== undefined && !Array.isArray(groups)) return `"hooks.${event}" is not a list`;
+  }
+  return null;
 }
 
 /**
@@ -77,11 +141,10 @@ export function buildPlan(settings: Record<string, unknown>, binary: string): In
     added.push('statusLine');
   }
 
-  const hooks = (settings.hooks ?? {}) as Record<string, HookEntry[]>;
-  for (const event of ['SessionStart', 'Stop']) {
-    const entries = hooks[event] ?? [];
-    const mine = entries.flatMap((e) => (e.hooks ?? []).filter((h) => isBurnHudCommand(h.command)));
-    if (mine.length) replaced.push(`${event}: ${mine.map((h) => h.command).join(', ')}`);
+  const hooks = isPlainObject(settings.hooks) ? settings.hooks : {};
+  for (const [event] of HUD_EVENTS) {
+    const mine = burnHudEntries(hooks[event]);
+    if (mine.length) replaced.push(`${event}: ${mine.map((h) => String(h.command)).join(', ')}`);
     else added.push(event);
   }
 
@@ -93,27 +156,26 @@ export function buildPlan(settings: Record<string, unknown>, binary: string): In
  *
  * Pure and idempotent: every burn-HUD entry (this generation or the previous
  * one) is dropped first and exactly one fresh entry appended, so running the
- * install twice leaves one hook rather than two firing on every turn.
+ * install twice leaves one hook rather than two firing on every turn. Every
+ * other group and entry is kept exactly as it was (see `stripBurnHudGroups`).
+ * Throws when `unmergeableHooks` reports a reason: there is no way to add the
+ * HUD's entry there without discarding the user's value.
  */
 export function applySettings(
   settings: Record<string, unknown>,
   binary: string
 ): Record<string, unknown> {
+  const reason = unmergeableHooks(settings);
+  if (reason) throw new Error(`cannot merge into settings: ${reason}`);
+
   const updated: Record<string, unknown> = { ...settings };
   updated.statusLine = { type: 'command', command: `${binary} line` };
 
-  const existing = (settings.hooks ?? {}) as Record<string, HookEntry[]>;
-  const hooks: Record<string, HookEntry[]> = { ...existing };
-  for (const [event, sub] of [
-    ['SessionStart', 'session-start'],
-    ['Stop', 'stop'],
-  ] as const) {
-    const kept = (existing[event] ?? [])
-      .map((entry) => ({
-        ...entry,
-        hooks: (entry.hooks ?? []).filter((h) => !isBurnHudCommand(h.command)),
-      }))
-      .filter((entry) => (entry.hooks ?? []).length > 0);
+  const existing = isPlainObject(settings.hooks) ? settings.hooks : {};
+  const hooks: Record<string, unknown> = { ...existing };
+  for (const [event, sub] of HUD_EVENTS) {
+    const groups = existing[event];
+    const kept = Array.isArray(groups) ? stripBurnHudGroups(groups) : [];
     kept.push({ hooks: [{ type: 'command', command: `${binary} ${sub}` }] });
     hooks[event] = kept;
   }
@@ -121,7 +183,12 @@ export function applySettings(
   return updated;
 }
 
-export function install(dryRun: boolean): number {
+/** `~/.claude/settings.json`, the file `install` writes unless told otherwise. */
+function defaultSettingsPath(): string {
+  return path.join(homedir(), '.claude', 'settings.json');
+}
+
+export function install(dryRun: boolean, settingsPath: string = defaultSettingsPath()): number {
   const binary = resolveHudBinary();
   if (!existsSync(binary)) {
     console.log(chalk.red(`HUD binary not found at ${binary}`));
@@ -129,7 +196,6 @@ export function install(dryRun: boolean): number {
     return 1;
   }
 
-  const settingsPath = path.join(homedir(), '.claude', 'settings.json');
   let settings: Record<string, unknown> = {};
   if (existsSync(settingsPath)) {
     try {
@@ -141,6 +207,14 @@ export function install(dryRun: boolean): number {
       console.log(chalk.red(`${settingsPath} is not valid JSON — fix it before installing.`));
       return 1;
     }
+  }
+
+  const unmergeable = unmergeableHooks(settings);
+  if (unmergeable) {
+    // Same reason as the parse failure above: writing the HUD's entry here
+    // would replace a value of the user's rather than merge into it.
+    console.log(chalk.red(`${settingsPath}: ${unmergeable} — fix it before installing.`));
+    return 1;
   }
 
   const plan = buildPlan(settings, binary);

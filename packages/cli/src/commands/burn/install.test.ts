@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { parseBudget } from './budget';
-import { applySettings, buildPlan } from './install';
+import { applySettings, buildPlan, install, unmergeableHooks } from './install';
 
 const BIN = '/opt/harness/burn/dist/bin/burn-hud.mjs';
 
@@ -97,6 +101,102 @@ describe('settings rewrite', () => {
     );
     expect(stopCommands(migrated)).toEqual(['my-own-linter.sh', `${BIN} stop`]);
     expect(migrated.permissions).toEqual({ allow: ['Bash(npm run:*)'] });
+  });
+});
+
+// The same ownership rule `harness hooks` follows (#2779): this HUD owns only
+// the entries it wrote, so everything else in the user's global settings comes
+// back exactly as it was, including groups that are empty or not understood.
+describe("settings rewrite — ownership of the user's hook groups", () => {
+  it('keeps a matcher group the user left empty', () => {
+    const migrated = applySettings({ hooks: { Stop: [{ matcher: '*', hooks: [] }] } }, BIN);
+    expect((migrated.hooks as Record<string, unknown[]>).Stop).toEqual([
+      { matcher: '*', hooks: [] },
+      { hooks: [{ type: 'command', command: `${BIN} stop` }] },
+    ]);
+  });
+
+  it('keeps groups whose shape it does not understand, exactly as they were', () => {
+    const odd = [{ matcher: 'x', note: 'no hooks key' }, 'a string group', { hooks: 'not-a-list' }];
+    const migrated = applySettings({ hooks: { SessionStart: odd } }, BIN);
+    expect((migrated.hooks as Record<string, unknown[]>).SessionStart).toEqual([
+      ...odd,
+      { hooks: [{ type: 'command', command: `${BIN} session-start` }] },
+    ]);
+  });
+
+  it('does not throw on a group whose hooks is not a list, in the plan or the rewrite', () => {
+    const settings = { hooks: { Stop: [{ hooks: 'not-a-list' }] } };
+    expect(() => buildPlan(settings, BIN)).not.toThrow();
+    expect(buildPlan(settings, BIN).added).toContain('Stop');
+    expect(() => applySettings(settings, BIN)).not.toThrow();
+  });
+
+  it('drops a group only when removing the HUD entry emptied it', () => {
+    const migrated = applySettings(
+      {
+        hooks: {
+          Stop: [
+            { matcher: 'a', hooks: [{ command: '/Users/x/.claude/hud/hooks/burn-escalation.sh' }] },
+            {
+              matcher: 'b',
+              hooks: [{ command: `${BIN} stop` }, { command: 'my-own-linter.sh' }],
+            },
+          ],
+        },
+      },
+      BIN
+    );
+    expect((migrated.hooks as Record<string, unknown[]>).Stop).toEqual([
+      { matcher: 'b', hooks: [{ command: 'my-own-linter.sh' }] },
+      { hooks: [{ type: 'command', command: `${BIN} stop` }] },
+    ]);
+  });
+
+  it('keeps events it does not write to untouched, empty ones included', () => {
+    const migrated = applySettings({ hooks: { Notification: [], PreToolUse: 'odd' } }, BIN);
+    expect(migrated.hooks).toMatchObject({ Notification: [], PreToolUse: 'odd' });
+  });
+
+  it('refuses, rather than replaces, a value it has nowhere to merge into', () => {
+    expect(unmergeableHooks({})).toBeNull();
+    expect(unmergeableHooks({ hooks: { Stop: [] } })).toBeNull();
+    expect(unmergeableHooks({ hooks: [] })).toMatch(/not an object/);
+    expect(unmergeableHooks({ hooks: { Stop: { hooks: [] } } })).toMatch(/hooks\.Stop/);
+    expect(() => applySettings({ hooks: { SessionStart: 'x' } }, BIN)).toThrow(
+      /hooks\.SessionStart/
+    );
+  });
+});
+
+describe('install — writes only the settings file it is given', () => {
+  let dir: string;
+  let settingsPath: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), 'burn-install-'));
+    settingsPath = path.join(dir, 'settings.json');
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("merges into a valid file, keeping the user's empty group (positive control)", () => {
+    writeFileSync(settingsPath, JSON.stringify({ hooks: { Stop: [{ hooks: [] }] } }));
+    expect(install(false, settingsPath)).toBe(0);
+    const written = JSON.parse(readFileSync(settingsPath, 'utf8'));
+    expect(written.hooks.Stop[0]).toEqual({ hooks: [] });
+    expect(written.hooks.Stop).toHaveLength(2);
+  });
+
+  it('refuses a file whose hook event is not a list and leaves it byte-identical', () => {
+    const raw = JSON.stringify({ hooks: { Stop: { hooks: [] } } });
+    writeFileSync(settingsPath, raw);
+    expect(install(false, settingsPath)).toBe(1);
+    expect(readFileSync(settingsPath, 'utf8')).toBe(raw);
   });
 });
 

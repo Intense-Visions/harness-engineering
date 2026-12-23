@@ -827,6 +827,46 @@ describe('applyTicketToFeature() — RMH005 holds after an inbound move ONTO in-
     ]);
   });
 
+  // The documented config (docs/guides/roadmap-sync.md) has no plain `open`
+  // key, so an open issue with no status label, or with two, resolves to no
+  // status at all. The row then stays where it is, so the status it lands on
+  // is its current one: a forced clear of an in-progress row's owner here
+  // would leave the RMH005 error (in-progress, no assignee).
+  it.each([
+    ['no status label', ['harness-managed']],
+    ['two status labels', ['harness-managed', 'in-progress', 'blocked']],
+  ])(
+    'forceSync keeps the owner of an in-progress row whose open issue has %s',
+    async (_case, labels) => {
+      const feature = makeFeature({
+        name: 'Row',
+        status: 'in-progress',
+        assignee: '@alice',
+        externalId: 'github:owner/repo#1',
+      });
+      const roadmap = makeRoadmap([feature]);
+      const adapter = mockAdapter({
+        fetchAllTickets: vi.fn(async () => Ok([ticket({ title: 'Row', assignee: null, labels })])),
+      });
+
+      const result = await syncFromExternal(roadmap, adapter, CONFIG, { forceSync: true });
+
+      expect(feature.status).toBe('in-progress');
+      expect(feature.assignee).toBe('@alice');
+      expect(assigneeInvariantHolds(feature)).toBe(true);
+      expect(result.assignmentChanges).toEqual([]);
+      expect(result.suppressedInbound).toEqual([
+        {
+          feature: 'Row',
+          field: 'assignee',
+          from: '@alice',
+          to: null,
+          reason: 'tracker-in-progress-without-assignee',
+        },
+      ]);
+    }
+  );
+
   it('forceSync keeps the assignee of a row it moves onto in-progress', async () => {
     const feature = makeFeature({
       name: 'Row',
