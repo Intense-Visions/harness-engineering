@@ -12,7 +12,7 @@ import {
   readdirSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
+import { SPAWN_BOUND, exitStatusOf } from '../e2e/support/spawn-bound';
 
 const HOOK_SRC = resolve(__dirname, '../../src/hooks/session-retrospect.js');
 const CORE_SRC = resolve(__dirname, '../../src/hooks/session-retrospect-core.js');
@@ -99,7 +99,7 @@ function runHook(
     timeout: 60000,
     env: { ...process.env, ...env },
   });
-  return { exitCode: result.status ?? (result.signal ? 0 : 1), stderr: result.stderr ?? '' };
+  return { exitCode: exitStatusOf(result, 'session-retrospect hook'), stderr: result.stderr ?? '' };
 }
 
 function archiveCallCount(dir: string): number {

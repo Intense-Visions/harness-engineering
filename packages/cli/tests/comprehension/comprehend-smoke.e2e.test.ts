@@ -8,13 +8,12 @@
 // and is CI-safe. A gated live variant (HARNESS_E2E_LIVE=1) exercises the
 // provider path; it is skipped by default.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 // eslint-disable-next-line import/no-relative-packages -- shared repo-root test helper (#2089)
 import { removeTempDirSafely } from '../../../../tests/helpers/remove-temp-dir';
-import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
+import { spawnSyncOrThrow } from '../e2e/support/spawn-bound';
 import { runHarness } from '../e2e/support/harness-cli';
 
 // The built CLI entrypoint (turbo builds it before `test:coverage`). When absent
@@ -55,8 +54,7 @@ describe.skipIf(!HAS_BIN)('harness comprehend — E2E smoke (static, no LLM)', (
     );
     writeFileSync(path.join(proj, 'math', 'index.ts'), `export { add } from './add';\n`);
     // A real git repo (realistic; also lets --changed derive a surface if extended).
-    const git = (a: string[]) =>
-      spawnSync('git', a, { ...SPAWN_BOUND, cwd: proj, encoding: 'utf8' });
+    const git = (a: string[]) => spawnSyncOrThrow('git', a, { cwd: proj });
     git(['init', '-q']);
     git(['config', 'user.email', 'e2e@test']);
     git(['config', 'user.name', 'e2e']);

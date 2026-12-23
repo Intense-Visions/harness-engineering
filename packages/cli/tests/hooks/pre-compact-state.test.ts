@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { spawnSync } from 'node:child_process';
+import { exitStatusOf } from '../e2e/support/spawn-bound';
 import { resolve, join } from 'node:path';
 import { mkdtempSync, mkdirSync, rmSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -24,7 +25,7 @@ function runHook(
     timeout: 60000,
   });
   return {
-    exitCode: result.status ?? (result.signal ? 0 : 1),
+    exitCode: exitStatusOf(result, 'pre-compact-state hook'),
     stdout: result.stdout ?? '',
     stderr: result.stderr ?? '',
   };

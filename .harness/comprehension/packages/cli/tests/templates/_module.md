@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/templates'
-sourceHash: '8a13137816cb6f557a4f39638c46267c2d78f400d70d9dc63faf0164453b50fb'
+sourceHash: '374d9bf2ac603471d932e0b9e861504c2d6b7c62232d1bd39b657447148a6cb4'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -47,7 +47,7 @@ import { deepMergeJson, mergePackageJson } from '../../src/templates/merger'
 import { applyEcosystemAfterCreate, ensureComprehensionSearchIgnore, ensureHarnessGitignore, persistToolingConfig } from '../../src/templates/post-write'
 import { TemplateMetadataSchema } from '../../src/templates/schema'
 import '../../tsup.config'
-import { SPAWN_BOUND } from '../e2e/support/spawn-bound'
+import { SPAWN_BOUND, commandSucceeds, spawnSyncOrThrow } from '../e2e/support/spawn-bound'
 import { COMPREHENSION_ROOT, SECURITY_SCAN_EXTENSIONS } from '@harness-engineering/core'
 import * as fs from 'fs'
 import { spawnSync } from 'node:child_process'

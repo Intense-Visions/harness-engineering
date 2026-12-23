@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { spawnSync } from 'node:child_process';
+import { exitStatusOf } from '../e2e/support/spawn-bound';
 import { resolve, join } from 'node:path';
 import {
   mkdtempSync,
@@ -54,7 +55,7 @@ function runHook(
     env: { ...baseEnv, ...env },
   });
   return {
-    exitCode: result.status ?? (result.signal ? 0 : 1),
+    exitCode: exitStatusOf(result, 'telemetry-reporter hook'),
     stdout: result.stdout ?? '',
     stderr: result.stderr ?? '',
   };
