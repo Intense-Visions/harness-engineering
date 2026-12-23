@@ -11,7 +11,8 @@ import type { OutputModeType } from '../output/formatter';
 import { resolveOutputMode } from '../utils/output';
 import { logger } from '../output/logger';
 import { ExitCode } from '../utils/errors';
-import { integerFlag, choiceListFlag } from '../utils/flag-parsers';
+import { integerFlag, choiceListFlag, listFlag } from '../utils/flag-parsers';
+import { canonicalize } from '../spec-craft/extract/sections.js';
 import {
   runSpecCraft,
   type SpecCraftInput,
@@ -32,6 +33,15 @@ interface SpecCraftCliOptions {
 }
 
 /** Validated options (#1921, #1957), built outside the command chain. */
+function sectionsOption(): Option {
+  // Canonical names come from whatever headings a doc has, so there is no closed
+  // set to validate against; normalize the way the extractor does instead.
+  return new Option(
+    '-s, --sections <names...>',
+    'Restrict to specific canonical section names'
+  ).argParser(listFlag(canonicalize));
+}
+
 function kindsOption(): Option {
   return new Option(
     '-k, --kinds <kinds...>',
@@ -54,7 +64,7 @@ export function createSpecCraftCommand(): Command {
     )
     .option('-f, --files <files...>', 'Optional spec file/glob scope')
     .addOption(kindsOption())
-    .option('-s, --sections <names...>', 'Restrict to specific canonical section names')
+    .addOption(sectionsOption())
     .option('--max-files <n>', 'Cap doc count (default: 50)', integerFlag())
     .addOption(maxSectionsPerFileOption())
     .action(async (opts: SpecCraftCliOptions, cmd) => {

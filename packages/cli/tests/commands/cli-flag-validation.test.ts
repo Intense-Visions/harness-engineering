@@ -93,10 +93,50 @@ describe('enumerated craft flags reject unknown members (#1957)', () => {
   });
 
   it('rejects a bad member even after a valid one (each variadic element is checked)', async () => {
-    const r = await run(craft['test-craft']!(), ['--frameworks', 'vitest', 'jest,mocha']);
+    const r = await run(craft['test-craft']!(), ['--frameworks', 'vitest', 'bogus']);
     expect(r.exitCode).toBe(1);
-    expect(r.errText).toContain('jest,mocha');
+    expect(r.errText).toContain('bogus');
     expect(engine).not.toHaveBeenCalled();
+  });
+
+  // Review on #2761: the skill docs (and people) write comma-joined lists.
+  it('accepts a comma-joined list: --kinds proposal,adr', async () => {
+    engine.mockRejectedValue(new Error('stub engine'));
+    await run(craft['spec-craft']!(), ['--kinds', 'proposal,adr']);
+    expect(engine).toHaveBeenCalledTimes(1);
+    expect((engine.mock.calls[0]![0] as { kinds: string[] }).kinds).toEqual(['proposal', 'adr']);
+  });
+
+  it('accepts comma-joined surfaces with spaces: --surfaces "error, log,comment"', async () => {
+    engine.mockRejectedValue(new Error('stub engine'));
+    await run(craft['copy-craft']!(), ['--surfaces', 'error, log,comment']);
+    expect((engine.mock.calls[0]![0] as { surfaces: string[] }).surfaces).toEqual([
+      'error',
+      'log',
+      'comment',
+    ]);
+  });
+
+  it('still validates every comma part: --kinds proposal,bogus exits 1 naming bogus', async () => {
+    const r = await run(craft['spec-craft']!(), ['--kinds', 'proposal,bogus']);
+    expect(r.exitCode).toBe(1);
+    expect(r.errText).toContain('Unknown value(s): bogus.');
+    expect(engine).not.toHaveBeenCalled();
+  });
+
+  it('refuses an empty comma part rather than dropping it', async () => {
+    const r = await run(craft['test-craft']!(), ['--frameworks', 'vitest,']);
+    expect(r.exitCode).toBe(1);
+    expect(engine).not.toHaveBeenCalled();
+  });
+
+  it('spec-craft --sections splits commas and canonicalizes like the extractor', async () => {
+    engine.mockRejectedValue(new Error('stub engine'));
+    await run(craft['spec-craft']!(), ['--sections', 'decisions,Success Criteria']);
+    expect((engine.mock.calls[0]![0] as { sections: string[] }).sections).toEqual([
+      'decisions',
+      'success-criteria',
+    ]);
   });
 });
 

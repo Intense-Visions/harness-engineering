@@ -11,6 +11,7 @@
     "usage keeps its documented upper clamps (90 days, 100 sessions); only invalid or < 1 values are now refused instead of coerced.",
     "#1921 destructive default: `adoption retrospective` still writes by default (the documented skill contract), but no longer overwrites an existing file without --force. Changing the default to not-write was judged a larger contract change than the defect needs.",
     "#1921 flag-naming and table-output findings (CLI-R001, CLI-R005) are polish, not the coercion/destructive defects, and are not changed here.",
-    "Sweep scope: adoption (4 flags), search --limit, usage daily --limit/--days and sessions --limit, and every craft command's --max-*/--pr-limit (17 flags) plus the four craft enum casts (test --frameworks, naming --kinds, spec --kinds, copy --surfaces). Other parseInt/Number/enum-cast flag sites elsewhere in the CLI are listed in the PR body, not changed."
+    "Sweep scope: adoption (4 flags), search --limit, usage daily --limit/--days and sessions --limit, and every craft command's --max-*/--pr-limit (17 flags) plus the four craft enum casts (test --frameworks, naming --kinds, spec --kinds, copy --surfaces). Other parseInt/Number/enum-cast flag sites elsewhere in the CLI are listed in the PR body, not changed.",
+    "Review on #2761: choiceListFlag splits each element on commas (trimmed; empty part refused; every part validated) because skill docs and users write `--kinds proposal,adr`. spec-craft --sections has no closed set (canonical names derive from any heading), so it is split on commas and canonicalized with the extractor's own canonicalize() instead of validated."
   ]
 }
