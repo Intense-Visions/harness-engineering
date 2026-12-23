@@ -11,6 +11,7 @@ import type { OutputModeType } from '../output/formatter';
 import { resolveOutputMode } from '../utils/output';
 import { logger } from '../output/logger';
 import { ExitCode } from '../utils/errors';
+import { integerFlag } from '../utils/flag-parsers';
 import {
   runCliErgonomicsCraft,
   type CliErgonomicsCraftInput,
@@ -21,7 +22,7 @@ interface CliErgonomicsCraftCliOptions {
   files?: string[];
   commandsDir?: string;
   excludeDirs?: string[];
-  maxFiles?: string;
+  maxFiles?: number;
 }
 
 export function createCliErgonomicsCraftCommand(): Command {
@@ -36,7 +37,7 @@ export function createCliErgonomicsCraftCommand(): Command {
     .option('-f, --files <files...>', 'Optional file scope (overrides command discovery)')
     .option('--commands-dir <dir>', 'Directory of command definitions to critique')
     .option('--exclude-dirs <dirs...>', 'Additional subdir names to skip while walking')
-    .option('--max-files <n>', 'Cap command count (default: 60)')
+    .option('--max-files <n>', 'Cap command count (default: 60)', integerFlag())
     .action(runAction);
 }
 
@@ -45,7 +46,7 @@ function buildInput(cwd: string, opts: CliErgonomicsCraftCliOptions): CliErgonom
   if (opts.files !== undefined) input.files = opts.files;
   if (opts.commandsDir !== undefined) input.commandsDir = opts.commandsDir;
   if (opts.excludeDirs !== undefined) input.excludeDirs = opts.excludeDirs;
-  if (opts.maxFiles !== undefined) input.maxFiles = parseInt(opts.maxFiles, 10);
+  if (opts.maxFiles !== undefined) input.maxFiles = opts.maxFiles;
   return input;
 }
 
