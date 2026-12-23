@@ -12,6 +12,7 @@ import { handleCodeOutline } from '../../mcp/tools/code-nav.js';
 import { ExitCode } from '../../utils/errors.js';
 import type { BenchJudge, QualityGrade } from './bench-judge.js';
 import { resolveBenchJudge, JUDGE_PAYLOAD_CHAR_BUDGET } from './bench-judge.js';
+import { integerFlag } from '../../utils/flag-parsers';
 
 /**
  * Reproducible graph token-savings benchmark (issue #1271).
@@ -744,15 +745,9 @@ export function formatAnswerQuality(axis: AnswerQualityAxis): string {
 interface BenchCliOptions {
   json?: boolean;
   out?: string;
-  top: string;
+  top: number;
   judge?: boolean;
   judgeModel?: string;
-}
-
-/** Parse `--top` into a positive anchor count, defaulting to 5. */
-function parseTop(raw: string): number {
-  const top = Number.parseInt(raw, 10);
-  return Number.isFinite(top) && top > 0 ? top : 5;
 }
 
 /**
@@ -786,7 +781,7 @@ export function createBenchCommand(): Command {
     .description('Measure token + tool-call savings of graph-scoped retrieval vs naive file reads')
     .option('--json', 'Emit the full machine-readable result as JSON')
     .option('--out <path>', 'Write the machine-readable result JSON to a file')
-    .option('--top <n>', 'Anchors per structural family', '5')
+    .option('--top <n>', 'Anchors per structural family', integerFlag(), 5)
     .option(
       '--judge',
       'Grade the answer-quality axis with an LLM judge (retrieval sufficiency; advisory). Requires ANTHROPIC_API_KEY or HARNESS_ANALYSIS_BASE_URL; degrades to INCONCLUSIVE if neither is set.'
@@ -799,7 +794,7 @@ export function createBenchCommand(): Command {
       // subcommand flag; honor either so `graph bench --json` emits JSON.
       const asJson = opts.json === true || globalOpts.json === true;
       const judgeOpts = await resolveJudgeOptions(opts);
-      const result = await runGraphBench(projectPath, { top: parseTop(opts.top), ...judgeOpts });
+      const result = await runGraphBench(projectPath, { top: opts.top, ...judgeOpts });
       emitBenchResult(result, opts.out, asJson);
     });
 }

@@ -58,14 +58,14 @@ describe('createDashboardCommand', () => {
     const cmd = createDashboardCommand();
     const portOpt = cmd.options.find((o) => o.long === '--port');
     expect(portOpt).toBeDefined();
-    expect(portOpt?.defaultValue).toBe('3700');
+    expect(portOpt?.defaultValue).toBe(3700);
   });
 
   it('has --api-port option with default 3701', () => {
     const cmd = createDashboardCommand();
     const apiPortOpt = cmd.options.find((o) => o.long === '--api-port');
     expect(apiPortOpt).toBeDefined();
-    expect(apiPortOpt?.defaultValue).toBe('3701');
+    expect(apiPortOpt?.defaultValue).toBe(3701);
   });
 
   it('has --no-open option', () => {

@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout } from 'node:timers';
 import { fileURLToPath } from 'node:url';
+import { integerFlag } from '../utils/flag-parsers';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -14,8 +15,8 @@ const DEFAULT_CLIENT_PORT = 3700;
 const DEFAULT_API_PORT = 3701;
 
 interface DashboardOptions {
-  port?: string;
-  apiPort?: string;
+  port?: number;
+  apiPort?: number;
   orchestratorUrl?: string;
   /**
    * Commander stores a `--no-x` flag under its POSITIVE camelCase key: `open`
@@ -124,8 +125,8 @@ function buildDashboardEnv(
 }
 
 function runDashboard(opts: DashboardOptions): void {
-  const clientPort = Number(opts.port ?? DEFAULT_CLIENT_PORT);
-  const apiPort = Number(opts.apiPort ?? DEFAULT_API_PORT);
+  const clientPort = opts.port ?? DEFAULT_CLIENT_PORT;
+  const apiPort = opts.apiPort ?? DEFAULT_API_PORT;
   const projectPath = resolve(opts.cwd ?? process.cwd());
   const url = `http://localhost:${apiPort}`;
   const server = resolveServerScript();
@@ -150,8 +151,8 @@ function runDashboard(opts: DashboardOptions): void {
 export function createDashboardCommand(): Command {
   return new Command('dashboard')
     .description('Start the Harness local web dashboard')
-    .option('--port <port>', 'Client dev server port', String(DEFAULT_CLIENT_PORT))
-    .option('--api-port <port>', 'API server port', String(DEFAULT_API_PORT))
+    .option('--port <port>', 'Client dev server port', integerFlag(1, 65535), DEFAULT_CLIENT_PORT)
+    .option('--api-port <port>', 'API server port', integerFlag(1, 65535), DEFAULT_API_PORT)
     .option('--orchestrator-url <url>', 'Orchestrator URL (default: http://localhost:8080)')
     .option('--no-open', 'Do not automatically open browser')
     .option('--cwd <path>', 'Project directory (defaults to cwd)')

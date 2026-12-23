@@ -1,5 +1,6 @@
 import { Command } from 'commander';
 import * as path from 'path';
+import { integerFlag } from '../../utils/flag-parsers';
 import type {
   ContextQLResult,
   ContextQLParams,
@@ -43,13 +44,13 @@ function printQueryResult(result: ContextQLResult): void {
 
 async function runQueryAction(
   rootNodeId: string,
-  opts: { depth: string; types?: string; edges?: string; bidirectional?: boolean },
+  opts: { depth: number; types?: string; edges?: string; bidirectional?: boolean },
   globalOpts: { config?: string; json?: boolean }
 ): Promise<void> {
   const projectPath = path.resolve(globalOpts.config ? path.dirname(globalOpts.config) : '.');
   try {
     const result = await runQuery(projectPath, rootNodeId, {
-      depth: parseInt(opts.depth),
+      depth: opts.depth,
       ...(opts.types !== undefined && { types: opts.types }),
       ...(opts.edges !== undefined && { edges: opts.edges }),
       ...(opts.bidirectional !== undefined && { bidirectional: opts.bidirectional }),
@@ -69,7 +70,7 @@ export function createQueryCommand(): Command {
   return new Command('query')
     .description('Query the knowledge graph')
     .argument('<rootNodeId>', 'Starting node ID')
-    .option('--depth <n>', 'Max traversal depth', '3')
+    .option('--depth <n>', 'Max traversal depth', integerFlag(0), 3)
     .option('--types <types>', 'Comma-separated node types to include')
     .option('--edges <edges>', 'Comma-separated edge types to include')
     .option('--bidirectional', 'Traverse both directions')

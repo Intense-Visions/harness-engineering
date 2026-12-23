@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/utils'
-sourceHash: '38658e969ce2503d8ea4cc56f81c538c317d00dab10f2b8694e1789a84233642'
+sourceHash: '7d1d62e62bee9b8a2f3c9f76a5ad6e61a02856fd016be1fe6dd1d801b6405b8a'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -53,6 +53,10 @@ export loadGuardianCoverage
 export mapWithConcurrency
 export markSetupComplete
 export missingSubcommandError
+export numberFlag
+export parseDecimalValue
+export parseIntegerValue
+export parseScaledUnits
 export printFirstRunWelcome
 export propagateRootOptions
 export resolveAllSkillsDirs
@@ -71,6 +75,7 @@ export resolveSkillDir
 export resolveSkillsDir
 export resolveTemplatesDir
 export toKebabCase
+export unitsFlag
 ```
 
 ## Dependency Slice

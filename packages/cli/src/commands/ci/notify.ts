@@ -7,6 +7,7 @@ import { OutputMode } from '../../output/formatter';
 import { resolveOutputMode } from '../../utils/output';
 import { logger } from '../../output/logger';
 import { ExitCode } from '../../utils/errors';
+import { integerFlag } from '../../utils/flag-parsers';
 
 function loadReport(reportPath: string): CICheckReport | null {
   try {
@@ -30,7 +31,7 @@ function resolveTrackerConfig(config: Record<string, unknown>): TrackerSyncConfi
 
 async function runNotifyAction(
   reportPath: string,
-  opts: { target: string; pr?: string; title?: string; labels?: string },
+  opts: { target: string; pr?: number; title?: string; labels?: string },
   globalOpts: Record<string, unknown>
 ): Promise<void> {
   const mode = resolveOutputMode(globalOpts);
@@ -78,11 +79,7 @@ async function runNotifyAction(
       logger.error('--pr <number> is required when target is pr-comment');
       process.exit(ExitCode.ERROR);
     }
-    const prNumber = parseInt(opts.pr, 10);
-    if (isNaN(prNumber)) {
-      logger.error(`Invalid PR number: ${opts.pr}`);
-      process.exit(ExitCode.ERROR);
-    }
+    const prNumber = opts.pr;
 
     const result = await notifier.notifyPR(report, prNumber);
     if (!result.ok) {
@@ -133,7 +130,7 @@ export function createNotifyCommand(): Command {
     .description('Post CI check results to GitHub (PR comment or issue)')
     .argument('<report>', 'Path to CI check report JSON file (from harness ci check --json)')
     .requiredOption('--target <target>', 'Notification target: pr-comment or issue')
-    .option('--pr <number>', 'PR number (required for pr-comment target)')
+    .option('--pr <number>', 'PR number (required for pr-comment target)', integerFlag())
     .option('--title <title>', 'Custom issue title (for issue target)')
     .option('--labels <labels>', 'Comma-separated labels for created issues')
     .action(async (reportPath: string, opts, cmd) => {

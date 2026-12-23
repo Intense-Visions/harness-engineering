@@ -19,6 +19,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Command } from 'commander';
 import { logger } from '../output/logger';
+import { integerFlag } from '../utils/flag-parsers';
 
 const NO_SINK_NOTE =
   'Waypoint sink not configured (harness.config.json `waypoint.sink`); nothing recorded.';
@@ -264,7 +265,7 @@ function registerShip(waypoint: Command): void {
     .command('ship')
     .description('Send spooled sdlc.* events to the configured Waypoint ledger')
     .option('--dry-run', 'Report what would ship without sending anything')
-    .option('--limit <n>', 'Cap the number of events sent this run', (v) => Number.parseInt(v, 10))
+    .option('--limit <n>', 'Cap the number of events sent this run', integerFlag(0))
     .option(
       '--skip-contract-check',
       'Ship without checking events against the published sdlc.* contract first ' +

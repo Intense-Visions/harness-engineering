@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Command } from 'commander';
 import { logger } from '../output/logger';
+import { numberFlag } from '../utils/flag-parsers';
 
 /**
  * `harness distortion` — report-only rate-distortion ablation harness (issue #1633).
@@ -91,7 +92,7 @@ interface FitCommandOptions {
   out?: string;
   markdown?: string;
   versionTag?: string;
-  threshold?: string;
+  threshold?: number;
   prior?: boolean;
   /** commander negation: `--no-write` sets this to `false`. */
   write?: boolean;
@@ -107,10 +108,9 @@ function buildFitOptions(
   core: Core
 ): import('@harness-engineering/core').FitOptions {
   const prior = opts.prior ? readAdvisoryPrior(cwd, core.aggregateDemand) : undefined;
-  const threshold = opts.threshold !== undefined ? Number.parseFloat(opts.threshold) : undefined;
   return {
     ...(opts.versionTag ? { version: opts.versionTag } : {}),
-    ...(threshold !== undefined && Number.isFinite(threshold) ? { threshold } : {}),
+    ...(opts.threshold !== undefined ? { threshold: opts.threshold } : {}),
     ...(prior ? { prior } : {}),
   };
 }
@@ -181,7 +181,7 @@ function registerFitCommand(distortion: Command): void {
     .option('--out <path>', `Write the model JSON to this path (default: ${DEFAULT_MODEL_OUT})`)
     .option('--markdown <path>', 'Also write the Markdown report to this path')
     .option('--version-tag <v>', 'Model version to stamp (default: 1.0.0)')
-    .option('--threshold <n>', 'Noise threshold for the rework delta (default: 0.5)')
+    .option('--threshold <n>', 'Noise threshold for the rework delta (default: 0.5)', numberFlag(0))
     .option('--prior', 'Fold the #1632 refinement-demand log in as an advisory prior')
     .option('--no-write', 'Print the model instead of writing files')
     .action((opts: FitCommandOptions, cmd: Command) =>

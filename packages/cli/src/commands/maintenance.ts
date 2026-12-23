@@ -19,6 +19,7 @@ import type { PersistedOutputEntry } from '@harness-engineering/orchestrator';
 import { ExitCode } from '../utils/errors';
 import { loadMaintenanceConfig, mergeResolvedTasks } from './maintenance-config';
 import { runMaintenanceRun } from './maintenance-run';
+import { integerFlag } from '../utils/flag-parsers';
 
 // Re-export the task-resolution helpers (promoted to named exports for the
 // `run` subcommand) so existing importers of `./maintenance` keep working.
@@ -84,7 +85,7 @@ export function createMaintenanceCommand(): Command {
   command
     .command('show <task-id>')
     .description('Show last N persisted runs for a task (from .harness/maintenance/[id]/outputs/)')
-    .option('--limit <n>', 'Number of runs to show', '5')
+    .option('--limit <n>', 'Number of runs to show', integerFlag(), 5)
     .option('--json', 'Emit machine-readable JSON', false)
     .option('--path <path>', 'Project root path', '.')
     .action(async (taskId, opts) => {
@@ -124,7 +125,7 @@ export function createMaintenanceCommand(): Command {
 }
 
 interface ShowOpts {
-  limit?: string;
+  limit?: number;
   json?: boolean;
   path?: string;
 }
@@ -135,7 +136,7 @@ async function runShow(taskId: string, opts: ShowOpts): Promise<void> {
     process.exit(ExitCode.ERROR);
   }
   const cwd = path.resolve(opts.path ?? '.');
-  const limit = Math.max(1, parseInt(opts.limit ?? '5', 10) || 5);
+  const limit = opts.limit ?? 5;
   const store = new TaskOutputStore({
     rootDir: path.join(cwd, '.harness', 'maintenance'),
   });

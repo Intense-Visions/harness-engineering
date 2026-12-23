@@ -11,6 +11,14 @@ import { OutputMode } from '../../output/formatter';
 import { resolveOutputMode } from '../../utils/output';
 import { logger } from '../../output/logger';
 import { ExitCode } from '../../utils/errors';
+import { parseIntegerValue } from '../../utils/flag-parsers';
+
+/**
+ * `--min-failures` floor, the same as core's `MIN_INDEPENDENT_FAILURES_FLOOR`
+ * (never claim environmental on one sample). Core clamps a lower value up to
+ * it silently; the flag refuses it instead.
+ */
+const MIN_FAILURES = 2;
 
 interface AttributeFailureCliOptions {
   pr: string;
@@ -23,10 +31,14 @@ interface AttributeFailureCliOptions {
   minFailures: string;
 }
 
-function positiveInt(raw: string, flag: string): number {
-  const n = Number(raw);
-  if (!Number.isInteger(n) || n < 0)
-    throw new AttributeFailureError(`${flag} must be a non-negative integer, got "${raw}"`);
+/**
+ * Read an integer flag through the shared strict parser. `Number()` used to
+ * accept `''` (as 0), `1e1` and `0x2`, and `--pr 0` passed the `>= 0` check.
+ */
+function integerOption(raw: string, flag: string, min: number): number {
+  const n = parseIntegerValue(raw, min);
+  if (n === null)
+    throw new AttributeFailureError(`${flag} must be an integer >= ${min}, got "${raw}"`);
   return n;
 }
 
@@ -66,16 +78,16 @@ export async function runAttributeFailure(
   const mode = resolveOutputMode(globalOpts);
   let report: AttributeFailureReport;
   try {
-    const pr = positiveInt(opts.pr, '--pr');
+    const pr = integerOption(opts.pr, '--pr', 1);
     report = await attributePrFailure(gh, {
       pr,
       ...(opts.job ? { job: opts.job } : {}),
-      ...(opts.jobId ? { jobId: positiveInt(opts.jobId, '--job-id') } : {}),
+      ...(opts.jobId ? { jobId: integerOption(opts.jobId, '--job-id', 1) } : {}),
       ...(opts.repo ? { repo: opts.repo } : {}),
-      windowHours: positiveInt(opts.windowHours, '--window-hours'),
-      maxRuns: positiveInt(opts.maxRuns, '--max-runs'),
-      maxLogs: positiveInt(opts.maxLogs, '--max-logs'),
-      minIndependentFailures: positiveInt(opts.minFailures, '--min-failures'),
+      windowHours: integerOption(opts.windowHours, '--window-hours', 1),
+      maxRuns: integerOption(opts.maxRuns, '--max-runs', 0),
+      maxLogs: integerOption(opts.maxLogs, '--max-logs', 0),
+      minIndependentFailures: integerOption(opts.minFailures, '--min-failures', MIN_FAILURES),
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

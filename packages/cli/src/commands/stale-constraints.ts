@@ -9,6 +9,7 @@ import type {
 import { loadGraphStore } from '../mcp/utils/graph-loader';
 import { OutputMode, type OutputModeType } from '../output/formatter';
 import { ExitCode } from '../utils/errors';
+import { parseDecimalValue } from '../utils/flag-parsers';
 
 const CATEGORIES: ArchMetricCategory[] = [
   'circular-deps',
@@ -65,9 +66,11 @@ function emitInputError(message: string, mode: OutputModeType): void {
 /** Validate --window and --category; exit(ERROR) on bad input, else return the
  * parsed window. */
 function validateInputs(options: StaleConstraintsCommandOptions, mode: OutputModeType): number {
-  const windowDays = options.window ? Number(options.window) : 30;
-  if (!Number.isFinite(windowDays) || windowDays < 1) {
-    emitInputError('--window must be a finite number >= 1', mode);
+  // Strict decimal: Number() also read '0x10' as 16 and '1e2' as 100, and an
+  // empty value silently became the 30-day default.
+  const windowDays = options.window === undefined ? 30 : parseDecimalValue(options.window, 1);
+  if (windowDays === null) {
+    emitInputError(`--window must be a number >= 1, got '${options.window}'`, mode);
     process.exit(ExitCode.ERROR);
   }
   if (options.category && !CATEGORIES.includes(options.category as ArchMetricCategory)) {

@@ -35,6 +35,7 @@ import type { AgentBackend, BackendDef, MaintenanceConfig } from '@harness-engin
 import { mapWithConcurrency } from '../utils/concurrency';
 import { loadAgentBackends, loadMaintenanceConfig, mergeResolvedTasks } from './maintenance-config';
 import { logger } from '../output/logger';
+import { parseIntegerValue } from '../utils/flag-parsers';
 
 const execFileAsync = promisify(execFile);
 
@@ -262,8 +263,7 @@ export function resolveSelection(
   }
 
   if (opts.concurrency !== undefined && opts.concurrency !== '') {
-    const n = Number(opts.concurrency);
-    if (!Number.isInteger(n) || n < 1) {
+    if (parseIntegerValue(opts.concurrency, 1) === null) {
       errors.push(`invalid --concurrency '${opts.concurrency}' (must be a positive integer)`);
     }
   }
@@ -295,8 +295,9 @@ export function parseConcurrency(raw?: string): number {
   if (raw === undefined || raw === '') {
     return Math.max(1, Math.min(os.cpus().length - 2, 8));
   }
-  const n = Number(raw);
-  if (!Number.isInteger(n) || n < 1) {
+  // Strict: Number() also accepted '1e1', '0x2' and '2.0'.
+  const n = parseIntegerValue(raw, 1);
+  if (n === null) {
     throw new Error(`invalid --concurrency '${raw}' (must be a positive integer)`);
   }
   return n;
@@ -533,8 +534,8 @@ export async function runMaintenanceRun(
   // If the user explicitly asked for parallelism (`--concurrency N`, N>1) under
   // --fix, that value is silently overridden — warn so the override is visible.
   if (mode === 'fix' && opts.concurrency !== undefined && opts.concurrency !== '') {
-    const requested = Number(opts.concurrency);
-    if (Number.isInteger(requested) && requested > 1) {
+    const requested = parseIntegerValue(opts.concurrency, 1);
+    if (requested !== null && requested > 1) {
       logErr(
         `--concurrency ${requested} ignored: --fix runs sequentially (concurrency forced to 1 for fix-mode safety).`
       );

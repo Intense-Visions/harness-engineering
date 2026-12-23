@@ -242,5 +242,13 @@ describe('budget parsing', () => {
   it('refuses input it cannot read', () => {
     expect(parseBudget('lots', null)).toBeNull();
     expect(parseBudget('', null)).toBeNull();
+    // parseFloat read each of these as a budget.
+    expect(parseBudget('250Mx', null)).toBeNull();
+    expect(parseBudget('5abc', null)).toBeNull();
+    expect(parseBudget('1e9', null)).toBeNull();
+    expect(parseBudget('-250M', null)).toBeNull();
+    expect(parseBudget('0', null)).toBeNull();
+    expect(parseBudget('1.5xx', 200_000_000)).toBeNull();
+    expect(parseBudget('-1x', 200_000_000)).toBeNull();
   });
 });
