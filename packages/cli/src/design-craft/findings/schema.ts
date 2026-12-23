@@ -25,7 +25,7 @@
 // reference these types directly, so we both import and re-export.
 import type { ClumpView } from '@harness-engineering/core';
 import type { Tier, Impact, Confidence } from '../../shared/craft/findings/axes.js';
-import type { CraftAbstention } from '../../shared/craft/scope.js';
+import type { CraftAbstention, CraftUnanalyzableFile } from '../../shared/craft/scope.js';
 export type { Tier, Impact, Confidence };
 import type { ResponsiveGateResult } from '../../responsive/index.js';
 
@@ -287,6 +287,12 @@ export interface DesignCraftOutput {
      * `findings` says nothing about the design (#2625).
      */
     abstention?: CraftAbstention;
+    /**
+     * Source files that could not be read, each with the reason (#2765). They
+     * were left out of every phase, so the run is not a clean result for them.
+     * Present only when there is at least one.
+     */
+    unanalyzable?: CraftUnanalyzableFile[];
   };
   /**
    * Present only when preconditions for a richer run are missing AND

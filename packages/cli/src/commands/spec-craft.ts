@@ -21,6 +21,7 @@ import {
 } from '../spec-craft/index.js';
 import { resolveCraftLlmConfig, type CraftLlmResolution } from '../shared/craft/llm/provider.js';
 import { formatCraftDiagnostic, type CraftScanTally } from '../shared/craft/diagnostics.js';
+import { craftEmptyResultLine, formatCraftUnanalyzable } from '../shared/craft/scope.js';
 
 /** Valid `--kinds` values; mirrors the MCP tool's enum (#1957). */
 const SPEC_KIND_CHOICES: readonly SpecKind[] = ['proposal', 'adr'];
@@ -126,8 +127,9 @@ function printResult(
   const verbose = mode === OutputMode.VERBOSE;
   const { findings, summary } = result;
 
+  for (const line of formatCraftUnanalyzable(summary.unanalyzable)) console.log(line);
   if (findings.length === 0) {
-    console.log('No spec findings.');
+    console.log(craftEmptyResultLine('spec', summary));
   } else {
     const byFile = new Map<string, typeof findings>();
     for (const f of findings) {

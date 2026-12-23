@@ -18,6 +18,7 @@ import {
   type TestCraftOutput,
   type TestFramework,
 } from '../test-craft/index.js';
+import { craftEmptyResultLine, formatCraftUnanalyzable } from '../shared/craft/scope.js';
 
 /** Valid `--frameworks` values; mirrors the MCP tool's enum (#1957). */
 const TEST_FRAMEWORK_CHOICES: readonly TestFramework[] = [
@@ -122,10 +123,13 @@ function printResult(
   const verbose = mode === OutputMode.VERBOSE;
   const { findings, summary } = result;
 
+  for (const line of formatCraftUnanalyzable(summary.unanalyzable)) console.log(line);
   if (findings.length === 0) {
     // An empty result is only a pass when critiques actually ran. Say which
     // one this is rather than letting an unmeasured run read as a clean one.
-    if (summary.counts.testsExtracted === 0) {
+    if (summary.abstention !== undefined || (summary.unanalyzable?.length ?? 0) > 0) {
+      console.log(craftEmptyResultLine('test', summary));
+    } else if (summary.counts.testsExtracted === 0) {
       console.log('No tests found to critique.');
     } else if (summary.llmCalls.count === 0) {
       console.log(

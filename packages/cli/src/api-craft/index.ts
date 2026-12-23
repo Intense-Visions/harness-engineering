@@ -45,7 +45,12 @@ import {
 } from './phases/critique.js';
 import type { ApiCraftOutput, ApiFinding } from './findings/schema.js';
 import { craftClumpView } from '../shared/craft/findings/clumpable.js';
-import { withCraftAbstention, type CraftAbstention } from '../shared/craft/scope.js';
+import {
+  readCraftFile,
+  withCraftAbstention,
+  type CraftAbstention,
+  type CraftUnanalyzableFile,
+} from '../shared/craft/scope.js';
 import { resolveScopedFiles } from '../shared/craft/extract/scoped-files.js';
 
 export type ApiCraftMode = 'inline' | 'in-session';
@@ -82,6 +87,8 @@ export interface CollectPromptsOutput {
   runFile?: string;
   /** Present only when the collect step examined zero candidates: `promptCount: 0` is then NOT a clean result (#2625). */
   abstention?: CraftAbstention;
+  /** Candidate files that could not be read (#2765); present when any. */
+  unanalyzable?: CraftUnanalyzableFile[];
 }
 
 export interface FinalizeApiCraftInput {
@@ -97,6 +104,8 @@ interface ApiRunMeta {
   rubricsApplied: string[];
   filesScanned: number;
   filesSkipped: number;
+  /** Candidate files that could not be read, with the reason. Absent before #2765. */
+  unanalyzable?: CraftUnanalyzableFile[];
   /** Pairs every queued prompt to the data needed to build a finding. */
   prompts: Array<{
     promptId: string;
@@ -112,6 +121,7 @@ interface RunAccumulator {
   rubricsApplied: Set<string>;
   filesScanned: number;
   filesSkipped: number;
+  unanalyzable: CraftUnanalyzableFile[];
 }
 
 export async function runApiCraft(input: ApiCraftInput): Promise<ApiCraftOutput> {
@@ -134,6 +144,7 @@ export async function runApiCraft(input: ApiCraftInput): Promise<ApiCraftOutput>
     rubricsApplied: new Set<string>(),
     filesScanned: 0,
     filesSkipped: 0,
+    unanalyzable: [],
   };
 
   for (const surface of surfaces) {
@@ -167,15 +178,16 @@ export async function collectApiCraftPrompts(
   const rubricsApplied = new Set<string>();
   let filesScanned = 0;
   let filesSkipped = 0;
+  const unanalyzable: CraftUnanalyzableFile[] = [];
 
   outer: for (const surface of surfaces) {
-    let content: string;
-    try {
-      content = fs.readFileSync(surface.file, 'utf-8');
-    } catch {
+    const read = readCraftFile(surface.file);
+    if (!read.ok) {
       filesSkipped++;
+      unanalyzable.push(read.unanalyzable);
       continue;
     }
+    const content = read.value;
     filesScanned++;
     for (const rubric of rubricsForKind(surface.kind)) {
       rubricsApplied.add(rubric.id);
@@ -208,6 +220,7 @@ export async function collectApiCraftPrompts(
       hint:
         `Projected at least ${pending.length} LLM prompts (budget: ${budget}). ` +
         'Re-invoke with smaller maxFiles, or pass promptBudget to raise the ceiling.',
+      ...withCraftAbstention('api-craft', filesScanned + filesSkipped, 'files', unanalyzable),
     };
   }
 
@@ -217,6 +230,7 @@ export async function collectApiCraftPrompts(
     rubricsApplied: [...rubricsApplied].sort(),
     filesScanned,
     filesSkipped,
+    unanalyzable,
     prompts: promptRecords,
   };
   pruneOldRuns(projectRoot);
@@ -234,7 +248,7 @@ export async function collectApiCraftPrompts(
     pendingPrompts: pending,
     projection: { promptCount: pending.length, budget },
     runFile,
-    ...withCraftAbstention('api-craft', filesScanned + filesSkipped),
+    ...withCraftAbstention('api-craft', filesScanned + filesSkipped, 'files', unanalyzable),
   };
 }
 
@@ -297,7 +311,12 @@ export async function finalizeApiCraft(input: FinalizeApiCraftInput): Promise<Ap
         exemplarsAvailable: SEED_EXEMPLARS.length,
       },
       counts: { filesScanned: state.meta.filesScanned, filesSkipped: state.meta.filesSkipped },
-      ...withCraftAbstention('api-craft', state.meta.filesScanned + state.meta.filesSkipped),
+      ...withCraftAbstention(
+        'api-craft',
+        state.meta.filesScanned + state.meta.filesSkipped,
+        'files',
+        state.meta.unanalyzable
+      ),
       runId: input.runId,
     },
   };
@@ -309,13 +328,13 @@ async function critiqueSurface(
   provider: LlmProvider,
   acc: RunAccumulator
 ): Promise<void> {
-  let content: string;
-  try {
-    content = fs.readFileSync(surface.file, 'utf-8');
-  } catch {
+  const read = readCraftFile(surface.file);
+  if (!read.ok) {
     acc.filesSkipped++;
+    acc.unanalyzable.push(read.unanalyzable);
     return;
   }
+  const content = read.value;
   acc.filesScanned++;
   for (const rubric of rubricsForKind(surface.kind)) {
     acc.rubricsApplied.add(rubric.id);
@@ -356,7 +375,12 @@ function buildSummary(
       exemplarsAvailable: SEED_EXEMPLARS.length,
     },
     counts: { filesScanned: acc.filesScanned, filesSkipped: acc.filesSkipped },
-    ...withCraftAbstention('api-craft', acc.filesScanned + acc.filesSkipped),
+    ...withCraftAbstention(
+      'api-craft',
+      acc.filesScanned + acc.filesSkipped,
+      'files',
+      acc.unanalyzable
+    ),
     runId: randomUUID(),
   };
 }

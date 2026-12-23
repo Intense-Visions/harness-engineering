@@ -38,7 +38,13 @@ import type {
   ExtractedCopyItem,
 } from './findings/schema.js';
 import { craftClumpView } from '../shared/craft/findings/clumpable.js';
-import { withCraftAbstention, type CraftAbstention } from '../shared/craft/scope.js';
+import {
+  extractCraftFileSync,
+  readCraftFile,
+  withCraftAbstention,
+  type CraftAbstention,
+  type CraftUnanalyzableFile,
+} from '../shared/craft/scope.js';
 
 export type CopyCraftMode = 'inline' | 'in-session';
 
@@ -77,6 +83,8 @@ export interface CollectPromptsOutput {
   runFile?: string;
   /** Present only when the collect step examined zero candidates: `promptCount: 0` is then NOT a clean result (#2625). */
   abstention?: CraftAbstention;
+  /** Source files that could not be read or parsed (#2765); present when any. */
+  unanalyzable?: CraftUnanalyzableFile[];
 }
 
 export interface FinalizeCopyCraftInput {
@@ -93,6 +101,10 @@ interface CopyRunMeta {
   surfacesScanned: CopySurface[];
   skippedSurfaces: Array<{ surface: CopySurface; reason: string }>;
   counts: Record<CopySurface, number>;
+  /** Source files that could not be read or parsed. Absent before #2765. */
+  unanalyzable?: CraftUnanalyzableFile[];
+  /** Source files the run tried to read. Absent before #2765. */
+  sourceFiles?: number;
   /** Pairs every queued prompt to the data needed to build a finding. */
   prompts: Array<{
     promptId: string;
@@ -129,6 +141,10 @@ function assertProviderCanAnswer(provider: LlmProvider, entryPoint: string): voi
 
 interface GatheredItems {
   items: ExtractedCopyItem[];
+  /** Source files that could not be read or parsed (#2765). */
+  unanalyzable: CraftUnanalyzableFile[];
+  /** Source files the run tried to read, examined or not. */
+  sourceFiles: number;
   skippedSurfaces: Array<{ surface: CopySurface; reason: string }>;
   surfacesScanned: CopySurface[];
 }
@@ -144,6 +160,8 @@ function gatherCopyItems(input: CopyCraftInput, projectRoot: string): GatheredIt
   const enabledSurfaces = new Set<CopySurface>(input.surfaces ?? ALL_SURFACES);
 
   const items: ExtractedCopyItem[] = [];
+  const unanalyzable: CraftUnanalyzableFile[] = [];
+  let sourceFiles = 0;
   const skippedSurfaces: Array<{ surface: CopySurface; reason: string }> = [];
 
   // Source-side surfaces (error / log / cli-output / comment)
@@ -151,16 +169,17 @@ function gatherCopyItems(input: CopyCraftInput, projectRoot: string): GatheredIt
     (s) => enabledSurfaces.has(s)
   );
   if (sourceSurfaces.length > 0) {
-    items.push(
-      ...collectSourceItems({
-        projectRoot,
-        files: input.files,
-        sourceSurfaces,
-        maxFiles,
-        maxItemsPerFile,
-        cliOutputPaths: input.cliOutputPaths,
-      })
-    );
+    const source = collectSourceItems({
+      projectRoot,
+      files: input.files,
+      sourceSurfaces,
+      maxFiles,
+      maxItemsPerFile,
+      cliOutputPaths: input.cliOutputPaths,
+    });
+    items.push(...source.items);
+    unanalyzable.push(...source.unanalyzable);
+    sourceFiles = source.sourceFiles;
   }
 
   // Git-backed surfaces (commit subjects + PR descriptions; shell-out)
@@ -169,7 +188,7 @@ function gatherCopyItems(input: CopyCraftInput, projectRoot: string): GatheredIt
   const surfacesScanned = ALL_SURFACES.filter(
     (s) => enabledSurfaces.has(s) && !skippedSurfaces.some((sk) => sk.surface === s)
   );
-  return { items, skippedSurfaces, surfacesScanned };
+  return { items, unanalyzable, sourceFiles, skippedSurfaces, surfacesScanned };
 }
 
 export async function runCopyCraft(input: CopyCraftInput): Promise<CopyCraftOutput> {
@@ -179,7 +198,10 @@ export async function runCopyCraft(input: CopyCraftInput): Promise<CopyCraftOutp
   assertProviderCanAnswer(provider, 'runCopyCraft');
   const rubrics = SEED_RUBRICS;
 
-  const { items, skippedSurfaces, surfacesScanned } = gatherCopyItems(input, projectRoot);
+  const { items, unanalyzable, sourceFiles, skippedSurfaces, surfacesScanned } = gatherCopyItems(
+    input,
+    projectRoot
+  );
 
   // Critique loop
   const findings = await critiqueItems(items, rubrics, provider);
@@ -206,7 +228,7 @@ export async function runCopyCraft(input: CopyCraftInput): Promise<CopyCraftOutp
       counts: tallyCounts(items),
       skippedSurfaces,
       runId: randomUUID(),
-      ...withCraftAbstention('copy-craft', items.length, 'copy items'),
+      ...withCraftAbstention('copy-craft', items.length, 'copy items', unanalyzable, sourceFiles),
     },
   };
 }
@@ -224,7 +246,10 @@ export async function collectCopyCraftPrompts(
   const budget = input.promptBudget ?? DEFAULT_PROMPT_BUDGET;
   const runId = randomUUID();
 
-  const { items, skippedSurfaces, surfacesScanned } = gatherCopyItems(input, projectRoot);
+  const { items, unanalyzable, sourceFiles, skippedSurfaces, surfacesScanned } = gatherCopyItems(
+    input,
+    projectRoot
+  );
   const promptRecords: CopyRunMeta['prompts'] = [];
   const pending: CollectPromptsOutput['pendingPrompts'] = [];
   const rubricsApplied = new Set<string>();
@@ -250,6 +275,7 @@ export async function collectCopyCraftPrompts(
       hint:
         `Projected at least ${pending.length} LLM prompts (budget: ${budget}). ` +
         'Re-invoke with fewer surfaces / smaller maxFiles / maxItemsPerFile, or pass promptBudget to raise the ceiling.',
+      ...withCraftAbstention('copy-craft', items.length, 'copy items', unanalyzable, sourceFiles),
     };
   }
 
@@ -262,6 +288,8 @@ export async function collectCopyCraftPrompts(
     surfacesScanned,
     skippedSurfaces,
     counts: tallyCounts(items),
+    unanalyzable,
+    sourceFiles,
     prompts: promptRecords,
   };
   pruneOldRuns(projectRoot);
@@ -279,7 +307,7 @@ export async function collectCopyCraftPrompts(
     pendingPrompts: pending,
     projection: { promptCount: pending.length, budget },
     runFile,
-    ...withCraftAbstention('copy-craft', items.length, 'copy items'),
+    ...withCraftAbstention('copy-craft', items.length, 'copy items', unanalyzable, sourceFiles),
   };
 }
 
@@ -330,7 +358,9 @@ export async function finalizeCopyCraft(input: FinalizeCopyCraftInput): Promise<
       ...withCraftAbstention(
         'copy-craft',
         Object.values(state.meta.counts).reduce((sum, n) => sum + n, 0),
-        'copy items'
+        'copy items',
+        state.meta.unanalyzable,
+        state.meta.sourceFiles
       ),
       runId: input.runId,
     },
@@ -374,27 +404,39 @@ interface CollectSourceItemsArgs {
   cliOutputPaths: string[] | undefined;
 }
 
-/** Walk/read source files and extract capped per-file copy items. */
-function collectSourceItems(args: CollectSourceItemsArgs): ExtractedCopyItem[] {
+/**
+ * Walk/read source files and extract capped per-file copy items. A file that
+ * cannot be read or parsed is listed as unanalyzable (#2765), never skipped
+ * silently, and never aborts the run.
+ */
+function collectSourceItems(args: CollectSourceItemsArgs): {
+  items: ExtractedCopyItem[];
+  unanalyzable: CraftUnanalyzableFile[];
+  sourceFiles: number;
+} {
   const out: ExtractedCopyItem[] = [];
+  const unanalyzable: CraftUnanalyzableFile[] = [];
   const files = collectSourceFiles(args.projectRoot, args.files).slice(0, args.maxFiles);
   for (const file of files) {
-    let source: string;
-    try {
-      source = fs.readFileSync(file, 'utf-8');
-    } catch {
+    const read = readCraftFile(file);
+    const extracted = read.ok
+      ? extractCraftFileSync(file, () =>
+          extractFromSource({
+            file,
+            source: read.value,
+            surfaces: args.sourceSurfaces,
+            ...(args.cliOutputPaths !== undefined && { cliOutputPaths: args.cliOutputPaths }),
+          })
+        )
+      : read;
+    if (!extracted.ok) {
+      unanalyzable.push(extracted.unanalyzable);
       continue;
     }
-    const extracted = extractFromSource({
-      file,
-      source,
-      surfaces: args.sourceSurfaces,
-      ...(args.cliOutputPaths !== undefined && { cliOutputPaths: args.cliOutputPaths }),
-    });
     // Cap per-file at maxItemsPerFile across all surfaces
-    out.push(...extracted.slice(0, args.maxItemsPerFile));
+    out.push(...extracted.value.slice(0, args.maxItemsPerFile));
   }
-  return out;
+  return { items: out, unanalyzable, sourceFiles: files.length };
 }
 
 /** Record an extractor result: either note the skip reason or collect its items. */
