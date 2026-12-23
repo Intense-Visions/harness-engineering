@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/commands/roadmap'
-sourceHash: 'bd66b42a1ef46332aa40fc2d206527ed139f99b3c2c4eea0bd1b1460f4bd1d3c'
+sourceHash: '56d2c539371cb6f23b9bf1e09a2cd075b0c1ccf79acde6c8067355bbc861c358'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -59,6 +59,7 @@ import { Err, ExternalTicket, ExternalTicketState, GitHubIssuesSyncAdapter, NewF
 import { TriageVerdict } from '@harness-engineering/orchestrator'
 import { Roadmap, RoadmapFeature } from '@harness-engineering/types'
 import { Command } from 'commander'
+import 'node:child_process'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'

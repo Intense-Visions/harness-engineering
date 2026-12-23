@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/utils'
-sourceHash: 'a7146429f42268029321106138fadf41ea80354d9c3cd277aae49b231a253618'
+sourceHash: '38658e969ce2503d8ea4cc56f81c538c317d00dab10f2b8694e1789a84233642'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -12,6 +12,7 @@ members:
     'errors.ts',
     'files.ts',
     'first-run.ts',
+    'flag-parsers.ts',
     'git-ignored.ts',
     'global-option-propagation.ts',
     'guardian-context.ts',
@@ -33,6 +34,7 @@ export GUARDED_COMMANDS
 export GUARDED_MCP_TOOLS
 export REQUIRED_NODE_VERSION
 export checkNodeVersion
+export choiceListFlag
 export envEnabled
 export evaluateVersionGuard
 export findFiles
@@ -44,7 +46,9 @@ export handleError
 export installJsonMissingSubcommand
 export installRootOptionPropagation
 export installVersionGuard
+export integerFlag
 export isFirstRun
+export listFlag
 export loadGuardianCoverage
 export mapWithConcurrency
 export markSetupComplete
@@ -79,7 +83,7 @@ import { ExitCode } from './errors'
 import { DEFAULT_FIND_FILES_IGNORE } from '@harness-engineering/core'
 import '@harness-engineering/intelligence'
 import { ZERO_DENOMINATOR_EXIT_CODE } from '@harness-engineering/types'
-import { Command } from 'commander'
+import { Command, InvalidArgumentError } from 'commander'
 import * as fs from 'fs'
 import { glob } from 'glob'
 import { escape } from 'minimatch'

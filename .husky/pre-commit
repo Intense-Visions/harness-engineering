@@ -168,8 +168,9 @@ fi
 # staged. Managed by `harness roadmap install-hook` — edits inside this block
 # are overwritten on the next run.
 if git diff --cached --name-only | grep -qE '^docs/roadmap\.d/'; then
-  if ! node packages/cli/dist/bin/harness.js roadmap regen; then
-    echo "Commit blocked: 'node packages/cli/dist/bin/harness.js roadmap regen' failed; refusing to commit a stale docs/roadmap.md" >&2
+  harness_regen_cmd='node packages/cli/dist/bin/harness.js roadmap regen'
+  if ! sh -c "$harness_regen_cmd"; then
+    echo "Commit blocked: '$harness_regen_cmd' failed; refusing to commit a stale docs/roadmap.md" >&2
     exit 1
   fi
   git add docs/roadmap.md
