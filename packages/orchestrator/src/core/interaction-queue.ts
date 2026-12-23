@@ -17,6 +17,9 @@ export interface InteractionQueueOptions {
   rename?: InteractionQueueRename;
   /** Delays (ms) between rename retries; see {@link RENAME_RETRY_DELAYS_MS}. */
   renameRetryDelaysMs?: readonly number[];
+  /** The platform whose rename errors count as transient (see
+   *  {@link isTransientRenameError}). Defaults to `process.platform`. */
+  platform?: NodeJS.Platform;
 }
 
 const defaultWriteFile: InteractionQueueWriteFile = (filePath, data) =>
@@ -30,10 +33,17 @@ const defaultWriteFile: InteractionQueueWriteFile = (filePath, data) =>
  * for 1270 ms in total (the sum of the delays) before giving up.
  */
 export const RENAME_RETRY_DELAYS_MS: readonly number[] = [10, 20, 40, 80, 160, 320, 640];
-const TRANSIENT_RENAME_CODES = new Set(['EPERM', 'EACCES', 'EBUSY']);
 
-function isTransientRenameError(err: unknown): boolean {
-  return TRANSIENT_RENAME_CODES.has((err as NodeJS.ErrnoException)?.code ?? '');
+/**
+ * Whether a rename error is worth retrying on `platform`. EPERM and EACCES are
+ * transient only on Windows (another handle has the file open); on Linux and
+ * macOS they mean a real permission problem, and retrying them cost about 1.27 s
+ * per write before failing anyway. EBUSY is retried on every platform.
+ */
+export function isTransientRenameError(err: unknown, platform: NodeJS.Platform): boolean {
+  const code = (err as NodeJS.ErrnoException)?.code ?? '';
+  if (code === 'EBUSY') return true;
+  return platform === 'win32' && (code === 'EPERM' || code === 'EACCES');
 }
 
 let tmpCounter = 0;
@@ -115,6 +125,7 @@ export class InteractionQueue {
   private writeFileImpl: InteractionQueueWriteFile;
   private renameImpl: InteractionQueueRename;
   private renameRetryDelaysMs: readonly number[];
+  private platform: NodeJS.Platform;
 
   /**
    * @param dir - Directory path for storing interaction JSON files
@@ -131,6 +142,7 @@ export class InteractionQueue {
     this.writeFileImpl = options.writeFile ?? defaultWriteFile;
     this.renameImpl = options.rename ?? ((from, to) => fs.rename(from, to));
     this.renameRetryDelaysMs = options.renameRetryDelaysMs ?? RENAME_RETRY_DELAYS_MS;
+    this.platform = options.platform ?? process.platform;
   }
 
   /**
@@ -154,8 +166,8 @@ export class InteractionQueue {
     }
   }
 
-  /** Rename, retrying the transient Windows sharing errors with backoff
-   *  (see {@link RENAME_RETRY_DELAYS_MS}). Any other error throws at once. An
+  /** Rename, retrying the transient sharing errors with backoff
+   *  (see {@link RENAME_RETRY_DELAYS_MS} and {@link isTransientRenameError}). Any other error throws at once. An
    *  aborted `signal` stops the retries (the caller shut down); a rename that
    *  already succeeded is never undone. The backoff timers are unref'd so a
    *  retry never holds the process open. */
@@ -166,7 +178,7 @@ export class InteractionQueue {
         return;
       } catch (err) {
         const delay = this.renameRetryDelaysMs[attempt];
-        if (delay === undefined || !isTransientRenameError(err)) throw err;
+        if (delay === undefined || !isTransientRenameError(err, this.platform)) throw err;
         await new Promise((r) => setTimeout(r, delay).unref?.());
         signal?.throwIfAborted();
       }

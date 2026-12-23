@@ -433,6 +433,7 @@ describe('PlanWatcher', () => {
     let renames = 0;
     const winQueue = new InteractionQueue(interactionsDir, undefined, {
       renameRetryDelaysMs: [1, 1],
+      platform: 'win32',
       rename: async (from, to) => {
         if (++renames === 1) throw Object.assign(new Error('EPERM: rename'), { code: 'EPERM' });
         await fs.rename(from, to);
@@ -515,6 +516,59 @@ describe('PlanWatcher', () => {
     expect(priv.failedAttempts.size).toBe(0);
   });
 
+  // Quality round 3 S-C: a stop() that lands while a plan is being handled
+  // (here, during listPending) must leave every interaction pending and emit
+  // nothing. Two checks guard it, the watcher's per-interaction abort check and
+  // the queue's abort check before it writes; each covers the other.
+  it('resolves nothing after stop() lands during plan handling', async () => {
+    const bus = new EventEmitter();
+    const emitted: unknown[] = [];
+    bus.on('interaction.resolved', (e) => emitted.push(e));
+    const busQueue = new InteractionQueue(interactionsDir, bus);
+    await busQueue.push({
+      id: 'int-mid',
+      issueId: 'MID-1',
+      type: 'needs-human',
+      reasons: ['test'],
+      context: {
+        issueTitle: 'MID-1',
+        issueDescription: null,
+        specPath: null,
+        planPath: null,
+        relatedFiles: [],
+      },
+      createdAt: '2026-01-01T00:00:00Z',
+      status: 'pending',
+    });
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let listing!: () => void;
+    const listed = new Promise<void>((r) => (listing = r));
+    const realListPending = busQueue.listPending.bind(busQueue);
+    busQueue.listPending = async () => {
+      const pending = await realListPending();
+      listing();
+      await gate;
+      return pending;
+    };
+    watcher = new PlanWatcher(plansDir, busQueue, { pollMs: null });
+    watcher.start();
+    (watcher as unknown as { watcher: { close(): void } | null }).watcher?.close();
+    await fs.writeFile(path.join(plansDir, 'MID-1-plan.md'), '# plan');
+    const priv = watcher as unknown as {
+      onFsEvent: (e: string, f: string | null) => void;
+      handling: Promise<void>;
+    };
+    priv.onFsEvent('poll', null);
+    await listed;
+    watcher.stop();
+    release();
+    await priv.handling;
+
+    expect((await queue.list()).find((i) => i.id === 'int-mid')?.status).toBe('pending');
+    expect(emitted).toEqual([]);
+  });
+
   // review9: the rename backoff widened the window in which a stopped watcher
   // still resolved (and emitted interaction.resolved). After stop(), no retry
   // runs and nothing is emitted.
@@ -527,6 +581,7 @@ describe('PlanWatcher', () => {
     const failed = new Promise<void>((r) => (firstRenameFailed = r));
     const winQueue = new InteractionQueue(interactionsDir, bus, {
       renameRetryDelaysMs: [200, 200],
+      platform: 'win32',
       rename: async (from, to) => {
         if (++renames === 1) {
           firstRenameFailed();

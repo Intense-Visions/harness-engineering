@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/orchestrator/tests/core'
-sourceHash: '99d2e9ef88abf5d773693634405633f7f96604bb1748bcc535a67e9acc52ad05'
+sourceHash: '6d096e372b34e958e2c5b3f39b136297bdf60e41704457ae4603a73a20224f2a'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -67,7 +67,7 @@ import { ClaimManager } from '../../src/core/claim-manager'
 import { canDispatch, getAvailableSlots, getPerStateCount } from '../../src/core/concurrency'
 import { extractHighlights, renderPRComment } from '../../src/core/highlight-extractor'
 import { loadPublishedIndex, renderAnalysisComment, savePublishedIndex } from '../../src/core/index'
-import { InteractionQueue, PendingInteraction } from '../../src/core/interaction-queue'
+import { InteractionQueue, PendingInteraction, isTransientRenameError } from '../../src/core/interaction-queue'
 import { OrchestratorLaneSignal, mapOrchestratorLane, persistLane } from '../../src/core/lane-persistence'
 import { detectScopeTier, routeIssue } from '../../src/core/model-router'
 import '../../src/core/orchestrator-identity'
