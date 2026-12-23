@@ -6,6 +6,7 @@ import * as path from 'node:path';
 import * as os from 'node:os';
 import { EventEmitter } from 'node:events';
 import { PlanWatcher } from '../../src/server/plan-watcher';
+import { OrchestratorServer } from '../../src/server/http';
 import { InteractionQueue } from '../../src/core/interaction-queue';
 
 /** Poll until a condition is met or timeout expires. */
@@ -463,5 +464,137 @@ describe('PlanWatcher', () => {
     priv.onFsEvent('poll', null);
     await priv.handling;
     expect((await queue.list()).find((i) => i.id === 'int-core77')?.status).toBe('resolved');
+  });
+
+  // review9 W4: a plan that has given up must get a fresh budget once it changes.
+  it('a changed plan gets a fresh retry budget after giving up', async () => {
+    let calls = 0;
+    const stubQueue = {
+      listPending: async () => [{ id: 'int-f', issueId: 'FRESH-1', status: 'pending' }],
+      updateStatus: async () => {
+        calls++;
+        throw Object.assign(new Error('EPERM: rename'), { code: 'EPERM' });
+      },
+    } as unknown as InteractionQueue;
+    const warnings: unknown[][] = [];
+    watcher = new PlanWatcher(plansDir, stubQueue, {
+      pollMs: null,
+      logger: { warn: (...a: unknown[]) => void warnings.push(a) },
+    });
+    watcher.start();
+    (watcher as unknown as { watcher: { close(): void } | null }).watcher?.close();
+    const priv = watcher as unknown as {
+      onFsEvent: (e: string, f: string | null) => void;
+      handling: Promise<void>;
+      failedAttempts: Map<string, unknown>;
+    };
+    const plan = path.join(plansDir, 'FRESH-1-plan.md');
+    const scan = async (n: number) => {
+      for (let i = 0; i < n; i++) {
+        priv.onFsEvent('poll', null);
+        await priv.handling;
+      }
+    };
+
+    await fs.writeFile(plan, '# v1');
+    await scan(8);
+    expect(calls).toBe(5); // gave up on v1
+
+    // The plan changes: a new version, a new budget of 5.
+    const later = new Date(Date.now() + 60_000);
+    await fs.utimes(plan, later, later);
+    await scan(8);
+    expect(calls).toBe(10);
+    expect(String(warnings.at(-1)![0])).toContain('attempt 5/5');
+    // One counter entry per plan name, not per version.
+    expect(priv.failedAttempts.size).toBe(1);
+
+    // A deleted plan's counter is dropped.
+    await fs.rm(plan);
+    await scan(1);
+    expect(priv.failedAttempts.size).toBe(0);
+  });
+
+  // review9: the rename backoff widened the window in which a stopped watcher
+  // still resolved (and emitted interaction.resolved). After stop(), no retry
+  // runs and nothing is emitted.
+  it('emits nothing after stop() while a rename retry is backing off', async () => {
+    const bus = new EventEmitter();
+    const emitted: unknown[] = [];
+    bus.on('interaction.resolved', (e) => emitted.push(e));
+    let renames = 0;
+    let firstRenameFailed!: () => void;
+    const failed = new Promise<void>((r) => (firstRenameFailed = r));
+    const winQueue = new InteractionQueue(interactionsDir, bus, {
+      renameRetryDelaysMs: [200, 200],
+      rename: async (from, to) => {
+        if (++renames === 1) {
+          firstRenameFailed();
+          throw Object.assign(new Error('EPERM: rename'), { code: 'EPERM' });
+        }
+        await fs.rename(from, to);
+      },
+    });
+    await queue.push({
+      id: 'int-stop',
+      issueId: 'STOP-1',
+      type: 'needs-human',
+      reasons: ['test'],
+      context: {
+        issueTitle: 'STOP-1',
+        issueDescription: null,
+        specPath: null,
+        planPath: null,
+        relatedFiles: [],
+      },
+      createdAt: '2026-01-01T00:00:00Z',
+      status: 'pending',
+    });
+    const warnings: unknown[][] = [];
+    watcher = new PlanWatcher(plansDir, winQueue, {
+      pollMs: null,
+      logger: { warn: (...a: unknown[]) => void warnings.push(a) },
+    });
+    watcher.start();
+    (watcher as unknown as { watcher: { close(): void } | null }).watcher?.close();
+    await fs.writeFile(path.join(plansDir, 'STOP-1-plan.md'), '# plan');
+    const priv = watcher as unknown as {
+      onFsEvent: (e: string, f: string | null) => void;
+      handling: Promise<void>;
+    };
+    priv.onFsEvent('poll', null);
+    await failed; // the first rename failed; the retry is now backing off
+    watcher.stop();
+    await priv.handling;
+    await new Promise((r) => setTimeout(r, 500));
+
+    expect(renames).toBe(1);
+    expect(emitted).toEqual([]);
+    expect(warnings).toEqual([]); // a shutdown is not a failure
+    expect((await queue.list()).find((i) => i.id === 'int-stop')?.status).toBe('pending');
+    expect((await fs.readdir(interactionsDir)).filter((f) => f.endsWith('.tmp'))).toEqual([]);
+  });
+
+  it('OrchestratorServer passes its structured logger to the plan watcher', async () => {
+    const logger = { warn: () => undefined };
+    const orch = Object.assign(new EventEmitter(), {
+      getSnapshot: () => ({ running: [], retryAttempts: [], claimed: [] }),
+    });
+    const server = new OrchestratorServer(orch as never, 0, {
+      interactionQueue: queue,
+      plansDir,
+      logger,
+    });
+    const prevHost = process.env['HOST'];
+    process.env['HOST'] = '127.0.0.1';
+    try {
+      await server.start();
+      const pw = (server as unknown as { planWatcher: { logger: unknown } }).planWatcher;
+      expect(pw.logger).toBe(logger);
+    } finally {
+      server.stop();
+      if (prevHost === undefined) delete process.env['HOST'];
+      else process.env['HOST'] = prevHost;
+    }
   });
 });

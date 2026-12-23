@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/orchestrator/src/server'
-sourceHash: 'b81f136007b3088f62c3e981a3a8a19f95e54c19ade17458adfbe052ddea91a5'
+sourceHash: 'ca7be77a3c726d0265ff37a112cb7f3ce0518cdbfe5da34e91c93ca42b8a2b95'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -54,7 +54,7 @@ import { WebhookStore } from '../gateway/webhooks/store'
 import { MODEL_INSTALL_TOPIC, MODEL_POOL_TOPIC, MODEL_PROPOSAL_TOPIC, ModelPoolOps } from '../proposals/model-handlers'
 import { RoutingDecisionBus } from '../routing/decision-bus'
 import { OrchestratorServer } from './http'
-import { PlanWatcher } from './plan-watcher'
+import { PlanWatcher, PlanWatcherLogger } from './plan-watcher'
 import { handleAnalysesRoute } from './routes/analyses'
 import { handleAnalyzeRoute } from './routes/analyze'
 import { handleAuthRoute } from './routes/auth'
