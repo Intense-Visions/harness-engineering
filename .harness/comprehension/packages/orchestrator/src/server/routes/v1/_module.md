@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/orchestrator/src/server/routes/v1'
-sourceHash: 'a429baeaf808d5fba692a6a913c9aa3ce52fa57c3c81fb6dc0518d1c85335391'
+sourceHash: '026d10ba15bf2ed37251cf9e4b4d34bcbbd56a9322987a6ab5019810e9d320bf'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent

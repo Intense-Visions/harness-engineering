@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/mcp/tools'
-sourceHash: '0875da264257da10db11047861bab175c36dbf4714e354dae260cef7cc84ff7e'
+sourceHash: '268149e1d7da2591346547c9e6d8e16a82db7e32dbc46f570d07a19b6145b998'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -32,6 +32,7 @@ members:
     'conflict-prediction.test.ts',
     'constraint-emergence.test.ts',
     'copy-craft.test.ts',
+    'craft-integer-inputs.test.ts',
     'craft-scope.test.ts',
     'cross-check.test.ts',
     'decay-trends.test.ts',
@@ -223,6 +224,7 @@ import { generateCIWorkflow } from '../../../src/persona/generators/ci-workflow'
 import { generateRuntime } from '../../../src/persona/generators/runtime'
 import { listPersonas, loadPersona } from '../../../src/persona/loader'
 import { runPersona } from '../../../src/persona/runner'
+import { CRAFT_INTEGER_INPUT_MINIMUMS, craftIntegerInputError } from '../../../src/shared/craft/scope'
 import { ENTROPY_ISSUE_TYPES } from '../../../src/shared/duplication-request'
 import '../../../src/shared/state-events'
 import { scoreSkill, suggest } from '../../../src/skill/dispatcher'

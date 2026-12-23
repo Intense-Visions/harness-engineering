@@ -26,7 +26,7 @@ import {
   type FinalizeCodeCraftInput,
 } from '../../code-craft/index.js';
 import { resolveCraftLlmMode } from '../../shared/craft/llm/provider.js';
-import { craftPathError } from '../../shared/craft/scope.js';
+import { craftInputError } from '../../shared/craft/scope.js';
 
 interface ToolResponse {
   content: Array<{ type: 'text'; text: string }>;
@@ -64,8 +64,16 @@ export const codeCraftDefinition = {
         items: { type: 'string' },
         description: 'Restrict to specific packages under packages/',
       },
-      maxFiles: { type: 'number', description: 'Cap source-file count (default: 100)' },
-      maxUnitsPerFile: { type: 'number', description: 'Cap per-file unit critique (default: 20)' },
+      maxFiles: {
+        type: 'integer',
+        minimum: 1,
+        description: 'Cap source-file count (default: 100)',
+      },
+      maxUnitsPerFile: {
+        type: 'integer',
+        minimum: 1,
+        description: 'Cap per-file unit critique (default: 20)',
+      },
       mode: {
         type: 'string',
         enum: ['inline', 'in-session'],
@@ -75,7 +83,8 @@ export const codeCraftDefinition = {
           "'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).",
       },
       promptBudget: {
-        type: 'number',
+        type: 'integer',
+        minimum: 1,
         description: 'Cap prompt count in in-session mode (default: 100)',
       },
     },
@@ -130,7 +139,7 @@ function effectiveMode(input: CodeCraftInput): CodeCraftMode {
 export async function handleCodeCraft(
   input: CodeCraftInput & { promptBudget?: number }
 ): Promise<ToolResponse> {
-  const pathError = craftPathError('code_craft', input?.path);
+  const pathError = craftInputError('code_craft', input);
   if (pathError !== null) return fail(JSON.stringify({ error: pathError }));
   try {
     if (effectiveMode(input) === 'in-session') {

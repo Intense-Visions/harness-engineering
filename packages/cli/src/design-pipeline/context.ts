@@ -44,6 +44,13 @@ export type FixStopReason =
   | 'max-iterations'
   | 'failed';
 
+/**
+ * A phase that did not run on this invocation (#1958): `freshen` under
+ * `--no-freshen`, `fix` without `--fix`, `fill` under `--no-fill`. DETECT,
+ * AUDIT and REPORT always run, so they never appear here.
+ */
+export type SkippablePhase = 'freshen' | 'fix' | 'fill';
+
 export interface DesignPipelineContext {
   // Pipeline state
   /**
@@ -57,6 +64,14 @@ export interface DesignPipelineContext {
    * a graph on disk.
    */
   graphAvailable: boolean;
+  /**
+   * Which design-system inputs FRESHEN found on disk — FRESHEN's measurement
+   * and nothing else. FILL records what it scaffolds in `bootstrapped` and no
+   * longer overwrites these, so a bare run on an empty project reports them
+   * absent (as FRESHEN found them) rather than present (#1958). When
+   * `phasesSkipped` includes `'freshen'` these are unmeasured defaults, not
+   * findings: read them only when FRESHEN ran.
+   */
   inputs: {
     designMdExists: boolean;
     tokensJsonExists: boolean;
@@ -99,6 +114,13 @@ export interface DesignPipelineContext {
    * reported what its walk applied, `false` when it threw or abstained.
    */
   exclusionsMeasured: boolean;
+  /**
+   * The phases this invocation skipped, in pipeline order (#1958). A skipped
+   * phase's outputs keep their zero-value defaults — `inputs` all false,
+   * `iterationsRun` 0, `craftSuggestions` 0, no `design-craft-critique` in
+   * `verifiersRun` — and this is the field that says they were never measured.
+   */
+  phasesSkipped: SkippablePhase[];
   /**
    * Non-fatal notices about how the run was invoked — e.g. a deprecated
    * option that was accepted but changes nothing. They do not affect the
@@ -166,6 +188,7 @@ export function newContext(): DesignPipelineContext {
     exclusions: new Set(),
     // Unmeasured until DETECT reports what its walk applied.
     exclusionsMeasured: false,
+    phasesSkipped: [],
     warnings: [],
     verifiersRun: [],
     verifiersFailed: [],

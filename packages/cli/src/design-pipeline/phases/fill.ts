@@ -86,8 +86,10 @@ function bootstrapMissingInputs(input: FillInput): void {
   const { projectRoot, context } = input;
   // FILL re-checks disk rather than trusting context.inputs flags. This
   // keeps FILL safe to invoke when --no-freshen was set (so context flags
-  // are at defaults) without overwriting user files. The context flags
-  // are updated as side-effects when a stub is actually written.
+  // are at defaults) without overwriting user files. What it writes is
+  // recorded in `context.bootstrapped` only: `context.inputs` is FRESHEN's
+  // measurement, and overwriting it made the FRESHEN line report inputs the
+  // project did not have when FRESHEN looked (#1958).
   const designMdPath = path.join(projectRoot, 'design-system', 'DESIGN.md');
   const tokensJsonPath = path.join(projectRoot, 'design-system', 'tokens.json');
 
@@ -97,9 +99,6 @@ function bootstrapMissingInputs(input: FillInput): void {
     fs.mkdirSync(path.dirname(designMdPath), { recursive: true });
     fs.writeFileSync(designMdPath, DESIGN_MD_STUB);
     context.bootstrapped.designMd = true;
-    context.inputs.designMdExists = true;
-    context.inputs.componentRegistryExists = true;
-    context.inputs.brandRulesExist = true;
   } else {
     // File exists — check the subsections and append stubs if missing.
     const content = readFileSafe(designMdPath);
@@ -107,12 +106,10 @@ function bootstrapMissingInputs(input: FillInput): void {
       if (!/^##\s+component\s+registry\b/im.test(content)) {
         appendToFile(designMdPath, COMPONENT_REGISTRY_STUB);
         context.bootstrapped.componentRegistry = true;
-        context.inputs.componentRegistryExists = true;
       }
       if (!/^##\s+brand\s+rules\b/im.test(content)) {
         appendToFile(designMdPath, BRAND_RULES_STUB);
         context.bootstrapped.brandRules = true;
-        context.inputs.brandRulesExist = true;
       }
     }
   }
@@ -122,7 +119,6 @@ function bootstrapMissingInputs(input: FillInput): void {
     fs.mkdirSync(path.dirname(tokensJsonPath), { recursive: true });
     fs.writeFileSync(tokensJsonPath, TOKENS_JSON_STUB);
     context.bootstrapped.tokensJson = true;
-    context.inputs.tokensJsonExists = true;
   }
 }
 

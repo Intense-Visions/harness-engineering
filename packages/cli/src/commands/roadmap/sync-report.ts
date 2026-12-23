@@ -186,7 +186,7 @@ function logSuppressions(report: RoadmapSyncReport): void {
     // Named per-feature with the reason: "why didn't my GitHub change land?"
     // must be answerable from this line without reading --json.
     logger.warn(
-      `Withheld ${inbound.length} inbound write(s) (tracker had no opinion): ` +
+      `Withheld ${inbound.length} inbound write(s) (the tracker gave no opinion or an incomplete one): ` +
         inbound
           .map((s) => `${s.feature} ${s.field} ${s.from ?? '—'}→${s.to ?? '—'} (${s.reason})`)
           .join(', ')
