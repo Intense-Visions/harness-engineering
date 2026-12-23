@@ -2,6 +2,13 @@ import * as fs from 'node:fs';
 import type { InteractionQueue } from '../core/interaction-queue';
 
 /**
+ * Fallback rescan period. `fs.watch` is not guaranteed to deliver: on a loaded
+ * macOS host FSEvents was observed delivering NOTHING for 15 s+, so the watcher
+ * also rescans on a timer. A rescan is one `readdir`, so this is cheap.
+ */
+const PLAN_WATCHER_POLL_MS = 2_000;
+
+/**
  * Watches the plans directory for new .md files and auto-resolves
  * matching pending interactions in the InteractionQueue.
  *
@@ -14,6 +21,7 @@ export class PlanWatcher {
   private watcher: fs.FSWatcher | null = null;
   /** `.md` files present at the last scan; a plan is "new" when it is not in here. */
   private knownPlans = new Set<string>();
+  private pollTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(plansDir: string, queue: InteractionQueue) {
     this.plansDir = plansDir;
@@ -33,6 +41,8 @@ export class PlanWatcher {
     this.watcher = fs.watch(this.plansDir, (eventType, filename) => {
       this.onFsEvent(eventType, filename);
     });
+    this.pollTimer = setInterval(() => this.onFsEvent('poll', null), PLAN_WATCHER_POLL_MS);
+    this.pollTimer.unref?.();
   }
 
   /**
@@ -71,6 +81,10 @@ export class PlanWatcher {
     if (this.watcher) {
       this.watcher.close();
       this.watcher = null;
+    }
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
     }
   }
 

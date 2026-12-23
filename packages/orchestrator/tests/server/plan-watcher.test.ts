@@ -181,4 +181,35 @@ describe('PlanWatcher', () => {
     });
     expect((await queue.list()).find((i) => i.id === 'int-core77')?.status).toBe('resolved');
   });
+
+  it('still resolves when fs.watch delivers no event at all (poll fallback)', async () => {
+    await queue.push({
+      id: 'int-core88',
+      issueId: 'CORE-88',
+      type: 'needs-human',
+      reasons: ['test'],
+      context: {
+        issueTitle: 'CORE-88',
+        issueDescription: null,
+        specPath: null,
+        planPath: null,
+        relatedFiles: [],
+      },
+      createdAt: '2026-01-01T00:00:00Z',
+      status: 'pending',
+    });
+
+    watcher = new PlanWatcher(plansDir, queue);
+    watcher.start();
+    // Simulate a host whose FSEvents queue delivers nothing (observed under load).
+    (watcher as unknown as { watcher: { close(): void } | null }).watcher?.close();
+
+    await fs.writeFile(path.join(plansDir, '2026-04-14-CORE-88-plan.md'), '# Plan');
+
+    await waitFor(async () => {
+      const list = await queue.list();
+      return list.find((i) => i.id === 'int-core88')?.status === 'resolved';
+    }, 8000);
+    expect((await queue.list()).find((i) => i.id === 'int-core88')?.status).toBe('resolved');
+  });
 });
