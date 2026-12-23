@@ -17,13 +17,36 @@ import { InvalidArgumentError } from 'commander';
  * string one.
  */
 
-/** Parse a base-10 integer `>= min`, rejecting `abc`, `5x`, `1.5` and the empty string. */
-export function integerFlag(min = 1): (value: string) => number {
+/**
+ * Parse a base-10 integer `>= min` (and `<= max` when given), rejecting `abc`,
+ * `5x`, `1.5`, `1e3`, `0x10` and the empty string.
+ */
+export function integerFlag(min = 1, max?: number): (value: string) => number {
   return (value: string): number => {
     const trimmed = value.trim();
     const n = /^[+-]?\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN;
-    if (!Number.isSafeInteger(n) || n < min) {
-      throw new InvalidArgumentError(`Expected an integer >= ${min}.`);
+    if (!Number.isSafeInteger(n) || n < min || (max !== undefined && n > max)) {
+      throw new InvalidArgumentError(
+        max === undefined
+          ? `Expected an integer >= ${min}.`
+          : `Expected an integer from ${min} to ${max}.`
+      );
+    }
+    return n;
+  };
+}
+
+/**
+ * Parse a finite decimal number `>= min`, rejecting `abc`, `0.5x`, `NaN`,
+ * `Infinity`, hex and the empty string. For a fractional flag such as a
+ * threshold, where `integerFlag` would refuse a valid value.
+ */
+export function numberFlag(min = 0): (value: string) => number {
+  return (value: string): number => {
+    const trimmed = value.trim();
+    const n = /^[+-]?(\d+\.?\d*|\.\d+)$/.test(trimmed) ? Number(trimmed) : Number.NaN;
+    if (!Number.isFinite(n) || n < min) {
+      throw new InvalidArgumentError(`Expected a number >= ${min}.`);
     }
     return n;
   };

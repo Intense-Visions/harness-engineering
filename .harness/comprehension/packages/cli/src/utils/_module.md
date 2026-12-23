@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/utils'
-sourceHash: '38658e969ce2503d8ea4cc56f81c538c317d00dab10f2b8694e1789a84233642'
+sourceHash: '98162b9eebdb83c496b4a01c09abf0359cc7bed62eff7a083ab448ee22ae0119'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -53,6 +53,7 @@ export loadGuardianCoverage
 export mapWithConcurrency
 export markSetupComplete
 export missingSubcommandError
+export numberFlag
 export printFirstRunWelcome
 export propagateRootOptions
 export resolveAllSkillsDirs

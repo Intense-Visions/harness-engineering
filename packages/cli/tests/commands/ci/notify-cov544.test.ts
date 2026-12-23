@@ -164,8 +164,11 @@ describe('notify command — pr-comment target', () => {
 
   it('rejects a non-numeric --pr', async () => {
     const report = makeReport(1);
+    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation((() => true) as never);
     const { exitCode } = await runNotify([report, '--target', 'pr-comment', '--pr', 'abc']);
-    expect(exitCode).toBe(2);
+    stderr.mockRestore();
+    // Refused by the shared integerFlag parser before the action runs (Commander exit 1).
+    expect(exitCode).toBe(1);
   });
 
   it('exits ERROR when posting the PR comment fails', async () => {

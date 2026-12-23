@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/copy-craft'
-sourceHash: 'a7b3cc806614093b40e69dbb4dcfe7c940fbbd16b5f1545eb4be2bf1644307cb'
+sourceHash: '58f02fc5e501300186ae4bfb06785cf4ea7854afc599a0c693a92e1f7b7ecbe1'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent

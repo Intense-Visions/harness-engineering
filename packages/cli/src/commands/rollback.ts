@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { Command, Option, InvalidArgumentError } from 'commander';
+import { Command, Option } from 'commander';
 import { classifyRevert } from '@harness-engineering/core';
 import type { RollbackDecision, RollbackIO } from '@harness-engineering/core';
 import { composeRevertPr, ROLLBACK_LABEL, type ComposeGhSeam } from '../rollback/compose';
@@ -14,6 +14,7 @@ import {
 } from '../rollback/sweep';
 import { resolveConfig } from '../config/loader';
 import { logger } from '../output/logger';
+import { integerFlag } from '../utils/flag-parsers';
 
 export interface RollbackEvaluateArgs {
   pr: number;
@@ -214,11 +215,7 @@ export function createRollbackCommand(): Command {
   rollback
     .command('evaluate')
     .description('Classify a merged PR for revert-readiness and, if ready, propose a revert PR')
-    .requiredOption('--pr <n>', 'target merged PR number', (v) => {
-      const n = Number.parseInt(v, 10);
-      if (Number.isNaN(n)) throw new InvalidArgumentError('--pr must be a number');
-      return n;
-    })
+    .requiredOption('--pr <n>', 'target merged PR number', integerFlag())
     .addOption(
       new Option('--trigger <trigger>', 'what fired this evaluation')
         .choices(['signal', 'eval'])

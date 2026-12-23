@@ -28,6 +28,7 @@ import chalk from 'chalk';
 import { Command } from 'commander';
 
 import { findConfigFile, resolveConfig } from '../../config/loader';
+import { integerFlag } from '../../utils/flag-parsers';
 import { describeValue } from './clump-dispatch';
 import {
   INTAKE_CLUMP_POLICY,
@@ -49,14 +50,14 @@ export interface ClumpIssuesOptions {
   /** Issue state to enumerate when calling `gh`. Default `open`. */
   state?: string;
   /** Max issues to enumerate when calling `gh`. Default 1000. */
-  limit?: string;
+  limit?: number;
   /** `owner/repo` override passed through to `gh`. */
   repo?: string;
   /** Emit the clump set as JSON. */
   json?: boolean;
-  maxClumps?: string;
-  maxPerClump?: string;
-  minToClump?: string;
+  maxClumps?: number;
+  maxPerClump?: number;
+  minToClump?: number;
   /** The global `-c/--config` path. Absent ⇒ discovered from the cwd upward. */
   config?: string;
 }
@@ -76,7 +77,7 @@ export function buildGhArgs(options: ClumpIssuesOptions): string[] {
     '--state',
     options.state ?? 'open',
     '--limit',
-    options.limit ?? '1000',
+    String(options.limit ?? 1000),
     '--json',
     'number,title,body,labels,url',
   ];
@@ -221,15 +222,11 @@ export function readBacklog(options: ClumpIssuesOptions): IntakeIssue[] | Backlo
 
 /** A partial clump policy from the flags. Absent flags ⇒ whatever is under them. */
 export function policyFromOptions(options: ClumpIssuesOptions): Partial<ClumpPolicy> {
+  // The flags are validated at the CLI boundary (`integerFlag` with the same
+  // minimums as the `clumping` config schema), so a value here is already a
+  // whole number in range.
   const policy: Partial<ClumpPolicy> = {};
-  const n = (raw: string | undefined): number | undefined => {
-    if (raw === undefined) return undefined;
-    const value = Number.parseInt(raw, 10);
-    return Number.isFinite(value) ? value : undefined;
-  };
-  const maxClumps = n(options.maxClumps);
-  const maxPerClump = n(options.maxPerClump);
-  const minToClump = n(options.minToClump);
+  const { maxClumps, maxPerClump, minToClump } = options;
   if (maxClumps !== undefined) policy.maxClumps = maxClumps;
   if (maxPerClump !== undefined) policy.maxPerClump = maxPerClump;
   if (minToClump !== undefined) policy.minToClump = minToClump;
@@ -495,11 +492,19 @@ export function createClumpIssuesCommand(): Command {
       'read a `gh issue list --json` dump instead of calling gh (`-` = stdin)'
     )
     .option('--state <state>', 'issue state to enumerate (open | closed | all)', 'open')
-    .option('--limit <n>', 'max issues to enumerate', '1000')
+    .option('--limit <n>', 'max issues to enumerate', integerFlag(), 1000)
     .option('--repo <owner/repo>', 'repository override passed through to gh')
-    .option('--max-clumps <n>', 'cap on emitted work units (default: uncapped at intake)')
-    .option('--max-per-clump <n>', 'max members in one clump (default 12)')
-    .option('--min-to-clump <n>', 'a group below this many members stays solo (default 2)')
+    .option(
+      '--max-clumps <n>',
+      'cap on emitted work units (default: uncapped at intake)',
+      integerFlag()
+    )
+    .option('--max-per-clump <n>', 'max members in one clump (default 12)', integerFlag())
+    .option(
+      '--min-to-clump <n>',
+      'a group below this many members stays solo (default 2)',
+      integerFlag(2)
+    )
     .option('--json', 'emit the clump set as JSON')
     .action((opts: ClumpIssuesOptions, cmd: Command) => {
       // `--json` is also a GLOBAL option on the root program, so merge globals in

@@ -87,7 +87,7 @@ describe('bench command — abstention (no graph)', () => {
     delete process.env.HARNESS_ANALYSIS_BASE_URL;
     const cfg = path.join(tmp, 'harness.config.json');
     fs.writeFileSync(cfg, '{}');
-    const { exitCode } = await runBench(['--config', cfg, '--judge', '--top', 'not-a-number']);
+    const { exitCode } = await runBench(['--config', cfg, '--judge', '--top', '3']);
     expect(exitCode).toBe(3);
   });
 });

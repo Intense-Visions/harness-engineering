@@ -12,6 +12,7 @@ import type { OutputModeType } from '../output/formatter';
 import { logger } from '../output/logger';
 import { CLIError, ExitCode } from '../utils/errors';
 import chalk from 'chalk';
+import { integerFlag } from '../utils/flag-parsers';
 
 const CATEGORY_ORDER: ArchMetricCategory[] = [
   'circular-deps',
@@ -138,12 +139,6 @@ export async function runPredict(options: {
   });
 }
 
-function parseHorizon(raw: string): number {
-  const h = parseInt(raw, 10);
-  if (isNaN(h) || h < 1) throw new Error('--horizon must be a positive integer');
-  return h;
-}
-
 function handlePredictError(err: unknown, mode: OutputModeType): never {
   const message = err instanceof Error ? err.message : String(err);
   if (err instanceof CLIError) {
@@ -168,7 +163,7 @@ export function createPredictCommand(): Command {
     .description('Predict which architectural constraints will break and when')
     .option('--category <name>', 'Filter to a single metric category')
     .option('--no-roadmap', 'Baseline only — skip roadmap spec impact')
-    .option('--horizon <weeks>', 'Forecast horizon in weeks (default: 12)', '12')
+    .option('--horizon <weeks>', 'Forecast horizon in weeks (default: 12)', integerFlag(), 12)
     .action(async (opts, cmd) => {
       const globalOpts = cmd.optsWithGlobals();
       const mode: OutputModeType = globalOpts.json ? OutputMode.JSON : OutputMode.TEXT;
@@ -178,7 +173,7 @@ export function createPredictCommand(): Command {
           configPath: globalOpts.config,
           category: opts.category,
           noRoadmap: opts.roadmap === false,
-          horizon: parseHorizon(opts.horizon),
+          horizon: opts.horizon as number,
         });
 
         if (mode === OutputMode.JSON) {

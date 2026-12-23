@@ -379,10 +379,19 @@ describe('predict command', () => {
       vi.mocked(resolveConfig).mockReturnValue({ ok: true, value: {} } as any);
 
       const program = createProgram();
-      await expect(
-        program.parseAsync(['node', 'test', 'predict', '--horizon', 'abc'])
-      ).rejects.toThrow('process.exit');
-      expect(mockExit).toHaveBeenCalledWith(2);
+      const stderr = vi.spyOn(process.stderr, 'write').mockImplementation((() => true) as never);
+      try {
+        for (const bad of ['abc', '12abc', '0']) {
+          mockExit.mockClear();
+          await expect(
+            program.parseAsync(['node', 'test', 'predict', '--horizon', bad])
+          ).rejects.toThrow('process.exit');
+          // Refused by the shared integerFlag parser: Commander's invalid-argument exit.
+          expect(mockExit, bad).toHaveBeenCalledWith(1);
+        }
+      } finally {
+        stderr.mockRestore();
+      }
     });
   });
 });

@@ -6,6 +6,7 @@ import {
   roadmapSourceExists,
 } from '@harness-engineering/core';
 import type { ReworkReport } from '@harness-engineering/core';
+import { integerFlag } from '../utils/flag-parsers';
 
 const DEFAULT_SINCE = '30d';
 const DEFAULT_MIN_COMMITS = 2;
@@ -103,18 +104,19 @@ export function createReworkCommand(): Command {
     .option(
       '--min-commits <n>',
       'Exclude surfaces with fewer than n commits in the window.',
-      String(DEFAULT_MIN_COMMITS)
+      integerFlag(0),
+      DEFAULT_MIN_COMMITS
     )
-    .option('--top <n>', 'Cap the ranked rows printed (JSON is never truncated).')
+    .option('--top <n>', 'Cap the ranked rows printed (JSON is never truncated).', integerFlag())
     .option('--json', 'Emit the machine-readable ReworkReport as JSON.')
     .action(
-      async (options: { since: string; minCommits: string; top?: string; json?: boolean }) => {
+      async (options: { since: string; minCommits: number; top?: number; json?: boolean }) => {
         const commandOpts: ReworkCommandOptions = {
           cwd: process.cwd(),
           since: options.since,
-          minCommits: Number.parseInt(options.minCommits, 10),
+          minCommits: options.minCommits,
         };
-        if (options.top !== undefined) commandOpts.top = Number.parseInt(options.top, 10);
+        if (options.top !== undefined) commandOpts.top = options.top;
         if (options.json === true) commandOpts.json = true;
         await runReworkCommand(commandOpts);
         // Report-only: never sets a non-zero exit code.

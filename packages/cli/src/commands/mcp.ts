@@ -1,6 +1,7 @@
 import { Command } from 'commander';
 import type { McpToolTier } from '../mcp/tool-tiers.js';
 import type { ToolCapability, ToolScope } from '../mcp/tool-capabilities.js';
+import { integerFlag } from '../utils/flag-parsers';
 
 const VALID_TIERS: ReadonlySet<string> = new Set(['core', 'standard', 'full']);
 
@@ -76,14 +77,6 @@ function parseTier(value: string): McpToolTier {
   return lower as McpToolTier;
 }
 
-function parseBudget(value: string): number {
-  const n = Number.parseInt(value, 10);
-  if (!Number.isFinite(n) || n < 0) {
-    throw new Error(`Invalid --budget-tokens "${value}". Expected a non-negative integer.`);
-  }
-  return n;
-}
-
 /**
  * `harness mcp list-capabilities [--by-permission] [--json]`
  *
@@ -135,14 +128,6 @@ export function createMcpListCapabilitiesCommand(): Command {
 
 /** Default context-window size to budget the surface against (Opus/Sonnet 1M). */
 const DEFAULT_WINDOW_TOKENS = 200_000;
-
-function parsePositiveInt(flag: string, value: string): number {
-  const n = Number.parseInt(value, 10);
-  if (!Number.isFinite(n) || n <= 0) {
-    throw new Error(`Invalid ${flag} "${value}". Expected a positive integer.`);
-  }
-  return n;
-}
 
 interface AttributionReportShape {
   windowTokens: number;
@@ -212,15 +197,10 @@ export function createMcpContextReportCommand(): Command {
     .option(
       '--window <n>',
       'Context-window size to budget against',
-      (v) => parsePositiveInt('--window', v),
+      integerFlag(),
       DEFAULT_WINDOW_TOKENS
     )
-    .option(
-      '--top <n>',
-      'How many top contributors to show',
-      (v) => parsePositiveInt('--top', v),
-      10
-    )
+    .option('--top <n>', 'How many top contributors to show', integerFlag(), 10)
     .option('--no-skills', 'Skip the platform skill trees')
     .option('--json', 'Emit machine-readable JSON')
     .action(async function (this: Command) {
@@ -330,7 +310,7 @@ export function createMcpCommand(): Command {
     .option(
       '--budget-tokens <n>',
       'Auto-select tier to fit this baseline token budget',
-      parseBudget
+      integerFlag(0)
     )
     .action(async (opts: { tools?: string[]; tier?: McpToolTier; budgetTokens?: number }) => {
       const [{ startServer, getToolDefinitions }, { selectTier }] = await Promise.all([

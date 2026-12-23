@@ -1,0 +1,7 @@
+---
+'@harness-engineering/cli': patch
+---
+
+Validate the remaining numeric CLI flags at the Commander boundary with the shared `integerFlag` parser (#1921 class). `5abc`, `abc`, `1.5`, `1e3`, the empty string and out-of-range values now fail with exit 1 and a message naming the flag and value, where they used to be truncated, swapped for a default or passed on as NaN. Swept: `snapshot trends --last`, `recommend --top`, `dashboard --port/--api-port` (1 to 65535), `rework --min-commits/--top`, `maintenance show --limit`, `check-docs --min-coverage` (0 to 100), `distortion fit --threshold` (new `numberFlag`, any number >= 0), `advise-skills --top`, `waypoint ship --limit`, `roadmap triage --limit`, `ci notify --pr`, `graph bench --top`, `graph query --depth`, `agent run --timeout`, `telemetry synthesize --window`, `routing telemetry --last`, `fleet clump-issues --limit/--max-clumps/--max-per-clump/--min-to-clump`, `gateway deliveries purge --older-than` (a negative value used to delete every delivered row), `holiday-confidence --window`, `predict --horizon`, `rollback evaluate --pr`, and `mcp --budget-tokens` / `mcp context-report --window/--top`. Flags that accepted 0 on purpose still do.
+
+`copy_craft` no longer sends `prLimit: null` to `gh` as `--limit=null` (null takes the default), and `prLimit: 0` now skips the PR surface itself instead of relying on `gh` rejecting `--limit=0`. The craft MCP integer guard reports `got NaN` / `got Infinity` instead of `got null`.

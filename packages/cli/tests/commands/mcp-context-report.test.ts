@@ -191,7 +191,10 @@ describe('formatContextReport', () => {
 // which values are accepted. A silent or vague rejection is the regression.
 describe('context-report option parsing', () => {
   const parse = (...argv: string[]) =>
-    createMcpContextReportCommand().parseAsync(argv, { from: 'user' });
+    createMcpContextReportCommand()
+      .exitOverride()
+      .configureOutput({ writeErr: () => {} })
+      .parseAsync(argv, { from: 'user' });
 
   it('rejects an unrecognised tier and names the accepted values', async () => {
     await expect(parse('--tier', 'bogus')).rejects.toThrow(
@@ -213,19 +216,25 @@ describe('context-report option parsing', () => {
 
   it('rejects a zero --window because the budget denominator must be positive', async () => {
     await expect(parse('--window', '0')).rejects.toThrow(
-      'Invalid --window "0". Expected a positive integer.'
+      "option '--window <n>' argument '0' is invalid. Expected an integer >= 1."
     );
   });
 
   it('names the offending flag when --top is not positive', async () => {
     await expect(parse('--top', '-3')).rejects.toThrow(
-      'Invalid --top "-3". Expected a positive integer.'
+      "option '--top <n>' argument '-3' is invalid. Expected an integer >= 1."
     );
   });
 
   it('rejects a non-numeric --window', async () => {
     await expect(parse('--window', 'lots')).rejects.toThrow(
-      'Invalid --window "lots". Expected a positive integer.'
+      "option '--window <n>' argument 'lots' is invalid. Expected an integer >= 1."
+    );
+  });
+
+  it('rejects a trailing-garbage --window rather than truncating it', async () => {
+    await expect(parse('--window', '50000tokens')).rejects.toThrow(
+      "option '--window <n>' argument '50000tokens' is invalid. Expected an integer >= 1."
     );
   });
 
@@ -285,17 +294,21 @@ describe('context-report option parsing', () => {
 });
 
 describe('mcp root option parsing', () => {
-  const parse = (...argv: string[]) => createMcpCommand().parseAsync(argv, { from: 'user' });
+  const parse = (...argv: string[]) =>
+    createMcpCommand()
+      .exitOverride()
+      .configureOutput({ writeErr: () => {} })
+      .parseAsync(argv, { from: 'user' });
 
   it('rejects a non-numeric --budget-tokens', async () => {
     await expect(parse('--budget-tokens', 'plenty')).rejects.toThrow(
-      'Invalid --budget-tokens "plenty". Expected a non-negative integer.'
+      "option '--budget-tokens <n>' argument 'plenty' is invalid. Expected an integer >= 0."
     );
   });
 
   it('rejects a negative --budget-tokens', async () => {
     await expect(parse('--budget-tokens', '-1')).rejects.toThrow(
-      'Invalid --budget-tokens "-1". Expected a non-negative integer.'
+      "option '--budget-tokens <n>' argument '-1' is invalid. Expected an integer >= 0."
     );
   });
 

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands/ci'
-sourceHash: '59fbe7a0e53c581cdcbf40954ae7d9d8e649f8e1f63657c62fdb06eb5c008824'
+sourceHash: '50e90e54776b69fa52c63436fed4f80bb94566079c851616722046af02aa34d9'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -22,6 +22,7 @@ import { resolveConfig, resolveProject } from '../../config/loader'
 import { OutputMode } from '../../output/formatter'
 import { logger } from '../../output/logger'
 import { CLIError, ExitCode } from '../../utils/errors'
+import { integerFlag } from '../../utils/flag-parsers'
 import { resolveOutputMode } from '../../utils/output'
 import { createAttributeFailureCommand } from './attribute-failure'
 import { createCheckCommand } from './check'

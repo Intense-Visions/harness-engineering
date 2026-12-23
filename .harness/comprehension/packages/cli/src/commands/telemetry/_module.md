@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands/telemetry'
-sourceHash: '2645fab50fede98383cd1abc1317a125c76a5ed8b7e0816b672f6b525b36ef7f'
+sourceHash: 'c42fc4162220a60d1dbc72585f39f1e41a92ddbebbfe2a60e23e376b6ce078c5'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -21,6 +21,7 @@ import { POSTHOG_API_KEY } from '../../bin/command-telemetry'
 import '../../mcp/utils/graph-loader.js'
 import { logger } from '../../output/logger'
 import { resolveInsightsEntropyGatherer } from '../../shared/insights-entropy'
+import { integerFlag } from '../../utils/flag-parsers'
 import { createIdentifyCommand } from './identify'
 import { createStatusCommand } from './status'
 import { createSynthesizeCommand } from './synthesize'

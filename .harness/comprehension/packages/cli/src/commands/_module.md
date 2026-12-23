@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands'
-sourceHash: '5e0c4115a8e67d9a1260207131328c292ccdab0d621933f5fd968532427454d5'
+sourceHash: 'cff62e8a41277fd9c498ba97212a2287b45b8ae78c8787edae667677f2ca8a64'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -558,7 +558,7 @@ import { envEnabled } from '../utils/env-flag.js'
 import { CLIError, ExitCode, ExitCodeType, handleError } from '../utils/errors'
 import { findFiles } from '../utils/files'
 import { markSetupComplete } from '../utils/first-run'
-import { choiceListFlag, integerFlag, listFlag } from '../utils/flag-parsers'
+import { choiceListFlag, integerFlag, listFlag, numberFlag } from '../utils/flag-parsers'
 import { checkNode } from '../utils/node-version'
 import { resolveOutputMode } from '../utils/output'
 import { resolveCommunitySkillsDir, resolveGlobalCommunityBaseDir, resolveGlobalCommunitySkillsDir, resolveGlobalSkillsDir, resolvePersonasDir, resolveProjectSkillsDir, resolveSkillsDir, resolveTemplatesDir } from '../utils/paths'
@@ -707,7 +707,7 @@ import { HolidayConfidenceResult, OutcomeQueryStore, SignalResult, SignalsResult
 import { AgentBackend, AgentConfig, BackendDef, CustomTaskDefinition, GitHubTrackerSyncConfig, INDEXED_FILE_KINDS, INSIGHTS_KEYS, IndexedFileKind, InsightsKey, InsightsReport, MaintenanceConfig, REVIEW_BACKENDS, REVIEW_MOMENTS, Result, ReviewBackend, ReviewBaseSource, ReviewMoment, ReviewTier, SkillAdoptionSummary, TrackerComment, UsageRecord, formatFindingsContract } from '@harness-engineering/types'
 import chalk from 'chalk'
 import { execFileSync, execSync } from 'child_process'
-import { Command, CommanderCommand, InvalidArgumentError, Option, OptionValues } from 'commander'
+import { Command, CommanderCommand, Option, OptionValues } from 'commander'
 import * as fs from 'fs'
 import * as fs from 'fs/promises'
 import { glob } from 'glob'

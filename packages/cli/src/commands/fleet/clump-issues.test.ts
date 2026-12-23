@@ -38,7 +38,7 @@ describe('buildGhArgs', () => {
   });
 
   it('passes --state, --limit and --repo through', () => {
-    expect(buildGhArgs({ state: 'all', limit: '10', repo: 'o/r' })).toEqual([
+    expect(buildGhArgs({ state: 'all', limit: 10, repo: 'o/r' })).toEqual([
       'issue',
       'list',
       '--state',
@@ -256,15 +256,11 @@ describe('policyFromOptions', () => {
   });
 
   it('reads the three caps', () => {
-    expect(policyFromOptions({ maxClumps: '3', maxPerClump: '5', minToClump: '4' })).toEqual({
+    expect(policyFromOptions({ maxClumps: 3, maxPerClump: 5, minToClump: 4 })).toEqual({
       maxClumps: 3,
       maxPerClump: 5,
       minToClump: 4,
     });
-  });
-
-  it('ignores an unparseable cap rather than silently clamping to NaN', () => {
-    expect(policyFromOptions({ maxClumps: 'lots' })).toEqual({});
   });
 });
 
@@ -450,7 +446,7 @@ describe('the clumping config block reaches the intake seam', () => {
       { number: i * 2 + 2, title: `b${i}`, body: `packages/p${i}/src/b.ts`, labels: ['bug'] },
     ]).flat();
 
-  function clumpsUnder(clumping?: unknown, flags: Record<string, string> = {}): number {
+  function clumpsUnder(clumping?: unknown, flags: Record<string, number> = {}): number {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     let out = -1;
     withDump(
@@ -485,7 +481,7 @@ describe('the clumping config block reaches the intake seam', () => {
   });
 
   it('a flag still beats the config — the narrower statement wins', () => {
-    expect(clumpsUnder({ maxClumps: 20 }, { maxClumps: '3' })).toBe(3);
+    expect(clumpsUnder({ maxClumps: 20 }, { maxClumps: 3 })).toBe(3);
   });
 
   it('a MALFORMED block degrades to the baseline rather than failing the command', () => {
