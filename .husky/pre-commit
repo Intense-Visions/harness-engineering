@@ -104,8 +104,21 @@ if [ ! -f packages/cli/dist/bin/harness.js ]; then
   exit 1
 fi
 
-if ! node packages/cli/dist/bin/harness.js ci check --skip "$SKIP" >/tmp/harness-pre-commit.log 2>&1; then
-  cat /tmp/harness-pre-commit.log
+# Per-run log file. A fixed /tmp path was shared by every run on the host, so
+# concurrent commits (parallel e2e tests, two worktrees) truncated and overwrote
+# each other's log and printed garbled or foreign output, and another user's
+# file or a planted symlink at that path could block or redirect the gate. The
+# EXIT trap removes it on every exit path, the blocking `exit 1` included; the
+# signal trap turns an interrupt into an exit so the EXIT trap still runs.
+CI_CHECK_LOG=$(mktemp "${TMPDIR:-/tmp}/harness-pre-commit.XXXXXX") || {
+  echo "✗ Commit blocked: could not create a temporary file for the ci check log." >&2
+  exit 1
+}
+trap 'rm -f "$CI_CHECK_LOG"' EXIT
+trap 'exit 1' HUP INT TERM
+
+if ! node packages/cli/dist/bin/harness.js ci check --skip "$SKIP" >"$CI_CHECK_LOG" 2>&1; then
+  cat "$CI_CHECK_LOG"
   echo ""
   echo "✗ Commit blocked: harness ci check failed (see output above)."
   echo ""
@@ -116,7 +129,8 @@ if ! node packages/cli/dist/bin/harness.js ci check --skip "$SKIP" >/tmp/harness
   echo ""
   exit 1
 fi
-cat /tmp/harness-pre-commit.log
+cat "$CI_CHECK_LOG"
+rm -f "$CI_CHECK_LOG"
 npx lint-staged
 
 # Comprehension substrate: OPT-IN static-only recompile + stage (phase 5, D4).
