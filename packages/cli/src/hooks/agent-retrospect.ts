@@ -115,6 +115,21 @@ function hasRetrospectEntry(entries: JsonObject[], command: string): boolean {
 }
 
 /**
+ * True when a present `hooks` value is not an object, or an event we write to
+ * holds something other than a list. There is no way to add our entry to such
+ * a value without replacing the user's, so the writers report a `conflict` and
+ * leave the file untouched, as they do for an unparseable file.
+ */
+function hasUnmergeableHooks(config: JsonObject, events: readonly string[]): boolean {
+  const hooks = config.hooks;
+  if (hooks === undefined || hooks === null) return false;
+  if (typeof hooks !== 'object' || Array.isArray(hooks)) return true;
+  return events.some(
+    (ev) => hooks[ev] !== undefined && hooks[ev] !== null && !Array.isArray(hooks[ev])
+  );
+}
+
+/**
  * Wire the SessionEnd trigger into `.gemini/settings.json`. Preserves all other
  * settings and all other hook events; idempotent by name/command. An existing
  * file that is not a JSON object is reported as a `conflict` and left untouched
@@ -127,8 +142,9 @@ export function writeGeminiSessionEndHook(
   const read = readJsonConfig(settingsPath);
   if (read.kind === 'unparseable') return 'conflict';
   const settings: JsonObject = read.kind === 'parsed' ? read.value : {};
-  if (!settings.hooks || typeof settings.hooks !== 'object') settings.hooks = {};
-  if (!Array.isArray(settings.hooks.SessionEnd)) settings.hooks.SessionEnd = [];
+  if (hasUnmergeableHooks(settings, ['SessionEnd'])) return 'conflict';
+  if (!settings.hooks) settings.hooks = {};
+  if (!settings.hooks.SessionEnd) settings.hooks.SessionEnd = [];
 
   const sessionEnd = settings.hooks.SessionEnd as JsonObject[];
   if (hasRetrospectEntry(sessionEnd, command)) {
@@ -157,12 +173,13 @@ export function writeCursorRetrospectHooks(
   const read = readJsonConfig(hooksPath);
   if (read.kind === 'unparseable') return 'conflict';
   const config: JsonObject = read.kind === 'parsed' ? read.value : {};
+  if (hasUnmergeableHooks(config, ['stop', 'sessionEnd'])) return 'conflict';
   if (typeof config.version !== 'number') config.version = 1;
-  if (!config.hooks || typeof config.hooks !== 'object') config.hooks = {};
+  if (!config.hooks) config.hooks = {};
 
   let changed = false;
   for (const event of ['stop', 'sessionEnd'] as const) {
-    if (!Array.isArray(config.hooks[event])) config.hooks[event] = [];
+    if (!config.hooks[event]) config.hooks[event] = [];
     const entries = config.hooks[event] as JsonObject[];
     if (!hasRetrospectEntry(entries, command)) {
       entries.push({ command });
@@ -264,7 +281,8 @@ export function installAgentRetrospectHooks(options: {
     const status = writeGeminiSessionEndHook(configPath, buildCommand('session-retrospect-gemini'));
     const geminiResult: AgentRetrospectResult = { agent: 'Gemini CLI', status, configPath };
     if (status === 'conflict') {
-      geminiResult.reason = 'unparseable .gemini/settings.json left untouched';
+      geminiResult.reason =
+        '.gemini/settings.json is unparseable, or its hooks cannot be merged into; left untouched';
     }
     results.push(geminiResult);
   }
@@ -292,7 +310,8 @@ export function installAgentRetrospectHooks(options: {
     );
     const cursorResult: AgentRetrospectResult = { agent: 'Cursor', status, configPath };
     if (status === 'conflict') {
-      cursorResult.reason = 'unparseable .cursor/hooks.json left untouched';
+      cursorResult.reason =
+        '.cursor/hooks.json is unparseable, or its hooks cannot be merged into; left untouched';
     }
     results.push(cursorResult);
   }

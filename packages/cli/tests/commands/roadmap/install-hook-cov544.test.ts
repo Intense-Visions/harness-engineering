@@ -319,6 +319,16 @@ describe('regen command trust boundary (#1930)', () => {
     }
   );
 
+  // With leading spaces sh no longer reads the value as its own options, but it
+  // runs a program named `-x` instead (`sh -c " -x echo hi"` exits 127), so the
+  // hook still blocks every shard commit. The refusal must see past the spaces.
+  it.each([' -x harness roadmap regen', '   +x harness roadmap regen'])(
+    'rejects an option character behind leading spaces (%j)',
+    (command) => {
+      expect(validateRegenCommand(command)).toMatch(/not with "-" or "\+"/);
+    }
+  );
+
   it('still accepts a command whose arguments contain dashes', () => {
     expect(validateRegenCommand('pnpm -w run roadmap:regen --quiet')).toBeNull();
   });

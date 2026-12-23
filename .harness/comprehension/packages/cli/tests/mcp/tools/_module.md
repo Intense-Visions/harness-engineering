@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/mcp/tools'
-sourceHash: '7c252b5bcf5d9c902b626543623c9fc3b202ba819de1ca7c8a882ba8f56a72e4'
+sourceHash: '0f0a9fa64c59cd7c5ee2af8a7e5e937551e0589fc417d105c535e7fe28a3a826'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -193,7 +193,7 @@ import { generatePersonaArtifactsDefinition, handleGeneratePersonaArtifacts, han
 import { checkPhaseGateDefinition } from '../../../src/mcp/tools/phase-gate'
 import { handlePredictFailures, predictFailuresDefinition } from '../../../src/mcp/tools/predict-failures.js'
 import { AttachSemanticDeps, attachSemantic, handlePutComprehension } from '../../../src/mcp/tools/put-comprehension'
-import { handleRecommendSkills, recommendSkillsDefinition } from '../../../src/mcp/tools/recommend-skills.js'
+import { KNOWLEDGE_NEEDS_TASK, handleRecommendSkills, recommendSkillsDefinition } from '../../../src/mcp/tools/recommend-skills.js'
 import { REFINEMENT_EVENTS_FILE, readRefinementDemand, recordRefinement } from '../../../src/mcp/tools/refinement-telemetry'
 import { handleReviewChanges, reviewChangesDefinition } from '../../../src/mcp/tools/review-changes'
 import { reviewChangesDefinition } from '../../../src/mcp/tools/review-changes.js'

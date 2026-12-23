@@ -4154,11 +4154,15 @@ Recommend skills based on codebase health. Returns sequenced workflow with urgen
       "type": "string"
     },
     "recentFiles": {
-      "description": "Recently edited files for knowledge skill path-matching",
+      "description": "Recently edited files; refine the knowledge-skill match for `task`",
       "items": {
         "type": "string"
       },
       "type": "array"
+    },
+    "task": {
+      "description": "What you are working on. Required for knowledge skills (autoInjectKnowledge, knowledgeRecommendations); without it they are empty and knowledgeNote says why.",
+      "type": "string"
     },
     "top": {
       "description": "Max recommendations to return (default 5)",

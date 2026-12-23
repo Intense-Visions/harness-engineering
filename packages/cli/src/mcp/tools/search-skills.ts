@@ -1,7 +1,13 @@
 import { paginate } from '@harness-engineering/core';
 import { loadOrRebuildIndex } from '../../skill/index-builder.js';
 import { loadOrGenerateProfile } from '../../skill/stack-profile.js';
-import { queryTermsOf, scoreCutoff, scoreSkill } from '../../skill/dispatcher.js';
+import {
+  isExactNameQuery,
+  queryTermsOf,
+  scoreCutoff,
+  scoreSkill,
+  scoringTermCount,
+} from '../../skill/dispatcher.js';
 import { loadCachedSnapshot, isSnapshotFresh } from '../../skill/health-snapshot.js';
 import { resolveConfig } from '../../config/loader.js';
 
@@ -62,7 +68,7 @@ export async function handleSearchSkills(
   // The suggest() dispatcher uses 0.4; search uses a lower base since it's exploratory.
   // Both scale with the query's term count (scoreCutoff), because scoreSkill's
   // query-match components are fractions of the query terms.
-  const MIN_SCORE = scoreCutoff(0.25, queryTerms.length);
+  const MIN_SCORE = scoreCutoff(0.25, scoringTermCount(queryTerms));
   const listAll = query.trim().length === 0;
 
   const results: Array<{
@@ -75,13 +81,16 @@ export async function handleSearchSkills(
   }> = [];
 
   for (const [name, entry] of Object.entries(index.skills)) {
-    // Delegate scoring to shared scoreSkill — no recency context in search
-    const score = scoreSkill(entry, queryTerms, profile, [], name, freshSnapshot);
+    // A query that is the skill's own name finds it first, whatever its other
+    // scores. Everything else is scored by the shared scoreSkill, with no
+    // recency context in search.
+    const exactName = isExactNameQuery(query, name);
+    const score = exactName ? 1 : scoreSkill(entry, queryTerms, profile, [], name, freshSnapshot);
 
     // Only an empty query lists everything; a query of nothing but filler words
     // ("how to use") has no terms either, but asked for something, so it gets
     // the ordinary cutoff and no results.
-    if (score >= MIN_SCORE || listAll) {
+    if (exactName || score >= MIN_SCORE || listAll) {
       results.push({
         name,
         description: entry.description,
