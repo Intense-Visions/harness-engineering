@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { SPAWN_BOUND } from './spawn-bound';
 
 /** A file tree keyed by project-relative POSIX path → file contents. */
 export type FileTree = Record<string, string>;
@@ -30,7 +31,8 @@ export function scaffoldProject(files: FileTree, prefix = 'harness-e2e-'): strin
  * project a valid repo for hooks/branch resolution.
  */
 export function initGitRepo(dir: string): void {
-  const git = (args: string[]) => spawnSync('git', args, { cwd: dir, encoding: 'utf8' });
+  const git = (args: string[]) =>
+    spawnSync('git', args, { ...SPAWN_BOUND, cwd: dir, encoding: 'utf8' });
   git(['init', '-q']);
   git(['config', 'user.email', 'e2e@test']);
   git(['config', 'user.name', 'e2e']);

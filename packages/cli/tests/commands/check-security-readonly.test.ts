@@ -4,6 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { runCheckSecurity } from '../../src/commands/check-security';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /**
  * #2330: `check-security` is a check. A default run must leave the tracked
@@ -13,7 +14,7 @@ import { runCheckSecurity } from '../../src/commands/check-security';
 const SEED = '{"version":1,"snapshots":[],"findingLifecycles":[]}\n';
 
 function git(cwd: string, ...args: string[]): string {
-  return execFileSync('git', args, { cwd, encoding: 'utf-8' });
+  return execFileSync('git', args, { ...SPAWN_BOUND, cwd, encoding: 'utf-8' });
 }
 
 describe('check-security timeline ledger (#2330)', () => {

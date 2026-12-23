@@ -85,7 +85,7 @@ function makeReqRes(
 
 function fakeQueue(
   list: PendingInteraction[],
-  updateStatus: InteractionQueue['updateStatus'] = vi.fn().mockResolvedValue(undefined)
+  updateStatus: InteractionQueue['updateStatus'] = vi.fn().mockResolvedValue(true)
 ): InteractionQueue {
   return {
     list: vi.fn().mockResolvedValue(list),
@@ -106,7 +106,7 @@ function pending(id: string, overrides: Partial<PendingInteraction> = {}): Pendi
 
 describe('POST /api/v1/interactions/{id}/resolve', () => {
   it('returns 200 on valid POST and calls updateStatus(id, "resolved")', async () => {
-    const update = vi.fn().mockResolvedValue(undefined);
+    const update = vi.fn().mockResolvedValue(true);
     const queue = fakeQueue([pending('int_abc')], update);
     const { req, res, sent, whenEnded } = makeReqRes(
       'POST',
@@ -117,6 +117,19 @@ describe('POST /api/v1/interactions/{id}/resolve', () => {
     await whenEnded();
     expect(sent().status).toBe(200);
     expect(update).toHaveBeenCalledWith('int_abc', 'resolved');
+  });
+
+  it('returns 409 when a concurrent resolve won the race after the pending read', async () => {
+    // The list read still says pending, but updateStatus finds it already resolved.
+    const update = vi.fn().mockResolvedValue(false);
+    const queue = fakeQueue([pending('int_race')], update);
+    const { req, res, sent, whenEnded } = makeReqRes(
+      'POST',
+      '/api/v1/interactions/int_race/resolve'
+    );
+    handleV1InteractionsResolveRoute(req, res, queue);
+    await whenEnded();
+    expect(sent().status).toBe(409);
   });
 
   it('returns false (does not match) for non-matching paths', () => {

@@ -26,6 +26,7 @@ import { parseCiReviewVerdict } from '@harness-engineering/core';
 import type { CiReviewResult, RunCiReviewOptions } from '@harness-engineering/core';
 import { ExitCode } from '../../src/utils/errors';
 import { logger } from '../../src/output/logger';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 describe('resolveDiffRange', () => {
   it('uses provided range verbatim', () => {
@@ -253,19 +254,19 @@ describe('defaultRunGit maxBuffer (issue #1098)', () => {
     const repo = mkdtempSync(join(tmpdir(), 'review-ci-enobufs-'));
     try {
       const raw = ['-C', repo] as const;
-      execFileSync('git', [...raw, 'init', '-q']);
-      execFileSync('git', [...raw, 'config', 'user.email', 'test@example.com']);
-      execFileSync('git', [...raw, 'config', 'user.name', 'Harness Test']);
+      execFileSync('git', [...raw, 'init', '-q'], SPAWN_BOUND);
+      execFileSync('git', [...raw, 'config', 'user.email', 'test@example.com'], SPAWN_BOUND);
+      execFileSync('git', [...raw, 'config', 'user.name', 'Harness Test'], SPAWN_BOUND);
       // ~1.7 MB single staged addition, so `git diff --cached` emits the whole
       // payload — comfortably over the 1,048,576-byte default that trips ENOBUFS.
       const big = ('x'.repeat(120) + '\n').repeat(14000);
       writeFileSync(join(repo, 'big.txt'), big);
-      execFileSync('git', [...raw, 'add', 'big.txt']);
+      execFileSync('git', [...raw, 'add', 'big.txt'], SPAWN_BOUND);
 
       // Baseline: the SAME call on the default (unset) maxBuffer throws ENOBUFS —
       // this is the exact bug the fix removes.
       expect(() =>
-        execFileSync('git', [...raw, 'diff', '--cached'], { encoding: 'utf-8' })
+        execFileSync('git', [...raw, 'diff', '--cached'], { ...SPAWN_BOUND, encoding: 'utf-8' })
       ).toThrow(/ENOBUFS/);
 
       // Fixed seam: the bounded maxBuffer carries the >1 MB payload back intact.

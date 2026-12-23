@@ -6,6 +6,7 @@ import * as path from 'node:path';
 import { Command } from 'commander';
 import { runInit, createInitCommand } from '../../src/commands/init';
 import { runMinimalInit } from '../../src/commands/init-minimal';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /**
  * #2630 item 7: the minimal tier documents an additive upgrade path ("re-running
@@ -16,7 +17,7 @@ import { runMinimalInit } from '../../src/commands/init-minimal';
 
 function makeRepo(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-init-tier-'));
-  execFileSync('git', ['init', '-q'], { cwd: dir });
+  execFileSync('git', ['init', '-q'], { ...SPAWN_BOUND, cwd: dir });
   return dir;
 }
 

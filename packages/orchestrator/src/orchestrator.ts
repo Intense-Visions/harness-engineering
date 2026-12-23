@@ -620,6 +620,14 @@ export async function defaultLocalAcceptanceRunner(
 export const DEFAULT_MAX_LOCAL_STAGE_GATE_RETRIES = 5;
 
 /**
+ * Upper bound on how long `Orchestrator.stop()` waits for an in-flight tick to
+ * settle before continuing teardown. A tick is normally sub-second; the bound only
+ * matters when one is pinned on a hung tracker or LLM call, which must not be able
+ * to hang shutdown.
+ */
+const STOP_TICK_DRAIN_MS = 10_000;
+
+/**
  * The central orchestrator that manages the lifecycle of coding agents.
  *
  * It polls an issue tracker for candidate tasks, manages ephemeral workspaces,
@@ -991,6 +999,16 @@ export class Orchestrator extends EventEmitter {
   private backgroundTasks = new Set<Promise<void>>();
   /** Guards against overlapping ticks when a tick takes longer than the polling interval */
   private tickInProgress = false;
+  /**
+   * The tick currently running (null when idle). `start()` fires its initial tick
+   * and every poll tick fire-and-forget (`void this.runTickLogged()`, which calls
+   * `tick()`), so without this handle `stop()` resolved while a tick was still
+   * mid-flight and that tick kept logging and touching the workspace AFTER shutdown (main CI run 51224186402: vitest
+   * tore the worker down while the tick's "No persisted graph data found" /
+   * "Lane read-back on startup" lines were still being reported). `stop()` drains
+   * it, bounded by {@link STOP_TICK_DRAIN_MS}.
+   */
+  private inFlightTick: Promise<void> | null = null;
   /** Phase 4 (DLane-5): lanes read back from the durable log on first tick, for
    *  observability only — NOT fed into reconciliation. Empty until the first tick. */
   private persistedLanes: PersistedLanes = { tasks: {} };
@@ -2157,20 +2175,56 @@ export class Orchestrator extends EventEmitter {
     }
   }
 
-  public async tick(): Promise<void> {
+  public tick(): Promise<void> {
     if (this.tickInProgress) {
       this.logger.info('Tick skipped — previous tick still in progress');
-      return;
+      return Promise.resolve();
     }
     this.tickInProgress = true;
+    const run = this.runTick();
+    this.inFlightTick = run;
+    return run;
+  }
+
+  private async runTick(): Promise<void> {
     try {
       await this.asyncTick();
     } finally {
       this.tickInProgress = false;
+      this.inFlightTick = null;
       if (this.tickActivity.phase !== 'idle') {
         this.setTickActivity('idle');
       }
     }
+  }
+
+  /**
+   * Waits for the in-flight tick (if any) to settle, bounded by `timeoutMs` so a
+   * tick pinned on a hung tracker/LLM call cannot hang shutdown. Never throws: a
+   * tick that rejects is already logged by its caller's path, and a timeout is
+   * reported as a warning. Returns true when the tick settled (or none was running).
+   */
+  private async drainInFlightTick(timeoutMs: number): Promise<boolean> {
+    const run = this.inFlightTick;
+    if (!run) return true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const settled = await Promise.race([
+      run.then(
+        () => true,
+        () => true
+      ),
+      new Promise<false>((resolve) => {
+        timer = setTimeout(() => resolve(false), timeoutMs);
+        timer.unref?.();
+      }),
+    ]);
+    if (timer) clearTimeout(timer);
+    if (!settled) {
+      this.logger.warn(
+        `Orchestrator stop: in-flight tick did not settle within ${timeoutMs}ms; continuing shutdown`
+      );
+    }
+    return settled;
   }
 
   /**
@@ -5377,6 +5431,10 @@ export class Orchestrator extends EventEmitter {
       clearInterval(this.heartbeatInterval);
       this.heartbeatInterval = undefined;
     }
+    // The initial tick and every poll tick run fire-and-forget. Let the one in
+    // flight settle (bounded) BEFORE tearing down what it uses, so no tick keeps
+    // logging or writing after stop() resolves.
+    await this.drainInFlightTick(STOP_TICK_DRAIN_MS);
     for (const unsub of this.localModelStatusUnsubscribes) {
       unsub();
     }

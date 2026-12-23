@@ -23,7 +23,15 @@ vi.mock('node:child_process', async (importOriginal) => {
     spawn: (cmd: string, args: string[], opts: { env?: NodeJS.ProcessEnv }) => {
       recorded.push({ cmd, args, env: opts?.env });
       if (path.resolve(args[0] ?? '') !== PACKAGED_REPORTER) {
-        actual.spawnSync(cmd, args, { env: opts?.env, input: '{}', stdio: 'pipe' });
+        // Inline bound (vi.mock factories are hoisted above imports, so the
+        // shared SPAWN_BOUND is not reachable here). See spawn-bound.ts.
+        actual.spawnSync(cmd, args, {
+          env: opts?.env,
+          input: '{}',
+          stdio: 'pipe',
+          timeout: 60_000,
+          killSignal: 'SIGKILL',
+        });
       }
       return { stdin: { on: () => {}, write: () => {}, end: () => {} }, unref: () => {} };
     },

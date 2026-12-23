@@ -13,6 +13,7 @@ import {
 } from '../../src/review-receipts/attribution';
 import type { CwdGit } from '../../src/review-receipts/io';
 import type { PrReader } from '../../src/github/pr';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 let tmp: string;
 const logFile = () => path.join(tmp, '.harness', 'metrics', 'review-attribution.jsonl');
@@ -617,7 +618,7 @@ describe('fix 15: the log is anchored to the clone, not the working directory (r
         'commit.gpgsign=false',
         ...args,
       ],
-      { cwd, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
+      { ...SPAWN_BOUND, cwd, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
     ).trim();
   /** A repository at `tmp/repo` with one reviewed commit, and a passing light phase receipt in `root`. */
   function repo(): { root: string; head: string } {

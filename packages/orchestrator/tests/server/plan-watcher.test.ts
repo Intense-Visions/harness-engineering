@@ -4,6 +4,7 @@ const RETRY: TestOptions = { retry: 2 };
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as os from 'node:os';
+import { EventEmitter } from 'node:events';
 import { PlanWatcher } from '../../src/server/plan-watcher';
 import { InteractionQueue } from '../../src/core/interaction-queue';
 
@@ -135,5 +136,177 @@ describe('PlanWatcher', () => {
 
     const interactions = await queue.list();
     expect(interactions.find((i) => i.id === 'int-core10')?.status).toBe('pending');
+  });
+
+  it('resolves on a coalesced directory-level event (macOS FSEvents: change + dir name)', async () => {
+    // Deterministic: replay the event shape FSEvents delivers under load instead of
+    // waiting on the OS. The created file is NOT named by the event; the watcher
+    // must still find it.
+    await queue.push({
+      id: 'int-core77',
+      issueId: 'CORE-77',
+      type: 'needs-human',
+      reasons: ['test'],
+      context: {
+        issueTitle: 'CORE-77',
+        issueDescription: null,
+        specPath: null,
+        planPath: null,
+        relatedFiles: [],
+      },
+      createdAt: '2026-01-01T00:00:00Z',
+      status: 'pending',
+    });
+    // A plan already on disk at start() is not "new".
+    await fs.writeFile(path.join(plansDir, 'old-CORE-77-plan.md'), '# old');
+
+    watcher = new PlanWatcher(plansDir, queue, { pollMs: null });
+    watcher.start();
+    // Silence the real OS watcher so ONLY the replayed event below can drive the
+    // watcher: otherwise a well-behaved `rename` from the OS would mask the bug.
+    (watcher as unknown as { watcher: { close(): void } | null }).watcher?.close();
+    const onFsEvent = (
+      watcher as unknown as { onFsEvent: (t: string, f: string | null) => void }
+    ).onFsEvent.bind(watcher);
+
+    onFsEvent('change', path.basename(plansDir));
+    await new Promise((r) => setTimeout(r, 100));
+    expect((await queue.list()).find((i) => i.id === 'int-core77')?.status).toBe('pending');
+
+    await fs.writeFile(path.join(plansDir, '2026-04-14-CORE-77-plan.md'), '# Plan');
+    onFsEvent('change', path.basename(plansDir));
+
+    await waitFor(async () => {
+      const list = await queue.list();
+      return list.find((i) => i.id === 'int-core77')?.status === 'resolved';
+    });
+    expect((await queue.list()).find((i) => i.id === 'int-core77')?.status).toBe('resolved');
+  });
+
+  it('still resolves when fs.watch delivers no event at all (poll fallback)', async () => {
+    await queue.push({
+      id: 'int-core88',
+      issueId: 'CORE-88',
+      type: 'needs-human',
+      reasons: ['test'],
+      context: {
+        issueTitle: 'CORE-88',
+        issueDescription: null,
+        specPath: null,
+        planPath: null,
+        relatedFiles: [],
+      },
+      createdAt: '2026-01-01T00:00:00Z',
+      status: 'pending',
+    });
+
+    watcher = new PlanWatcher(plansDir, queue);
+    watcher.start();
+    // Simulate a host whose FSEvents queue delivers nothing (observed under load).
+    (watcher as unknown as { watcher: { close(): void } | null }).watcher?.close();
+
+    await fs.writeFile(path.join(plansDir, '2026-04-14-CORE-88-plan.md'), '# Plan');
+
+    await waitFor(async () => {
+      const list = await queue.list();
+      return list.find((i) => i.id === 'int-core88')?.status === 'resolved';
+    }, 8000);
+    expect((await queue.list()).find((i) => i.id === 'int-core88')?.status).toBe('resolved');
+  });
+
+  it('resolves when a plan is overwritten under the same name (tmp file + rename)', async () => {
+    await queue.push({
+      id: 'int-core66',
+      issueId: 'CORE-66',
+      type: 'needs-human',
+      reasons: ['test'],
+      context: {
+        issueTitle: 'CORE-66',
+        issueDescription: null,
+        specPath: null,
+        planPath: null,
+        relatedFiles: [],
+      },
+      createdAt: '2026-01-01T00:00:00Z',
+      status: 'pending',
+    });
+    const planPath = path.join(plansDir, '2026-04-14-CORE-66-plan.md');
+    await fs.writeFile(planPath, '# draft');
+    // Pin the existing plan's mtime in the past so the overwrite's mtime differs
+    // even on filesystems with coarse timestamps.
+    const past = new Date(Date.now() - 60_000);
+    await fs.utimes(planPath, past, past);
+
+    watcher = new PlanWatcher(plansDir, queue, { pollMs: null });
+    watcher.start();
+    (watcher as unknown as { watcher: { close(): void } | null }).watcher?.close();
+    const onFsEvent = (
+      watcher as unknown as { onFsEvent: (t: string, f: string | null) => void }
+    ).onFsEvent.bind(watcher);
+
+    const tmp = path.join(plansDir, '.plan.tmp');
+    await fs.writeFile(tmp, '# final');
+    await fs.rename(tmp, planPath);
+    onFsEvent('rename', path.basename(planPath));
+
+    await waitFor(async () => {
+      const list = await queue.list();
+      return list.find((i) => i.id === 'int-core66')?.status === 'resolved';
+    });
+    expect((await queue.list()).find((i) => i.id === 'int-core66')?.status).toBe('resolved');
+  });
+
+  it('emits interaction.resolved exactly once for create + append + change in quick succession', async () => {
+    const bus = new EventEmitter();
+    const emitted: unknown[] = [];
+    bus.on('interaction.resolved', (e) => emitted.push(e));
+    const busQueue = new InteractionQueue(interactionsDir, bus);
+    await busQueue.push({
+      id: 'int-core55',
+      issueId: 'CORE-55',
+      type: 'needs-human',
+      reasons: ['test'],
+      context: {
+        issueTitle: 'CORE-55',
+        issueDescription: null,
+        specPath: null,
+        planPath: null,
+        relatedFiles: [],
+      },
+      createdAt: '2026-01-01T00:00:00Z',
+      status: 'pending',
+    });
+
+    // Widen the read-then-resolve window so overlapping handlers deterministically
+    // both read the interaction as pending (the race review6 hit 6/8 times).
+    const realListPending = busQueue.listPending.bind(busQueue);
+    busQueue.listPending = async () => {
+      const result = await realListPending();
+      await new Promise((r) => setTimeout(r, 50));
+      return result;
+    };
+
+    watcher = new PlanWatcher(plansDir, busQueue, { pollMs: null });
+    watcher.start();
+    (watcher as unknown as { watcher: { close(): void } | null }).watcher?.close();
+    const onFsEvent = (
+      watcher as unknown as { onFsEvent: (t: string, f: string | null) => void }
+    ).onFsEvent.bind(watcher);
+
+    const planPath = path.join(plansDir, '2026-04-14-CORE-55-plan.md');
+    await fs.writeFile(planPath, '# Plan');
+    onFsEvent('rename', path.basename(planPath));
+    // Append, and force a distinct mtime even on coarse-timestamp filesystems.
+    await fs.appendFile(planPath, '\nmore');
+    const later = new Date(Date.now() + 5_000);
+    await fs.utimes(planPath, later, later);
+    onFsEvent('change', path.basename(planPath));
+    onFsEvent('change', path.basename(plansDir));
+
+    await waitFor(async () => emitted.length > 0);
+    // Let any second (duplicate) resolution land before counting.
+    await new Promise((r) => setTimeout(r, 300));
+    expect(emitted).toHaveLength(1);
+    expect((await busQueue.list()).find((i) => i.id === 'int-core55')?.status).toBe('resolved');
   });
 });

@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { Command } from 'commander';
 import { createCheckReviewReceiptCommand } from '../../src/commands/check-review-receipt';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /** Fix rounds: `check-review-receipt --archive-round` through the command, in a real repository. */
 let tmp: string;
@@ -16,7 +17,7 @@ const g = (...args: string[]) =>
   execFileSync(
     'git',
     ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args],
-    { cwd: tmp, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
+    { ...SPAWN_BOUND, cwd: tmp, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
   ).trim();
 const commit = (name: string) => {
   fs.writeFileSync(path.join(tmp, name), `${name}\n`);
