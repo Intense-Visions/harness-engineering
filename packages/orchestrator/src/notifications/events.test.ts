@@ -6,6 +6,27 @@ import { wireNotificationSinks } from './events';
 
 const SLACK_URL = 'https://hooks.slack.com/services/T/B/X';
 
+/**
+ * Resolve when the sink adapter's deliver() has settled for one event (#1870).
+ * `dispatchToEntry` emits `notification.delivery.attempted` after every
+ * delivery attempt, success or failure, so awaiting it is the completion signal.
+ * Fixed 10-30ms sleeps used to stand in for it, and those are a guess that a
+ * loaded runner can lose. Registered before the emit, and bounded so a genuine
+ * hang fails loudly instead of timing out the suite.
+ */
+function nextAttempt(bus: EventEmitter): Promise<{ eventType: string; ok: boolean }> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error('no notification.delivery.attempted within 10000ms')),
+      10_000
+    );
+    bus.once('notification.delivery.attempted', (summary: { eventType: string; ok: boolean }) => {
+      clearTimeout(timer);
+      resolve(summary);
+    });
+  });
+}
+
 function okResp(): Response {
   return new Response('ok', { status: 200 });
 }
@@ -35,8 +56,9 @@ describe('wireNotificationSinks', () => {
     });
     const bus = new EventEmitter();
     wireNotificationSinks({ bus, registry });
+    const attempted = nextAttempt(bus);
     bus.emit('maintenance:completed', { taskId: 't1' });
-    await new Promise((r) => setTimeout(r, 10));
+    await attempted;
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
@@ -48,9 +70,18 @@ describe('wireNotificationSinks', () => {
     });
     const bus = new EventEmitter();
     wireNotificationSinks({ bus, registry });
+    // The filter decision is synchronous at emit time, so emitting a matching
+    // control event afterwards and awaiting its attempt proves the dispatch
+    // pass for the non-matching event has completed too. Without the control,
+    // a "nothing happened" assertion after a sleep passes vacuously whether or
+    // not the filter works.
+    const attempted = nextAttempt(bus);
     bus.emit('maintenance:completed', { taskId: 't1' });
-    await new Promise((r) => setTimeout(r, 10));
-    expect(fetchImpl).not.toHaveBeenCalled();
+    bus.emit('interaction.created', { id: 'int_control' });
+    const summary = await attempted;
+    expect(summary.eventType).toBe('interaction.created');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(String((fetchImpl.mock.calls[0]![1] as { body: string }).body)).toContain('int_control');
   });
 
   it('wraps the payload when wrap_response is true', async () => {
@@ -61,8 +92,9 @@ describe('wireNotificationSinks', () => {
     });
     const bus = new EventEmitter();
     wireNotificationSinks({ bus, registry });
+    const attempted = nextAttempt(bus);
     bus.emit('maintenance:completed', { taskId: 'task-id' });
-    await new Promise((r) => setTimeout(r, 10));
+    await attempted;
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     const body = JSON.parse(fetchImpl.mock.calls[0]![1].body) as { text: string };
     expect(body.text).toContain('task-id');
@@ -88,8 +120,10 @@ describe('wireNotificationSinks', () => {
     wireNotificationSinks({ bus, registry });
     const failed = vi.fn();
     bus.on('notification.delivery.failed', failed);
+    const attempted = nextAttempt(bus);
     bus.emit('maintenance:completed', { taskId: 't1' });
-    await new Promise((r) => setTimeout(r, 30));
+    // The failed event is emitted synchronously right after `attempted`.
+    await attempted;
     expect(failed).toHaveBeenCalledTimes(1);
     expect(failed.mock.calls[0]![0].sinkId).toBe('team');
   });
@@ -104,13 +138,14 @@ describe('wireNotificationSinks', () => {
     const bus = new EventEmitter();
     wireNotificationSinks({ bus, registry });
     // The scheduler / model handlers emit the colon-form topic on the bus.
+    const attempted = nextAttempt(bus);
     bus.emit('local-models:proposal', {
       id: 'p1',
       status: 'created',
       action: 'add',
       target: 'qwen3:32b',
     });
-    await new Promise((r) => setTimeout(r, 10));
+    await attempted;
 
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     // wrap_response=true → the Slack sink posts the derived envelope title.
