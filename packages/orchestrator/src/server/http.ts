@@ -52,7 +52,7 @@ import { handleAuthRoute } from './routes/auth';
 import { handleLocalModelRoute, handleLocalModelsRoute } from './routes/local-model';
 import type { GetLocalModelStatusFn, GetLocalModelStatusesFn } from './routes/local-model';
 import { handleStaticFile } from './static';
-import { PlanWatcher } from './plan-watcher';
+import { PlanWatcher, type PlanWatcherLogger } from './plan-watcher';
 import type { InteractionQueue, PendingInteraction } from '../core/interaction-queue';
 import type { AnalysisArchive } from '../core/analysis-archive';
 import type { StreamRecorder } from '../core/stream-recorder';
@@ -137,6 +137,8 @@ export interface Snapshotable {
 
 export interface ServerDependencies {
   interactionQueue?: InteractionQueue;
+  /** Structured logger for server-owned components (the plan watcher). */
+  logger?: PlanWatcherLogger;
   plansDir?: string;
   dashboardDir?: string;
   /** Claude CLI command name (default: 'claude') */
@@ -249,6 +251,7 @@ export class OrchestratorServer {
   /** Number of close() calls made by stop(), so start() can tell a stale
    *  'close' event (from an earlier stop) from one that cancels its own bind. */
   private closeCount = 0;
+  private logger: PlanWatcherLogger | undefined;
   private plansDir!: string;
   private dashboardDir!: string;
   private port: number;
@@ -335,6 +338,7 @@ export class OrchestratorServer {
 
   private initDependencies(deps?: ServerDependencies): void {
     this.interactionQueue = deps?.interactionQueue;
+    this.logger = deps?.logger;
     this.plansDir = deps?.plansDir ?? path.resolve('docs', 'plans');
     this.dashboardDir =
       deps?.dashboardDir ?? path.resolve('packages', 'dashboard', 'dist', 'client');
@@ -821,7 +825,11 @@ export class OrchestratorServer {
 
     // Start plan watcher if interaction queue is available
     if (this.interactionQueue) {
-      this.planWatcher = new PlanWatcher(this.plansDir, this.interactionQueue);
+      this.planWatcher = new PlanWatcher(
+        this.plansDir,
+        this.interactionQueue,
+        this.logger ? { logger: this.logger } : {}
+      );
       this.planWatcher.start();
     }
 

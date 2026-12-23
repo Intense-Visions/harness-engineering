@@ -1505,6 +1505,7 @@ export class Orchestrator extends EventEmitter {
 
       this.server = new OrchestratorServer(this, config.server.port, {
         interactionQueue: this.interactionQueue,
+        logger: this.logger,
         webhooks: {
           store: webhookStore,
           delivery: webhookDelivery,
