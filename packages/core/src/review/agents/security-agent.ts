@@ -1,6 +1,7 @@
 import type { ContextBundle, ReviewFinding, ReviewAgentDescriptor } from '../types';
 import { makeFindingId } from '../constants';
 import { isReferenceOnlySecretValue } from '../../security/secret-reference';
+import { secretRules } from '../../security/rules/secrets';
 
 export const SECURITY_DESCRIPTOR: ReviewAgentDescriptor = {
   domain: 'security',
@@ -251,7 +252,24 @@ function makeEvalFinding(file: string, lineNum: number, line: string): ReviewFin
   };
 }
 
-function makeSecretFinding(file: string, lineNum: number): ReviewFinding {
+/**
+ * The SecurityScanner rule a hardcoded-secret line corresponds to, so VALIDATE
+ * honors the same `// harness-ignore <RULE>: <reason>` annotation the scanner
+ * does (#1302). This detector is a generic assignment matcher, so the id comes
+ * from the scanner's own secret rules: the first whose pattern matches the line
+ * (e.g. SEC-SEC-004 for a password), else SEC-SEC-002, the generic API
+ * key/secret assignment rule. It used to be hardcoded to SEC-SEC-001 (the AWS
+ * access key rule), so an annotation naming the rule the scanner actually
+ * reports could never match, and every justified line stayed flagged.
+ */
+const GENERIC_SECRET_RULE_ID = 'SEC-SEC-002';
+
+function secretRuleIdFor(text: string): string {
+  const rule = secretRules.find((r) => r.patterns.some((p) => p.test(text)));
+  return rule?.id ?? GENERIC_SECRET_RULE_ID;
+}
+
+function makeSecretFinding(file: string, lineNum: number, ruleId: string): ReviewFinding {
   return {
     id: makeFindingId('security', file, lineNum, 'hardcoded secret CWE-798'),
     file,
@@ -264,7 +282,7 @@ function makeSecretFinding(file: string, lineNum: number): ReviewFinding {
     suggestion: 'Move the secret to an environment variable and access it via process.env.',
     evidence: [`Line ${lineNum}: [secret detected — value redacted]`],
     validatedBy: 'heuristic',
-    securityRuleId: 'SEC-SEC-001',
+    securityRuleId: ruleId,
     cweId: 'CWE-798',
     owaspCategory: 'A07:2021 Identification and Authentication Failures',
     confidence: 'high',
@@ -387,7 +405,7 @@ function detectHardcodedSecrets(bundle: ContextBundle): ReviewFinding[] {
       // embedded in source — flagging it as a hardcoded literal mis-fires on
       // essentially every CI workflow line that wires a secret into an env var.
       if (isReferenceOnlySecretValue(value)) continue;
-      findings.push(makeSecretFinding(cf.path, i + 1));
+      findings.push(makeSecretFinding(cf.path, i + 1, secretRuleIdFor(codePart)));
     }
   }
   return findings;
