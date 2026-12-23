@@ -1,5 +1,4 @@
 import * as fs from 'node:fs';
-import * as path from 'node:path';
 import type { InteractionQueue } from '../core/interaction-queue';
 
 /**
@@ -13,6 +12,8 @@ export class PlanWatcher {
   private plansDir: string;
   private queue: InteractionQueue;
   private watcher: fs.FSWatcher | null = null;
+  /** `.md` files present at the last scan; a plan is "new" when it is not in here. */
+  private knownPlans = new Set<string>();
 
   constructor(plansDir: string, queue: InteractionQueue) {
     this.plansDir = plansDir;
@@ -27,15 +28,40 @@ export class PlanWatcher {
     // Ensure directory exists
     fs.mkdirSync(this.plansDir, { recursive: true });
 
+    // Plans already on disk are not "new"; only files that appear afterwards are.
+    this.knownPlans = new Set(this.listPlans());
     this.watcher = fs.watch(this.plansDir, (eventType, filename) => {
-      if (eventType === 'rename' && filename && filename.endsWith('.md')) {
-        // 'rename' fires on file creation. Verify the file actually exists.
-        const filePath = path.join(this.plansDir, filename);
-        if (fs.existsSync(filePath)) {
-          void this.handleNewPlan(filename);
-        }
-      }
+      this.onFsEvent(eventType, filename);
     });
+  }
+
+  /**
+   * Any event in the directory triggers a rescan. The event's own `filename` is
+   * NOT trusted to name the new file: macOS FSEvents coalesces bursts and then
+   * reports a `change` against the watched directory's own name instead of a
+   * `rename` for the created file, so filtering on `rename` + `*.md` silently
+   * missed new plans (and their interactions never resolved).
+   */
+  private onFsEvent(_eventType: string, _filename: string | null): void {
+    const current = new Set(this.listPlans());
+    for (const name of current) {
+      if (!this.knownPlans.has(name)) {
+        void this.handleNewPlan(name);
+      }
+    }
+    // Forget deleted plans so a re-created file is handled again.
+    this.knownPlans = current;
+  }
+
+  private listPlans(): string[] {
+    try {
+      return fs
+        .readdirSync(this.plansDir, { withFileTypes: true })
+        .filter((e) => e.isFile() && e.name.endsWith('.md'))
+        .map((e) => e.name);
+    } catch {
+      return [];
+    }
   }
 
   /**

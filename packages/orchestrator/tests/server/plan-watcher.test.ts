@@ -136,4 +136,49 @@ describe('PlanWatcher', () => {
     const interactions = await queue.list();
     expect(interactions.find((i) => i.id === 'int-core10')?.status).toBe('pending');
   });
+
+  it('resolves on a coalesced directory-level event (macOS FSEvents: change + dir name)', async () => {
+    // Deterministic: replay the event shape FSEvents delivers under load instead of
+    // waiting on the OS. The created file is NOT named by the event; the watcher
+    // must still find it.
+    await queue.push({
+      id: 'int-core77',
+      issueId: 'CORE-77',
+      type: 'needs-human',
+      reasons: ['test'],
+      context: {
+        issueTitle: 'CORE-77',
+        issueDescription: null,
+        specPath: null,
+        planPath: null,
+        relatedFiles: [],
+      },
+      createdAt: '2026-01-01T00:00:00Z',
+      status: 'pending',
+    });
+    // A plan already on disk at start() is not "new".
+    await fs.writeFile(path.join(plansDir, 'old-CORE-77-plan.md'), '# old');
+
+    watcher = new PlanWatcher(plansDir, queue);
+    watcher.start();
+    // Silence the real OS watcher so ONLY the replayed event below can drive the
+    // watcher: otherwise a well-behaved `rename` from the OS would mask the bug.
+    (watcher as unknown as { watcher: { close(): void } | null }).watcher?.close();
+    const onFsEvent = (
+      watcher as unknown as { onFsEvent: (t: string, f: string | null) => void }
+    ).onFsEvent.bind(watcher);
+
+    onFsEvent('change', path.basename(plansDir));
+    await new Promise((r) => setTimeout(r, 100));
+    expect((await queue.list()).find((i) => i.id === 'int-core77')?.status).toBe('pending');
+
+    await fs.writeFile(path.join(plansDir, '2026-04-14-CORE-77-plan.md'), '# Plan');
+    onFsEvent('change', path.basename(plansDir));
+
+    await waitFor(async () => {
+      const list = await queue.list();
+      return list.find((i) => i.id === 'int-core77')?.status === 'resolved';
+    });
+    expect((await queue.list()).find((i) => i.id === 'int-core77')?.status).toBe('resolved');
+  });
 });
