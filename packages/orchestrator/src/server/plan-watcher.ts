@@ -1,4 +1,5 @@
 import * as fs from 'node:fs';
+import * as path from 'node:path';
 import type { InteractionQueue } from '../core/interaction-queue';
 
 /**
@@ -15,17 +16,32 @@ const PLAN_WATCHER_POLL_MS = 2_000;
  * A plan file "matches" an interaction if the filename contains the
  * interaction's issueId (case-insensitive comparison).
  */
+export interface PlanWatcherOptions {
+  /**
+   * Fallback rescan period in ms (default {@link PLAN_WATCHER_POLL_MS}). `null`
+   * disables polling so a test can prove the `fs.watch` path on its own.
+   */
+  pollMs?: number | null;
+}
+
 export class PlanWatcher {
   private plansDir: string;
   private queue: InteractionQueue;
+  private pollMs: number | null;
   private watcher: fs.FSWatcher | null = null;
-  /** `.md` files present at the last scan; a plan is "new" when it is not in here. */
-  private knownPlans = new Set<string>();
+  /**
+   * `.md` files present at the last scan, with the mtime seen then. A plan is
+   * handled when its name is new OR its mtime changed: a plan overwritten under
+   * the same name (write tmp file, rename over the plan) must still resolve, as
+   * it did when the watcher acted on every `rename` event.
+   */
+  private knownPlans = new Map<string, number>();
   private pollTimer: ReturnType<typeof setInterval> | null = null;
 
-  constructor(plansDir: string, queue: InteractionQueue) {
+  constructor(plansDir: string, queue: InteractionQueue, options: PlanWatcherOptions = {}) {
     this.plansDir = plansDir;
     this.queue = queue;
+    this.pollMs = options.pollMs === undefined ? PLAN_WATCHER_POLL_MS : options.pollMs;
   }
 
   /**
@@ -36,13 +52,15 @@ export class PlanWatcher {
     // Ensure directory exists
     fs.mkdirSync(this.plansDir, { recursive: true });
 
-    // Plans already on disk are not "new"; only files that appear afterwards are.
-    this.knownPlans = new Set(this.listPlans());
+    // Plans already on disk are not "new"; only files that appear (or change) afterwards are.
+    this.knownPlans = this.scanPlans();
     this.watcher = fs.watch(this.plansDir, (eventType, filename) => {
       this.onFsEvent(eventType, filename);
     });
-    this.pollTimer = setInterval(() => this.onFsEvent('poll', null), PLAN_WATCHER_POLL_MS);
-    this.pollTimer.unref?.();
+    if (this.pollMs !== null) {
+      this.pollTimer = setInterval(() => this.onFsEvent('poll', null), this.pollMs);
+      this.pollTimer.unref?.();
+    }
   }
 
   /**
@@ -53,9 +71,9 @@ export class PlanWatcher {
    * missed new plans (and their interactions never resolved).
    */
   private onFsEvent(_eventType: string, _filename: string | null): void {
-    const current = new Set(this.listPlans());
-    for (const name of current) {
-      if (!this.knownPlans.has(name)) {
+    const current = this.scanPlans();
+    for (const [name, mtimeMs] of current) {
+      if (this.knownPlans.get(name) !== mtimeMs) {
         void this.handleNewPlan(name);
       }
     }
@@ -63,15 +81,25 @@ export class PlanWatcher {
     this.knownPlans = current;
   }
 
-  private listPlans(): string[] {
+  private scanPlans(): Map<string, number> {
+    const plans = new Map<string, number>();
+    let names: string[];
     try {
-      return fs
+      names = fs
         .readdirSync(this.plansDir, { withFileTypes: true })
         .filter((e) => e.isFile() && e.name.endsWith('.md'))
         .map((e) => e.name);
     } catch {
-      return [];
+      return plans;
     }
+    for (const name of names) {
+      try {
+        plans.set(name, fs.statSync(path.join(this.plansDir, name)).mtimeMs);
+      } catch {
+        // Removed between readdir and stat: not a plan any more.
+      }
+    }
+    return plans;
   }
 
   /**

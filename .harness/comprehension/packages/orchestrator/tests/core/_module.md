@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/orchestrator/tests/core'
-sourceHash: 'fd71439fc1f0a40e283c8d9fa7849ea987a643b9e5f864c15b73e493c3519c25'
+sourceHash: '0dd2e97d0335760442b1ea8c54b6b5e383ece1b871c6424b4c8d2c2616f0170a'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -35,6 +35,7 @@ members:
     'retry.test.ts',
     'stale-claim.test.ts',
     'stall-detector.test.ts',
+    'start-floating-promises.test.ts',
     'startup-reconciliation.test.ts',
     'state-machine.diagnostic-stall-budget.test.ts',
     'state-machine.prune-completed.test.ts',
@@ -89,6 +90,8 @@ import { AgentBudgetConfig, ConcernSignal, Err, EscalationConfig, Issue, IssueTr
 import { execSync } from 'node:child_process'
 import fs, * as fs from 'node:fs'
 import * as fs from 'node:fs/promises'
+import { AddressInfo } from 'node:net'
+import * as net from 'node:net'
 import os, * as os from 'node:os'
 import path, * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

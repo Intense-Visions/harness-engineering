@@ -1001,9 +1001,9 @@ export class Orchestrator extends EventEmitter {
   private tickInProgress = false;
   /**
    * The tick currently running (null when idle). `start()` fires its initial tick
-   * and every poll tick fire-and-forget (`void this.tick()`), so without this handle
-   * `stop()` resolved while a tick was still mid-flight and that tick kept logging
-   * and touching the workspace AFTER shutdown (main CI run 51224186402: vitest
+   * and every poll tick fire-and-forget (`void this.runTickLogged()`, which calls
+   * `tick()`), so without this handle `stop()` resolved while a tick was still
+   * mid-flight and that tick kept logging and touching the workspace AFTER shutdown (main CI run 51224186402: vitest
    * tore the worker down while the tick's "No persisted graph data found" /
    * "Lane read-back on startup" lines were still being reported). `stop()` drains
    * it, bounded by {@link STOP_TICK_DRAIN_MS}.
@@ -2153,6 +2153,26 @@ export class Orchestrator extends EventEmitter {
     }
 
     this.setTickActivity('idle');
+  }
+
+  /**
+   * Runs one poll tick from the timer loop and never rejects (#1868).
+   *
+   * `tick()` has a `finally` but no `catch`, so a rejection inside
+   * `asyncTick()` (tracker, claim manager, workspace) fired from a timer
+   * escaped as a process-level unhandled rejection attributable to nothing.
+   * The loop is periodic and re-arms itself, so a failed tick is logged with
+   * its cause and the next tick proceeds; it is not swallowed silently.
+   */
+  private async runTickLogged(): Promise<void> {
+    try {
+      await this.tick();
+    } catch (err) {
+      this.logger.error('Orchestrator poll tick failed', {
+        error: String(err),
+        ...(err instanceof Error && err.stack ? { stack: err.stack } : {}),
+      });
+    }
   }
 
   public tick(): Promise<void> {
@@ -5311,8 +5331,14 @@ export class Orchestrator extends EventEmitter {
       );
     }
 
+    // Await the bind (#1868). `OrchestratorServer.start()` rejects on a bind
+    // failure by design (#1249); discarding that promise turned an EACCES /
+    // EADDRINUSE into a process-level unhandled rejection with no owner. Fail
+    // fast instead: the rejection propagates out of start() as an attributable
+    // startup error, before any tick is scheduled, and the caller decides
+    // whether to exit (the CLI does).
     if (this.server) {
-      void this.server.start();
+      await this.server.start();
     }
 
     // Phase 5: kick off the OTLP timer flush. start() is idempotent and a
@@ -5360,13 +5386,13 @@ export class Orchestrator extends EventEmitter {
       const jitter = jitterMs > 0 ? Math.round((Math.random() * 2 - 1) * jitterMs) : 0;
       const delay = Math.max(0, intervalMs + jitter);
       this.interval = setTimeout(() => {
-        void this.tick().finally(() => scheduleNextTick());
+        void this.runTickLogged().finally(() => scheduleNextTick());
       }, delay);
     };
 
     this.stopRequested = false;
     scheduleNextTick();
-    void this.tick(); // Initial tick (no jitter)
+    void this.runTickLogged(); // Initial tick (no jitter)
 
     // Heartbeat: refresh claims for all running issues on a separate interval.
     // Default interval is half the polling interval so claims stay fresh between ticks.

@@ -159,7 +159,7 @@ describe('PlanWatcher', () => {
     // A plan already on disk at start() is not "new".
     await fs.writeFile(path.join(plansDir, 'old-CORE-77-plan.md'), '# old');
 
-    watcher = new PlanWatcher(plansDir, queue);
+    watcher = new PlanWatcher(plansDir, queue, { pollMs: null });
     watcher.start();
     // Silence the real OS watcher so ONLY the replayed event below can drive the
     // watcher: otherwise a well-behaved `rename` from the OS would mask the bug.
@@ -211,5 +211,47 @@ describe('PlanWatcher', () => {
       return list.find((i) => i.id === 'int-core88')?.status === 'resolved';
     }, 8000);
     expect((await queue.list()).find((i) => i.id === 'int-core88')?.status).toBe('resolved');
+  });
+
+  it('resolves when a plan is overwritten under the same name (tmp file + rename)', async () => {
+    await queue.push({
+      id: 'int-core66',
+      issueId: 'CORE-66',
+      type: 'needs-human',
+      reasons: ['test'],
+      context: {
+        issueTitle: 'CORE-66',
+        issueDescription: null,
+        specPath: null,
+        planPath: null,
+        relatedFiles: [],
+      },
+      createdAt: '2026-01-01T00:00:00Z',
+      status: 'pending',
+    });
+    const planPath = path.join(plansDir, '2026-04-14-CORE-66-plan.md');
+    await fs.writeFile(planPath, '# draft');
+    // Pin the existing plan's mtime in the past so the overwrite's mtime differs
+    // even on filesystems with coarse timestamps.
+    const past = new Date(Date.now() - 60_000);
+    await fs.utimes(planPath, past, past);
+
+    watcher = new PlanWatcher(plansDir, queue, { pollMs: null });
+    watcher.start();
+    (watcher as unknown as { watcher: { close(): void } | null }).watcher?.close();
+    const onFsEvent = (
+      watcher as unknown as { onFsEvent: (t: string, f: string | null) => void }
+    ).onFsEvent.bind(watcher);
+
+    const tmp = path.join(plansDir, '.plan.tmp');
+    await fs.writeFile(tmp, '# final');
+    await fs.rename(tmp, planPath);
+    onFsEvent('rename', path.basename(planPath));
+
+    await waitFor(async () => {
+      const list = await queue.list();
+      return list.find((i) => i.id === 'int-core66')?.status === 'resolved';
+    });
+    expect((await queue.list()).find((i) => i.id === 'int-core66')?.status).toBe('resolved');
   });
 });
