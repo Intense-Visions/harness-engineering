@@ -828,6 +828,19 @@ export class Orchestrator extends EventEmitter {
    * lowers it so a restart still polls.
    */
   private stopRequested = false;
+  /**
+   * Lifecycle generation, bumped by every `start()` and every `stop()`. `start()`
+   * awaits several times before it arms the poll loop (API bind, local-model
+   * probe, claim manager, startup reconciliation, maintenance), and a `stop()`
+   * can land in any of those windows. `start()` captures the generation on entry
+   * and re-checks it after each await; a mismatch means a `stop()` (or a newer
+   * `start()`) superseded it, so it unwinds instead of arming the loop on a
+   * stopped orchestrator. See {@link start}.
+   */
+  private lifecycleGeneration = 0;
+  /** The `stop()` currently running, so an aborted `start()` can wait for it
+   *  before it re-runs the (idempotent) teardown for what it started itself. */
+  private stopInFlight: Promise<void> | null = null;
   private heartbeatInterval?: ReturnType<typeof setInterval> | undefined;
   private logger: StructuredLogger;
   private interactionQueue: InteractionQueue;
@@ -1492,6 +1505,7 @@ export class Orchestrator extends EventEmitter {
 
       this.server = new OrchestratorServer(this, config.server.port, {
         interactionQueue: this.interactionQueue,
+        logger: this.logger,
         webhooks: {
           store: webhookStore,
           delivery: webhookDelivery,
@@ -5315,8 +5329,27 @@ export class Orchestrator extends EventEmitter {
   /**
    * Starts the polling loop and the internal HTTP server.
    * Runs startup reconciliation to release orphaned claims before the first tick.
+   *
+   * **stop() during start().** `start()` awaits several times before it arms the
+   * poll timer and heartbeat. If `stop()` is called inside one of those windows,
+   * stop wins: `start()` notices at its next checkpoint, re-runs the teardown for
+   * whatever it had already started (API server, local-model resolvers, flight
+   * recorder run, maintenance scheduler), never arms the poll loop or heartbeat,
+   * and RESOLVES. It does not reject, because the caller asked for the stop: a
+   * shutdown that arrives during startup is not a startup failure, and rejecting
+   * would surface it as one (the CLI exits non-zero on a start() rejection). A
+   * genuine startup error (for example a bind failure) still rejects. Overlapping
+   * `start()` calls are not supported; if a newer `start()` superseded this one,
+   * this one returns without touching what the newer one owns.
    */
   public async start(): Promise<void> {
+    const generation = ++this.lifecycleGeneration;
+    // Lower the shutdown latch at the TOP, before the first await, so a stop()
+    // that lands during startup raises it again and nothing below can lower it
+    // behind that stop.
+    this.stopRequested = false;
+    const superseded = (): boolean => generation !== this.lifecycleGeneration;
+
     // Point the eval MCP tools (acceptance_eval / outcome_eval) at the local
     // reasoner so their LLM judgment runs fully-locally instead of degrading to
     // an advisory stub without an ANTHROPIC_API_KEY. Applied before any dispatch
@@ -5338,8 +5371,16 @@ export class Orchestrator extends EventEmitter {
     // startup error, before any tick is scheduled, and the caller decides
     // whether to exit (the CLI does).
     if (this.server) {
-      await this.server.start();
+      try {
+        await this.server.start();
+      } catch (err) {
+        // A stop() that closed the server mid-bind is the caller's shutdown,
+        // not a startup failure.
+        if (superseded()) return this.abandonStart();
+        throw err;
+      }
     }
+    if (superseded()) return this.abandonStart();
 
     // Phase 5: kick off the OTLP timer flush. start() is idempotent and a
     // no-op when `enabled === false`.
@@ -5348,9 +5389,11 @@ export class Orchestrator extends EventEmitter {
     }
 
     await this.initLocalModelAndPipeline();
+    if (superseded()) return this.abandonStart();
 
     // Resolve orchestrator identity and initialize ClaimManager before first tick
     await this.ensureClaimManager();
+    if (superseded()) return this.abandonStart();
 
     // Flight recorder: pin provenance (git HEAD, node, backends, routing) for this
     // run so any later verdict is falsifiable against WHICH code/config produced it.
@@ -5361,10 +5404,12 @@ export class Orchestrator extends EventEmitter {
     } catch (err) {
       this.logger.warn('Flight recorder failed to start', { error: String(err) });
     }
+    if (superseded()) return this.abandonStart();
 
     // Startup reconciliation: release orphaned claims from previous crash
     const runningIssueIds = new Set(this.state.running.keys());
     const reconcileResult = await this.claimManager!.reconcileOnStartup(runningIssueIds);
+    if (superseded()) return this.abandonStart();
     if (!reconcileResult.ok) {
       this.logger.warn('Startup reconciliation failed, proceeding with first tick', {
         error: String(reconcileResult.error),
@@ -5390,7 +5435,8 @@ export class Orchestrator extends EventEmitter {
       }, delay);
     };
 
-    this.stopRequested = false;
+    // No checkpoint needed here: the one after reconcileOnStartup is the last
+    // await before arming, and everything from there runs without yielding.
     scheduleNextTick();
     void this.runTickLogged(); // Initial tick (no jitter)
 
@@ -5411,13 +5457,50 @@ export class Orchestrator extends EventEmitter {
     // Start maintenance scheduler if enabled
     if (this.config.maintenance?.enabled) {
       await this.initMaintenance(this.config.maintenance);
+      // A stop() during initMaintenance already cleared the poll timer and
+      // heartbeat; the scheduler it created after that teardown must go too.
+      if (superseded()) return this.abandonStart();
     }
   }
 
   /**
+   * Unwind a `start()` that a `stop()` (or a newer `start()`) superseded. Resolves;
+   * see the contract on {@link start}. When a newer `start()` is running it owns
+   * the shared resources, so this touches nothing. Otherwise it waits for the
+   * stop() in flight, then re-runs the idempotent teardown so anything this
+   * start() brought up AFTER that stop() tore down (a server that finished
+   * binding, resolvers, a flight-recorder run, a maintenance scheduler) is torn
+   * down too.
+   */
+  private async abandonStart(): Promise<void> {
+    if (!this.stopRequested) return; // a newer start() owns the resources
+    this.logger.info('Orchestrator start() abandoned: stop() was requested during startup');
+    const generation = this.lifecycleGeneration;
+    if (this.stopInFlight) await this.stopInFlight.catch(() => undefined);
+    // While we waited, a newer start() may have begun (it owns the resources
+    // now, and a stop() here would kill it) or a newer stop() may have run (it
+    // already tore down what this start() brought up). Either way, stand down.
+    if (this.lifecycleGeneration !== generation) return;
+    await this.stop();
+  }
+
+  /**
    * Stops the orchestrator, clearing the polling interval and stopping the server.
+   * Safe to call while `start()` is still running: see {@link start}.
    */
   public async stop(): Promise<void> {
+    const run = this.stopInternal();
+    this.stopInFlight = run;
+    try {
+      await run;
+    } finally {
+      if (this.stopInFlight === run) this.stopInFlight = null;
+    }
+  }
+
+  private async stopInternal(): Promise<void> {
+    // Supersede any start() still awaiting, so it unwinds instead of arming.
+    this.lifecycleGeneration++;
     // Seal the black-box first so an abrupt teardown still leaves a stamped record.
     this.flightRecorder?.finishRun();
     // Raise the shutdown latch BEFORE clearing the timer, so an in-flight tick's

@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-23T12:03:44.337Z",
-  "updatedFrom": "64ffc00",
+  "updatedAt": "2026-12-23T13:45:30.639Z",
+  "updatedFrom": "c0ffec4",
   "metrics": {
     "circular-deps": {
       "value": 0,
@@ -300,7 +300,7 @@
       ]
     },
     "coupling": {
-      "value": 475,
+      "value": 476,
       "violationIds": [
         "00c8f0f71c0d7f2f8cc14ed1a0ca84c329e7d749e9a44503cd743b6ede053f35",
         "0134f1e319829d147dce12737b50b917109ddf462d6f73c0171e9e421c7fad85",
@@ -650,6 +650,7 @@
         "afae4cd55554c87f4bd2abc3cb6cd57157220b9ecd336a0286108b021ac30c50",
         "afce706ea3e65360adc870732fc3e0e6dabfe2ab4bc9e7863e119082f6b908aa",
         "b01616106f9b6a3fa0fed64b07acf93f9f2de6d3b5df05e89e7ec56bbbd317fb",
+        "b0f4111d44d560ecde47cb14c28d44eabb6635526b78f5d61f63427b6fdb85d7",
         "b1fcd359953f6b911132c5678d2822600c07ea4b97c62a0f82ab79de34c33d0d",
         "b252b75268bae8ef124fdbf4ee719b6905a075331c0bda7a7d28a88c85d5c3df",
         "b2c7adaa6b214a5d94e629196e7f6cd99224381678c221c4cd42ef49916aabf1",
@@ -784,7 +785,7 @@
       "violationIds": []
     },
     "module-size": {
-      "value": 303728,
+      "value": 303975,
       "violationIds": [
         "14c3c7cf4350a3212158ff69554ef83629eb26d75ffaf4d24bbded2841aa58ad",
         "437c6eb4373d8364bad6b657c69c6c24f217186e2539bff92a73b928ef3c1304",

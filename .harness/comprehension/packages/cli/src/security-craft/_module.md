@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/security-craft'
-sourceHash: '24b84f7f4880deabc5db138f7d5671a0dfd28e008a2abbcc063a35aeca482c7c'
+sourceHash: '134c7402f174068e1714b813b57a5713288eb1e5cb2de7fdb0d6075bba6ed71f'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -34,7 +34,7 @@ import { deleteRunState, loadRunStateOrThrow, pruneOldRuns, saveRunState } from 
 import { SEED_RUBRICS, SecurityRubric, rubricApplies } from './catalog/rubrics/index.js'
 import { discoverSourceFiles } from './extract/discover.js'
 import { detectSignals } from './extract/signals.js'
-import { SecurityCraftAbstention, SecurityCraftOutput, SecurityFinding, SecuritySignal } from './findings/schema.js'
+import { SecurityCraftAbstention, SecurityCraftOutput, SecurityCraftUnanalyzableFile, SecurityFinding, SecuritySignal } from './findings/schema.js'
 import { CRITIQUE_SYSTEM_PROMPT, buildPrompt, critiqueOne, parseFindingFromRaw } from './phases/critique.js'
 import { randomUUID } from 'node:crypto'
 import * as fs from 'node:fs'

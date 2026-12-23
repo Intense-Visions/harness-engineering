@@ -10,6 +10,7 @@
 import ts from 'typescript';
 import type { ExtractedTest, TestFramework } from '../findings/schema.js';
 import { isTsJsTestFileName } from './test-file-exts.js';
+import { parseCraftSourceFile } from '../../shared/craft/extract/parse-ts.js';
 
 const MAX_BODY_CHARS = 1500;
 
@@ -32,18 +33,9 @@ export function extractTests(input: ExtractTestsInput): ExtractedTest[] {
   // found (or --files supplied) could still yield zero tests (#1347).
   if (!isTsJsTestFileName(input.file)) return [];
 
-  let sourceFile: ts.SourceFile;
-  try {
-    sourceFile = ts.createSourceFile(
-      input.file,
-      input.source,
-      ts.ScriptTarget.Latest,
-      true,
-      ts.ScriptKind.TSX
-    );
-  } catch {
-    return [];
-  }
+  // Throws CraftSourceParseError: an unparseable file is "could not look",
+  // never "nothing here" (#1925).
+  const sourceFile = parseCraftSourceFile(input.file, input.source);
 
   const out: ExtractedTest[] = [];
   const describeStack: string[] = [];

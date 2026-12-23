@@ -61,4 +61,17 @@ describe('WebhookDelivery tick loop — a rejecting tick (#1868)', () => {
     await new Promise<void>((resolve) => setImmediate(() => setImmediate(resolve)));
     expect(unhandled).toEqual([]);
   });
+
+  // Quality round 1 sweep: stop() raises `draining` and start() never lowered
+  // it, so a stopped-then-restarted worker armed a timer whose every tick
+  // returned before claiming anything: it never delivered again.
+  it('a worker restarted after stop() claims rows again', async () => {
+    delivery.start();
+    await delivery.stop();
+    const claimSpy = vi.spyOn(queue, 'claim');
+
+    delivery.start();
+
+    await vi.waitFor(() => expect(claimSpy).toHaveBeenCalled(), { timeout: 5_000, interval: 5 });
+  });
 });
