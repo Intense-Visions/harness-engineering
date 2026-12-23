@@ -50,18 +50,22 @@ import { wireTelemetryFanout } from '../../src/gateway/telemetry/fanout';
  *     Scheduler and GC noise only ever ADD latency, and the enabled side's
  *     flush emits do real work (the fetch hand-off), so a burst inflates them
  *     more than the near-empty baseline emits; interleaving alone does not
- *     cancel that. A real regression, by contrast, is present in every round,
- *     so the enabled side's best round still shows it. Each side takes its own
+ *     cancel that. A regression present in every round still shows in the
+ *     enabled side's best round. Each side takes its own
  *     best round (rather than the best per-round difference) so that a spike
  *     on the BASELINE side of one round cannot cancel the enabled cost.
  *     (A median over rounds was tried first and still failed 1 run in 20 at
  *     load average 76-142: three of five back-to-back rounds were inflated.)
- *     What this gives up: a slowdown that appears only intermittently is
- *     indistinguishable from load noise and is not caught.
+ *     What this gives up: ANY slowdown that leaves even one of the ROUNDS
+ *     rounds clean is missed, because that clean round becomes the enabled
+ *     side's best. For example, a 10 ms slowdown in 6 of 7 rounds passes.
+ *     Only a slowdown present in every round is caught.
  * The budget and the per-round flush cadence (batchSize=16 over 200 emits)
- * are unchanged, so a slowed flush path still shows up in each round's p99:
- * a flush is 1 emit in 16 (about 6% of samples), well above the 1% tail p99
- * reads.
+ * are unchanged. A flush is 1 emit in 16, so when EVERY flush is slowed the
+ * slow emits are about 6% of a round's enabled samples, well above the 1%
+ * tail p99 reads. A slowdown on fewer flushes is a smaller share: below 1%
+ * of a round's samples (fewer than 2 of its ~12 flushes), the round's p99
+ * does not see it.
  */
 
 const ITERATIONS = 200;
