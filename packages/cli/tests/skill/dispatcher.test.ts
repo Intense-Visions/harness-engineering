@@ -5,6 +5,8 @@ import {
   suggest,
   formatSuggestions,
   computeHealthScore,
+  queryTermsOf,
+  scoreCutoff,
 } from '../../src/skill/dispatcher';
 import type { HealthSnapshot } from '../../src/skill/health-snapshot';
 import type { SkillIndexEntry, SkillsIndex } from '../../src/skill/index-builder';
@@ -112,6 +114,118 @@ describe('scoreSkill', () => {
     const entry = makeEntry({ keywords: ['testing'] });
     const score = scoreSkill(entry, [], null, [], 'some-skill');
     expect(score).toBe(0);
+  });
+
+  // #1904: the keyword component divided matched SKILL keywords by the QUERY
+  // term count, so six keywords matching one term scored 6.0 and scoreSkill
+  // returned 1.8 against a documented 0-1 range.
+  it('keyword component counts matched query terms, not matched skill keywords (#1904)', () => {
+    const entry = makeEntry({
+      keywords: [
+        'test',
+        'testing',
+        'unit testing',
+        'integration testing',
+        'e2e testing',
+        'testing framework',
+      ],
+    });
+    // 1 of 1 query term matched -> keyword component = 0.30 * (1/1)
+    expect(scoreSkill(entry, ['testing'], null, [], 'unrelated-skill')).toBeCloseTo(0.3);
+  });
+
+  it('keyword-stuffed skill cannot outscore a full match on fewer keywords (#1904)', () => {
+    const stuffed = makeEntry({ keywords: ['testing', 'testing-a', 'testing-b', 'testing-c'] });
+    const exact = makeEntry({ keywords: ['testing', 'database'] });
+    const terms = ['testing', 'database'];
+    // stuffed matches 1 of 2 terms; exact matches 2 of 2.
+    expect(scoreSkill(stuffed, terms, null, [], 'x')).toBeLessThan(
+      scoreSkill(exact, terms, null, [], 'x')
+    );
+  });
+
+  it('property: scoreSkill stays within [0, 1] for arbitrary inputs (#1904)', () => {
+    // Seeded mulberry32 so the property run is deterministic and reproducible.
+    // Math.imul keeps every step in exact 32-bit integer arithmetic; a plain
+    // `seed * 1103515245` LCG overflows 2^53, loses low bits and cycles early.
+    let seed = 0x1904;
+    const rand = (): number => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]!;
+    const vocab = ['test', 'testing', 'unit', 'react', 'api', 'db', 'database', 'lint', 'ts', 'go'];
+    const words = (max: number): string[] =>
+      Array.from({ length: Math.floor(rand() * (max + 1)) }, () => pick(vocab));
+    const signals = ['react', 'typescript', 'go', 'docker'];
+
+    for (let i = 0; i < 2000; i++) {
+      const entry = makeEntry({
+        keywords: words(12).concat(rand() < 0.3 ? ['testing framework', 'unit testing'] : []),
+        description: words(8).join(' '),
+        stackSignals: words(3).map(() => pick(signals)),
+        paths: rand() < 0.5 ? ['**/*.ts'] : [],
+        addresses: rand() < 0.5 ? [{ signal: 'circular-deps', weight: rand() }] : [],
+      });
+      const queryTerms = words(5);
+      const profile =
+        rand() < 0.5
+          ? makeProfile({ signals: { react: true, docker: true }, detectedDomains: ['database'] })
+          : null;
+      const recent = rand() < 0.5 ? ['src/a.ts', 'react/x.tsx'] : [];
+      const name = words(3).join('-') || 'skill';
+      const snap = rand() < 0.5 ? makeSnapshot({ signals: ['circular-deps'] }) : undefined;
+
+      const score = scoreSkill(entry, queryTerms, profile, recent, name, snap);
+      if (!(score >= 0 && score <= 1)) {
+        throw new Error(
+          `scoreSkill out of [0,1]: ${score} for keywords=${JSON.stringify(entry.keywords)} terms=${JSON.stringify(queryTerms)}`
+        );
+      }
+    }
+  });
+
+  it('query terms exclude filler words, so they do not dilute real matches (#1904)', () => {
+    expect(queryTermsOf('Add an OAuth login to the app')).toEqual(['oauth', 'login', 'app']);
+    expect(queryTermsOf('make me a skill')).toEqual(['skill']);
+    expect(queryTermsOf('debug a failing test')).toEqual(['debug', 'failing', 'test']);
+  });
+
+  it('repeated query terms count once (#1904)', () => {
+    expect(queryTermsOf('data data data data data data data data')).toEqual(['data']);
+    expect(queryTermsOf('Test the test, test')).toEqual(['test', 'test,']);
+  });
+
+  it('a short keyword matches only a whole query word, not a substring of one (#1904)', () => {
+    // `in` / `or` / `id` are real catalog keywords; as substrings they matched
+    // "monitoring", "integration", "vendor", "valid" ...
+    const short = makeEntry({ keywords: ['IN', 'or', 'id'], description: '' });
+    for (const term of ['monitoring', 'integration', 'vendor', 'validate']) {
+      expect(scoreSkill(short, [term], null, [], 'x')).toBe(0);
+    }
+    // Not only a length problem: a three-letter keyword inside a word is no match either.
+    const api = makeEntry({ keywords: ['api', 'log'], description: '' });
+    for (const term of ['capital', 'catalog', 'blogging']) {
+      expect(scoreSkill(api, [term], null, [], 'x')).toBe(0);
+    }
+    const words = makeEntry({ keywords: ['unit testing', 'oauth'], description: '' });
+    expect(scoreSkill(words, ['testing'], null, [], 'x')).toBeCloseTo(0.3);
+    expect(scoreSkill(words, ['oauth2'], null, [], 'x')).toBeCloseTo(0.3);
+    expect(scoreSkill(words, ['tests'], null, [], 'x')).toBe(0);
+  });
+
+  it('score cutoffs hold for one or two terms and scale down, not below half, after that (#1904)', () => {
+    expect(scoreCutoff(0.4, 0)).toBe(0.4);
+    expect(scoreCutoff(0.4, 1)).toBe(0.4);
+    expect(scoreCutoff(0.4, 2)).toBe(0.4);
+    expect(scoreCutoff(0.4, 3)).toBeCloseTo(0.4 * (2 / 3));
+    expect(scoreCutoff(0.4, 4)).toBe(0.2);
+    expect(scoreCutoff(0.4, 50)).toBe(0.2);
+    for (let n = 1; n < 60; n++) {
+      expect(scoreCutoff(0.7, n + 1)).toBeLessThanOrEqual(scoreCutoff(0.7, n));
+    }
   });
 
   it('scores stack signal matches', () => {
@@ -425,7 +539,8 @@ describe('suggest() — autoInjectKnowledge shape', () => {
       const kr = result.autoInjectKnowledge[0]!;
       expect(kr.name).toBeDefined();
       expect(kr.description).toBeDefined();
-      expect(kr.score).toBeGreaterThanOrEqual(0.7);
+      // Three task terms: the auto-inject cutoff scales from 0.7 (see scoreCutoff).
+      expect(kr.score).toBeGreaterThanOrEqual(scoreCutoff(0.7, 3));
     }
   });
 });

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/skill'
-sourceHash: '42584aa996879b4ec20a33277fb06523f1706e46d36803daed459ad1c41e03c2'
+sourceHash: '9cac0d760e5b2a30414bfb6777055f0e72c84243349ba3e21325ef4b08bcf01f'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -31,6 +31,7 @@ members:
     'recommendation-rules.test.ts',
     'recommendation-types.test.ts',
     'schema.test.ts',
+    'search-recall.test.ts',
     'signal-extractor.test.ts',
     'stack-profile.test.ts',
   ]
@@ -47,6 +48,7 @@ members:
 ```
 import { buildPreamble } from '../../src/commands/skill/preamble'
 import { isHarnessAuthoredSkill } from '../../src/commands/skill/validate'
+import { handleSearchSkills } from '../../src/mcp/tools/search-skills'
 import { detectComplexity, evaluateSignals } from '../../src/skill/complexity'
 import { ContentMatchResult, ContentSignals } from '../../src/skill/content-matcher-types.js'
 import { classifyTier, computeDomainMatch, computeKeywordOverlap, computeStackMatch, computeTermOverlap, inferWhen, matchContent, scoreSkillByContent } from '../../src/skill/content-matcher.js'
@@ -54,7 +56,7 @@ import { SIGNAL_CATEGORIES, buildDiffInfoFromGit, computeEstimatedImpact, comput
 import { dispatchSkillsFromGit } from '../../src/skill/dispatch-engine.js'
 import { detectHeadDelta, formatDispatchBanner, getCurrentHead, readLastHead, sessionStartDispatch, writeLastHead } from '../../src/skill/dispatch-session.js'
 import { DispatchContext, DispatchResult, DispatchedSkill } from '../../src/skill/dispatch-types'
-import { computeHealthScore, formatSuggestions, isTier1Skill, scoreSkill, suggest } from '../../src/skill/dispatcher'
+import { QUERY_STOPWORDS, computeHealthScore, formatSuggestions, isTier1Skill, queryTermsOf, scoreCutoff, scoreSkill, suggest } from '../../src/skill/dispatcher'
 import { HealthChecks, HealthMetrics, HealthSnapshot, deriveSignals, isSnapshotFresh, loadCachedSnapshot, mockCaptureHealthSnapshot, mockIsSnapshotFresh, mockLoadCachedSnapshot, saveCachedSnapshot } from '../../src/skill/health-snapshot'
 import { SkillIndexEntry, SkillsIndex, buildIndex, computeSkillsDirHash, loadOrRebuildIndex } from '../../src/skill/index-builder'
 import { SkillIndexEntry, SkillsIndex } from '../../src/skill/index-builder.js'

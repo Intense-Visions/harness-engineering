@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/commands/roadmap'
-sourceHash: 'b38c65ce590eabc064920e978ae1e03e4b581505ffbc614a7d8f4fc0518b5278'
+sourceHash: '5b5f2e83f288c199b8e5b317c5c7524fad7f844a08f0c1a5f63d0b5c330ed691'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -40,7 +40,7 @@ members:
 
 ```
 import { createRoadmapCommand } from '../../../src/commands/roadmap/index'
-import { DEFAULT_REGEN_COMMAND, HOOK_BLOCK_BEGIN, HOOK_BLOCK_END, buildRegenBlock, mergeHookContent, runInstallHookAction, runRoadmapInstallHook } from '../../../src/commands/roadmap/install-hook'
+import { DEFAULT_REGEN_COMMAND, HOOK_BLOCK_BEGIN, HOOK_BLOCK_END, buildRegenBlock, mergeHookContent, runInstallHookAction, runRoadmapInstallHook, validateRegenCommand } from '../../../src/commands/roadmap/install-hook'
 import { MigrateExitCode, createRoadmapMigrateCommand, featuresToRoadmap, reportToExitCode, runReverseMigrate, runRoadmapMigrate } from '../../../src/commands/roadmap/migrate'
 import { acquireMigrateLock, isPidAlive, isRefusal } from '../../../src/commands/roadmap/migrate-lock'
 import { createRoadmapReconcileCommand, runRoadmapReconcile } from '../../../src/commands/roadmap/reconcile'
