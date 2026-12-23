@@ -8,15 +8,11 @@ import {
   applyEcosystemAfterCreate,
 } from '../../src/templates/post-write';
 import { COMPREHENSION_ROOT } from '@harness-engineering/core';
-import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
+import { SPAWN_BOUND, commandSucceeds, spawnSyncOrThrow } from '../e2e/support/spawn-bound';
 
 /** Whether `rg` (ripgrep) is on PATH — the true-repro assertions need it. */
 function ripgrepAvailable(): boolean {
-  try {
-    return spawnSync('rg', ['--version'], { ...SPAWN_BOUND, stdio: 'ignore' }).status === 0;
-  } catch {
-    return false;
-  }
+  return commandSucceeds('rg', ['--version']);
 }
 
 describe('ensureHarnessGitignore', () => {
@@ -173,7 +169,7 @@ describe('ensureHarnessGitignore', () => {
   });
 
   it('keeps a negated ledger under an ignored dir stageable after a run (#2474)', () => {
-    spawnSync('git', ['init', '-q'], { ...SPAWN_BOUND, cwd: tmpDir });
+    spawnSyncOrThrow('git', ['init', '-q'], { cwd: tmpDir });
     fs.mkdirSync(path.join(tmpDir, '.harness'), { recursive: true });
     fs.writeFileSync(
       path.join(tmpDir, '.harness', '.gitignore'),
@@ -220,7 +216,7 @@ describe('ensureHarnessGitignore', () => {
     };
 
     beforeEach(() => {
-      spawnSync('git', ['init', '-q'], { ...SPAWN_BOUND, cwd: tmpDir });
+      spawnSyncOrThrow('git', ['init', '-q'], { cwd: tmpDir });
     });
 
     it('a freshly initialised project tracks the ledger and hooks, ignores other security files', () => {

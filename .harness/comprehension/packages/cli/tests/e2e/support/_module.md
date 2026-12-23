@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/e2e/support'
-sourceHash: '72dcfd5a5c9d668021e3582eceda76e2c7a29dddf965e3505c03dff31abb8124'
+sourceHash: '8e4d06155e942ab468bbdfce6f60567598a160a011a522a9745a725307ef729d'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -12,6 +12,7 @@ members:
     'harness-cli.test.ts',
     'harness-cli.ts',
     'index.ts',
+    'spawn-bound.test.ts',
     'spawn-bound.ts',
     'spawn-bounds.test.ts',
     'temp-project.ts',
@@ -30,13 +31,14 @@ export *
 ```
 import { ClaudeEnvelope } from './fixtures'
 import { HAS_HARNESS_BIN, runHarness } from './harness-cli'
-import { SPAWN_BOUND } from './spawn-bound'
-import { SpawnSyncReturns, spawnSync } from 'node:child_process'
+import { commandSucceeds, exitStatusOf, spawnSyncOrThrow } from './spawn-bound'
+import { cleanup, initGitRepo } from './temp-project'
+import { SpawnSyncOptions, SpawnSyncReturns, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import * as fs from 'node:fs'
 import { tmpdir } from 'node:os'
 import * as os from 'node:os'
 import path, * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 ```

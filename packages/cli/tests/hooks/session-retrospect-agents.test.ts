@@ -11,7 +11,7 @@ import {
   copyFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
+import { SPAWN_BOUND, exitStatusOf } from '../e2e/support/spawn-bound';
 
 /**
  * Per-agent session-retrospect entry points (Gemini CLI, Codex CLI, Cursor).
@@ -172,7 +172,7 @@ function runAgent(
     timeout: 60000,
     env: { ...process.env, ...env },
   });
-  return { exitCode: result.status ?? (result.signal ? 0 : 1), stderr: result.stderr ?? '' };
+  return { exitCode: exitStatusOf(result, `${spec.script} hook`), stderr: result.stderr ?? '' };
 }
 
 const ON = { HARNESS_SESSION_RETROSPECTION: '1' };

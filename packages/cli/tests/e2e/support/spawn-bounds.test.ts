@@ -61,16 +61,19 @@ function quotedEnd(src: string, i: number): number {
 
 // A `/` starts a regex literal (not division) after these, or at the start of input.
 const REGEX_AFTER_PUNCT = new Set('(,=:[!&|?{};+-*%^<>~'.split(''));
+// A keyword, not a property that shares its name (`o.in / 2` is division).
 const REGEX_AFTER_KEYWORD =
-  /\b(?:return|typeof|instanceof|in|of|new|delete|void|case|do|else|yield|await)$/;
+  /(?<![.$\w])(?:return|typeof|instanceof|in|of|new|delete|void|case|do|else|yield|await)$/;
 
 /** Whether a `/` at `i` begins a regex literal, judged from the code before it (`code` is masked so far). */
 function startsRegex(code: string[], i: number): boolean {
   let k = i - 1;
   while (k >= 0 && /\s/.test(code[k]!)) k--;
   if (k < 0) return true;
+  // `n++ / 2`, `n-- / 2`: a postfix operator ends an operand, so this is division.
+  if ((code[k] === '+' || code[k] === '-') && code[k - 1] === code[k]) return false;
   if (REGEX_AFTER_PUNCT.has(code[k]!)) return true;
-  return REGEX_AFTER_KEYWORD.test(code.slice(Math.max(0, k - 11), k + 1).join(''));
+  return REGEX_AFTER_KEYWORD.test(code.slice(Math.max(0, k - 12), k + 1).join(''));
 }
 
 /**
@@ -192,23 +195,24 @@ function optedOut(lines: string[], lineNo: number): boolean {
  * ones: `import { execSync as run } from 'node:child_process'` and
  * `const { execSync: run } = require('child_process')` both bind `run`.
  */
-function spawnAliases(code: string, src: string): string[] {
-  const aliases: string[] = [];
+function spawnAliases(code: string, src: string): Map<string, string> {
+  const aliases = new Map<string, string>();
   for (const m of code.matchAll(DESTRUCTURE_BINDING)) {
     // The module specifier is a string, so it is masked in `code`; read it from `src`.
     const after = src.slice(m.index + m[0].length, m.index + m[0].length + 30);
-    if (CHILD_PROCESS_SPECIFIER.test(after)) aliases.push(...aliasesIn(m[1] ?? m[2] ?? ''));
+    if (!CHILD_PROCESS_SPECIFIER.test(after)) continue;
+    for (const [local, canonical] of aliasesIn(m[1] ?? m[2] ?? '')) aliases.set(local, canonical);
   }
   return aliases;
 }
 
-/** `execSync as run` / `execSync: run` entries in a binding list, as their local names. */
-function aliasesIn(bindingList: string): string[] {
+/** `execSync as run` / `execSync: run` entries in a binding list, as `[local, canonical]` pairs. */
+function aliasesIn(bindingList: string): [string, string][] {
   return bindingList
     .split(',')
     .map((part) => ALIAS_ENTRY.exec(part.trim()))
     .filter((m): m is RegExpExecArray => m !== null && SYNC_SPAWN_SET.has(m[1]!))
-    .map((m) => m[2]!);
+    .map((m) => [m[2]!, m[1]!]);
 }
 
 /** Split a call's argument text (inside the parens) into top-level arguments. */
@@ -230,57 +234,144 @@ function splitArgs(inner: string): string[] {
   return args.length === 1 && args[0] === '' ? [] : args;
 }
 
+/** `value` without the wrappers that do not change it: parentheses, `as T`, `satisfies T`, `!`. */
+function unwrap(value: string): string {
+  let v = value.trim();
+  for (;;) {
+    const next = v
+      .replace(/\s+(?:as|satisfies)\s+[\w$.<>[\]|&\s]+$/, '')
+      .replace(/!$/, '')
+      .replace(/^\((.*)\)$/s, '$1')
+      .trim();
+    if (next === v) return v;
+    v = next;
+  }
+}
+
 /** A `timeout` value that bounds nothing: zero, negative, `undefined`, `null`, `NaN`, `Infinity`. */
 function isVoidTimeout(value: string): boolean {
-  const v = value.trim();
-  if (/^(?:undefined|null|NaN|Infinity|void\b.*|-.*)$/.test(v)) return true;
+  const v = unwrap(value);
+  if (/^(?:undefined|null|NaN|Infinity|Number\.(?:NaN|POSITIVE_INFINITY)|void\b.*|-.*)$/.test(v)) {
+    return true;
+  }
   if (/^[\d_.xXa-fA-F]+$/.test(v) && /^\d/.test(v)) return Number(v.replace(/_/g, '')) <= 0;
   return false;
 }
 
+/** Whether `options` sets a real timeout. */
+type Bound = 'bounded' | 'void' | 'none';
+
 /**
- * `bounded` when the options text sets a real timeout (or spreads SPAWN_BOUND)
- * and no `timeout` in it is void; `void` when any `timeout` is void (a later
- * `timeout: 0` overrides a spread bound); `none` otherwise.
+ * Whether an options expression is bounded. An object literal is read entry by
+ * entry, in order, at its top level only (a `timeout` nested in `env` bounds
+ * nothing): a later `timeout: 0` voids an earlier spread bound and a later
+ * `...SPAWN_BOUND` restores one. An identifier is resolved through every
+ * assignment to it in the file. Anything else (a call, `Object.assign(...)`)
+ * is not visible to a text scan and fails closed.
  */
-function timeoutIn(text: string): 'bounded' | 'void' | 'none' {
-  const values = [...text.matchAll(/\btimeout\s*:\s*([^,}\n]+)/g)].map((m) => m[1]!);
-  if (values.some(isVoidTimeout)) return 'void';
-  if (values.length > 0 || /\btimeout\s*[,}]/.test(text) || /\bSPAWN_BOUND\b/.test(text)) {
-    return 'bounded';
-  }
+function boundOf(code: string, expr: string, seen: ReadonlySet<string>): Bound {
+  const v = unwrap(expr);
+  if (v.startsWith('{') && v.endsWith('}')) return boundOfLiteral(code, v.slice(1, -1), seen);
+  if (v === 'SPAWN_BOUND') return 'bounded';
+  if (/^[A-Za-z_$][\w$]*$/.test(v)) return boundOfIdentifier(code, v, seen);
   return 'none';
 }
 
-/** The object literal assigned to `name` in this file (`const name = { ... }`), or null. */
-function resolveObjectLiteral(code: string, name: string): string | null {
-  const decl = new RegExp(`\\b(?:const|let|var)\\s+${name}\\b[^=;]*=\\s*\\{`).exec(code);
-  if (!decl) return null;
-  const open = decl.index + decl[0].length - 1;
-  let depth = 0;
-  for (let k = open; k < code.length; k++) {
-    if (code[k] === '{') depth++;
-    else if (code[k] === '}' && --depth === 0) return code.slice(open, k + 1);
+function boundOfLiteral(code: string, body: string, seen: ReadonlySet<string>): Bound {
+  let state: Bound = 'none';
+  for (const entry of splitArgs(body)) {
+    const spread = /^\.\.\.(.*)$/s.exec(entry);
+    if (spread) {
+      const inner = unwrap(spread[1]!);
+      if (inner === 'SPAWN_BOUND') state = 'bounded';
+      else {
+        const b = boundOf(code, inner, seen);
+        // A spread that sets no timeout leaves the state; one that may hide a void one fails closed.
+        if (b !== 'none' || !/^\{/.test(inner)) state = b === 'none' ? 'void' : b;
+      }
+      continue;
+    }
+    const keyed = /^(timeout)?\s*:\s*(.*)$/s.exec(entry);
+    if (entry === 'timeout') state = 'bounded';
+    else if (keyed?.[1]) state = isVoidTimeout(keyed[2]!) ? 'void' : 'bounded';
+    // A quoted key is masked blank; it may be `'timeout'`, so a void value voids the bound.
+    else if (keyed && isVoidTimeout(keyed[2]!)) state = 'void';
   }
+  return state;
+}
+
+/** Start of the right-hand side of each assignment to `name` (declaration or plain). */
+function assignmentsTo(code: string, name: string): string[] {
+  const rhs: string[] = [];
+  const re = new RegExp(
+    `(?:\\b(?:const|let|var)\\s+${name}\\b[^=;]*|(?<![.\\w$])${name}\\s*)=(?![=>])`,
+    'g'
+  );
+  for (const m of code.matchAll(re)) rhs.push(expressionAt(code, m.index + m[0].length));
+  return rhs;
+}
+
+/** The expression starting at `i`, up to a top-level `;`, `,`, `)` or line end. */
+function expressionAt(code: string, i: number): string {
+  let depth = 0;
+  let k = i;
+  for (; k < code.length; k++) {
+    const c = code[k]!;
+    if ('([{'.includes(c)) depth++;
+    else if (')]}'.includes(c)) {
+      if (depth === 0) break;
+      depth--;
+    } else if (depth === 0 && (c === ';' || c === ',' || c === '\n') && code.slice(i, k).trim()) {
+      break;
+    }
+  }
+  return code.slice(i, k).trim();
+}
+
+/**
+ * Resolve `name` through every assignment in the file, since a text scan cannot
+ * tell which scope a call sees: every one must be bounded, and no write may
+ * remove or void its `timeout` (`name.timeout = 0`, `delete name.timeout`,
+ * `name[key] = ...`, `Object.assign(name, ...)`). A name with no assignment (a
+ * parameter, an import) is not visible and fails closed.
+ */
+function boundOfIdentifier(code: string, name: string, seen: ReadonlySet<string>): Bound {
+  if (seen.has(name)) return 'none';
+  const next = new Set(seen).add(name);
+  const rhs = assignmentsTo(code, name);
+  if (rhs.length === 0) return 'none';
+  const writes = new RegExp(
+    `(?<![.\\w$])${name}\\s*(?:\\.\\s*timeout\\s*=(?![=>])\\s*([^;\\n]*)|\\[[^\\]]*\\]\\s*=(?![=>]))|` +
+      `\\bdelete\\s+${name}\\b|\\bObject\\.assign\\s*\\(\\s*${name}\\b`,
+    'g'
+  );
+  for (const w of code.matchAll(writes)) {
+    if (w[1] === undefined || isVoidTimeout(w[1])) return 'void';
+  }
+  const bounds = rhs.map((r) => boundOf(code, r, next));
+  return bounds.every((b) => b === 'bounded')
+    ? 'bounded'
+    : bounds.includes('void')
+      ? 'void'
+      : 'none';
+}
+
+/** The options argument of a spawn call, or null when it passes none. */
+function optionsArg(name: string, args: string[]): string | null {
+  const optionsIndex = name === 'execSync' ? 1 : 2;
+  if (args.length - 1 === optionsIndex) return args[optionsIndex]!;
+  // `execFileSync(file, options)` / `spawnSync(cmd, options)`: args omitted.
+  if (name !== 'execSync' && args.length === 2 && unwrap(args[1]!).startsWith('{')) return args[1]!;
   return null;
 }
 
 /**
- * Whether a spawn call is bounded. The options are the last argument; an
- * identifier there is resolved to its object literal in the same file. An
- * identifier in the options position that does not resolve (a parameter, an
- * import) is allowed, since its value is not visible to a text scan.
+ * Whether a spawn call is bounded: its options argument (only that argument,
+ * and only its top level) sets a real `timeout` or spreads `SPAWN_BOUND`.
  */
 function isBoundedCall(code: string, name: string, inner: string): boolean {
-  const args = splitArgs(inner);
-  const whole = timeoutIn(inner);
-  if (whole !== 'none') return whole === 'bounded';
-  const optionsIndex = name === 'execSync' ? 1 : 2;
-  const last = args[args.length - 1] ?? '';
-  if (args.length < 2 || !/^[A-Za-z_$][\w$]*$/.test(last)) return false;
-  const literal = resolveObjectLiteral(code, last);
-  if (literal) return timeoutIn(literal) === 'bounded';
-  return args.length - 1 === optionsIndex;
+  const options = optionsArg(name, splitArgs(inner));
+  return options !== null && boundOf(code, options, new Set()) === 'bounded';
 }
 
 /** Find real synchronous spawns in `src` that are not bounded by a real `timeout`. */
@@ -290,7 +381,7 @@ function findUnboundedSpawns(src: string, label: string): Unbounded[] {
   const aliases = spawnAliases(code, src);
   const callee = new RegExp(
     `\\b(${SYNC_SPAWN_NAMES.join('|')})\\s*\\(` +
-      (aliases.length ? `|(?<![.\\w$])(${aliases.join('|')})\\s*\\(` : ''),
+      (aliases.size ? `|(?<![.\\w$])(${[...aliases.keys()].join('|')})\\s*\\(` : ''),
     'g'
   );
   const found: Unbounded[] = [];
@@ -299,7 +390,7 @@ function findUnboundedSpawns(src: string, label: string): Unbounded[] {
     if (/(function|import\s*\{[^}]*)\s*$/.test(code.slice(Math.max(0, m.index - 30), m.index))) {
       continue;
     }
-    const name = m[1] ?? 'execFileSync'; // an alias: options sit where execFileSync's do
+    const name = m[1] ?? aliases.get(m[2]!)!; // an alias: read it as the spawn it binds
     const open = m.index + m[0].length;
     const close = callEnd(code, open);
     const lineNo = code.slice(0, m.index).split('\n').length;
@@ -349,8 +440,62 @@ describe('synchronous spawns in the cli test suite are bounded (#2555)', () => {
       "const opts = { cwd };\nexecFileSync('git', ['status'], opts);",
     ],
     ['an args variable with no options', "execFileSync('git', args);"],
+    // Second review round (#2764 follow-up): each of these passed the guard above.
+    [
+      'an options variable reassigned without a timeout',
+      "let opts = { cwd, timeout: 1000 };\nopts = { cwd };\nexecFileSync('git', a, opts);",
+    ],
+    [
+      'an options variable whose timeout is zeroed after declaration',
+      "const opts = { cwd, timeout: 1000 };\nopts.timeout = 0;\nexecFileSync('git', a, opts);",
+    ],
+    [
+      'an options variable whose timeout is deleted',
+      "const opts = { cwd, timeout: 1000 };\ndelete opts.timeout;\nexecFileSync('git', a, opts);",
+    ],
+    [
+      'an options variable built by a call',
+      "const opts = makeOpts();\nexecFileSync('git', a, opts);",
+    ],
+    [
+      'an options variable built by Object.assign',
+      "const opts = Object.assign({}, base);\nexecFileSync('git', a, opts);",
+    ],
+    ['an unresolvable options parameter', "execFileSync('git', a, opts);"],
+    ['timeout: 0 as number', "execFileSync('git', a, { cwd, timeout: 0 as number });"],
+    ['timeout: (0)', "execFileSync('git', a, { cwd, timeout: (0) });"],
+    [
+      'a timeout nested inside another option',
+      "execFileSync('git', a, { cwd, env: { timeout: 5 } });",
+    ],
+    ['a timeout in a non-options argument', "execFileSync('git', build({ timeout: 5 }), { cwd });"],
+    ['a timeout in the args of execSync', 'execSync(cmd({ timeout: 5 }));'],
+    [
+      'a postfix decrement division before the call on the same line',
+      "const h = n-- / 2; execSync('ls', { cwd }); const q = h / 2;",
+    ],
+    [
+      'a division by a keyword-named property before the call on the same line',
+      "const h = o.in / 2; execSync('ls', { cwd }); const q = h / 2;",
+    ],
   ])('flags %s', (_case, src) => {
     expect(findUnboundedSpawns(src, 'f')).toHaveLength(1);
+  });
+
+  // A text scan cannot see scope, so a name is resolved through EVERY assignment
+  // to it in the file. The bounded twin is flagged too: rename one or bound both.
+  it('flags an options variable shadowed in a later block without a timeout', () => {
+    const src = [
+      "it('a', () => {",
+      '  const opts = { cwd, timeout: 1000 };',
+      "  execFileSync('git', a, opts);",
+      '});',
+      "it('b', () => {",
+      '  const opts = { cwd };',
+      "  execFileSync('git', a, opts);",
+      '});',
+    ].join('\n');
+    expect(findUnboundedSpawns(src, 'f').map((u) => u.site)).toContain('f:7');
   });
 
   it.each([
@@ -358,7 +503,21 @@ describe('synchronous spawns in the cli test suite are bounded (#2555)', () => {
       'an options variable that sets a timeout',
       "const opts = { cwd, timeout: 5_000 };\nexecFileSync('git', a, opts);",
     ],
-    ['an unresolvable options parameter', "execFileSync('git', a, opts);"],
+    [
+      'an unresolvable options parameter with an opt-out',
+      "// spawn-bound: every caller passes SPAWN_BOUND\nexecFileSync('git', a, opts);",
+    ],
+    [
+      'an options variable bounded in every declaration and reassignment',
+      "it('a', () => {\n  const opts = { cwd, timeout: 1000 };\n  execFileSync('git', a, opts);\n});\n" +
+        "let opts = { ...SPAWN_BOUND };\nopts = { ...SPAWN_BOUND, cwd };\nopts.timeout = 5_000;\nexecFileSync('git', a, opts);",
+    ],
+    ['a timeout cast to number', "execFileSync('git', a, { cwd, timeout: 1000 as number });"],
+    ['execFileSync with options and no args', "execFileSync('git', { ...SPAWN_BOUND, cwd });"],
+    [
+      'a void timeout overridden by a later shared bound',
+      "execSync('ls', { timeout: 0, ...SPAWN_BOUND });",
+    ],
     ['a timeout from a named constant', "execFileSync('git', a, { timeout: TIMEOUT_MS });"],
     ['a shorthand timeout', "spawnSync('ls', [], { cwd, timeout });"],
     ['division before the call', "const x = a / b;\nexecSync('ls', { timeout: 1000 });"],

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/comprehension'
-sourceHash: '46ff697a9519160088d6b62feb23890391db44f5973843bf309613d353634cee'
+sourceHash: 'b4c33061af0960954c1f0b98361c8e180ea6fc686cc63b3fe8a677b6e1f1e43f'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -48,10 +48,9 @@ import { assessSemanticCoverage, formatSemanticCoverage } from '../../src/compre
 import { createStaticExtractor } from '../../src/comprehension/static-extractor'
 import { ComprehensionConfigSchema, HarnessConfig, HarnessConfigSchema } from '../../src/config/schema'
 import { runHarness } from '../e2e/support/harness-cli'
-import { SPAWN_BOUND } from '../e2e/support/spawn-bound'
+import { spawnSyncOrThrow } from '../e2e/support/spawn-bound'
 import { ComprehensionStore, SemanticInput, SourceFile, StaticExtraction, compileModule, createNodeComprehensionIO, createNodeModuleSourceReader, serveGate } from '@harness-engineering/core'
 import { AnalysisProvider, AnalysisRequest, AnalysisResponse } from '@harness-engineering/intelligence'
-import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import * as fsp from 'node:fs/promises'
 import { tmpdir } from 'node:os'

@@ -2,11 +2,10 @@
 //
 // Part of the tiered E2E framework (ADR 0111). Replaces the `mkdtemp` + write-tree
 // + `git init` logic that was copy-pasted inline across ~20 E2E/integration tests.
-import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { SPAWN_BOUND } from './spawn-bound';
+import { spawnSyncOrThrow } from './spawn-bound';
 
 /** A file tree keyed by project-relative POSIX path → file contents. */
 export type FileTree = Record<string, string>;
@@ -28,11 +27,11 @@ export function scaffoldProject(files: FileTree, prefix = 'harness-e2e-'): strin
 /**
  * Initialise a real, committed git repo in `dir` (quiet, deterministic identity).
  * Realistic for flows that derive a change surface from git; also makes the temp
- * project a valid repo for hooks/branch resolution.
+ * project a valid repo for hooks/branch resolution. Throws when any git step
+ * times out or fails, rather than handing back a half-initialised repo.
  */
 export function initGitRepo(dir: string): void {
-  const git = (args: string[]) =>
-    spawnSync('git', args, { ...SPAWN_BOUND, cwd: dir, encoding: 'utf8' });
+  const git = (args: string[]) => spawnSyncOrThrow('git', args, { cwd: dir });
   git(['init', '-q']);
   git(['config', 'user.email', 'e2e@test']);
   git(['config', 'user.name', 'e2e']);
