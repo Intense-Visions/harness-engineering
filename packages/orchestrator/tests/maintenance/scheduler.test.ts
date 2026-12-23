@@ -367,6 +367,43 @@ describe('MaintenanceScheduler', () => {
       scheduler.stop();
     });
 
+    // Quality round 1 sweep: stop() cleared the interval but an evaluate()
+    // already walking its due-task queue dispatched every remaining task after
+    // stop() returned.
+    it('stop() during an evaluate() dispatches no further queued task', async () => {
+      const config: MaintenanceConfig = {
+        enabled: true,
+        tasks: Object.fromEntries(
+          new MaintenanceScheduler({
+            config: { enabled: true },
+            leaderElector: createMockLeaderElector() as any,
+            logger: createMockLogger() as any,
+            onTaskDue: vi.fn(),
+          })
+            .getResolvedTasks()
+            .map((t) => [t.id, { enabled: false }])
+        ),
+      };
+      config.tasks!['arch-violations'] = { enabled: true, schedule: '* * * * *' };
+      config.tasks!['dep-violations'] = { enabled: true, schedule: '* * * * *' };
+
+      const ref: { scheduler?: MaintenanceScheduler } = {};
+      const onTaskDue = vi.fn().mockImplementation(async () => {
+        // The first task is running when the orchestrator shuts down.
+        ref.scheduler!.stop();
+      });
+      const scheduler = new MaintenanceScheduler({
+        config,
+        leaderElector: createMockLeaderElector() as any,
+        logger: createMockLogger() as any,
+        onTaskDue,
+      });
+      ref.scheduler = scheduler;
+
+      await scheduler.evaluate(new Date('2026-04-17T02:00:00'));
+      expect(onTaskDue).toHaveBeenCalledTimes(1);
+    });
+
     it('stop() sets isLeader to false', async () => {
       const config: MaintenanceConfig = { enabled: true };
       const scheduler = new MaintenanceScheduler({

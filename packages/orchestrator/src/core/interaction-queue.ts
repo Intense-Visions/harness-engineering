@@ -2,6 +2,20 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import type { EventEmitter } from 'node:events';
 
+/** The file write {@link InteractionQueue} uses for its temp files. Injectable so
+ *  a test can pause a write midway and prove no reader sees the partial file. */
+export type InteractionQueueWriteFile = (filePath: string, data: string) => Promise<void>;
+
+export interface InteractionQueueOptions {
+  /** Defaults to `fs.writeFile(path, data, 'utf-8')`. */
+  writeFile?: InteractionQueueWriteFile;
+}
+
+const defaultWriteFile: InteractionQueueWriteFile = (filePath, data) =>
+  fs.writeFile(filePath, data, 'utf-8');
+
+let tmpCounter = 0;
+
 /**
  * A pending human interaction, typically from an escalation.
  */
@@ -64,6 +78,7 @@ export class InteractionQueue {
   private dir: string;
   private pushListeners: Array<(interaction: PendingInteraction) => void> = [];
   private emitter: EventEmitter | null;
+  private writeFileImpl: InteractionQueueWriteFile;
 
   /**
    * @param dir - Directory path for storing interaction JSON files
@@ -72,10 +87,29 @@ export class InteractionQueue {
    *   it did pre-Phase-2 (no emission). Phase 2 Task 8 wires the
    *   orchestrator (itself an EventEmitter) in as the bus so the SSE
    *   handler (`GET /api/v1/events`) can fan these out to clients.
+   * @param options - Optional I/O seam (see {@link InteractionQueueOptions}).
    */
-  constructor(dir: string, emitter?: EventEmitter) {
+  constructor(dir: string, emitter?: EventEmitter, options: InteractionQueueOptions = {}) {
     this.dir = dir;
     this.emitter = emitter ?? null;
+    this.writeFileImpl = options.writeFile ?? defaultWriteFile;
+  }
+
+  /**
+   * Write `value` as JSON to `filePath` by write-then-rename, so a concurrent
+   * `list()` never reads a half-written file (an in-place `writeFile` truncates
+   * first, and `JSON.parse` of the partial content throws out of `list()`). The
+   * temp name does not end in `.json`, so `list()` never picks it up.
+   */
+  private async writeJsonAtomic(filePath: string, value: unknown): Promise<void> {
+    const tmpPath = `${filePath}.${process.pid}.${Date.now()}.${++tmpCounter}.tmp`;
+    await this.writeFileImpl(tmpPath, JSON.stringify(value, null, 2));
+    try {
+      await fs.rename(tmpPath, filePath);
+    } catch (err) {
+      await fs.unlink(tmpPath).catch(() => {});
+      throw err;
+    }
   }
 
   /**
@@ -103,7 +137,7 @@ export class InteractionQueue {
     }
 
     const filePath = path.join(this.dir, `${interaction.id}.json`);
-    await fs.writeFile(filePath, JSON.stringify(interaction, null, 2), 'utf-8');
+    await this.writeJsonAtomic(filePath, interaction);
     for (const listener of this.pushListeners) {
       listener(interaction);
     }
@@ -215,18 +249,7 @@ export class InteractionQueue {
     const interaction = JSON.parse(raw) as PendingInteraction;
     if (interaction.status === status) return false;
     interaction.status = status;
-    // Write-then-rename so a concurrent `list()` never reads a half-written file
-    // (an in-place `writeFile` truncates first, and `JSON.parse` of the partial
-    // content throws out of `list()`). The temp name does not end in `.json`, so
-    // `list()` never picks it up.
-    const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-    await fs.writeFile(tmpPath, JSON.stringify(interaction, null, 2), 'utf-8');
-    try {
-      await fs.rename(tmpPath, filePath);
-    } catch (err) {
-      await fs.unlink(tmpPath).catch(() => {});
-      throw err;
-    }
+    await this.writeJsonAtomic(filePath, interaction);
     // Phase 2 Task 8: emit `interaction.resolved` on resolution so SSE
     // subscribers can clear stale UI without polling.
     if (status === 'resolved') {

@@ -28,6 +28,7 @@ import {
   extractOutlineUnits,
   usesOutlineExtraction,
 } from '../../shared/craft/extract/outline-units.js';
+import { parseCraftSourceFile } from '../../shared/craft/extract/parse-ts.js';
 
 /** A function/method body must clear one of these bars to earn a critique. */
 const MIN_BODY_STATEMENTS = 3;
@@ -66,18 +67,9 @@ export function usesTsCompilerExtraction(filePath: string): boolean {
 export function extractUnits(sourceText: string, filePath: string): CodeUnit[] {
   if (!usesTsCompilerExtraction(filePath)) return [];
 
-  let sourceFile: ts.SourceFile;
-  try {
-    sourceFile = ts.createSourceFile(
-      filePath,
-      sourceText,
-      ts.ScriptTarget.Latest,
-      true,
-      ts.ScriptKind.TSX
-    );
-  } catch {
-    return [];
-  }
+  // Throws CraftSourceParseError: an unparseable file is "could not look",
+  // never "nothing here" (#1925).
+  const sourceFile = parseCraftSourceFile(filePath, sourceText);
 
   const out: CodeUnit[] = [];
   const seen = new Set<string>();

@@ -18,10 +18,10 @@
     "statements": 90.59
   },
   "packages/orchestrator": {
-    "lines": 89.53,
+    "lines": 90.25,
     "branches": 78.59,
     "functions": 88.99,
-    "statements": 87.87
+    "statements": 88.54
   },
   "packages/eslint-plugin": {
     "lines": 96.81,

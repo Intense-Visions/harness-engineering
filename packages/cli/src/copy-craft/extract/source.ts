@@ -10,6 +10,7 @@
 import ts from 'typescript';
 import * as path from 'node:path';
 import type { CopySurface, ExtractedCopyItem } from '../findings/schema.js';
+import { parseCraftSourceFile } from '../../shared/craft/extract/parse-ts.js';
 
 const LOG_LEVELS = ['log', 'info', 'warn', 'warning', 'error', 'debug', 'trace', 'fatal'];
 
@@ -26,18 +27,9 @@ export interface SourceExtractInput {
 export function extractFromSource(input: SourceExtractInput): ExtractedCopyItem[] {
   if (!/\.(?:ts|tsx|js|jsx)$/i.test(input.file)) return [];
 
-  let sourceFile: ts.SourceFile;
-  try {
-    sourceFile = ts.createSourceFile(
-      input.file,
-      input.source,
-      ts.ScriptTarget.Latest,
-      true,
-      ts.ScriptKind.TSX
-    );
-  } catch {
-    return [];
-  }
+  // Throws CraftSourceParseError: an unparseable file is "could not look",
+  // never "nothing here" (#1925).
+  const sourceFile = parseCraftSourceFile(input.file, input.source);
 
   const surfaces = new Set<CopySurface>(
     input.surfaces ?? ['error', 'log', 'cli-output', 'comment']
