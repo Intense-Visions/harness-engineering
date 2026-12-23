@@ -7,6 +7,7 @@ import {
   computeHealthScore,
   queryTermsOf,
   scoreCutoff,
+  isExactNameQuery,
 } from '../../src/skill/dispatcher';
 import type { HealthSnapshot } from '../../src/skill/health-snapshot';
 import type { SkillIndexEntry, SkillsIndex } from '../../src/skill/index-builder';
@@ -211,6 +212,33 @@ describe('scoreSkill', () => {
     expect(queryTermsOf('"oauth2" node.js')).toEqual(['oauth2', 'node.js']);
   });
 
+  it('query terms keep two-letter domain words such as ci, db and ui', () => {
+    expect(queryTermsOf('set up ci')).toEqual(['set', 'ci']);
+    expect(queryTermsOf('DB and UI, QA (CD)')).toEqual(['db', 'and', 'ui', 'qa', 'cd']);
+    // Other two-letter words are still dropped.
+    expect(queryTermsOf('go to it')).toEqual([]);
+  });
+
+  it('isExactNameQuery accepts a skill name in its usual spellings', () => {
+    for (const q of [
+      'harness-brainstorming',
+      'Harness Brainstorming',
+      'harness_brainstorming',
+      '/harness:brainstorming',
+      'harness:brainstorming',
+      'brainstorming',
+      '  harness-brainstorming  ',
+    ]) {
+      expect(isExactNameQuery(q, 'harness-brainstorming')).toBe(true);
+    }
+    for (const q of ['', 'storming', 'harness', 'brainstorming ideas', 'harness-brainstorm']) {
+      expect(isExactNameQuery(q, 'harness-brainstorming')).toBe(false);
+    }
+    // The bare form applies only to the `harness-` prefix.
+    expect(isExactNameQuery('patterns', 'react-hooks-patterns')).toBe(false);
+    expect(isExactNameQuery('react hooks patterns', 'react-hooks-patterns')).toBe(true);
+  });
+
   it('a query term with trailing punctuation still matches its skill', () => {
     const index = makeIndex({ 'unit-testing': makeEntry({ keywords: ['test'] }) });
     expect(suggest(index, 'test,', null, []).suggestions.map((s) => s.name)).toEqual([
@@ -249,6 +277,26 @@ describe('scoreSkill', () => {
     const entry = makeEntry({ keywords: [], description: 'Routing in SvelteKit apps' });
     expect(scoreSkill(entry, ['svelte'], null, [], '')).toBeCloseTo(0.1);
     expect(scoreSkill(entry, ['kit'], null, [], '')).toBeCloseTo(0.1);
+  });
+
+  it('a blank or all-star stack signal gives no recency boost', () => {
+    // An empty string is a substring of every path, so `*` used to boost every
+    // skill for any recently touched file.
+    for (const signal of ['*', '**', ' ']) {
+      const entry = makeEntry({ keywords: [], description: '', stackSignals: [signal] });
+      expect(scoreSkill(entry, [], null, ['src/app.ts'], '')).toBe(0);
+    }
+    // Positive control: a real signal found in a recent path still boosts.
+    const real = makeEntry({ keywords: [], description: '', stackSignals: ['src/'] });
+    expect(scoreSkill(real, [], null, ['src/app.ts'], '')).toBeCloseTo(0.1);
+  });
+
+  it('a two-letter domain word in a skill name matches its query term', () => {
+    const blank = { keywords: [], description: '' };
+    expect(scoreSkill(makeEntry(blank), ['db'], null, [], 'db-nested-sets')).toBeCloseTo(0.15);
+    expect(scoreSkill(makeEntry(blank), ['ui'], null, [], 'css-headless-ui')).toBeCloseTo(0.15);
+    // Other short segments stay unmatched.
+    expect(scoreSkill(makeEntry(blank), ['of'], null, [], 'rule-of-three')).toBe(0);
   });
 
   it('a blank keyword matches no query term', () => {

@@ -844,7 +844,8 @@ Recommend skills based on codebase health. Returns sequenced workflow with urgen
 - `path` (string, optional) — Project root path (defaults to cwd)
 - `noCache` (boolean, optional) — Force fresh health snapshot even if cache is fresh
 - `top` (number, optional) — Max recommendations to return (default 5)
-- `recentFiles` (array, optional) — Recently edited files for knowledge skill path-matching
+- `task` (string, optional) — What you are working on. Required for knowledge skills (autoInjectKnowledge, knowledgeRecommendations); without it they are empty and knowledgeNote says why.
+- `recentFiles` (array, optional) — Recently edited files; refine the knowledge-skill match for `task`
 
 ### `record_auto_decision`
 

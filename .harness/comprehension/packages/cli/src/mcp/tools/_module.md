@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/mcp/tools'
-sourceHash: '45bf7937174ecc984f662b821513cb5f12566560be24870795ae15973d96b8e0'
+sourceHash: '336c3ed4704b2ccff1343226fc2af5c6da59ba0009f02838849d3a1b5d060638'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -154,6 +154,7 @@ export InteractionOptionSchema
 export InteractionQuestionWithOptionsSchema
 export InteractionTransitionSchema
 export InteractionTypeSchema
+export KNOWLEDGE_NEEDS_TASK
 export KnowledgeCraftInput
 export KnowledgeCraftOutput
 export MAX_INVARIANTS
@@ -521,7 +522,7 @@ import { resolveInsightsEntropyGatherer } from '../../shared/insights-entropy.js
 import '../../shared/state-events.js'
 import { Verifier } from '../../shared/verifier.js'
 import { dispatchSkills, dispatchSkillsFromGit, enrichSnapshotForDispatch } from '../../skill/dispatch-engine.js'
-import { formatSuggestions, isTier1Skill, queryTermsOf, scoreCutoff, scoreSkill, suggest } from '../../skill/dispatcher.js'
+import { formatSuggestions, isExactNameQuery, isTier1Skill, queryTermsOf, scoreCutoff, scoreSkill, suggest } from '../../skill/dispatcher.js'
 import { HealthSnapshot, captureHealthSnapshot, isSnapshotFresh, loadCachedSnapshot } from '../../skill/health-snapshot.js'
 import { loadOrRebuildIndex } from '../../skill/index-builder.js'
 import { recommend } from '../../skill/recommendation-engine.js'

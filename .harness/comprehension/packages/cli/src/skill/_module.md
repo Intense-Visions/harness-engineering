@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/skill'
-sourceHash: '6004199a6fa05bb7d3a50f13fecd125bb2885883ac6844e07b67012bb62a6186'
+sourceHash: '2fcc38f2ac72146ea71966c55aca1f97e0e87a38dcb948f3c656d8247735abb8'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -43,6 +43,7 @@ export HEALTH_SIGNALS
 export QUERY_STOPWORDS
 export REWORK_ATTENTION_THRESHOLD
 export SCORING_WEIGHTS
+export SHORT_QUERY_TERMS
 export SIGNAL_CATEGORIES
 export SkillAddressSchema
 export SkillCapabilitiesSchema
@@ -90,6 +91,7 @@ export getLatestCommitMessage
 export getSignalCategory
 export inferDomain
 export inferWhen
+export isExactNameQuery
 export isSnapshotFresh
 export isTier1Skill
 export loadCachedSnapshot

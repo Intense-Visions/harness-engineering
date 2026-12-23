@@ -18,11 +18,15 @@ const REPO_ROOT = path.resolve(__dirname, '..', '..', '..', '..');
 // test reads the bundled skills and writes nothing to the repository.
 vi.mock('../../src/skill/index-builder', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/skill/index-builder')>();
+  // Built once per root: the catalog does not change during the run.
+  const built = new Map<string, ReturnType<typeof actual.buildIndex>>();
   return {
     ...actual,
-    loadOrRebuildIndex: vi.fn((platform: string, root: string) =>
-      actual.buildIndex(platform as 'claude-code', root)
-    ),
+    loadOrRebuildIndex: vi.fn((platform: string, root: string) => {
+      const key = `${platform}:${root}`;
+      if (!built.has(key)) built.set(key, actual.buildIndex(platform as 'claude-code', root));
+      return built.get(key)!;
+    }),
   };
 });
 vi.mock('../../src/skill/stack-profile', () => ({ loadOrGenerateProfile: vi.fn(() => null) }));
@@ -66,6 +70,17 @@ const RECALL: ReadonlyArray<readonly [string, string]> = [
   ['plan', 'harness-planning'],
   ['workflow audit', 'harness-workflow-audit'],
   ['security cryptographic randomness', 'security-cryptographic-randomness'],
+  // Two-letter domain words were dropped from queries, so "set up ci" searched
+  // for `set` alone and found db-nested-sets.
+  ['set up ci', 'security-ci-security-testing'],
+  ['ci', 'harness-workflow-audit'],
+  ['ui components', 'css-headless-ui'],
+  // A skill's own name finds it, though a name match alone scores below the cutoff.
+  ['harness-brainstorming', 'harness-brainstorming'],
+  ['harness-autopilot', 'harness-autopilot'],
+  ['harness-skill-authoring', 'harness-skill-authoring'],
+  ['/harness:tdd', 'harness-tdd'],
+  ['brainstorming', 'harness-brainstorming'],
 ];
 
 describe('skill search recall on the real index (#1904)', () => {
@@ -92,6 +107,24 @@ describe('skill search precision on the real index (#1904)', () => {
       for (const junk of SUBSTRING_JUNK) expect(found).not.toContain(junk);
     }
   );
+
+  it('set up ci finds no skill matched only by the word set', async () => {
+    const found = await search('set up ci');
+    for (const junk of ['db-nested-sets', 'db-hierarchical-data', 'zod-array-validation']) {
+      expect(found).not.toContain(junk);
+    }
+  });
+
+  it('every skill is the first result for its own exact name', async () => {
+    const names = Object.keys(index.skills);
+    const missed: string[] = [];
+    for (const name of names) {
+      const res = await handleSearchSkills({ query: name, path: REPO_ROOT, limit: 1 });
+      const body = JSON.parse(res.content[0]!.text) as { results: Array<{ name: string }> };
+      if (body.results[0]?.name !== name) missed.push(name);
+    }
+    expect(missed).toEqual([]);
+  }, 120_000);
 
   it('monitoring logging alerting finds harness-observability', async () => {
     expect(await search('monitoring logging alerting')).toContain('harness-observability');
