@@ -52,6 +52,7 @@ function context(overrides: Partial<DesignPipelineContext> = {}): DesignPipeline
     craftSuggestions: overrides.craftSuggestions ?? 0,
     exclusions: overrides.exclusions ?? new Set<string>(),
     exclusionsMeasured: overrides.exclusionsMeasured ?? true,
+    phasesSkipped: overrides.phasesSkipped ?? [],
     warnings: overrides.warnings ?? [],
     verifiersRun: overrides.verifiersRun ?? [],
     verifiersFailed: overrides.verifiersFailed ?? [],
@@ -409,6 +410,36 @@ describe('design-pipeline command → FRESHEN line', () => {
     expect(res.stdoutLines).toContain(
       '  FRESHEN  inputs: DESIGN.md=yes tokens.json=no registry=yes brand=no'
     );
+  });
+});
+
+describe('design-pipeline command → skipped phases are labelled, not reported as measured (#1958)', () => {
+  it('says FRESHEN was skipped instead of printing the unmeasured inputs as "no"', async () => {
+    engineReturns(context({ phasesSkipped: ['freshen'] }));
+    const res = await run([]);
+    expect(res.stdoutLines).toContain('  FRESHEN  skipped (--no-freshen): inputs not measured');
+    expect(res.stdout).not.toContain('DESIGN.md=no');
+  });
+
+  it('says FIX did not run instead of printing zero iterations', async () => {
+    engineReturns(context({ phasesSkipped: ['fix'] }));
+    const res = await run([]);
+    expect(res.stdoutLines).toContain('  FIX      not run (pass --fix)');
+  });
+
+  it('says FILL was skipped instead of printing zero craft suggestions', async () => {
+    engineReturns(context({ phasesSkipped: ['fill'] }));
+    const res = await run([]);
+    expect(res.stdoutLines).toContain(
+      '  FILL     skipped (--no-fill): nothing bootstrapped, craft critique not run'
+    );
+  });
+
+  it('carries phasesSkipped in JSON so machine consumers can tell skipped from measured', async () => {
+    engineReturns(context({ phasesSkipped: ['freshen', 'fill'] }));
+    const res = await run(['--json']);
+    const parsed = parseJsonStdout(res) as { phasesSkipped: unknown };
+    expect(parsed.phasesSkipped).toEqual(['freshen', 'fill']);
   });
 });
 

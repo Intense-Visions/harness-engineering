@@ -297,8 +297,16 @@ function applyTicketToFeature(
   // DEFAULT state of every issue, so letting it clear a local assignee means
   // the tracker's default silently overwrites a human's decision. Assignment
   // (null → someone) and reassignment are unaffected; forceSync still clears.
+  //
+  // forceSync DOES clear — except when the row would end this call
+  // in-progress, because an in-progress row with no assignee is the RMH005
+  // error (#1899). Under forceSync no direction guard below can hold the
+  // status back, so the status this call lands is the resolved ticket status
+  // when there is one, else the row's current status; both are known here.
+  const resolvedStatus = resolveReverseStatus(ticketState.status, ticketState.labels, config);
   if (!localMachineClaim && ticketState.assignee !== feature.assignee) {
     const clearsLocalAssignee = ticketState.assignee === null && feature.assignee !== null;
+    const landsInProgress = (resolvedStatus ?? feature.status) === 'in-progress';
     if (clearsLocalAssignee && !forceSync) {
       result.suppressedInbound.push({
         feature: feature.name,
@@ -306,6 +314,14 @@ function applyTicketToFeature(
         from: feature.assignee,
         to: null,
         reason: 'tracker-reports-no-assignee',
+      });
+    } else if (clearsLocalAssignee && landsInProgress) {
+      result.suppressedInbound.push({
+        feature: feature.name,
+        field: 'assignee',
+        from: feature.assignee,
+        to: null,
+        reason: 'tracker-in-progress-without-assignee',
       });
     } else {
       reportedAssignmentChange = {
@@ -318,8 +334,7 @@ function applyTicketToFeature(
     }
   }
 
-  // Status: use reverse mapping with label disambiguation
-  const resolvedStatus = resolveReverseStatus(ticketState.status, ticketState.labels, config);
+  // Status: use reverse mapping with label disambiguation (resolved above)
   if (!resolvedStatus || resolvedStatus === feature.status) return;
 
   const newStatus = resolvedStatus as FeatureStatus;
@@ -351,6 +366,29 @@ function applyTicketToFeature(
       from: 'backlog',
       to: 'planned',
       reason: 'tracker-open-without-status-label',
+    });
+    return;
+  }
+
+  // The other direction of `assignee ≠ null ⟺ in-progress` (#1899): an
+  // `in-progress`-labelled issue that nobody is assigned to is the ordinary
+  // state of a GitHub issue, and writing it through would land an in-progress
+  // row with no owner — an RMH005 error on a row nobody touched. The tracker
+  // supplies only half of what the transition needs, so the transition is
+  // withheld (and reported) rather than completed by guessing an assignee.
+  // `feature.assignee` is read after the assignee block, so a ticket that DOES
+  // name an assignee, or a local owner the tracker is silent about, still
+  // moves. Force overrides the direction guards above, not the invariant: this
+  // guard runs under forceSync too, and the assignee block refuses a forced
+  // clear that would leave the row in-progress (an assigned in-progress row
+  // whose ticket is still in-progress but unassigned keeps its assignee).
+  if (newStatus === 'in-progress' && feature.assignee === null) {
+    result.suppressedInbound.push({
+      feature: feature.name,
+      field: 'status',
+      from: feature.status,
+      to: newStatus,
+      reason: 'tracker-in-progress-without-assignee',
     });
     return;
   }

@@ -22,7 +22,7 @@ import {
   type FinalizeApiCraftInput,
 } from '../../api-craft/index.js';
 import { resolveCraftLlmMode } from '../../shared/craft/llm/provider.js';
-import { craftPathError } from '../../shared/craft/scope.js';
+import { craftInputError } from '../../shared/craft/scope.js';
 
 interface ToolResponse {
   content: Array<{ type: 'text'; text: string }>;
@@ -67,7 +67,7 @@ export const apiCraftDefinition = {
         items: { type: 'string' },
         description: 'Extra subdir names to skip while walking',
       },
-      maxFiles: { type: 'number', description: 'Cap surface count (default: 60)' },
+      maxFiles: { type: 'integer', minimum: 1, description: 'Cap surface count (default: 60)' },
       mode: {
         type: 'string',
         enum: ['inline', 'in-session'],
@@ -77,7 +77,8 @@ export const apiCraftDefinition = {
           "'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).",
       },
       promptBudget: {
-        type: 'number',
+        type: 'integer',
+        minimum: 1,
         description: 'Cap prompt count in in-session mode (default: 100)',
       },
     },
@@ -132,7 +133,7 @@ function effectiveMode(input: ApiCraftInput): ApiCraftMode {
 export async function handleApiCraft(
   input: ApiCraftInput & { promptBudget?: number }
 ): Promise<ToolResponse> {
-  const pathError = craftPathError('api_craft', input?.path);
+  const pathError = craftInputError('api_craft', input);
   if (pathError !== null) return fail(JSON.stringify({ error: pathError }));
   try {
     if (effectiveMode(input) === 'in-session') {

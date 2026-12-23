@@ -42,7 +42,7 @@ import { runCritique, runVisionCritique } from '../../design-craft/phases/critiq
 import type { CritiqueTarget, VisionCritiqueTarget } from '../../design-craft/phases/critique.js';
 import { runPolish } from '../../design-craft/phases/polish.js';
 import { craftClumpView } from '../../shared/craft/findings/clumpable.js';
-import { craftPathError, withCraftAbstention } from '../../shared/craft/scope.js';
+import { craftInputError, withCraftAbstention } from '../../shared/craft/scope.js';
 import type { PolishTarget } from '../../design-craft/phases/polish.js';
 import { runBenchmark, runVisionBenchmark } from '../../design-craft/phases/benchmark.js';
 import type {
@@ -729,7 +729,7 @@ async function runPipeline(
 }
 
 export async function handleDesignCraft(input: DesignCraftInput): Promise<McpToolResponse> {
-  const pathError = craftPathError('design_craft', input?.path);
+  const pathError = craftInputError('design_craft', input);
   if (pathError !== null) return resultToMcpResponse(Err({ message: pathError }));
   try {
     const result = await runPipeline(input);

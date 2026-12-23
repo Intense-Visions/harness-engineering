@@ -133,18 +133,25 @@ function printPipelineResult(
   console.log(`Verdict: ${verdictBadge(result.verdict)}`);
   console.log('');
   console.log('Phases:');
+  // A skipped phase's fields hold zero-value defaults; printing them would
+  // report "never looked" as "looked and found nothing" (#1958).
+  const skipped = new Set(result.phasesSkipped);
   console.log(
-    `  FRESHEN  inputs:` +
-      ` DESIGN.md=${result.inputs.designMdExists ? 'yes' : 'no'}` +
-      ` tokens.json=${result.inputs.tokensJsonExists ? 'yes' : 'no'}` +
-      ` registry=${result.inputs.componentRegistryExists ? 'yes' : 'no'}` +
-      ` brand=${result.inputs.brandRulesExist ? 'yes' : 'no'}`
+    skipped.has('freshen')
+      ? '  FRESHEN  skipped (--no-freshen): inputs not measured'
+      : `  FRESHEN  inputs:` +
+          ` DESIGN.md=${result.inputs.designMdExists ? 'yes' : 'no'}` +
+          ` tokens.json=${result.inputs.tokensJsonExists ? 'yes' : 'no'}` +
+          ` registry=${result.inputs.componentRegistryExists ? 'yes' : 'no'}` +
+          ` brand=${result.inputs.brandRulesExist ? 'yes' : 'no'}`
   );
   console.log(
     `  DETECT   drift findings: ${result.driftFindings.length}` + describeExclusions(result)
   );
   console.log(
-    `  FIX      iterations: ${result.summary.iterationsRun}, fixes applied: ${result.summary.fixesApplied}`
+    skipped.has('fix')
+      ? '  FIX      not run (pass --fix)'
+      : `  FIX      iterations: ${result.summary.iterationsRun}, fixes applied: ${result.summary.fixesApplied}`
   );
   console.log(
     `  AUDIT    anatomy: ${result.auditFindings.anatomy.length}, brand: ${result.auditFindings.brand.length}`
@@ -153,7 +160,9 @@ function printPipelineResult(
     .filter(([, v]) => v)
     .map(([k]) => k);
   console.log(
-    `  FILL     bootstrapped: ${bootstrapped.length > 0 ? bootstrapped.join(', ') : 'none'}, craft suggestions: ${result.craftSuggestions}`
+    skipped.has('fill')
+      ? '  FILL     skipped (--no-fill): nothing bootstrapped, craft critique not run'
+      : `  FILL     bootstrapped: ${bootstrapped.length > 0 ? bootstrapped.join(', ') : 'none'}, craft suggestions: ${result.craftSuggestions}`
   );
   console.log('');
   console.log(

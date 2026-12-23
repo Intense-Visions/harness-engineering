@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/design-pipeline'
-sourceHash: '0f953f17c51ef1a2ca3a9fac9837212c18ea029aa3aa14d854eecb89f91c1771'
+sourceHash: '45bc26f7864554238a3f2b65436af711f4bfa26e978eadc1e2428f14942ea4c2'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -14,6 +14,7 @@ members: ['context.ts', 'index.ts', 'registry.ts', 'serialize.ts']
 export CI_OPTION_DEPRECATION
 export DesignPipelineContext
 export FixStopReason
+export SkippablePhase
 export Verdict
 export runDesignPipeline
 ```

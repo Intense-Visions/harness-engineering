@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/shared/craft'
-sourceHash: 'd520af84f96fbefb006dfdedd182cef4c247ae39f72c668d8dd852a3e0dff73b'
+sourceHash: 'd0377ead48b897bb72fbab5d6e9685dc2f700bbf7c6ce4ff20f6538c94d990b4'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -11,6 +11,9 @@ members: ['diagnostics.ts', 'fenced-json.test.ts', 'fenced-json.ts', 'scope.ts']
 ## Interface Contract
 
 ```ts
+export CRAFT_INTEGER_INPUT_MINIMUMS
+export craftInputError
+export craftIntegerInputError
 export craftPathError
 export describeCraftResolution
 export extractFencedJsonPayload

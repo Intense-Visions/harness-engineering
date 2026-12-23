@@ -95,7 +95,8 @@ export interface PlannedSyncChanges {
 
 /**
  * An inbound (tracker → roadmap) write that was computed but deliberately
- * withheld because the tracker had no opinion to assert. The sync module's
+ * withheld because the tracker had no opinion to assert, or only part of one
+ * (an in-progress issue nobody is assigned to, which would break RMH005). The sync module's
  * stated convention is that a withheld action lands somewhere, never nowhere
  * — without this, an operator debugging "why did my GitHub unassign not take
  * effect" gets silence.
@@ -133,7 +134,7 @@ export interface SyncResult {
   skippedCreates: SkippedCreate[];
   /** Issue state transitions withheld by `syncIssueState: false` */
   skippedStateChanges: SkippedStateChange[];
-  /** Inbound writes withheld because the tracker had no opinion (see applyTicketToFeature) */
+  /** Inbound writes withheld because the tracker had no opinion, or an incomplete one (see applyTicketToFeature) */
   suppressedInbound: SuppressedInbound[];
   /** What the run actually examined — the denominator behind every count above */
   examined: SyncDenominator;
