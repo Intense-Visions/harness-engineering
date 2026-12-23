@@ -12,6 +12,7 @@ import {
   type RunGit,
 } from '../../src/commands/check-operational-drift';
 import { ExitCode } from '../../src/utils/errors';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 const exitSentinel = new Error('__exit__');
 
@@ -245,7 +246,7 @@ describe('check-operational-drift command action (cov544)', () => {
   });
 
   function git(args: string[]): void {
-    const r = spawnSync('git', args, { cwd: tmpDir, encoding: 'utf-8' });
+    const r = spawnSync('git', args, { ...SPAWN_BOUND, cwd: tmpDir, encoding: 'utf-8' });
     if (r.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${r.stderr}`);
   }
 

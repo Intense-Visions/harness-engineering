@@ -8,6 +8,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { runHarness, skipUnlessBin } from './support';
+import { SPAWN_BOUND } from './support/spawn-bound';
 
 let tmp: string;
 let repo: string;
@@ -52,7 +53,7 @@ beforeEach(() => {
   home = path.join(tmp, 'home');
   fs.mkdirSync(repo, { recursive: true });
   fs.mkdirSync(home, { recursive: true });
-  execFileSync('git', ['init', '-q'], { cwd: repo, env: childEnv() });
+  execFileSync('git', ['init', '-q'], { ...SPAWN_BOUND, cwd: repo, env: childEnv() });
   fs.writeFileSync(
     path.join(repo, '.env'),
     'HARNESS_AUTONOMY=trusted\nHARNESS_AUTONOMY_AUDIT=off\n'

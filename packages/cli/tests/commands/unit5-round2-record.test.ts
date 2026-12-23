@@ -8,6 +8,7 @@ import {
   runReviewAttributionReport,
 } from '../../src/review-receipts/attribution';
 import { FULL_IDS, HEAD, fakeGit, stampAt, writeReview } from './round4-attribution-helpers';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /**
  * Unit 5 fix round 2, with real git where git decides: the clean-merge check is the same in
@@ -29,7 +30,7 @@ const g = (...args: string[]) =>
   execFileSync(
     'git',
     ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args],
-    { cwd: root, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
+    { ...SPAWN_BOUND, cwd: root, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
   ).trim();
 const write = (file: string, text: string) => {
   fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });

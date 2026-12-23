@@ -3,7 +3,7 @@
 // Part of the tiered E2E framework (ADR 0111). Extracted from the inline logic
 // that comprehend-smoke.e2e.test.ts discovered, so new E2E tests are cheap to
 // add and every one spawns the CLI the same win32-safe way.
-import { spawnSync } from 'node:child_process';
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
@@ -82,21 +82,41 @@ export function runHarness(args: string[], opts: RunOptions): RunResult {
     // with EBUSY (#2652). A caller that does want them can pass '0'.
     env: { HARNESS_NO_UPDATE_CHECK: '1', ...(opts.env ?? process.env) },
   });
-  if (res.error || res.signal) {
-    const command = `harness ${args.join(' ')}`;
-    const timedOut = (res.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT';
-    const reason = timedOut
-      ? `did not finish within ${timeoutMs}ms`
-      : res.error
-        ? `failed to run: ${res.error.message}`
-        : `was killed by ${res.signal}`;
-    throw new Error(
-      [
-        `${command} ${reason} (cwd: ${opts.cwd}, bin: ${bin}, exit status: ${res.status ?? 'none'}, signal: ${res.signal ?? 'none'}).`,
-        `--- stdout (tail) ---\n${tail(res.stdout)}`,
-        `--- stderr (tail) ---\n${tail(res.stderr)}`,
-      ].join('\n')
-    );
-  }
+  throwIfSpawnIncomplete(res, {
+    command: `harness ${args.join(' ')}`,
+    cwd: opts.cwd,
+    bin,
+    timeoutMs,
+  });
   return { status: res.status ?? -1, stdout: res.stdout ?? '', stderr: res.stderr ?? '' };
+}
+
+/**
+ * Throw a diagnosable error when a `spawnSync` result did not run to completion:
+ * it timed out, was killed by a signal, or failed to start. `spawnSync` reports
+ * all three in the result instead of throwing, and a timed-out child that had
+ * already exited 0 (a grandchild holding its pipes) even reports `status: 0`
+ * (#2555). Call this on every synchronous built-CLI spawn that cannot go through
+ * {@link runHarness} (for example one whose stdout is redirected to a file).
+ */
+export function throwIfSpawnIncomplete(
+  res: Pick<SpawnSyncReturns<string | Buffer>, 'error' | 'signal' | 'status' | 'stdout' | 'stderr'>,
+  ctx: { command: string; cwd: string; bin?: string; timeoutMs: number }
+): void {
+  if (!res.error && !res.signal) return;
+  const timedOut = (res.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT';
+  const reason = timedOut
+    ? `did not finish within ${ctx.timeoutMs}ms`
+    : res.error
+      ? `failed to run: ${res.error.message}`
+      : `was killed by ${res.signal}`;
+  const text = (v: string | Buffer | null | undefined): string =>
+    v == null ? '' : typeof v === 'string' ? v : v.toString('utf8');
+  throw new Error(
+    [
+      `${ctx.command} ${reason} (cwd: ${ctx.cwd}${ctx.bin ? `, bin: ${ctx.bin}` : ''}, exit status: ${res.status ?? 'none'}, signal: ${res.signal ?? 'none'}).`,
+      `--- stdout (tail) ---\n${tail(text(res.stdout))}`,
+      `--- stderr (tail) ---\n${tail(text(res.stderr))}`,
+    ].join('\n')
+  );
 }

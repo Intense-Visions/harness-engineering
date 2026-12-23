@@ -55,7 +55,20 @@ export function createOrchestratorCommand(): Command {
       process.on('SIGINT', shutdown);
       process.on('SIGTERM', shutdown);
 
-      daemon.start();
+      // Await startup (#1868): a bind failure on the API port (EADDRINUSE, or
+      // EACCES on Windows) rejects here as an attributable error. Left floating
+      // it surfaced as an unhandled rejection with no owner.
+      try {
+        await daemon.start();
+      } catch (err) {
+        logger.error(
+          `Orchestrator failed to start: ${err instanceof Error ? err.message : String(err)}`
+        );
+        await daemon.stop().catch((stopErr: unknown) => {
+          logger.warn(`Orchestrator cleanup after failed start also failed: ${String(stopErr)}`);
+        });
+        process.exit(ExitCode.ERROR);
+      }
 
       if (opts.headless) {
         logger.info(

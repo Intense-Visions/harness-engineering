@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/review-receipts'
-sourceHash: '31450c4945d1d287fea963431a664c27d54503b86dd944665f154bd4cef5f0fe'
+sourceHash: '067eae0497b8ff30cfd7d79618b39f7b608f71b62904a75c53d668ac32859076'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -29,6 +29,7 @@ import { runReviewTier } from '../../src/commands/review-tier'
 import { handleCheckReviewReceipt } from '../../src/mcp/tools/review-receipt'
 import { runCheckFindingsFile, runCheckReviewReceipt } from '../../src/review-receipts/gate'
 import { CwdGit, isOwnBranchRef, listDiffFiles, mainWorktreeOf, runGitIn, sessionDirFrom } from '../../src/review-receipts/io'
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound'
 import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as os from 'node:os'

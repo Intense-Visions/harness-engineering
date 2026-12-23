@@ -6,6 +6,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serializeShard, serializeMeta, parseRoadmap } from '@harness-engineering/core';
 import type { Shard, RoadmapMeta } from '@harness-engineering/core';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /**
  * End-to-end proof of the `.husky/pre-commit` roadmap-regen block's FAIL-SAFE
@@ -88,7 +89,7 @@ let repoRoot: string;
 let cwd: string;
 
 function git(args: string[]): string {
-  return execFileSync('git', args, { cwd, encoding: 'utf-8' });
+  return execFileSync('git', args, { ...SPAWN_BOUND, cwd, encoding: 'utf-8' });
 }
 
 beforeEach(() => {

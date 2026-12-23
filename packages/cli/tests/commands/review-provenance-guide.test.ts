@@ -10,6 +10,7 @@ import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { runReviewProvenanceRender } from '../../src/commands/review-provenance';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 const GUIDE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -38,6 +39,7 @@ function repo(name: string) {
       'git',
       ['-c', 'core.autocrlf=false', '-c', 'commit.gpgsign=false', ...args],
       {
+        ...SPAWN_BOUND,
         cwd: dir,
         encoding: 'utf8',
         env: {

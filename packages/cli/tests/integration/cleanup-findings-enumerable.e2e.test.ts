@@ -17,7 +17,13 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { HARNESS_BIN, skipUnlessBin, scaffoldProject, cleanup } from '../e2e/support';
+import {
+  HARNESS_BIN,
+  skipUnlessBin,
+  scaffoldProject,
+  cleanup,
+  throwIfSpawnIncomplete,
+} from '../e2e/support';
 
 /** Enough dead files that the contract line is well past 64 KiB. */
 const DEAD_FILES = 400;
@@ -44,6 +50,13 @@ function runToFile(args: string[], cwd: string, outFile: string) {
       stdio: ['ignore', fd, 'pipe'],
       encoding: 'utf8',
       timeout: 120_000,
+      killSignal: 'SIGKILL',
+    });
+    throwIfSpawnIncomplete(res, {
+      command: `harness ${args.join(' ')}`,
+      cwd,
+      bin: HARNESS_BIN,
+      timeoutMs: 120_000,
     });
     return { status: res.status ?? -1, stdout: fs.readFileSync(outFile, 'utf-8') };
   } finally {

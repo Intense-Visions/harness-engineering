@@ -10,6 +10,7 @@ import { handleManageState } from '../../src/mcp/tools/state';
 import { handleGatherContext } from '../../src/mcp/tools/gather-context';
 import { handleRecordAutoDecision } from '../../src/mcp/tools/auto-decision';
 import { runAutonomyLog } from '../../src/commands/autonomy/log';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /**
  * FIX 2 (D12): repoKey = sha256 of the repo ROOT, so every caller resolves the same override
@@ -35,7 +36,7 @@ const git = (cwd: string, ...args: string[]) =>
       'core.hooksPath=/dev/null',
       ...args,
     ],
-    { cwd, stdio: ['ignore', 'pipe', 'pipe'] }
+    { ...SPAWN_BOUND, cwd, stdio: ['ignore', 'pipe', 'pipe'] }
   );
 
 beforeEach(() => {

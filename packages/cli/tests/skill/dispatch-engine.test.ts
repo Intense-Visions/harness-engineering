@@ -40,6 +40,7 @@ import {
   isSnapshotFresh as mockIsSnapshotFresh,
   captureHealthSnapshot as mockCaptureHealthSnapshot,
 } from '../../src/skill/health-snapshot';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 const STUB_SNAPSHOT: HealthSnapshot = {
   capturedAt: '2026-04-06T00:00:00.000Z',
@@ -212,9 +213,13 @@ describe('git integration helpers', () => {
 
   beforeEach(() => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dispatch-git-test-'));
-    execSync('git init', { cwd: tmpDir, stdio: 'pipe' });
-    execSync('git config user.email "test@test.com"', { cwd: tmpDir, stdio: 'pipe' });
-    execSync('git config user.name "Test"', { cwd: tmpDir, stdio: 'pipe' });
+    execSync('git init', { ...SPAWN_BOUND, cwd: tmpDir, stdio: 'pipe' });
+    execSync('git config user.email "test@test.com"', {
+      ...SPAWN_BOUND,
+      cwd: tmpDir,
+      stdio: 'pipe',
+    });
+    execSync('git config user.name "Test"', { ...SPAWN_BOUND, cwd: tmpDir, stdio: 'pipe' });
   });
 
   afterEach(() => {
@@ -224,7 +229,11 @@ describe('git integration helpers', () => {
   describe('getLatestCommitMessage', () => {
     it('returns commit message for repo with commits', () => {
       fs.writeFileSync(path.join(tmpDir, 'a.txt'), 'hello');
-      execSync('git add . && git commit -m "feat: initial commit"', { cwd: tmpDir, stdio: 'pipe' });
+      execSync('git add . && git commit -m "feat: initial commit"', {
+        ...SPAWN_BOUND,
+        cwd: tmpDir,
+        stdio: 'pipe',
+      });
       expect(getLatestCommitMessage(tmpDir)).toBe('feat: initial commit');
     });
 
@@ -236,7 +245,7 @@ describe('git integration helpers', () => {
   describe('getChangedFiles', () => {
     it('returns changed file list from git diff --name-only HEAD', () => {
       fs.writeFileSync(path.join(tmpDir, 'a.txt'), 'hello');
-      execSync('git add . && git commit -m "init"', { cwd: tmpDir, stdio: 'pipe' });
+      execSync('git add . && git commit -m "init"', { ...SPAWN_BOUND, cwd: tmpDir, stdio: 'pipe' });
       fs.writeFileSync(path.join(tmpDir, 'a.txt'), 'changed');
       const files = getChangedFiles(tmpDir);
       expect(files).toContain('a.txt');
@@ -250,10 +259,10 @@ describe('git integration helpers', () => {
   describe('buildDiffInfoFromGit', () => {
     it('constructs DiffInfo from git state', () => {
       fs.writeFileSync(path.join(tmpDir, 'existing.txt'), 'hello');
-      execSync('git add . && git commit -m "init"', { cwd: tmpDir, stdio: 'pipe' });
+      execSync('git add . && git commit -m "init"', { ...SPAWN_BOUND, cwd: tmpDir, stdio: 'pipe' });
       fs.writeFileSync(path.join(tmpDir, 'existing.txt'), 'changed content');
       fs.writeFileSync(path.join(tmpDir, 'new-file.txt'), 'new');
-      execSync('git add .', { cwd: tmpDir, stdio: 'pipe' });
+      execSync('git add .', { ...SPAWN_BOUND, cwd: tmpDir, stdio: 'pipe' });
       const diff = buildDiffInfoFromGit(tmpDir);
       expect(diff!.changedFiles.length).toBeGreaterThanOrEqual(1);
       expect(diff!.newFiles).toContain('new-file.txt');
@@ -262,7 +271,7 @@ describe('git integration helpers', () => {
 
     it('returns empty DiffInfo when no changes', () => {
       fs.writeFileSync(path.join(tmpDir, 'a.txt'), 'hello');
-      execSync('git add . && git commit -m "init"', { cwd: tmpDir, stdio: 'pipe' });
+      execSync('git add . && git commit -m "init"', { ...SPAWN_BOUND, cwd: tmpDir, stdio: 'pipe' });
       const diff = buildDiffInfoFromGit(tmpDir);
       expect(diff!.changedFiles).toEqual([]);
       expect(diff!.newFiles).toEqual([]);
@@ -555,11 +564,19 @@ describe('dispatchSkillsFromGit', () => {
   it('returns empty skills when diff is empty', async () => {
     const tmpDir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'dispatch-empty-'));
     try {
-      execSync('git init', { cwd: tmpDir2, stdio: 'pipe' });
-      execSync('git config user.email "test@test.com"', { cwd: tmpDir2, stdio: 'pipe' });
-      execSync('git config user.name "Test"', { cwd: tmpDir2, stdio: 'pipe' });
+      execSync('git init', { ...SPAWN_BOUND, cwd: tmpDir2, stdio: 'pipe' });
+      execSync('git config user.email "test@test.com"', {
+        ...SPAWN_BOUND,
+        cwd: tmpDir2,
+        stdio: 'pipe',
+      });
+      execSync('git config user.name "Test"', { ...SPAWN_BOUND, cwd: tmpDir2, stdio: 'pipe' });
       fs.writeFileSync(path.join(tmpDir2, 'a.txt'), 'hello');
-      execSync('git add . && git commit -m "init"', { cwd: tmpDir2, stdio: 'pipe' });
+      execSync('git add . && git commit -m "init"', {
+        ...SPAWN_BOUND,
+        cwd: tmpDir2,
+        stdio: 'pipe',
+      });
       // No changes -> empty diff
       const result = await dispatchSkillsFromGit(tmpDir2);
       expect(result.skills).toEqual([]);
@@ -571,7 +588,7 @@ describe('dispatchSkillsFromGit', () => {
   it('defaults changeType to feature when no commits exist', async () => {
     const tmpDir3 = fs.mkdtempSync(path.join(os.tmpdir(), 'dispatch-nocommit-'));
     try {
-      execSync('git init', { cwd: tmpDir3, stdio: 'pipe' });
+      execSync('git init', { ...SPAWN_BOUND, cwd: tmpDir3, stdio: 'pipe' });
       // No commits -> getLatestCommitMessage returns empty -> default feature
       const result = await dispatchSkillsFromGit(tmpDir3);
       expect(result.skills).toEqual([]);

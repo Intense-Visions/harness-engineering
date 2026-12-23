@@ -4,6 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { formatReviewTier, runReviewTier } from '../../src/commands/review-tier';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /**
  * Review round 4, fix 5 and a suggestion, against real git: `review-tier --moment final` reports
@@ -15,7 +16,7 @@ const g = (...args: string[]) =>
   execFileSync(
     'git',
     ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args],
-    { cwd: tmp, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
+    { ...SPAWN_BOUND, cwd: tmp, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
   ).trim();
 const commit = (name: string) => {
   fs.writeFileSync(path.join(tmp, name), `${name}\n`);
