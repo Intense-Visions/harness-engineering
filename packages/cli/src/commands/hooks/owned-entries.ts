@@ -28,33 +28,44 @@ export function isHarnessHookEntry(entry: unknown): boolean {
 
 /**
  * Return a copy of a settings `hooks` value with every harness-owned entry
- * removed. Matcher groups left with no entries, and events left with no
- * groups, are dropped. Anything whose shape is not understood is kept as-is:
- * an entry we cannot read is not an entry we can prove we own.
+ * removed. A matcher group or an event is dropped only when stripping
+ * emptied it: one the user left empty themselves (`"Notification": []`,
+ * `{ "hooks": [] }`) is theirs and is kept, so a settings file holding no
+ * harness entries comes back exactly as it was. Anything whose shape is not
+ * understood is kept as-is: an entry we cannot read is not an entry we can
+ * prove we own.
  */
 export function stripHarnessHooks(hooks: unknown): Record<string, unknown> {
   if (!isPlainObject(hooks)) return {};
   const kept: Record<string, unknown> = {};
   for (const [event, groups] of Object.entries(hooks)) {
-    if (!Array.isArray(groups)) {
-      kept[event] = groups;
-      continue;
-    }
-    const keptGroups: unknown[] = [];
-    for (const group of groups) {
-      if (!isPlainObject(group) || !Array.isArray((group as MatcherGroup).hooks)) {
-        keptGroups.push(group);
-        continue;
-      }
-      const entries = (group as MatcherGroup).hooks as unknown[];
-      const userEntries = entries.filter((e) => !isHarnessHookEntry(e));
-      if (userEntries.length === entries.length) {
-        keptGroups.push(group);
-      } else if (userEntries.length > 0) {
-        keptGroups.push({ ...group, hooks: userEntries });
-      }
-    }
-    if (keptGroups.length > 0) kept[event] = keptGroups;
+    const keptGroups = Array.isArray(groups) ? stripEventGroups(groups) : groups;
+    if (keptGroups !== undefined) kept[event] = keptGroups;
   }
   return kept;
+}
+
+/**
+ * Strip harness entries from one event's matcher groups. Returns `undefined`
+ * when stripping emptied the event (drop it), otherwise the kept groups.
+ */
+function stripEventGroups(groups: unknown[]): unknown[] | undefined {
+  const keptGroups: unknown[] = [];
+  let strippedGroup = false;
+  for (const group of groups) {
+    if (!isPlainObject(group) || !Array.isArray((group as MatcherGroup).hooks)) {
+      keptGroups.push(group);
+      continue;
+    }
+    const entries = (group as MatcherGroup).hooks as unknown[];
+    const userEntries = entries.filter((e) => !isHarnessHookEntry(e));
+    if (userEntries.length === entries.length) {
+      keptGroups.push(group);
+    } else if (userEntries.length > 0) {
+      keptGroups.push({ ...group, hooks: userEntries });
+    } else {
+      strippedGroup = true;
+    }
+  }
+  return keptGroups.length === 0 && strippedGroup ? undefined : keptGroups;
 }

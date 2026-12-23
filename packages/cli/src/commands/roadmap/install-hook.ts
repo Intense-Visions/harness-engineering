@@ -87,6 +87,13 @@ export function validateRegenCommand(command: string): string | null {
   if (command.includes(HOOK_BLOCK_BEGIN) || command.includes(HOOK_BLOCK_END)) {
     return 'Invalid --command: it must not contain the managed-block markers.';
   }
+  // `sh -c "$harness_regen_cmd"` reads a value that starts with `-` or `+` as
+  // the shell's own options (sh, dash, bash, zsh and ksh all do), so the hook
+  // would fail with an option error and block every shard commit. No program
+  // name starts with either character, so refuse it here rather than at commit.
+  if (/^\s*[-+]/.test(command)) {
+    return 'Invalid --command: it must start with the program to run, not with "-" or "+".';
+  }
   return null;
 }
 

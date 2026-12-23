@@ -11,6 +11,7 @@ import {
   HOOK_BLOCK_BEGIN,
   HOOK_BLOCK_END,
   DEFAULT_REGEN_COMMAND,
+  validateRegenCommand,
 } from '../../../src/commands/roadmap/install-hook';
 
 let cwd: string;
@@ -302,6 +303,24 @@ describe('regen command trust boundary (#1930)', () => {
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error.message).toMatch(/single line/i);
     expect(fs.existsSync(path.join(cwd, '.git', 'hooks', 'pre-commit'))).toBe(false);
+  });
+
+  // `sh -c "$cmd"` parses a leading `-` or `+` as shell options, so a hook
+  // holding such a command blocks every shard commit with an option error.
+  it.each(['-x harness roadmap regen', '+x harness roadmap regen', '--version'])(
+    'rejects a command starting with an option character (%s)',
+    async (command) => {
+      mkGit();
+      mkSharded();
+      const r = await runRoadmapInstallHook({ cwd, mechanism: 'git', command });
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error.message).toMatch(/not with "-" or "\+"/);
+      expect(fs.existsSync(path.join(cwd, '.git', 'hooks', 'pre-commit'))).toBe(false);
+    }
+  );
+
+  it('still accepts a command whose arguments contain dashes', () => {
+    expect(validateRegenCommand('pnpm -w run roadmap:regen --quiet')).toBeNull();
   });
 
   it('rejects a command carrying a managed-block marker', async () => {
