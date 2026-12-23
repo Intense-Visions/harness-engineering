@@ -233,4 +233,88 @@ describe('InteractionQueue', () => {
       expect((await fs.stat(file)).mtimeMs).toBe(pinned);
     });
   });
+
+  // Quality round 1 (I2) and review6 S9: both writers must go through a temp
+  // file + rename. The injected write pauses halfway through writing its file,
+  // and `list()` runs in that window. An in-place write (temp path == the real
+  // `.json` path) leaves a torn file there, and `JSON.parse` throws out of
+  // `list()`.
+  describe('no torn reads during a write', () => {
+    function pausingWrite(): {
+      writeFile: (p: string, data: string) => Promise<void>;
+      paused: Promise<string>;
+      release: () => void;
+    } {
+      let onPaused!: (p: string) => void;
+      const paused = new Promise<string>((r) => (onPaused = r));
+      let release!: () => void;
+      const gate = new Promise<void>((r) => (release = r));
+      return {
+        paused,
+        release,
+        writeFile: async (p, data) => {
+          // Write the first half, pause, then write the rest: exactly what a
+          // reader would see of a slow write.
+          await fs.writeFile(p, data.slice(0, Math.floor(data.length / 2)), 'utf-8');
+          onPaused(p);
+          await gate;
+          await fs.appendFile(p, data.slice(Math.floor(data.length / 2)), 'utf-8');
+        },
+      };
+    }
+
+    function interaction(id: string, issueId: string): PendingInteraction {
+      return {
+        id,
+        issueId,
+        type: 'needs-human',
+        reasons: ['r'],
+        context: {
+          issueTitle: 't',
+          issueDescription: null,
+          specPath: null,
+          planPath: null,
+          relatedFiles: [],
+        },
+        createdAt: '2026-01-01T00:00:00Z',
+        status: 'pending',
+      };
+    }
+
+    it('updateStatus: a concurrent list() sees the old, whole file', async () => {
+      const seam = pausingWrite();
+      await queue.push(interaction('int-torn', 'issue-torn'));
+      const q = new InteractionQueue(tmpDir, undefined, { writeFile: seam.writeFile });
+
+      const updating = q.updateStatus('int-torn', 'resolved');
+      const writtenTo = await seam.paused;
+      expect(writtenTo).not.toBe(path.join(tmpDir, 'int-torn.json'));
+
+      const mid = await q.list();
+      expect(mid).toHaveLength(1);
+      expect(mid[0]!.status).toBe('pending');
+
+      seam.release();
+      expect(await updating).toBe(true);
+      expect((await q.list())[0]!.status).toBe('resolved');
+      expect((await fs.readdir(tmpDir)).filter((f) => f.endsWith('.tmp'))).toEqual([]);
+    });
+
+    it('push: a concurrent list() never sees the half-written new file', async () => {
+      const seam = pausingWrite();
+      await queue.push(interaction('int-old', 'issue-a'));
+      const q = new InteractionQueue(tmpDir, undefined, { writeFile: seam.writeFile });
+
+      const pushing = q.push(interaction('int-new', 'issue-b'));
+      await seam.paused;
+
+      const mid = await q.list();
+      expect(mid.map((i) => i.id)).toEqual(['int-old']);
+
+      seam.release();
+      await pushing;
+      expect((await q.list()).map((i) => i.id).sort()).toEqual(['int-new', 'int-old']);
+      expect((await fs.readdir(tmpDir)).filter((f) => f.endsWith('.tmp'))).toEqual([]);
+    });
+  });
 });

@@ -71,6 +71,10 @@ export class WebhookDelivery {
 
   start(): void {
     if (this.tickTimer !== null) return;
+    // Lower the drain latch stop() raised. Without this a stop() then start()
+    // armed a timer whose every tick returned early on `draining`, so a
+    // restarted worker never delivered anything again (quality round 1 sweep).
+    this.draining = false;
     // A timer-fired tick must never reject unobserved (#1868): a throw from
     // the queue (e.g. a SQLite error) would otherwise surface as a
     // process-level unhandled rejection every interval with no owner. Log it

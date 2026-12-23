@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/orchestrator/tests/core'
-sourceHash: '43b9ae6e025e20d3838f9da084c128640d63d32998fb465bf2e5f030a28ad2be'
+sourceHash: '34f94879f9c9fbe51484ba4cf682177719ab4586c5d921198d566d042ebd6c01'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -41,6 +41,7 @@ members:
     'state-machine.prune-completed.test.ts',
     'state-machine.test.ts',
     'stop-drains-in-flight-tick.test.ts',
+    'stop-during-start.test.ts',
     'stream-recorder.test.ts',
     'tick-jitter.test.ts',
     'triage-router.test.ts',
@@ -80,6 +81,7 @@ import { StreamRecorder } from '../../src/core/stream-recorder'
 import { extractTitlePrefix, triageIssue } from '../../src/core/triage-router'
 import * as orch from '../../src/index'
 import { Orchestrator } from '../../src/orchestrator'
+import { OrchestratorServer } from '../../src/server/http'
 import { ClaimEffect, DispatchEffect, EscalateEffect, OrchestratorEvent, ScheduleRetryEffect, SideEffect } from '../../src/types/events'
 import { LiveSession, OrchestratorState, RunningEntry } from '../../src/types/internal'
 import { WorkspaceManager } from '../../src/workspace/manager'

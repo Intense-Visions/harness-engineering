@@ -309,4 +309,43 @@ describe('PlanWatcher', () => {
     expect(emitted).toHaveLength(1);
     expect((await busQueue.list()).find((i) => i.id === 'int-core55')?.status).toBe('resolved');
   });
+
+  // review6 S6 (survived mutation M18): `onFsEvent` chains every handleNewPlan
+  // onto `this.handling` so plans are handled one at a time. The queue's own
+  // per-id lock hid a regression to concurrent handling in the test above, so
+  // this one stubs the queue and counts overlapping updateStatus calls directly.
+  it('handles plans one at a time (no overlapping updateStatus calls)', async () => {
+    let active = 0;
+    let maxActive = 0;
+    const resolved: string[] = [];
+    const stubQueue = {
+      listPending: async () => [
+        { id: 'int-a', issueId: 'SER-1', status: 'pending' },
+        { id: 'int-b', issueId: 'SER-2', status: 'pending' },
+      ],
+      updateStatus: async (id: string) => {
+        active++;
+        maxActive = Math.max(maxActive, active);
+        // Hold the call open long enough that a concurrent handler would overlap.
+        await new Promise((r) => setTimeout(r, 30));
+        resolved.push(id);
+        active--;
+        return true;
+      },
+    } as unknown as InteractionQueue;
+
+    watcher = new PlanWatcher(plansDir, stubQueue, { pollMs: null });
+    watcher.start();
+    // Two new plans in one scan → two handleNewPlan triggers from one event.
+    await fs.writeFile(path.join(plansDir, 'SER-1-plan.md'), '# 1');
+    await fs.writeFile(path.join(plansDir, 'SER-2-plan.md'), '# 2');
+    (watcher as unknown as { onFsEvent: (e: string, f: string | null) => void }).onFsEvent(
+      'poll',
+      null
+    );
+    await waitFor(async () => resolved.length === 2);
+
+    expect(resolved.sort()).toEqual(['int-a', 'int-b']);
+    expect(maxActive).toBe(1);
+  });
 });
