@@ -69,7 +69,13 @@ export function handleV1InteractionsResolveRoute(
         sendJSON(res, 409, { error: `Interaction ${id} already resolved` });
         return;
       }
-      await queue.updateStatus(id, 'resolved');
+      // updateStatus is the authority: a concurrent resolve that won the race
+      // since the read above makes this call a no-op, which is still a 409.
+      const changed = await queue.updateStatus(id, 'resolved');
+      if (!changed) {
+        sendJSON(res, 409, { error: `Interaction ${id} already resolved` });
+        return;
+      }
       sendJSON(res, 200, { resolved: true });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to resolve';

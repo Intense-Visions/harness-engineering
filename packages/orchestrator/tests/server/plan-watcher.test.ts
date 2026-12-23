@@ -4,6 +4,7 @@ const RETRY: TestOptions = { retry: 2 };
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as os from 'node:os';
+import { EventEmitter } from 'node:events';
 import { PlanWatcher } from '../../src/server/plan-watcher';
 import { InteractionQueue } from '../../src/core/interaction-queue';
 
@@ -253,5 +254,59 @@ describe('PlanWatcher', () => {
       return list.find((i) => i.id === 'int-core66')?.status === 'resolved';
     });
     expect((await queue.list()).find((i) => i.id === 'int-core66')?.status).toBe('resolved');
+  });
+
+  it('emits interaction.resolved exactly once for create + append + change in quick succession', async () => {
+    const bus = new EventEmitter();
+    const emitted: unknown[] = [];
+    bus.on('interaction.resolved', (e) => emitted.push(e));
+    const busQueue = new InteractionQueue(interactionsDir, bus);
+    await busQueue.push({
+      id: 'int-core55',
+      issueId: 'CORE-55',
+      type: 'needs-human',
+      reasons: ['test'],
+      context: {
+        issueTitle: 'CORE-55',
+        issueDescription: null,
+        specPath: null,
+        planPath: null,
+        relatedFiles: [],
+      },
+      createdAt: '2026-01-01T00:00:00Z',
+      status: 'pending',
+    });
+
+    // Widen the read-then-resolve window so overlapping handlers deterministically
+    // both read the interaction as pending (the race review6 hit 6/8 times).
+    const realListPending = busQueue.listPending.bind(busQueue);
+    busQueue.listPending = async () => {
+      const result = await realListPending();
+      await new Promise((r) => setTimeout(r, 50));
+      return result;
+    };
+
+    watcher = new PlanWatcher(plansDir, busQueue, { pollMs: null });
+    watcher.start();
+    (watcher as unknown as { watcher: { close(): void } | null }).watcher?.close();
+    const onFsEvent = (
+      watcher as unknown as { onFsEvent: (t: string, f: string | null) => void }
+    ).onFsEvent.bind(watcher);
+
+    const planPath = path.join(plansDir, '2026-04-14-CORE-55-plan.md');
+    await fs.writeFile(planPath, '# Plan');
+    onFsEvent('rename', path.basename(planPath));
+    // Append, and force a distinct mtime even on coarse-timestamp filesystems.
+    await fs.appendFile(planPath, '\nmore');
+    const later = new Date(Date.now() + 5_000);
+    await fs.utimes(planPath, later, later);
+    onFsEvent('change', path.basename(planPath));
+    onFsEvent('change', path.basename(plansDir));
+
+    await waitFor(async () => emitted.length > 0);
+    // Let any second (duplicate) resolution land before counting.
+    await new Promise((r) => setTimeout(r, 300));
+    expect(emitted).toHaveLength(1);
+    expect((await busQueue.list()).find((i) => i.id === 'int-core55')?.status).toBe('resolved');
   });
 });

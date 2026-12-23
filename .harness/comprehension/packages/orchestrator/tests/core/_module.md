@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/orchestrator/tests/core'
-sourceHash: '0dd2e97d0335760442b1ea8c54b6b5e383ece1b871c6424b4c8d2c2616f0170a'
+sourceHash: '43b9ae6e025e20d3838f9da084c128640d63d32998fb465bf2e5f030a28ad2be'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -88,6 +88,7 @@ import { eventSourcing, loadTrackerSyncConfig } from '@harness-engineering/core'
 import { ComplexityScore, EnrichedSpec, SimulationResult } from '@harness-engineering/intelligence'
 import { AgentBudgetConfig, ConcernSignal, Err, EscalationConfig, Issue, IssueTrackerClient, Ok, WorkflowConfig } from '@harness-engineering/types'
 import { execSync } from 'node:child_process'
+import { EventEmitter } from 'node:events'
 import fs, * as fs from 'node:fs'
 import * as fs from 'node:fs/promises'
 import { AddressInfo } from 'node:net'

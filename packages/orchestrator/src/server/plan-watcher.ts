@@ -37,6 +37,12 @@ export class PlanWatcher {
    */
   private knownPlans = new Map<string, number>();
   private pollTimer: ReturnType<typeof setInterval> | null = null;
+  /**
+   * Plans are handled one at a time. A plan created and then appended to yields
+   * two triggers (new name, then new mtime); run concurrently, both handlers saw
+   * the interaction pending and both resolved it, emitting twice.
+   */
+  private handling: Promise<void> = Promise.resolve();
 
   constructor(plansDir: string, queue: InteractionQueue, options: PlanWatcherOptions = {}) {
     this.plansDir = plansDir;
@@ -74,7 +80,7 @@ export class PlanWatcher {
     const current = this.scanPlans();
     for (const [name, mtimeMs] of current) {
       if (this.knownPlans.get(name) !== mtimeMs) {
-        void this.handleNewPlan(name);
+        this.handling = this.handling.then(() => this.handleNewPlan(name));
       }
     }
     // Forget deleted plans so a re-created file is handled again.
