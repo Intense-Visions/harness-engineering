@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/hooks'
-sourceHash: '0faae225f0790e6fd76a2649efbea37056262070b33ec998c14f85b896df96b1'
+sourceHash: '5bec5de4d3cf0ffc150b60ecc4a850483a8551a4eeff95a62b45189f4d289d7a'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -54,7 +54,7 @@ import { detectFormatter, runFormatCheck } from '../../src/hooks/format-check.js
 import { HOOK_SCRIPTS, PROFILES } from '../../src/hooks/profiles'
 import { HOOK_SCRIPTS, PROFILES } from '../../src/hooks/profiles.js'
 import { parseCodexNotifyPayload } from '../../src/hooks/session-retrospect-core.js'
-import { SPAWN_BOUND } from '../e2e/support/spawn-bound'
+import { SPAWN_BOUND, exitStatusOf } from '../e2e/support/spawn-bound'
 import { RoadmapMeta, Shard, parseRoadmap, serializeMeta, serializeShard } from '@harness-engineering/core'
 import { execFileSync, execSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
