@@ -165,12 +165,14 @@ function lookupChangedContent(
 }
 
 /**
- * True when a heuristic finding's line carries a matching, justified
- * `// harness-ignore SEC-XXX-NNN: <reason>` annotation (#1302). The heuristic security agent tags each
- * finding with the SecurityScanner rule it mirrors (`securityRuleId`); here we
- * reuse that scanner's own {@link parseHarnessIgnore} so the suppression is
- * byte-for-byte the mechanical path's — same-line first (trailing-comment
- * style), then the prior line (the dominant over-the-top convention).
+ * True when a heuristic finding's line carries matching, justified
+ * `// harness-ignore SEC-XXX-NNN: <reason>` annotations (#1302). The heuristic
+ * security agent tags each finding with the SecurityScanner rule it mirrors
+ * (`securityRuleId`, plus `securityRuleIds` when the line matches several);
+ * here we reuse that scanner's own {@link parseHarnessIgnore} so the
+ * suppression is the mechanical path's: same-line first (trailing-comment
+ * style), then the prior line (the dominant over-the-top convention), for each
+ * rule.
  *
  * Findings without a `securityRuleId` (every non-security agent) can never match
  * a `SEC-` annotation and are left untouched, so this is a no-op for them.
@@ -190,15 +192,28 @@ function isSuppressedByAnnotation(
   const lineNumber = finding.lineRange[0]; // 1-indexed
   const sameLine = lines[lineNumber - 1];
   const priorLine = lineNumber >= 2 ? lines[lineNumber - 2] : undefined;
-  // Same precedence as the scanner: the same-line annotation wins, the prior
-  // line is consulted only when the same line has none.
+  // The scanner reports each matching rule separately, so the line is quiet only
+  // when every rule the finding mirrors is suppressed.
+  const ruleIds = finding.securityRuleIds?.length ? finding.securityRuleIds : [ruleId];
+  return ruleIds.every((id) => isRuleSuppressed(id, sameLine, priorLine));
+}
+
+/**
+ * One rule's suppression, with the scanner's precedence: a same-line annotation
+ * wins, the prior line is consulted only when the same line has none. A reason
+ * is required. The scanner never lets a reason-less annotation pass silently (it
+ * reports "Suppression of <RULE> requires justification" in the finding's
+ * place); the review floor has no such finding to emit, so it keeps the original
+ * one instead.
+ */
+function isRuleSuppressed(
+  ruleId: string,
+  sameLine: string | undefined,
+  priorLine: string | undefined
+): boolean {
   const match =
     (sameLine !== undefined ? parseHarnessIgnore(sameLine, ruleId) : null) ??
     (priorLine !== undefined ? parseHarnessIgnore(priorLine, ruleId) : null);
-  // A reason is required. The scanner never lets a reason-less annotation pass
-  // silently (it reports "Suppression of <RULE> requires justification" in the
-  // finding's place); the review floor has no such finding to emit, so it keeps
-  // the original one instead.
   return match !== null && match.justification !== null;
 }
 

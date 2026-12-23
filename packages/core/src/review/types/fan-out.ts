@@ -83,6 +83,15 @@ export interface ReviewFinding {
    * Absent on findings that have no corresponding scanner rule.
    */
   securityRuleId?: string;
+  /**
+   * Every SecurityScanner rule the finding's line matches, when that is more
+   * than {@link securityRuleId} alone (a hardcoded secret can match a generic
+   * assignment rule and a provider-key rule at once). The scanner reports each
+   * separately, so VALIDATE silences the finding only when every listed rule
+   * carries a justified `harness-ignore` annotation. Absent means
+   * `[securityRuleId]`.
+   */
+  securityRuleIds?: string[];
   /** Specific remediation guidance (security domain only) */
   remediation?: string;
   /** Links to CWE/OWASP reference docs (security domain only) */
