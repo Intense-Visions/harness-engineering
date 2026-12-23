@@ -398,6 +398,30 @@ describe('Orchestrator: stop() while start() is still running', () => {
     expect(priv.heartbeatInterval).toBeDefined();
   }, 20_000);
 
+  // review9 on #2799: `start(); stop(); start();` with nothing awaited. B waits
+  // behind the stop with the shutdown latch still raised, so the latch cannot
+  // tell A that a newer start() exists; A used to stop() again and supersede B,
+  // which then returned having started nothing while its caller believed the
+  // loop was running.
+  it('start(); stop(); start() with nothing awaited leaves the newest start() running', async () => {
+    orchestrator = new Orchestrator(makeConfig(null), 'Prompt', {
+      tracker: makeTracker(),
+      backend: new MockBackend(),
+      execFileFn: noopExecFile,
+    });
+    const startA = orchestrator.start();
+    const stopping = orchestrator.stop();
+    const startB = orchestrator.start();
+    await within(startA, 10_000, 'start A');
+    await within(stopping, 10_000, 'stop()');
+    await within(startB, 10_000, 'start B');
+
+    const priv = orchestrator as unknown as Priv;
+    expect(priv.stopRequested).toBe(false);
+    expect(priv.interval).toBeDefined();
+    expect(priv.heartbeatInterval).toBeDefined();
+  }, 20_000);
+
   // Quality round 2 I1 (mutant O5, probe P1): the checkpoint after
   // reconcileOnStartup, the last await before the loop is armed.
   it('a stop() during startup reconciliation leaves nothing armed', async () => {
