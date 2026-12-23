@@ -29,10 +29,23 @@ export function scaffoldProject(files: FileTree, prefix = 'harness-e2e-'): strin
  * Realistic for flows that derive a change surface from git; also makes the temp
  * project a valid repo for hooks/branch resolution. Throws when any git step
  * times out or fails, rather than handing back a half-initialised repo.
+ *
+ * Hermetic against the developer's global git config, which would otherwise make
+ * that throw fire for reasons unrelated to the test: commit signing
+ * (`commit.gpgsign` with no agent) and global or template hooks
+ * (`core.hooksPath`, `init.templateDir`) are switched off for every step.
  */
 export function initGitRepo(dir: string): void {
-  const git = (args: string[]) => spawnSyncOrThrow('git', args, { cwd: dir });
-  git(['init', '-q']);
+  const hermetic = [
+    '-c',
+    'commit.gpgsign=false',
+    '-c',
+    'tag.gpgsign=false',
+    '-c',
+    `core.hooksPath=${path.join(dir, '.git', 'no-hooks')}`,
+  ];
+  const git = (args: string[]) => spawnSyncOrThrow('git', [...hermetic, ...args], { cwd: dir });
+  git(['init', '-q', '--template=']);
   git(['config', 'user.email', 'e2e@test']);
   git(['config', 'user.name', 'e2e']);
   git(['add', '-A']);

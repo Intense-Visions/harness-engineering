@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/e2e/support'
-sourceHash: 'b05e74e1e2f78a183d079d6b8ef37e851ac3a60334c3f6f7e9451d7800f2a187'
+sourceHash: 'a938da7553edef6ee664c227e8f5cb062f0ca8e6c967fbafc89ac00a7d88637a'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -31,10 +31,10 @@ export *
 ```
 import { ClaudeEnvelope } from './fixtures'
 import { HAS_HARNESS_BIN, runHarness } from './harness-cli'
-import { commandSucceeds, exitStatusOf, spawnSyncOrThrow } from './spawn-bound'
+import { commandSucceeds, exitStatusOf, probeOutcome, spawnSyncOrThrow } from './spawn-bound'
 import { cleanup, initGitRepo } from './temp-project'
 import { SpawnSyncOptions, SpawnSyncReturns, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import * as fs from 'node:fs'
 import { tmpdir } from 'node:os'
 import * as os from 'node:os'

@@ -72,9 +72,23 @@ export function spawnSyncOrThrow(
  */
 export function commandSucceeds(command: string, args: readonly string[]): boolean {
   const res = spawnSync(command, args, { ...SPAWN_BOUND, encoding: 'utf8', stdio: 'pipe' });
+  return probeOutcome(res, `${command} ${args.join(' ')}`);
+}
+
+/**
+ * The verdict of an availability probe's result. `ENOENT` is "not installed".
+ * So is `EINVAL` on win32: there a tool that exists only as a `.cmd`/`.bat` shim
+ * cannot be spawned without a shell (CVE-2024-27980), and a probe run at module
+ * load (`ripgrepAvailable()`) must skip its tests, not fail the whole file.
+ */
+export function probeOutcome(
+  res: SpawnOutcome,
+  label: string,
+  platform: NodeJS.Platform = process.platform
+): boolean {
   const code = (res.error as NodeJS.ErrnoException | undefined)?.code;
-  if (code === 'ENOENT') return false;
+  if (code === 'ENOENT' || (code === 'EINVAL' && platform === 'win32')) return false;
   const why = incomplete(res);
-  if (why !== null) throw new Error(`${command} ${args.join(' ')} ${why}`);
+  if (why !== null) throw new Error(`${label} ${why}`);
   return res.status === 0;
 }

@@ -2,10 +2,10 @@
 // `spawnSync` reports a timeout, a kill and a spawn failure in its result rather
 // than throwing, so each helper here is checked against those results directly.
 import { describe, it, expect, afterEach } from 'vitest';
-import { mkdtempSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { commandSucceeds, exitStatusOf, spawnSyncOrThrow } from './spawn-bound';
+import { commandSucceeds, exitStatusOf, probeOutcome, spawnSyncOrThrow } from './spawn-bound';
 import { cleanup, initGitRepo } from './temp-project';
 
 const timedOut = Object.assign(new Error('spawnSync node ETIMEDOUT'), { code: 'ETIMEDOUT' });
@@ -69,6 +69,38 @@ describe('commandSucceeds', () => {
   });
 });
 
+describe('probeOutcome', () => {
+  const einval = Object.assign(new Error('spawnSync tool.cmd EINVAL'), { code: 'EINVAL' });
+
+  it('treats EINVAL on win32 as not installed (a .cmd/.bat-only tool)', () => {
+    expect(probeOutcome({ status: null, signal: null, error: einval }, 'rg', 'win32')).toBe(false);
+  });
+
+  it('still throws on EINVAL elsewhere, where it is not a shim', () => {
+    expect(() =>
+      probeOutcome({ status: null, signal: null, error: einval }, 'rg', 'linux')
+    ).toThrow(/failed to run/);
+  });
+
+  it('still throws on a timeout on win32', () => {
+    expect(() => probeOutcome({ status: 0, signal: null, error: timedOut }, 'rg', 'win32')).toThrow(
+      /timed out/
+    );
+  });
+
+  // The real case: Node refuses to spawn a .cmd without a shell on win32.
+  (process.platform === 'win32' ? it : it.skip)('reports a .cmd-only tool as unavailable', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'probe-cmd-'));
+    try {
+      const tool = path.join(dir, 'tool.cmd');
+      writeFileSync(tool, '@echo off\r\nexit /b 0\r\n');
+      expect(commandSucceeds(tool, ['--version'])).toBe(false);
+    } finally {
+      cleanup(dir);
+    }
+  });
+});
+
 describe('initGitRepo', () => {
   let dir: string | undefined;
   afterEach(() => cleanup(dir));
@@ -76,6 +108,42 @@ describe('initGitRepo', () => {
   it('throws when a git step fails instead of leaving a half-initialised repo', () => {
     // An empty tree: `git commit` has nothing to commit and exits 1.
     dir = mkdtempSync(path.join(tmpdir(), 'init-git-repo-'));
-    expect(() => initGitRepo(dir!)).toThrow(/git commit -q -m init exited with status 1/);
+    expect(() => initGitRepo(dir!)).toThrow(/commit -q -m init exited with status 1/);
+  });
+
+  describe('is hermetic against the global git config', () => {
+    const saved = process.env.GIT_CONFIG_GLOBAL;
+    let home: string | undefined;
+    afterEach(() => {
+      cleanup(home);
+      if (saved === undefined) delete process.env.GIT_CONFIG_GLOBAL;
+      else process.env.GIT_CONFIG_GLOBAL = saved;
+    });
+
+    /** A global config whose `extra` would break the fixture commit. */
+    function withGlobalConfig(extra: string): void {
+      home = mkdtempSync(path.join(tmpdir(), 'init-git-global-'));
+      const cfg = path.join(home, 'gitconfig');
+      writeFileSync(cfg, extra.replace(/\$HOME/g, home.split(path.sep).join('/')));
+      process.env.GIT_CONFIG_GLOBAL = cfg;
+    }
+
+    it('commits with global signing on and no usable signer', () => {
+      withGlobalConfig('[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = harness-no-such-gpg-2555\n');
+      dir = mkdtempSync(path.join(tmpdir(), 'init-git-repo-'));
+      writeFileSync(path.join(dir, 'a.txt'), 'a');
+      expect(() => initGitRepo(dir!)).not.toThrow();
+    });
+
+    posixIt('commits past a failing global pre-commit hook', () => {
+      withGlobalConfig('[core]\n\thooksPath = $HOME/hooks\n');
+      const hooks = path.join(home!, 'hooks');
+      mkdirSync(hooks);
+      writeFileSync(path.join(hooks, 'pre-commit'), '#!/bin/sh\nexit 1\n');
+      chmodSync(path.join(hooks, 'pre-commit'), 0o755);
+      dir = mkdtempSync(path.join(tmpdir(), 'init-git-repo-'));
+      writeFileSync(path.join(dir, 'a.txt'), 'a');
+      expect(() => initGitRepo(dir!)).not.toThrow();
+    });
   });
 });
