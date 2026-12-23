@@ -597,4 +597,38 @@ describe('PlanWatcher', () => {
       else process.env['HOST'] = prevHost;
     }
   });
+
+  // review9 (mutant A5): stop() aborts the watcher's lifecycle signal, so start()
+  // must renew it. Otherwise a restarted watcher returns from every plan early
+  // and never resolves anything again.
+  it('a watcher restarted after stop() resolves plans again', async () => {
+    await queue.push({
+      id: 'int-restart',
+      issueId: 'RESTART-1',
+      type: 'needs-human',
+      reasons: ['test'],
+      context: {
+        issueTitle: 'RESTART-1',
+        issueDescription: null,
+        specPath: null,
+        planPath: null,
+        relatedFiles: [],
+      },
+      createdAt: '2026-01-01T00:00:00Z',
+      status: 'pending',
+    });
+    watcher = new PlanWatcher(plansDir, queue, { pollMs: null });
+    watcher.start();
+    watcher.stop();
+    watcher.start();
+    (watcher as unknown as { watcher: { close(): void } | null }).watcher?.close();
+    await fs.writeFile(path.join(plansDir, 'RESTART-1-plan.md'), '# plan');
+    const priv = watcher as unknown as {
+      onFsEvent: (e: string, f: string | null) => void;
+      handling: Promise<void>;
+    };
+    priv.onFsEvent('poll', null);
+    await priv.handling;
+    expect((await queue.list()).find((i) => i.id === 'int-restart')?.status).toBe('resolved');
+  });
 });
