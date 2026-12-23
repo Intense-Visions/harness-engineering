@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/commands'
-sourceHash: '01b4d9aa3c3a93843a30f2001607b1d72cca8d98e6a6cc274bd9ad62942fd637'
+sourceHash: '262f805c06a707b06b9c625c5d4d1f2b5c5afacb373b71e1f18cf0cfec096038'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -151,6 +151,7 @@ members:
     'models.test.ts',
     'naming-craft-command.test.ts',
     'naming-craft-cov544.test.ts',
+    'orchestrator-run-start-failure.test.ts',
     'outcome-eval-ci-cov544b.test.ts',
     'outcome-eval-ci-maxbuffer.test.ts',
     'outcome-eval-ci.test.ts',
@@ -382,6 +383,7 @@ import { createBackendsSubcommand, runMigrateBackends } from '../../src/commands
 import { createModelsCommand, refreshExitCode, runModelsApprove, runModelsProbe, runModelsProposals, runModelsRefresh, runModelsReject } from '../../src/commands/models'
 import { createNamingCraftCommand } from '../../src/commands/naming-craft'
 import '../../src/commands/naming-craft.js'
+import { createOrchestratorCommand } from '../../src/commands/orchestrator'
 import { GIT_DIFF_MAX_BUFFER, OutcomeEvaluatorLike, buildOutcomeBody, createOutcomeEvalCiCommand, deriveExitCode, emitOutcomeEvalCi, resolveSpecPath, runOutcomeEvalCi } from '../../src/commands/outcome-eval-ci'
 import { createPerfCommand } from '../../src/commands/perf'
 import { createPersonaCommand } from '../../src/commands/persona/index'
