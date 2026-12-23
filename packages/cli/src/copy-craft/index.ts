@@ -434,7 +434,9 @@ function collectGitItems(
     collectExtractionResult(
       extractPRDescriptions({
         projectRoot,
-        ...(input.prLimit !== undefined && { limit: input.prLimit }),
+        // `null` is an absent input (the MCP guard lets it through as "use the
+        // default"), so it must not reach `gh` as `--limit=null`.
+        ...(input.prLimit !== undefined && input.prLimit !== null && { limit: input.prLimit }),
       }),
       'pr-description',
       items,

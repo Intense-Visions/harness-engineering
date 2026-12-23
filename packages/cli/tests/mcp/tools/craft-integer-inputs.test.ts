@@ -110,6 +110,14 @@ describe('craft MCP numeric inputs (#1921 class)', () => {
     }
   });
 
+  it('names NaN and Infinity in the error instead of printing "got null"', () => {
+    // JSON.stringify(NaN) and JSON.stringify(Infinity) are both "null", a value
+    // the caller never sent.
+    expect(craftIntegerInputError('t', { maxFiles: Number.NaN })).toContain('got NaN.');
+    expect(craftIntegerInputError('t', { maxFiles: Infinity })).toContain('got Infinity.');
+    expect(craftIntegerInputError('t', { maxFiles: '5' })).toContain('got "5".');
+  });
+
   it('accepts each input at its minimum and when absent or null', () => {
     for (const [name, min] of Object.entries(CRAFT_INTEGER_INPUT_MINIMUMS)) {
       expect(craftIntegerInputError('t', { [name]: min })).toBeNull();

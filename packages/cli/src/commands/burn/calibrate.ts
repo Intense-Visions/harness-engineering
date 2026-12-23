@@ -11,6 +11,7 @@ import chalk from 'chalk';
 import { Command } from 'commander';
 
 import { printReport } from './report';
+import { parseDecimalValue } from '../../utils/flag-parsers';
 
 /**
  * Turn the local proxy into a calibrated gauge.
@@ -22,8 +23,9 @@ import { printReport } from './report';
  * ~17% error. Both caveats are printed rather than silently absorbed.
  */
 export function calibrate(pctArg: string, validUntil?: string): number {
-  const pct = Number.parseFloat(pctArg.trim().replace(/%$/, ''));
-  if (!Number.isFinite(pct)) {
+  // Strict decimal: parseFloat read `34abc` as 34 and `3e1` as 30.
+  const pct = parseDecimalValue(pctArg.trim().replace(/%$/, ''));
+  if (pct === null) {
     console.log(chalk.yellow('Give the percentage /usage shows, e.g. harness burn calibrate 34'));
     return 1;
   }

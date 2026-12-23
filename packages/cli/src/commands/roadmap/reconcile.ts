@@ -21,6 +21,7 @@ import type {
 } from '@harness-engineering/core';
 import { logger } from '../../output/logger';
 import { CLIError, ExitCode } from '../../utils/errors';
+import { parseIntegerValue } from '../../utils/flag-parsers';
 
 /** The minimal adapter surface the offline reconciler needs. */
 interface ClosedIssueAdapter {
@@ -280,18 +281,19 @@ function parseFromRefsFlag(raw: string): string[] {
  * `--from-issues` with no parseable issue number is an operator mistake.
  */
 function parseFromIssuesFlag(raw: string): number[] {
-  const parsed = raw
-    .split(',')
-    .map((s) => Number.parseInt(s.trim(), 10))
-    .filter((n) => Number.isInteger(n));
-  if (parsed.length === 0) {
+  // Every part must be an issue number: `12,abc` or `12x` used to reconcile
+  // #12 alone and drop the rest without a word.
+  const parts = raw.split(',');
+  const parsed = parts.map((part) => parseIntegerValue(part, 1));
+  const bad = parts.filter((_, i) => parsed[i] === null);
+  if (bad.length > 0) {
     logger.error(
-      `--from-issues was provided ("${raw}") but contained no valid ` +
-        'issue numbers; expected a comma-separated list of integers'
+      `--from-issues was provided ("${raw}") but ${bad.map((p) => JSON.stringify(p.trim())).join(', ')} ` +
+        'is not an issue number; expected a comma-separated list of integers >= 1'
     );
     process.exit(ExitCode.ERROR);
   }
-  return parsed;
+  return parsed as number[];
 }
 
 /** Translate the raw Commander options into {@link RoadmapReconcileOptions}. */

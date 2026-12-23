@@ -100,6 +100,14 @@ export const CRAFT_INTEGER_INPUT_MINIMUMS: Readonly<Record<string, number>> = {
 };
 
 /**
+ * Render a rejected input value for an error message. `JSON.stringify` prints
+ * `NaN` and `Infinity` as `null`, which names a value the caller never sent.
+ */
+function describeValue(value: unknown): string {
+  return typeof value === 'number' ? String(value) : JSON.stringify(value);
+}
+
+/**
  * Validate every numeric craft input present on `input`. Returns an error
  * message naming the first offending input and its value, or `null` when each
  * present one is a safe integer at or above its minimum. An absent input
@@ -113,7 +121,7 @@ export function craftIntegerInputError(tool: string, input: unknown): string | n
     if (value === undefined || value === null) continue;
     if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < min) {
       return (
-        `${tool}: \`${name}\` must be an integer >= ${min}, got ${JSON.stringify(value)}. ` +
+        `${tool}: \`${name}\` must be an integer >= ${min}, got ${describeValue(value)}. ` +
         'Nothing was critiqued.'
       );
     }

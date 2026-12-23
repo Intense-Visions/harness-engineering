@@ -43,6 +43,7 @@ import { deriveReadyCandidates, buildApprovalPlan } from './triage-approve.js';
 // The shared feature/issue leaf (extracted to break the triage ↔ triage-approve import
 // cycle). Re-exported so existing `import { ... } from './triage.js'` callers keep working.
 import { featureToIssue, isActionable, type BrainstormReportRow } from './triage-feature.js';
+import { integerFlag } from '../../utils/flag-parsers';
 export { featureToIssue, isActionable, type BrainstormReportRow } from './triage-feature.js';
 
 /** A triaged row: the verdict plus the pilot-ranking inputs derived from the feature. */
@@ -749,7 +750,7 @@ export function createRoadmapTriageCommand(): Command {
     .option(
       '--limit <n>',
       'Process at most N items (applied after --only). Useful for a quick partial scan.',
-      (v: string) => Number.parseInt(v, 10)
+      integerFlag(0)
     )
     .option(
       '--offline',

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands/agent'
-sourceHash: '39cd27dd60e2c70dbbfeb76595a04b2128c3cbd0069ec1d2f12926516d86f624'
+sourceHash: '7705345aa8c67fe0497d6dace260e45971f48d924cbca640b25ed59921ed0522'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -26,6 +26,7 @@ import { CommandExecutor, runPersona } from '../../persona/runner'
 import { TriggerContext } from '../../persona/schema'
 import { executeSkill } from '../../persona/skill-executor'
 import { CLIError, ExitCode } from '../../utils/errors'
+import { integerFlag } from '../../utils/flag-parsers'
 import { loadGuardianCoverage } from '../../utils/guardian-context'
 import { resolvePersonasDir } from '../../utils/paths'
 import { GIT_MAX_BUFFER_BYTES, buildDiffInfo } from '../review-ci'

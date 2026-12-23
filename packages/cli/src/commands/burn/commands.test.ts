@@ -112,6 +112,8 @@ describe('calibrate', () => {
   it('rejects a percentage it cannot read or that is out of range', () => {
     seedUsage();
     expect(calibrate('lots')).toBe(1);
+    expect(calibrate('34abc')).toBe(1);
+    expect(calibrate('3e1')).toBe(1);
     expect(calibrate('0')).toBe(1);
     expect(calibrate('101')).toBe(1);
     expect(config().calibration).toBeUndefined();
@@ -165,6 +167,13 @@ describe('budget', () => {
   it('says "not set" rather than inventing a number', () => {
     expect(setBudget(undefined)).toBe(0);
     expect(logged.join('\n')).toContain('not set');
+  });
+
+  it('calls an unreadable multiplier unreadable, not a missing baseline', () => {
+    // `250mx` is a typo; blaming the baseline would send the user to fix the wrong thing.
+    expect(setBudget('250mx')).toBe(1);
+    expect(logged.join('\n')).toContain("Could not read '250mx'");
+    expect(logged.join('\n')).not.toContain('No baseline yet');
   });
 
   it('refuses a multiplier when there is no baseline to multiply', () => {

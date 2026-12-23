@@ -3,6 +3,7 @@ import { createInterface } from 'node:readline';
 import { resolve } from 'node:path';
 import { WebhookQueue } from '@harness-engineering/orchestrator';
 import type { QueueRow } from '@harness-engineering/orchestrator';
+import { integerFlag } from '../../utils/flag-parsers';
 
 /**
  * Resolve the SQLite path the same way the orchestrator does
@@ -135,12 +136,12 @@ function registerRetryCommand(cmd: Command): void {
 
 function buildPurgeOptions(opts: {
   deadOnly?: boolean;
-  olderThan?: string;
+  olderThan?: number;
   all?: boolean;
 }): PurgeOptions {
   const purgeOpts: PurgeOptions = {};
   if (opts.deadOnly) purgeOpts.deadOnly = true;
-  if (opts.olderThan !== undefined) purgeOpts.olderThanMs = Number(opts.olderThan);
+  if (opts.olderThan !== undefined) purgeOpts.olderThanMs = opts.olderThan;
   if (opts.all) purgeOpts.all = true;
   return purgeOpts;
 }
@@ -158,9 +159,9 @@ function registerPurgeCommand(cmd: Command): void {
     .command('purge')
     .description('Delete delivery rows from the queue (requires at least one filter)')
     .option('--dead-only', 'Delete only dead-lettered rows')
-    .option('--older-than <ms>', 'Delete delivered rows older than N milliseconds')
+    .option('--older-than <ms>', 'Delete delivered rows older than N milliseconds', integerFlag(0))
     .option('--all', 'Delete every row in the queue (use with caution)')
-    .action(async (opts: { deadOnly?: boolean; olderThan?: string; all?: boolean }) => {
+    .action(async (opts: { deadOnly?: boolean; olderThan?: number; all?: boolean }) => {
       const queue = getQueue();
       try {
         const purgeOpts = buildPurgeOptions(opts);

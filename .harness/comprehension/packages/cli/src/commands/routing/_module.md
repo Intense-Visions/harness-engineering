@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands/routing'
-sourceHash: '5f9560459814e38e265b49f47f33d29e4af5b36a14d1af76b7dc5ffb0ff6f073'
+sourceHash: '7c8df61fa665c5ec22742b8d3d42e6228ef09d175ed116e838a1a38f99c14f84'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -31,6 +31,7 @@ export createRoutingCommand
 ```
 import { logger } from '../../output/logger'
 import { ExitCode } from '../../utils/errors'
+import { integerFlag } from '../../utils/flag-parsers'
 import { createConfigCommand } from './config'
 import { createDecisionsCommand } from './decisions'
 import { failRoutingCall, routingFailureMessage } from './failure'

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands/roadmap'
-sourceHash: '9eb4c971ae12ccb0ebf5de1057cb70803045a5b23891a66cea58a6e3b356c390'
+sourceHash: 'c4ff300b818101233d941910520aa49389c15fff58499a53ca50bc7f0b64beef'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -48,6 +48,7 @@ import { loadGraphStore } from '../../mcp/utils/graph-loader'
 import { logger } from '../../output/logger'
 import { envEnabled } from '../../utils/env-flag'
 import { CLIError, ExitCode } from '../../utils/errors'
+import { integerFlag, parseIntegerValue } from '../../utils/flag-parsers'
 import { DEFAULT_REGEN_COMMAND, HOOK_BLOCK_BEGIN, HOOK_BLOCK_END, buildRegenBlock, createRoadmapInstallHookCommand, mergeHookContent, runRoadmapInstallHook } from './install-hook'
 import { createRoadmapMigrateCommand } from './migrate'
 import { acquireMigrateLock, isRefusal } from './migrate-lock'

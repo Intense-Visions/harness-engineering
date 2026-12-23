@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/copy-craft/extract'
-sourceHash: '57316ad7a0d43380d58e9d282c35b9f61947f93cd0327f00e60f8f6e036b8b9c'
+sourceHash: '04ac7c2a098dba8926801279c8c6d6c31329fccfd0a3dc03b49b6230b59d18a4'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent

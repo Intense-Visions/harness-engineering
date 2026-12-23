@@ -118,7 +118,7 @@ Check documentation coverage
 
 **Options:**
 
-- `--min-coverage` — Minimum coverage percentage (default: "80")
+- `--min-coverage` — Minimum coverage percentage (default: 80)
 - `--findings-json` — Emit the machine-readable maintenance findings contract ({ findings: N }) as a trailing stdout line (#691)
 
 ### `harness check-harness-strength`
@@ -318,8 +318,8 @@ Start the Harness local web dashboard
 
 **Options:**
 
-- `--port` — Client dev server port (default: "3700")
-- `--api-port` — API server port (default: "3701")
+- `--port` — Client dev server port (default: 3700)
+- `--api-port` — API server port (default: 3701)
 - `--orchestrator-url` — Orchestrator URL (default: http://localhost:8080)
 - `--no-open` — Do not automatically open browser
 - `--cwd` — Project directory (defaults to cwd)
@@ -406,7 +406,7 @@ Holiday Confidence KPI — % of merged PRs in the window that cleared review, ou
 
 **Options:**
 
-- `--window` — Rolling window in days (default 30)
+- `--window` — Rolling window in days (default: 30)
 - `--path` — Project root (default: cwd)
 - `--json` — Emit JSON to stdout instead of pretty text
 
@@ -557,7 +557,7 @@ Predict which architectural constraints will break and when
 
 - `--category` — Filter to a single metric category
 - `--no-roadmap` — Baseline only — skip roadmap spec impact
-- `--horizon` — Forecast horizon in weeks (default: 12) (default: "12")
+- `--horizon` — Forecast horizon in weeks (default: 12) (default: 12)
 
 ### `harness provenance [commitish]`
 
@@ -596,7 +596,7 @@ Recommend skills based on codebase health analysis
 **Options:**
 
 - `--no-cache` — Force fresh health snapshot
-- `--top` — Max recommendations (default 5) (default: "5")
+- `--top` — Max recommendations (default 5) (default: 5)
 
 ### `harness refinement-demand`
 
@@ -649,7 +649,7 @@ Report per-surface rework rate from git history (planned vs unplanned; report-on
 **Options:**
 
 - `--since` — Lookback window (e.g. 24h, 7d, 4w, 3mo). (default: "30d")
-- `--min-commits` — Exclude surfaces with fewer than n commits in the window. (default: "2")
+- `--min-commits` — Exclude surfaces with fewer than n commits in the window. (default: 2)
 - `--top` — Cap the ranked rows printed (JSON is never truncated).
 - `--json` — Emit the machine-readable ReworkReport as JSON.
 
@@ -911,7 +911,7 @@ Run an agent task
 
 **Options:**
 
-- `--timeout` — Timeout in milliseconds (default: "300000")
+- `--timeout` — Timeout in milliseconds (default: 300000)
 - `--persona` — Run a persona by name
 - `--trigger` — Trigger context (auto, on_pr, on_commit, manual) (default: "auto")
 
@@ -1221,7 +1221,7 @@ Form the intake clump set over the open-issue backlog (issue-fleet's fifth triag
 
 - `--input` — read a `gh issue list --json` dump instead of calling gh (`-` = stdin)
 - `--state` — issue state to enumerate (open | closed | all) (default: "open")
-- `--limit` — max issues to enumerate (default: "1000")
+- `--limit` — max issues to enumerate (default: 1000)
 - `--repo` — repository override passed through to gh
 - `--max-clumps` — cap on emitted work units (default: uncapped at intake)
 - `--max-per-clump` — max members in one clump (default 12)
@@ -1280,7 +1280,7 @@ Measure token + tool-call savings of graph-scoped retrieval vs naive file reads
 
 - `--json` — Emit the full machine-readable result as JSON
 - `--out` — Write the machine-readable result JSON to a file
-- `--top` — Anchors per structural family (default: "5")
+- `--top` — Anchors per structural family (default: 5)
 - `--judge` — Grade the answer-quality axis with an LLM judge (retrieval sufficiency; advisory). Requires ANTHROPIC_API_KEY or HARNESS_ANALYSIS_BASE_URL; degrades to INCONCLUSIVE if neither is set.
 - `--judge-model` — Model override for the answer-quality judge
 
@@ -1334,7 +1334,7 @@ Query the knowledge graph
 
 **Options:**
 
-- `--depth` — Max traversal depth (default: "3")
+- `--depth` — Max traversal depth (default: 3)
 - `--types` — Comma-separated node types to include
 - `--edges` — Comma-separated edge types to include
 - `--bidirectional` — Traverse both directions
@@ -1516,7 +1516,7 @@ Show last N persisted runs for a task (from .harness/maintenance/[id]/outputs/)
 
 **Options:**
 
-- `--limit` — Number of runs to show (default: "5")
+- `--limit` — Number of runs to show (default: 5)
 - `--json` — Emit machine-readable JSON
 - `--path` — Project root path (default: ".")
 
@@ -2112,7 +2112,7 @@ Show architecture metric trends over time
 
 **Options:**
 
-- `--last` — Number of recent snapshots to analyze (default: "10")
+- `--last` — Number of recent snapshots to analyze (default: 10)
 - `--since` — Show trends since ISO date
 
 ## State Commands

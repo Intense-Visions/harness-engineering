@@ -148,6 +148,14 @@ describe('stale-constraints command', () => {
       expect(processExitSpy).toHaveBeenCalledWith(2);
     });
 
+    it.each(['0x10', '1e2', '', '30days', '0.5'])(
+      'rejects --window %j with exit 2 instead of reading it as a number',
+      async (bad) => {
+        await expect(runCommand(['--window', bad])).rejects.toThrow('process.exit');
+        expect(processExitSpy).toHaveBeenCalledWith(2);
+      }
+    );
+
     it('rejects an unknown category with exit 2', async () => {
       const { loadGraphStore } = await import('../../src/mcp/utils/graph-loader');
       vi.mocked(loadGraphStore).mockResolvedValue({ fake: 'store' } as never);

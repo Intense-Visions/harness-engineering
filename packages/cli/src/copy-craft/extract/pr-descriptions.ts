@@ -33,6 +33,13 @@ export function extractPRDescriptions(
 ): ExtractPRDescriptionsResult {
   const { projectRoot, limit = 20 } = input;
 
+  // `prLimit: 0` is the documented way to skip the PR surface. `gh pr list`
+  // refuses `--limit=0`, so without this the surface was skipped only because
+  // `gh` failed, with a misleading reason, and only once gh was present and authed.
+  if (limit === 0) {
+    return { items: [], skipReason: 'PR limit is 0' };
+  }
+
   if (!hasGhBinary()) {
     return { items: [], skipReason: 'gh binary not found' };
   }

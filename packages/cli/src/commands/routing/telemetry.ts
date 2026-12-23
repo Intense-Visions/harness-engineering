@@ -1,6 +1,7 @@
 import { Command } from 'commander';
 import { getJson } from './http-client';
 import { failRoutingCall, routingFailureMessage } from './failure';
+import { integerFlag } from '../../utils/flag-parsers';
 import type { RoutingTelemetry, CapabilityTier } from '@harness-engineering/types';
 
 /**
@@ -62,9 +63,13 @@ function renderHuman(data: RoutingTelemetry, tableLimit?: number): void {
 export function createTelemetryCommand(): Command {
   return new Command('telemetry')
     .description('Routing telemetry: per-decision tier/backend/cost + tier distribution (AMR)')
-    .option('--last <N>', 'Show only the N most recent decisions in the per-decision table')
+    .option(
+      '--last <N>',
+      'Show only the N most recent decisions in the per-decision table',
+      integerFlag()
+    )
     .option('--json', 'Emit JSON to stdout instead of human-readable text')
-    .action(async (opts: { last?: string; json?: boolean }) => {
+    .action(async (opts: { last?: number; json?: boolean }) => {
       const r = await getJson<RoutingTelemetry>('/api/v1/routing/telemetry');
       if (!r.ok) {
         failRoutingCall(routingFailureMessage(r), r.status, opts.json);
@@ -79,10 +84,6 @@ export function createTelemetryCommand(): Command {
       }
       // `--last N` bounds only the per-decision table; the tier distribution +
       // spend total still summarize the full retained ring.
-      const tableLimit =
-        opts.last && Number.isFinite(Number(opts.last)) && Number(opts.last) > 0
-          ? Math.floor(Number(opts.last))
-          : undefined;
-      renderHuman(body, tableLimit);
+      renderHuman(body, opts.last);
     });
 }

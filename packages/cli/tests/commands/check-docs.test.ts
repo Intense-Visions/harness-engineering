@@ -106,7 +106,7 @@ describe('check-docs command', () => {
       const cmd = createCheckDocsCommand();
       const opt = cmd.options.find((o) => o.long === '--min-coverage');
       expect(opt).toBeDefined();
-      expect(opt?.defaultValue).toBe('80');
+      expect(opt?.defaultValue).toBe(80);
     });
   });
 

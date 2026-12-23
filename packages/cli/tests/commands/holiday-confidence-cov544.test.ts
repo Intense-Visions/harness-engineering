@@ -124,18 +124,34 @@ describe('holiday-confidence (cov544)', () => {
   });
 
   it('--window parses to a positive integer and is forwarded', async () => {
-    await run(['--window', '14.9']);
+    await run(['--window', '14']);
     expect(computeHolidayConfidence).toHaveBeenCalledWith(
       expect.objectContaining({ windowDays: 14 })
     );
   });
 
-  it('invalid --window falls back to 30', async () => {
-    await run(['--window', 'abc']);
+  it('defaults --window to 30', async () => {
+    await run([]);
     expect(computeHolidayConfidence).toHaveBeenCalledWith(
       expect.objectContaining({ windowDays: 30 })
     );
   });
+
+  it.each(['abc', '14.9', '0', '-7'])(
+    'refuses --window %s instead of silently running a 30-day window',
+    async (bad) => {
+      const parent = new Command();
+      const child = createHolidayConfidenceCommand();
+      parent.addCommand(child);
+      parent.exitOverride();
+      child.exitOverride();
+      child.configureOutput({ writeErr: () => {} });
+      await expect(
+        parent.parseAsync(['holiday-confidence', '--window', bad], { from: 'user' })
+      ).rejects.toMatchObject({ code: 'commander.invalidArgument', exitCode: 1 });
+      expect(computeHolidayConfidence).not.toHaveBeenCalled();
+    }
+  );
 
   it('forwards a loaded graph store', async () => {
     graphLoad.mockResolvedValue(true);
