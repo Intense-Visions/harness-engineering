@@ -264,7 +264,8 @@ LLM-judgment critique of API quality — the ceiling counterpart to rule-based A
     },
     "maxFiles": {
       "description": "Cap surface count (default: 60)",
-      "type": "number"
+      "minimum": 1,
+      "type": "integer"
     },
     "mode": {
       "description": "'in-session' (default): return prompts for the calling agent to answer, then call api_craft_finalize. 'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).",
@@ -280,7 +281,8 @@ LLM-judgment critique of API quality — the ceiling counterpart to rule-based A
     },
     "promptBudget": {
       "description": "Cap prompt count in in-session mode (default: 100)",
-      "type": "number"
+      "minimum": 1,
+      "type": "integer"
     },
     "routesDir": {
       "description": "Directory of route/handler definitions to critique",
@@ -879,7 +881,8 @@ LLM-judgment critique of CLI ergonomics quality — the ceiling counterpart to m
     },
     "maxFiles": {
       "description": "Cap command count (default: 60)",
-      "type": "number"
+      "minimum": 1,
+      "type": "integer"
     },
     "mode": {
       "description": "'in-session' (default): return prompts for the calling agent to answer, then call cli_ergonomics_craft_finalize. 'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).",
@@ -895,7 +898,8 @@ LLM-judgment critique of CLI ergonomics quality — the ceiling counterpart to m
     },
     "promptBudget": {
       "description": "Cap prompt count in in-session mode (default: 100)",
-      "type": "number"
+      "minimum": 1,
+      "type": "integer"
     }
   },
   "required": [
@@ -969,11 +973,13 @@ LLM-judgment critique of code quality / readability — the ceiling counterpart 
     },
     "maxFiles": {
       "description": "Cap source-file count (default: 100)",
-      "type": "number"
+      "minimum": 1,
+      "type": "integer"
     },
     "maxUnitsPerFile": {
       "description": "Cap per-file unit critique (default: 20)",
-      "type": "number"
+      "minimum": 1,
+      "type": "integer"
     },
     "mode": {
       "description": "'in-session' (default): return prompts for the calling agent to answer, then call code_craft_finalize. 'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).",
@@ -996,7 +1002,8 @@ LLM-judgment critique of code quality / readability — the ceiling counterpart 
     },
     "promptBudget": {
       "description": "Cap prompt count in in-session mode (default: 100)",
-      "type": "number"
+      "minimum": 1,
+      "type": "integer"
     }
   },
   "required": [
@@ -1279,11 +1286,13 @@ LLM-judgment critique of prose-in-code across six surfaces: error messages, log 
     },
     "maxFiles": {
       "description": "Cap source file count (default: 100)",
-      "type": "number"
+      "minimum": 1,
+      "type": "integer"
     },
     "maxItemsPerFile": {
       "description": "Cap per-file items (default: 20)",
-      "type": "number"
+      "minimum": 1,
+      "type": "integer"
     },
     "mode": {
       "description": "'in-session' (default): return prompts for the calling agent to answer, then call copy_craft_finalize. 'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).",
@@ -1299,11 +1308,13 @@ LLM-judgment critique of prose-in-code across six surfaces: error messages, log 
     },
     "prLimit": {
       "description": "PR count cap (default: 20)",
-      "type": "number"
+      "minimum": 0,
+      "type": "integer"
     },
     "promptBudget": {
       "description": "Cap prompt count in in-session mode (default: 100)",
-      "type": "number"
+      "minimum": 1,
+      "type": "integer"
     },
     "surfaces": {
       "description": "Restrict to specific surfaces (default: all 6)",
@@ -1928,7 +1939,8 @@ LLM-judgment critique of documentation quality — the ceiling counterpart to th
     },
     "maxFiles": {
       "description": "Cap doc count (default: 60)",
-      "type": "number"
+      "minimum": 1,
+      "type": "integer"
     },
     "mode": {
       "description": "'in-session' (default): return prompts for the calling agent to answer, then call docs_craft_finalize. 'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).",
@@ -1944,7 +1956,8 @@ LLM-judgment critique of documentation quality — the ceiling counterpart to th
     },
     "promptBudget": {
       "description": "Cap prompt count in in-session mode (default: 100)",
-      "type": "number"
+      "minimum": 1,
+      "type": "integer"
     }
   },
   "required": [
@@ -3181,7 +3194,8 @@ LLM-judgment critique of knowledge-entry quality (docs/knowledge/, excluding dec
     },
     "maxFiles": {
       "description": "Cap entry count (default: 50)",
-      "type": "number"
+      "minimum": 1,
+      "type": "integer"
     },
     "mode": {
       "description": "'in-session' (default): return prompts for the calling agent to answer, then call knowledge_craft_finalize. 'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).",
@@ -3197,7 +3211,8 @@ LLM-judgment critique of knowledge-entry quality (docs/knowledge/, excluding dec
     },
     "promptBudget": {
       "description": "Cap prompt count in in-session mode (default: 100)",
-      "type": "number"
+      "minimum": 1,
+      "type": "integer"
     }
   },
   "required": [
@@ -3682,11 +3697,13 @@ LLM-judgment critique of identifier names (variables, functions, types, files). 
     },
     "maxFiles": {
       "description": "Cap file count (default: 100)",
-      "type": "number"
+      "minimum": 1,
+      "type": "integer"
     },
     "maxIdentifiersPerFile": {
       "description": "Cap per-file identifier sampling (default: 15)",
-      "type": "number"
+      "minimum": 1,
+      "type": "integer"
     },
     "mode": {
       "description": "'in-session' (default): return prompts for the calling agent to answer, then call naming_craft_finalize. 'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).",
@@ -3702,7 +3719,8 @@ LLM-judgment critique of identifier names (variables, functions, types, files). 
     },
     "promptBudget": {
       "description": "Cap prompt count in in-session mode (default: 100)",
-      "type": "number"
+      "minimum": 1,
+      "type": "integer"
     }
   },
   "required": [
@@ -4847,11 +4865,13 @@ LLM-judgment critique of security posture (TS/JS source). Sixth non-design craft
     },
     "maxFiles": {
       "description": "Cap source-file count (default: 100)",
-      "type": "number"
+      "minimum": 1,
+      "type": "integer"
     },
     "maxSignalsPerFile": {
       "description": "Cap per-file signal critique (default: 10)",
-      "type": "number"
+      "minimum": 1,
+      "type": "integer"
     },
     "mode": {
       "description": "'in-session' (default): return prompts for the calling agent to answer, then call security_craft_finalize. 'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).",
@@ -4874,7 +4894,8 @@ LLM-judgment critique of security posture (TS/JS source). Sixth non-design craft
     },
     "promptBudget": {
       "description": "Cap prompt count in in-session mode (default: 100)",
-      "type": "number"
+      "minimum": 1,
+      "type": "integer"
     }
   },
   "required": [
@@ -4980,11 +5001,13 @@ LLM-judgment critique of spec quality (proposals + ADRs). Second craft-pipeline 
     },
     "maxFiles": {
       "description": "Cap doc count (default: 50)",
-      "type": "number"
+      "minimum": 1,
+      "type": "integer"
     },
     "maxSectionsPerFile": {
       "description": "Cap per-doc section critique (default: 10)",
-      "type": "number"
+      "minimum": 1,
+      "type": "integer"
     },
     "mode": {
       "description": "'in-session' (default): return prompts for the calling agent to answer, then call spec_craft_finalize. 'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).",
@@ -5000,7 +5023,8 @@ LLM-judgment critique of spec quality (proposals + ADRs). Second craft-pipeline 
     },
     "promptBudget": {
       "description": "Cap prompt count in in-session mode (default: 100)",
-      "type": "number"
+      "minimum": 1,
+      "type": "integer"
     },
     "sections": {
       "description": "Restrict to canonical section names (e.g., decisions, scope)",
@@ -5158,11 +5182,13 @@ LLM-judgment critique of test quality across vitest/jest/mocha/playwright/pytest
     },
     "maxFiles": {
       "description": "Cap test file count (default: 100)",
-      "type": "number"
+      "minimum": 1,
+      "type": "integer"
     },
     "maxTestsPerFile": {
       "description": "Cap per-file test critique (default: 20)",
-      "type": "number"
+      "minimum": 1,
+      "type": "integer"
     },
     "mode": {
       "description": "'in-session' (default): return prompts for the calling agent to answer, then call test_craft_finalize. 'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).",
@@ -5178,7 +5204,8 @@ LLM-judgment critique of test quality across vitest/jest/mocha/playwright/pytest
     },
     "promptBudget": {
       "description": "Cap prompt count in in-session mode (default: 100)",
-      "type": "number"
+      "minimum": 1,
+      "type": "integer"
     },
     "sourcePair": {
       "description": "Resolve source file under test for richer prompt context (default: true)",

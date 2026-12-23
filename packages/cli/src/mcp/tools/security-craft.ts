@@ -25,7 +25,7 @@ import {
   type FinalizeSecurityCraftInput,
 } from '../../security-craft/index.js';
 import { resolveCraftLlmMode } from '../../shared/craft/llm/provider.js';
-import { craftPathError } from '../../shared/craft/scope.js';
+import { craftInputError } from '../../shared/craft/scope.js';
 
 interface ToolResponse {
   content: Array<{ type: 'text'; text: string }>;
@@ -58,9 +58,14 @@ export const securityCraftDefinition = {
         items: { type: 'string' },
         description: 'Restrict to specific packages under packages/',
       },
-      maxFiles: { type: 'number', description: 'Cap source-file count (default: 100)' },
+      maxFiles: {
+        type: 'integer',
+        minimum: 1,
+        description: 'Cap source-file count (default: 100)',
+      },
       maxSignalsPerFile: {
-        type: 'number',
+        type: 'integer',
+        minimum: 1,
         description: 'Cap per-file signal critique (default: 10)',
       },
       mode: {
@@ -72,7 +77,8 @@ export const securityCraftDefinition = {
           "'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).",
       },
       promptBudget: {
-        type: 'number',
+        type: 'integer',
+        minimum: 1,
         description: 'Cap prompt count in in-session mode (default: 100)',
       },
     },
@@ -128,7 +134,7 @@ function effectiveMode(input: SecurityCraftInput): SecurityCraftMode {
 export async function handleSecurityCraft(
   input: SecurityCraftInput & { promptBudget?: number }
 ): Promise<ToolResponse> {
-  const pathError = craftPathError('security_craft', input?.path);
+  const pathError = craftInputError('security_craft', input);
   if (pathError !== null) return fail(JSON.stringify({ error: pathError }));
   try {
     if (effectiveMode(input) === 'in-session') {

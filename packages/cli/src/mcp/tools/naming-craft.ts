@@ -26,7 +26,7 @@ import {
   type NamingCraftMode,
 } from '../../naming-craft/index.js';
 import { resolveCraftLlmMode } from '../../shared/craft/llm/provider.js';
-import { craftPathError } from '../../shared/craft/scope.js';
+import { craftInputError } from '../../shared/craft/scope.js';
 
 interface ToolResponse {
   content: Array<{ type: 'text'; text: string }>;
@@ -55,9 +55,10 @@ export const namingCraftDefinition = {
         items: { type: 'string', enum: ['variable', 'function', 'type', 'file'] },
         description: 'Restrict to specific identifier kinds (default: all)',
       },
-      maxFiles: { type: 'number', description: 'Cap file count (default: 100)' },
+      maxFiles: { type: 'integer', minimum: 1, description: 'Cap file count (default: 100)' },
       maxIdentifiersPerFile: {
-        type: 'number',
+        type: 'integer',
+        minimum: 1,
         description: 'Cap per-file identifier sampling (default: 15)',
       },
       mode: {
@@ -69,7 +70,8 @@ export const namingCraftDefinition = {
           "'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).",
       },
       promptBudget: {
-        type: 'number',
+        type: 'integer',
+        minimum: 1,
         description: 'Cap prompt count in in-session mode (default: 100)',
       },
     },
@@ -128,7 +130,7 @@ function effectiveMode(input: NamingCraftInput): NamingCraftMode {
 export async function handleNamingCraft(
   input: NamingCraftInput & { promptBudget?: number }
 ): Promise<ToolResponse> {
-  const pathError = craftPathError('naming_craft', input?.path);
+  const pathError = craftInputError('naming_craft', input);
   if (pathError !== null) {
     return {
       content: [{ type: 'text', text: JSON.stringify({ error: pathError }) }],
