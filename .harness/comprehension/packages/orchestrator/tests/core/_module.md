@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/orchestrator/tests/core'
-sourceHash: '5262a96bdf9a4ef1855369048fc462df5a33c91798e7967754f6c4ea951420b4'
+sourceHash: '43b9ae6e025e20d3838f9da084c128640d63d32998fb465bf2e5f030a28ad2be'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -40,6 +40,7 @@ members:
     'state-machine.diagnostic-stall-budget.test.ts',
     'state-machine.prune-completed.test.ts',
     'state-machine.test.ts',
+    'stop-drains-in-flight-tick.test.ts',
     'stream-recorder.test.ts',
     'tick-jitter.test.ts',
     'triage-router.test.ts',
@@ -87,6 +88,7 @@ import { eventSourcing, loadTrackerSyncConfig } from '@harness-engineering/core'
 import { ComplexityScore, EnrichedSpec, SimulationResult } from '@harness-engineering/intelligence'
 import { AgentBudgetConfig, ConcernSignal, Err, EscalationConfig, Issue, IssueTrackerClient, Ok, WorkflowConfig } from '@harness-engineering/types'
 import { execSync } from 'node:child_process'
+import { EventEmitter } from 'node:events'
 import fs, * as fs from 'node:fs'
 import * as fs from 'node:fs/promises'
 import { AddressInfo } from 'node:net'
