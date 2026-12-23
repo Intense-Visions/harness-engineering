@@ -33,6 +33,7 @@ import {
 import type {
   SecurityCraftAbstention,
   SecurityCraftOutput,
+  SecurityCraftUnanalyzableFile,
   SecurityFinding,
   SecuritySignal,
 } from './findings/schema.js';
@@ -73,7 +74,9 @@ export interface CollectPromptsOutput {
   runFile?: string;
   /** Files the collect step had to examine (the denominator, see SecurityCraftSummary). */
   candidateFiles: number;
-  /** Present only when no file was examined — `promptCount: 0` is then NOT a clean result. */
+  /** Candidate files that could not be read or parsed (#1925); present when any. */
+  unanalyzable?: SecurityCraftUnanalyzableFile[];
+  /** Present only when no file was analyzed — `promptCount: 0` is then NOT a clean result. */
   abstention?: SecurityCraftAbstention;
 }
 
@@ -93,6 +96,8 @@ interface SecurityRunMeta {
   filesScanned: number;
   filesSkippedNoSignal: number;
   signalsDetected: number;
+  /** Absent in run files persisted before #1925; read as unknown, never as 0. */
+  unanalyzable?: SecurityCraftUnanalyzableFile[];
   /** Pairs every queued prompt to the data needed to build a finding. */
   prompts: Array<{
     promptId: string;
@@ -125,14 +130,34 @@ function assertProviderCanAnswer(provider: LlmProvider, entryPoint: string): voi
  * clean scan. Scope the run (`files`, or a path whose `packages/<pkg>/src`,
  * `src/` or `app/` holds the source) to get an answer.
  */
-function withAbstention(candidateFiles: number | undefined): {
+function withAbstention(
+  candidateFiles: number | undefined,
+  unanalyzable: readonly SecurityCraftUnanalyzableFile[] | undefined
+): {
+  unanalyzable?: SecurityCraftUnanalyzableFile[];
   abstention?: SecurityCraftAbstention;
 } {
-  const abstention = abstentionFor(candidateFiles);
-  return abstention === undefined ? {} : { abstention };
+  const abstention = abstentionFor(candidateFiles, unanalyzable?.length ?? 0);
+  return {
+    ...(unanalyzable !== undefined &&
+      unanalyzable.length > 0 && { unanalyzable: [...unanalyzable] }),
+    ...(abstention !== undefined && { abstention }),
+  };
 }
 
-function abstentionFor(candidateFiles: number | undefined): SecurityCraftAbstention | undefined {
+function abstentionFor(
+  candidateFiles: number | undefined,
+  unanalyzableCount: number
+): SecurityCraftAbstention | undefined {
+  if (candidateFiles !== undefined && candidateFiles > 0 && unanalyzableCount === candidateFiles) {
+    return {
+      reason: 'no-analyzable-files',
+      message:
+        `security-craft could not analyze any of its ${candidateFiles} candidate file(s): each was ` +
+        'unreadable or too malformed to parse (see `unanalyzable`). This is an abstention, not a ' +
+        'clean result.',
+    };
+  }
   if (candidateFiles !== 0) return undefined;
   return {
     reason: 'no-candidate-files',
@@ -141,6 +166,37 @@ function abstentionFor(candidateFiles: number | undefined): SecurityCraftAbstent
       'src/ or app/, and no files were passed. This is an abstention, not a clean result — ' +
       'pass files explicitly or point path at the directory that holds src/.',
   };
+}
+
+type FileSignals =
+  | { ok: true; source: string; signals: SecuritySignal[] }
+  | { ok: false; unanalyzable: SecurityCraftUnanalyzableFile };
+
+/**
+ * Read one candidate and detect its signals, keeping "could not look" apart
+ * from "nothing found" (#1925). A read or parse failure used to be swallowed:
+ * the file was skipped silently or counted as `filesSkippedNoSignal`, which is
+ * how a clean file is counted — a fail-open in a security detector.
+ */
+function readFileSignals(file: string): FileSignals {
+  let source: string;
+  try {
+    source = fs.readFileSync(file, 'utf-8');
+  } catch (err) {
+    return {
+      ok: false,
+      unanalyzable: { file, reason: `could not read ${file}: ${messageOf(err)}` },
+    };
+  }
+  try {
+    return { ok: true, source, signals: detectSignals(source, file) };
+  } catch (err) {
+    return { ok: false, unanalyzable: { file, reason: messageOf(err) } };
+  }
+}
+
+function messageOf(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
 }
 
 export async function runSecurityCraft(input: SecurityCraftInput): Promise<SecurityCraftOutput> {
@@ -157,15 +213,15 @@ export async function runSecurityCraft(input: SecurityCraftInput): Promise<Secur
   let filesScanned = 0;
   let filesSkippedNoSignal = 0;
   let signalsDetected = 0;
+  const unanalyzable: SecurityCraftUnanalyzableFile[] = [];
 
   for (const file of candidateFiles) {
-    let source: string;
-    try {
-      source = fs.readFileSync(file, 'utf-8');
-    } catch {
+    const read = readFileSignals(file);
+    if (!read.ok) {
+      unanalyzable.push(read.unanalyzable);
       continue;
     }
-    const signals = detectSignals(source, file);
+    const { source, signals } = read;
     if (signals.length === 0) {
       filesSkippedNoSignal++;
       continue;
@@ -206,8 +262,9 @@ export async function runSecurityCraft(input: SecurityCraftInput): Promise<Secur
         filesScanned,
         filesSkippedNoSignal,
         signalsDetected,
+        filesUnanalyzable: unanalyzable.length,
       },
-      ...withAbstention(candidateFiles.length),
+      ...withAbstention(candidateFiles.length, unanalyzable),
       runId: randomUUID(),
     },
   };
@@ -234,15 +291,15 @@ export async function collectSecurityCraftPrompts(
   let filesScanned = 0;
   let filesSkippedNoSignal = 0;
   let signalsDetected = 0;
+  const unanalyzable: SecurityCraftUnanalyzableFile[] = [];
 
   outer: for (const file of candidateFiles) {
-    let source: string;
-    try {
-      source = fs.readFileSync(file, 'utf-8');
-    } catch {
+    const read = readFileSignals(file);
+    if (!read.ok) {
+      unanalyzable.push(read.unanalyzable);
       continue;
     }
-    const signals = detectSignals(source, file);
+    const { source, signals } = read;
     if (signals.length === 0) {
       filesSkippedNoSignal++;
       continue;
@@ -270,6 +327,7 @@ export async function collectSecurityCraftPrompts(
       pendingPrompts: [],
       projection: { promptCount: pending.length, budget },
       candidateFiles: candidateFiles.length,
+      ...withAbstention(candidateFiles.length, unanalyzable),
       hint:
         `Projected at least ${pending.length} LLM prompts (budget: ${budget}). ` +
         'Re-invoke with smaller maxFiles / maxSignalsPerFile, or pass promptBudget to raise the ceiling.',
@@ -284,6 +342,7 @@ export async function collectSecurityCraftPrompts(
     filesScanned,
     filesSkippedNoSignal,
     signalsDetected,
+    unanalyzable,
     prompts: promptRecords,
   };
   pruneOldRuns(projectRoot);
@@ -302,7 +361,7 @@ export async function collectSecurityCraftPrompts(
     projection: { promptCount: pending.length, budget },
     runFile,
     candidateFiles: candidateFiles.length,
-    ...withAbstention(candidateFiles.length),
+    ...withAbstention(candidateFiles.length, unanalyzable),
   };
 }
 
@@ -357,8 +416,11 @@ export async function finalizeSecurityCraft(
         filesScanned: state.meta.filesScanned,
         filesSkippedNoSignal: state.meta.filesSkippedNoSignal,
         signalsDetected: state.meta.signalsDetected,
+        ...(state.meta.unanalyzable !== undefined && {
+          filesUnanalyzable: state.meta.unanalyzable.length,
+        }),
       },
-      ...withAbstention(state.meta.candidateFiles),
+      ...withAbstention(state.meta.candidateFiles, state.meta.unanalyzable),
       runId: input.runId,
     },
   };
@@ -367,7 +429,9 @@ export async function finalizeSecurityCraft(
 /**
  * Cross-cutting entry: critique a single source file without project walk.
  * Skips silently if the file has no security signals (consistent with the
- * orchestrator's FP-management strategy).
+ * orchestrator's FP-management strategy). A file it cannot read or parse
+ * throws: there is no summary here to report it in, and `[]` would read as
+ * clean (#1925).
  */
 export async function critiqueSecurityInFile(
   file: string,

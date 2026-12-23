@@ -16,6 +16,7 @@
 
 import ts from 'typescript';
 import type { SecuritySignal, SignalKind } from '../findings/schema.js';
+import { parseCraftSourceFile } from '../../shared/craft/extract/parse-ts.js';
 
 /** Privileged module-namespace calls. */
 const PRIVILEGED_NAMESPACE_CALLS: ReadonlyArray<{ ns: string; method: string }> = [
@@ -236,18 +237,9 @@ export function detectSignals(sourceText: string, filePath: string): SecuritySig
   // four. Pinned by tests/craft/capability-subset-law.test.ts.
   if (!/\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/i.test(filePath)) return [];
 
-  let sourceFile: ts.SourceFile;
-  try {
-    sourceFile = ts.createSourceFile(
-      filePath,
-      sourceText,
-      ts.ScriptTarget.Latest,
-      true,
-      ts.ScriptKind.TSX
-    );
-  } catch {
-    return [];
-  }
+  // Throws CraftSourceParseError: an unparseable file is "could not look",
+  // never "nothing here" (#1925).
+  const sourceFile = parseCraftSourceFile(filePath, sourceText);
 
   const out: SecuritySignal[] = [];
   // De-duplicate signals at the same line+marker+kind so a handler with

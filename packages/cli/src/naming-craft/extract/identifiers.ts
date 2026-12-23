@@ -11,6 +11,7 @@
 import ts from 'typescript';
 import { detectLanguage } from '@harness-engineering/core';
 import type { IdentifierKind } from '../findings/schema.js';
+import { parseCraftSourceFile } from '../../shared/craft/extract/parse-ts.js';
 
 export interface ExtractedIdentifier {
   name: string;
@@ -40,12 +41,9 @@ export function isSupportedSourceFile(file: string): boolean {
 
 export function extractIdentifiers(file: string, source: string): ExtractedIdentifier[] {
   if (!isSupportedSourceFile(file)) return [];
-  let sourceFile: ts.SourceFile;
-  try {
-    sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  } catch {
-    return [];
-  }
+  // Throws CraftSourceParseError: an unparseable file is "could not look",
+  // never "nothing here" (#1925).
+  const sourceFile = parseCraftSourceFile(file, source);
 
   const out: ExtractedIdentifier[] = [];
   const sourceLines = source.split('\n');

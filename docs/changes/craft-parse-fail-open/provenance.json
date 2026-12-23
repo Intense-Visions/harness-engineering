@@ -1,0 +1,16 @@
+{
+  "issues": [1925],
+  "route": "bug",
+  "stages": ["debugging"],
+  "closingKeyword": "Closes",
+  "assumptions": [
+    "Unparseable means the TS parser threw (it recovers from ordinary syntax errors and still builds a tree); measured trigger: 10k nested parentheses overflow the parser stack",
+    "security-craft records unreadable/unparseable files as summary.unanalyzable + counts.filesUnanalyzable and abstains ('no-analyzable-files') when every candidate is unanalyzable; it does not change the exit code",
+    "Sibling extractors (code/copy/naming/test-craft) now let the parse error propagate as a run error rather than adding new summary fields to four more output schemas",
+    "Sibling collectors' silent read-failure `continue` is out of scope for this PR and filed as one residual issue"
+  ],
+  "reproducingTest": [
+    "packages/cli/tests/security-craft/issue-1925.test.ts",
+    "packages/cli/tests/craft/unparseable-source-fails-closed.test.ts"
+  ]
+}

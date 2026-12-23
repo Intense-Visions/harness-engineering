@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/code-craft/extract'
-sourceHash: '562950b13f50fc9fc1f415d857f81b00562f874d9135b97f6efaa4a2f02e568a'
+sourceHash: '0a65c8193ede3a20538f9c98393ed9b04636fa19645e9321e554b5514f2d9eea'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -25,6 +25,7 @@ export usesTsCompilerExtraction
 
 ```
 import { extractOutlineUnits, usesOutlineExtraction } from '../../shared/craft/extract/outline-units.js'
+import { parseCraftSourceFile } from '../../shared/craft/extract/parse-ts.js'
 import { resolveSourceRoots } from '../../shared/craft/extract/source-roots.js'
 import { CodeUnit, UnitKind } from '../findings/schema.js'
 import { discoverSourceFiles } from './discover.js'

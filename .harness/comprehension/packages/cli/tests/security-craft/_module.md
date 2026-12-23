@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/security-craft'
-sourceHash: '2221854cb4b452e3f285df2c6f4772daa8ed3bc3de290dfecb2ad5feb371e9c8'
+sourceHash: '21edbdf3f72a46ba0190b08752de423254a5e810eb63a92a1537f8c498c013de'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -12,6 +12,7 @@ members:
     'discover.test.ts',
     'in-session.test.ts',
     'integration.test.ts',
+    'issue-1925.test.ts',
     'issue-2234.test.ts',
     'signals-cov544.test.ts',
     'signals.test.ts',
@@ -38,6 +39,7 @@ import { SecuritySignal } from '../../src/security-craft/findings/schema'
 import { SecuritySignal, SignalKind } from '../../src/security-craft/findings/schema.js'
 import { critiqueOne } from '../../src/security-craft/phases/critique'
 import { CRITIQUE_SYSTEM_PROMPT, buildPrompt, critiqueOne, parseFindingFromRaw } from '../../src/security-craft/phases/critique.js'
+import { CraftSourceParseError } from '../../src/shared/craft/extract/parse-ts'
 import { InSessionLlmProvider, MockLlmProvider } from '../../src/shared/craft/llm/provider'
 import { MockLlmProvider } from '../../src/shared/craft/llm/provider.js'
 import * as fs from 'node:fs'
