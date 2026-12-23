@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/commands/roadmap'
-sourceHash: '5b5f2e83f288c199b8e5b317c5c7524fad7f844a08f0c1a5f63d0b5c330ed691'
+sourceHash: '6043cc5d087a72bce57407074c1551ba4189506a09d0803e61c63358bcd7d08a'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent

@@ -307,3 +307,66 @@ describe('numeric CLI flags are validated at the Commander boundary (#1921 class
     expect(action).not.toHaveBeenCalled();
   });
 });
+
+// ── Numeric readers outside the Commander option parser ─────────────────────
+//
+// These keep their command's own error path (a JSON error envelope, a specific
+// exit code, a coloured hint) but read through the same strict
+// `parseIntegerValue` / `parseDecimalValue` / `parseScaledUnits` helpers.
+// `Number()` / `parseFloat` / `parseInt` used to accept `''` (as 0), `1e1`,
+// `0x2`, `5abc`, and wrap or truncate out-of-range values. Command-level cases
+// live beside each command: tests/ci/attribute-failure.test.ts,
+// tests/commands/stale-constraints.test.ts,
+// tests/commands/roadmap/reconcile-cov544.test.ts and
+// src/commands/burn/{install,commands,report}.test.ts.
+
+const { parseConcurrency, resolveSelection } =
+  await import('../../src/commands/maintenance-run.js');
+const { createBudgetCheckCommand, envelopeFromOptions } =
+  await import('../../src/commands/fleet/budget-check.js');
+const { parseBudget } = await import('../../src/commands/burn/budget.js');
+const { parseWeekday } = await import('../../src/commands/burn/reset-day.js');
+
+describe('numeric readers outside the option parser use the strict helpers', () => {
+  it.each(['1e1', '0x2', '2.0', '2abc', ' ', '-1'])(
+    'maintenance run --concurrency %j is refused',
+    (bad) => {
+      expect(() => parseConcurrency(bad)).toThrow(/--concurrency/);
+      expect(resolveSelection({ concurrency: bad }, [], new Date()).errors.join(' ')).toContain(
+        '--concurrency'
+      );
+    }
+  );
+
+  it('maintenance run --concurrency still accepts an integer', () => {
+    expect(parseConcurrency(' 3 ')).toBe(3);
+  });
+
+  it.each(['--envelope', '--fleet-envelope'])(
+    'fleet budget-check %s refuses garbage at the option parser',
+    (flag) => {
+      const opt = createBudgetCheckCommand().options.find((o) => o.long === flag)!;
+      expect(opt.parseArg).toBeTypeOf('function');
+      for (const bad of ['lots', '250Mx', '5abc', '1e9', '-250M', '', 'NaN']) {
+        expect(() => opt.parseArg!(bad, undefined), `${flag} ${JSON.stringify(bad)}`).toThrow(
+          InvalidArgumentError
+        );
+      }
+      expect(opt.parseArg!('250M', undefined)).toBe(250_000_000);
+      expect(opt.parseArg!('1.2b', undefined)).toBe(1_200_000_000);
+      expect(opt.parseArg!('0', undefined)).toBe(0);
+    }
+  );
+
+  it('fleet budget-check never reads an unreadable envelope as "unconfigured"', () => {
+    expect(() => envelopeFromOptions({ envelope: 'lots' })).toThrow(/--envelope/);
+  });
+
+  it.each(['250Mx', '5abc', '1e9', '-250M', '0', ''])('burn budget %j is refused', (bad) => {
+    expect(parseBudget(bad, 200_000_000)).toBeNull();
+  });
+
+  it.each(['9', '-1', '5abc', '1.5', '7'])('burn reset-day %j is refused', (bad) => {
+    expect(parseWeekday(bad)).toBeNull();
+  });
+});

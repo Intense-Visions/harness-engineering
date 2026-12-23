@@ -112,6 +112,8 @@ describe('calibrate', () => {
   it('rejects a percentage it cannot read or that is out of range', () => {
     seedUsage();
     expect(calibrate('lots')).toBe(1);
+    expect(calibrate('34abc')).toBe(1);
+    expect(calibrate('3e1')).toBe(1);
     expect(calibrate('0')).toBe(1);
     expect(calibrate('101')).toBe(1);
     expect(config().calibration).toBeUndefined();

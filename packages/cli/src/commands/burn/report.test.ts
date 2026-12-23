@@ -238,10 +238,15 @@ describe('weekday parsing', () => {
     expect(parseWeekday('2')).toBe(2);
   });
 
-  it('normalises out-of-range numbers and rejects nonsense', () => {
-    expect(parseWeekday('9')).toBe(2);
-    expect(parseWeekday('-1')).toBe(6);
+  it('rejects out-of-range numbers, trailing garbage and nonsense', () => {
+    // These used to wrap (9 -> Wed, -1 -> Sun) or truncate (5abc -> Sat).
+    expect(parseWeekday('9')).toBeNull();
+    expect(parseWeekday('-1')).toBeNull();
+    expect(parseWeekday('5abc')).toBeNull();
+    expect(parseWeekday('1.5')).toBeNull();
     expect(parseWeekday('someday')).toBeNull();
+    expect(parseWeekday('0')).toBe(0);
+    expect(parseWeekday('6')).toBe(6);
   });
 });
 

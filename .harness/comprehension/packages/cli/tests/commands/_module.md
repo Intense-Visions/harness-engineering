@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/commands'
-sourceHash: 'd80d92d3905434c0fd5114bd09f6317d9f33bea45c1b52ec7d175aef87c75c95'
+sourceHash: '06f4774ca8cd00c82d61cba0bb35e03cda2611f3d3088c6a06311161917e4b10'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -317,6 +317,8 @@ import { createAutonomyLogCommand, formatAutonomyLog, runAutonomyLog } from '../
 import { createAutonomySetCommand, defaultIsInteractive, runAutonomySet } from '../../src/commands/autonomy/set'
 import { createAutonomyShowCommand, formatAutonomy, runAutonomyShow } from '../../src/commands/autonomy/show'
 import { runBackfillSkillProvenance } from '../../src/commands/backfill-skill-provenance'
+import '../../src/commands/burn/budget.js'
+import '../../src/commands/burn/reset-day.js'
 import { ArchMeasurement, ConfiguredCategories, abstainedMeasurements, abstentionReason, classifyMeasurement, createCheckArchCommand, runCheckArch } from '../../src/commands/check-arch'
 import { createCheckDeploymentCommand, runCheckDeployment } from '../../src/commands/check-deployment'
 import { createCheckDepsCommand, runCheckDeps } from '../../src/commands/check-deps'
@@ -353,6 +355,7 @@ import { createDocsCraftCommand } from '../../src/commands/docs-craft'
 import '../../src/commands/docs-craft.js'
 import { checkBaselineFreshness, checkCatalogFreshness, checkHookValidity, checkLivePings, checkSessionCorruption, isCatalogStale, runDoctor } from '../../src/commands/doctor'
 import { createFixDriftCommand, runFixDrift } from '../../src/commands/fix-drift'
+import '../../src/commands/fleet/budget-check.js'
 import '../../src/commands/fleet/clump-issues.js'
 import '../../src/commands/gateway/deliveries.js'
 import { createGenerateCommand } from '../../src/commands/generate'
@@ -395,6 +398,7 @@ import { createKnowledgePipelineCommand } from '../../src/commands/knowledge-pip
 import { createGenerateCommand } from '../../src/commands/linter/generate'
 import { createMaintenanceCommand } from '../../src/commands/maintenance'
 import { MaintenanceRunDeps, aggregateReport, buildTaskRunner, createCheckRunner, createFixDispatcher, deriveExitCode, loadRunHistory, makeResolveBackend, parseConcurrency, renderTable, resolveHarnessSpawn, resolveSelection, runMaintenanceRun } from '../../src/commands/maintenance-run'
+import '../../src/commands/maintenance-run.js'
 import '../../src/commands/maintenance.js'
 import { createMcpCommand, createMcpContextReportCommand, createMcpListCapabilitiesCommand, createMcpRefinementDemandCommand, formatCapabilitiesByPermission, formatCapabilitiesTable, formatContextReport, formatRefinementDemand } from '../../src/commands/mcp'
 import { createMcpGuardCommand, extractNpmPackages, guardExitCode, parseNpmSpec, runMcpGuardCheck } from '../../src/commands/mcp-guard'

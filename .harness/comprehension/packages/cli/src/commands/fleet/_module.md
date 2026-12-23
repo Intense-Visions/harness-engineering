@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands/fleet'
-sourceHash: '4f1c1d7be60b5344a9955ae457435e0199833a0b77da77467bae2e00452e3f9a'
+sourceHash: '070a5c475fad33a24ad35183cc7a8eb678779f93de6e5fbae652d4ca5d47fafe'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -30,7 +30,7 @@ export createFleetCommand
 ```
 import { findConfigFile, resolveConfig } from '../../config/loader'
 import { CraftClumpableFinding, clumpCraftFindings, craftClumpView } from '../../shared/craft/findings/clumpable'
-import { integerFlag } from '../../utils/flag-parsers'
+import { integerFlag, parseScaledUnits, unitsFlag } from '../../utils/flag-parsers'
 import { BUDGET_EXHAUSTED_EXIT_CODE, createBudgetCheckCommand, envelopeFromOptions, observedSpendFromSummary, runBudgetCheck } from './budget-check'
 import { CLUMP_FAILED_EXIT_CODE, MALFORMED_CLUMP_INPUT_EXIT_CODE, NO_CLUMPS_INPUT_EXIT_CODE, UNREADABLE_VERDICT_EXIT_CODE, UNVERIFIED_CLUMP_EXIT_CODE, VERDICT_PARTITION_BREACH_EXIT_CODE, createClumpDispatchCommand, describeMember, describeValue, extractClumps, runClumpDispatch } from './clump-dispatch'
 import { BACKLOG_UNAVAILABLE_EXIT_CODE, CONSERVATION_BREACH_EXIT_CODE, buildGhArgs, checkConservation, createClumpIssuesCommand, intakeClumpDump, policyFromOptions, readBacklog, runClumpIssues } from './clump-issues'

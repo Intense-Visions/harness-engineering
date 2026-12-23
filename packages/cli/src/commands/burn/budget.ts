@@ -10,17 +10,20 @@ import chalk from 'chalk';
 import { Command } from 'commander';
 
 import { printReport } from './report';
+import { parseDecimalValue, parseScaledUnits } from '../../utils/flag-parsers';
 
 /** Parse `250M`, `1.2B`, `800k`, `1.5x` (multiple of the 4wk median), or a raw number. */
 export function parseBudget(arg: string, baselineMedian: number | null): number | null {
+  // Strict: parseFloat read `250Mx`, `5abc` and `-1` as budgets and dropped the rest.
+  // A budget must be > 0 — a zero budget is stored as "not set".
   const a = arg.trim().toLowerCase();
-  const value = Number.parseFloat(a);
-  if (!Number.isFinite(value)) return null;
-  if (a.endsWith('x')) return baselineMedian ? value * baselineMedian : null;
-  if (a.endsWith('b')) return value * 1e9;
-  if (a.endsWith('m')) return value * 1e6;
-  if (a.endsWith('k')) return value * 1e3;
-  return value;
+  if (a.endsWith('x')) {
+    const multiple = parseDecimalValue(a.slice(0, -1), 0);
+    if (multiple === null || multiple <= 0) return null;
+    return baselineMedian ? multiple * baselineMedian : null;
+  }
+  const value = parseScaledUnits(a);
+  return value !== null && value > 0 ? value : null;
 }
 
 export function setBudget(arg: string | undefined): number {

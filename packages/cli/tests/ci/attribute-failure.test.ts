@@ -367,6 +367,46 @@ describe('runAttributeFailure (exit codes + JSON)', () => {
     log.mockRestore();
     expect(code).toBe(2);
   });
+
+  // Number() read '' as 0 and accepted 1e1 / 0x2; `--pr 0` passed a `>= 0` check;
+  // `--min-failures 1` was silently clamped up to 2 by core.
+  it.each([
+    ['pr', ''],
+    ['pr', '0'],
+    ['pr', '42abc'],
+    ['pr', '0x2a'],
+    ['jobId', '1e3'],
+    ['windowHours', '0'],
+    ['windowHours', '24.5'],
+    ['maxRuns', ''],
+    ['maxRuns', '-1'],
+    ['maxLogs', '1e1'],
+    ['minFailures', '1'],
+  ] as const)('exits 2 and names the flag on --%s %j', async (field, bad) => {
+    const lines: string[] = [];
+    const log = vi.spyOn(console, 'log').mockImplementation((m?: unknown) => {
+      lines.push(String(m));
+    });
+    const { gh } = fakeGh({});
+    const code = await runAttributeFailure({ ...cli, [field]: bad }, { json: true }, gh);
+    log.mockRestore();
+    expect(code).toBe(2);
+    const { error } = JSON.parse(lines.join('')) as { error: string };
+    expect(error).toContain(`must be an integer >=`);
+    expect(error).toContain(`got "${bad}"`);
+  });
+
+  it('still accepts 0 for --max-runs and --max-logs', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const { gh } = fakeGh({ ownLog: null });
+    const code = await runAttributeFailure(
+      { ...cli, maxRuns: '0', maxLogs: '0' },
+      { json: true },
+      gh
+    );
+    log.mockRestore();
+    expect(code).not.toBe(2);
+  });
 });
 
 describe('attributePrFailure — check selection and degraded GitHub', () => {
