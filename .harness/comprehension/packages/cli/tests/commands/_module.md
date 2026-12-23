@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/commands'
-sourceHash: 'd369a4fc4437e3ad4a7903db128643a50cab133cab29d58ed2254a78e31d6e9d'
+sourceHash: '286a42545f122587c3732c8abc976385f24427b104e2a7a152a2605cba80db72'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -71,6 +71,7 @@ members:
     'cli-command-harness.ts',
     'cli-ergonomics-craft-command.test.ts',
     'cli-ergonomics-craft-cov544.test.ts',
+    'cli-flag-validation.test.ts',
     'code-craft-command.test.ts',
     'code-craft-cov544.test.ts',
     'compound-scan-candidates.test.ts',
@@ -300,11 +301,13 @@ import { CodeCraftInput, runCodeCraft } from '../../src/code-craft/index.js'
 import { commandCreators } from '../../src/commands/_registry'
 import { createAddCommand, runAdd } from '../../src/commands/add'
 import { createAdoptionCommand } from '../../src/commands/adoption'
+import '../../src/commands/adoption.js'
 import { createAgentCommand } from '../../src/commands/agent'
 import { createReviewCommand, runAgentReview } from '../../src/commands/agent/review'
 import { createRunCommand, runAgentTask } from '../../src/commands/agent/run'
 import { createAlignDesignSystemCommand } from '../../src/commands/align-design-system'
 import { createApiCraftCommand } from '../../src/commands/api-craft'
+import '../../src/commands/api-craft.js'
 import { createAuditProtectedCommand, runAuditProtected } from '../../src/commands/audit-protected'
 import { createAutonomyCommand } from '../../src/commands/autonomy/index'
 import { createAutonomyLogCommand, formatAutonomyLog, runAutonomyLog } from '../../src/commands/autonomy/log'
@@ -327,7 +330,9 @@ import '../../src/commands/ci/check'
 import { buildCleanupFindingItems, createCleanupCommand, printCleanupResult, runCleanup } from '../../src/commands/cleanup'
 import { createCleanupSessionsCommand, printCleanupAllResult, printCleanupSessionsResult, runCleanupAll, runCleanupSessions } from '../../src/commands/cleanup-sessions'
 import { createCliErgonomicsCraftCommand } from '../../src/commands/cli-ergonomics-craft'
+import '../../src/commands/cli-ergonomics-craft.js'
 import { createCodeCraftCommand } from '../../src/commands/code-craft'
+import '../../src/commands/code-craft.js'
 import { runCompoundScanCandidatesCommand } from '../../src/commands/compound/scan-candidates'
 import { createComprehendCommand } from '../../src/commands/comprehend'
 import { createCopyCraftCommand } from '../../src/commands/copy-craft'
@@ -338,6 +343,7 @@ import { createDashboardCommand } from '../../src/commands/dashboard'
 import { createDesignPipelineCommand } from '../../src/commands/design-pipeline'
 import { createDistortionCommand } from '../../src/commands/distortion'
 import { createDocsCraftCommand } from '../../src/commands/docs-craft'
+import '../../src/commands/docs-craft.js'
 import { checkBaselineFreshness, checkCatalogFreshness, checkHookValidity, checkLivePings, checkSessionCorruption, isCatalogStale, runDoctor } from '../../src/commands/doctor'
 import { createFixDriftCommand, runFixDrift } from '../../src/commands/fix-drift'
 import { createGenerateCommand } from '../../src/commands/generate'
@@ -372,6 +378,7 @@ import '../../src/commands/integrations/list'
 import '../../src/commands/integrations/remove'
 import { SyncIO, runSyncIntegrations } from '../../src/commands/integrations/sync'
 import { createKnowledgeCraftCommand } from '../../src/commands/knowledge-craft'
+import '../../src/commands/knowledge-craft.js'
 import { createKnowledgePipelineCommand } from '../../src/commands/knowledge-pipeline'
 import { createGenerateCommand } from '../../src/commands/linter/generate'
 import { createMaintenanceCommand } from '../../src/commands/maintenance'
@@ -407,6 +414,7 @@ import '../../src/commands/roadmap'
 import { referencesTargetPr, runRollbackEvaluate, runRollbackSweepCommand, summarizeSweepReport } from '../../src/commands/rollback'
 import { createScanConfigCommand, runScanConfig } from '../../src/commands/scan-config'
 import { createSearchCommand } from '../../src/commands/search'
+import '../../src/commands/search.js'
 import { createSecurityCraftCommand } from '../../src/commands/security-craft'
 import '../../src/commands/security-craft.js'
 import { configureTier0Integrations, createSetupCommand, runSetup } from '../../src/commands/setup'
@@ -443,6 +451,7 @@ import { createUninstallCommand, runUninstall } from '../../src/commands/uninsta
 import { runUninstallConstraints } from '../../src/commands/uninstall-constraints'
 import { createUpdateCommand, detectPackageManager, detectPackageManagerFromPath, findAllInstalls, getActiveInstallDir, getInstalledPackages, getInstalledVersion, getInstalledVersions, getLatestVersion, getLatestVersionAsync, offerIntegrationsSync, offerSkillProviderUpdates } from '../../src/commands/update'
 import { createUsageCommand } from '../../src/commands/usage'
+import '../../src/commands/usage.js'
 import { createValidateCommand, runValidate } from '../../src/commands/validate'
 import { runCrossCheck } from '../../src/commands/validate-cross-check'
 import { SCOPED_WALKERS, deriveChangedSurface, filterToDesignSurface } from '../../src/commands/validate-scope'
