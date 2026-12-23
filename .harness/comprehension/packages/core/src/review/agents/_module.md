@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/src/review/agents'
-sourceHash: 'd144c8d60f241c166e20d2f8edbf02ab3046991b7dabafcf83dbd3ec6c794471'
+sourceHash: 'bf3a770086399a4c76fce8bf73816c8d4dd687a09f844a8421064c13fdb8a2b5'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent

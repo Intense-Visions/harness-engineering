@@ -263,8 +263,9 @@ function makeEvalFinding(file: string, lineNum: number, line: string): ReviewFin
  *   each of them separately, so VALIDATE silences the floor finding only when
  *   every one carries a justified annotation: exactly when the scanner goes
  *   quiet on the line. An annotation for the generic rule can therefore never
- *   silence a provider key (`apiKey = "sk-ant-…"` matches SEC-SEC-002 and
- *   SEC-SEC-006; the scanner still reports 006).
+ *   silence a provider key: an api-key assignment whose value is an Anthropic
+ *   key matches both SEC-SEC-002 and SEC-SEC-006, and the scanner still
+ *   reports 006.
  * - `primary` is the one shown on the finding: the most specific match, i.e. any
  *   provider/format rule before the generic assignment rules SEC-SEC-002 and
  *   SEC-SEC-004.
