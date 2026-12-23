@@ -278,30 +278,35 @@ function boundOf(code: string, expr: string, seen: ReadonlySet<string>): Bound {
 }
 
 function boundOfLiteral(code: string, body: string, seen: ReadonlySet<string>): Bound {
-  let state: Bound = 'none';
-  for (const entry of splitArgs(body)) {
+  return splitArgs(body).reduce<Bound>((state, entry) => {
     const spread = /^\.\.\.(.*)$/s.exec(entry);
-    if (spread) {
-      const inner = unwrap(spread[1]!);
-      if (inner === 'SPAWN_BOUND') state = 'bounded';
-      else {
-        const b = boundOf(code, inner, seen);
-        // A spread that sets no timeout leaves the state; one that may hide a void one fails closed.
-        if (b !== 'none' || !/^\{/.test(inner)) state = b === 'none' ? 'void' : b;
-      }
-      continue;
-    }
-    const keyed = /^(timeout)?\s*:\s*(.*)$/s.exec(entry);
-    if (entry === 'timeout') state = 'bounded';
-    else if (keyed?.[1]) state = isVoidTimeout(keyed[2]!) ? 'void' : 'bounded';
-    // A quoted key is masked blank; it may be `'timeout'`, so a void value voids the bound.
-    else if (keyed && isVoidTimeout(keyed[2]!)) state = 'void';
-  }
-  return state;
+    return spread
+      ? afterSpread(code, unwrap(spread[1]!), state, seen)
+      : afterProperty(entry, state);
+  }, 'none');
+}
+
+/** The bound after `...inner`: one that sets no timeout leaves `state`; one that may hide a void one fails closed. */
+function afterSpread(code: string, inner: string, state: Bound, seen: ReadonlySet<string>): Bound {
+  const b = boundOf(code, inner, seen);
+  if (b !== 'none') return b;
+  return inner.startsWith('{') ? state : 'void';
+}
+
+/** The bound after a `key: value` (or shorthand) property. */
+function afterProperty(entry: string, state: Bound): Bound {
+  if (entry === 'timeout') return 'bounded';
+  const keyed = /^(timeout)?\s*:\s*(.*)$/s.exec(entry);
+  if (!keyed) return state;
+  const isVoid = isVoidTimeout(keyed[2]!);
+  if (keyed[1]) return isVoid ? 'void' : 'bounded';
+  // A quoted key is masked blank; it may be `'timeout'`, so a void value voids the bound.
+  return isVoid ? 'void' : state;
 }
 
 /** Start of the right-hand side of each assignment to `name` (declaration or plain). */
-function assignmentsTo(code: string, name: string): string[] {
+function assignmentsTo(code: string, ident: string): string[] {
+  const name = ident.replace(/\$/g, '\\$');
   const rhs: string[] = [];
   const re = new RegExp(
     `(?:\\b(?:const|let|var)\\s+${name}\\b[^=;]*|(?<![.\\w$])${name}\\s*)=(?![=>])`,
@@ -336,24 +341,24 @@ function expressionAt(code: string, i: number): string {
  * parameter, an import) is not visible and fails closed.
  */
 function boundOfIdentifier(code: string, name: string, seen: ReadonlySet<string>): Bound {
-  if (seen.has(name)) return 'none';
-  const next = new Set(seen).add(name);
-  const rhs = assignmentsTo(code, name);
+  const rhs = seen.has(name) ? [] : assignmentsTo(code, name);
   if (rhs.length === 0) return 'none';
+  if (voidingWrite(code, name)) return 'void';
+  const next = new Set(seen).add(name);
+  const bounds = rhs.map((r) => boundOf(code, r, next));
+  if (bounds.every((b) => b === 'bounded')) return 'bounded';
+  return bounds.includes('void') ? 'void' : 'none';
+}
+
+/** Whether a write to `name` may remove or void its `timeout` after it is assigned. */
+function voidingWrite(code: string, ident: string): boolean {
+  const name = ident.replace(/\$/g, '\\$');
   const writes = new RegExp(
     `(?<![.\\w$])${name}\\s*(?:\\.\\s*timeout\\s*=(?![=>])\\s*([^;\\n]*)|\\[[^\\]]*\\]\\s*=(?![=>]))|` +
       `\\bdelete\\s+${name}\\b|\\bObject\\.assign\\s*\\(\\s*${name}\\b`,
     'g'
   );
-  for (const w of code.matchAll(writes)) {
-    if (w[1] === undefined || isVoidTimeout(w[1])) return 'void';
-  }
-  const bounds = rhs.map((r) => boundOf(code, r, next));
-  return bounds.every((b) => b === 'bounded')
-    ? 'bounded'
-    : bounds.includes('void')
-      ? 'void'
-      : 'none';
+  return [...code.matchAll(writes)].some((w) => w[1] === undefined || isVoidTimeout(w[1]));
 }
 
 /** The options argument of a spawn call, or null when it passes none. */
@@ -511,6 +516,10 @@ describe('synchronous spawns in the cli test suite are bounded (#2555)', () => {
       'an options variable bounded in every declaration and reassignment',
       "it('a', () => {\n  const opts = { cwd, timeout: 1000 };\n  execFileSync('git', a, opts);\n});\n" +
         "let opts = { ...SPAWN_BOUND };\nopts = { ...SPAWN_BOUND, cwd };\nopts.timeout = 5_000;\nexecFileSync('git', a, opts);",
+    ],
+    [
+      'an options variable whose name contains $',
+      "const $opts = { ...SPAWN_BOUND };\nexecFileSync('git', a, $opts);",
     ],
     ['a timeout cast to number', "execFileSync('git', a, { cwd, timeout: 1000 as number });"],
     ['execFileSync with options and no args', "execFileSync('git', { ...SPAWN_BOUND, cwd });"],
