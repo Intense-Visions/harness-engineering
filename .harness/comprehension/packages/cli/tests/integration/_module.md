@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/integration'
-sourceHash: 'f443afcbf95bd0de4b13e0af434051998a103ee71103545e0008b7fb9826befb'
+sourceHash: '43ae1c8d54cb4f8480a5fbdfcea35b811764e45faa907c512aca51b8ade35fc0'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -60,7 +60,7 @@ import { HARNESS_BIN, cleanup, runHarness, scaffoldProject, skipUnlessBin, throw
 import { runHarness } from '../e2e/support/harness-cli'
 import { SPAWN_BOUND } from '../e2e/support/spawn-bound'
 import { scaffoldInitFixture } from './_helpers/init-fixture'
-import { ALLOWED_FIELD_KEYS, CRAFT_REVIEW_DOMAINS, CRAFT_REVIEW_EVENTS_BY_HOST, Clump, ClumpResult, ClumpableItem, Confidence, CraftTier, DEFAULT_CLUMP_POLICY, Grade, Impact, PII_FIELD_DENYLIST, REQUIRED_SECTIONS, clearPulseAdapters, formClumps, parseRoadmap, planCraftReviewDomains, registerMockAdapter, registerPulseAdapter, resolveFloor, resolveReviewHooksWithCraft, runCIChecks, validateAgentsMap } from '@harness-engineering/core'
+import { ALLOWED_FIELD_KEYS, CANARY_REVIEW_DETECTORS, CANARY_REVIEW_EVENTS_BY_HOST, CRAFT_REVIEW_DOMAINS, CRAFT_REVIEW_EVENTS_BY_HOST, Clump, ClumpResult, ClumpableItem, Confidence, CraftTier, DEFAULT_CLUMP_POLICY, Grade, Impact, PII_FIELD_DENYLIST, REQUIRED_SECTIONS, clearPulseAdapters, formClumps, parseRoadmap, planCraftReviewDomains, registerMockAdapter, registerPulseAdapter, resolveFloor, resolveReviewHooksWithCraft, runCIChecks, validateAgentsMap } from '@harness-engineering/core'
 import * as core from '@harness-engineering/core'
 import { PulseAdapter, SanitizedResult } from '@harness-engineering/types'
 import * as fs from 'fs'

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   CANARY_REVIEW_DETECTORS,
   CANARY_REVIEW_EVENTS,
+  CANARY_REVIEW_EVENTS_BY_HOST,
   planCanaryReviewDetectors,
   resolveCanaryReviewHooks,
   resolveReviewHooksWithCanary,
@@ -269,7 +270,7 @@ describe('resolveReviewHooksWithCanary', () => {
     expect(hooks.map((h) => h.type === 'skill' && h.skill)).toEqual([...CANARY_REVIEW_DETECTORS]);
   });
 
-  it('never attaches canary detectors to a non-autopilot host skill', () => {
+  it('never attaches canary detectors at an event the host does not wire', () => {
     const hooks = resolveReviewHooksWithCanary(undefined, 'harness-code-review', 'after:REVIEW', {
       canaryPresent: true,
       availableSkills: ALL_INSTALLED,
@@ -415,5 +416,132 @@ describe('plugin-qualified availability', () => {
       availableSkills: ALL_INSTALLED,
     });
     expect(hooks.some((h) => h.type === 'skill' && h.skill.endsWith('canary-savant'))).toBe(false);
+  });
+});
+
+/**
+ * harness-code-review is the second host. It wires the same planner at its own
+ * event, `after:mechanical`, where the detectors are advisory. Presence comes
+ * from the skill catalog alone: the caller passes `canaryPresent: true` and an
+ * absent plugin shows up as four not-installed skips.
+ */
+describe('harness-code-review host', () => {
+  const HOST = 'harness-code-review';
+  const EVENT = 'after:mechanical';
+  // The shape a session reports: plugin-qualified, detectors among other skills.
+  const CATALOG = [
+    'harness-claude:code-review',
+    'canary:canary-review-test',
+    ...CANARY_REVIEW_DETECTORS.map((d) => `canary:${d}`),
+  ];
+  const TEST_DIFF = ['src/cart.ts', 'tests/cart.test.ts'];
+  const names = (hooks: ReturnType<typeof resolveReviewHooksWithCanary>) =>
+    hooks.map((h) => h.type === 'skill' && h.skill);
+
+  it('wires 4/4 from a plugin-qualified catalog, none of them blocking', () => {
+    const opts = { canaryPresent: true, availableSkills: CATALOG, changedFiles: TEST_DIFF };
+    expect(resolveReviewHooksWithCanary(undefined, HOST, EVENT, opts)).toEqual(
+      CANARY_REVIEW_DETECTORS.map((skill) => ({ type: 'skill', skill, blocking: false }))
+    );
+    const plan = planCanaryReviewDetectors(true, EVENT, CATALOG, TEST_DIFF);
+    expect(plan.wired).toHaveLength(plan.expected.length);
+    expect(plan.expected).toHaveLength(4);
+    expect(plan.skipReason).toBeUndefined();
+  });
+
+  it('reports 0/4 not-installed, and leaves the configured hooks alone, without the plugin', () => {
+    const config: SkillHooksConfigHolder = { skillHooks: { [HOST]: { [EVENT]: ['mine'] } } };
+    const availableSkills = ['harness-claude:code-review'];
+    expect(
+      resolveReviewHooksWithCanary(config, HOST, EVENT, { canaryPresent: true, availableSkills })
+    ).toEqual(resolveSkillHooks(config, HOST, EVENT));
+    expect(planCanaryReviewDetectors(true, EVENT, availableSkills, TEST_DIFF)).toEqual({
+      wired: [],
+      skipped: [...CANARY_REVIEW_DETECTORS],
+      skipReason: 'not-installed',
+      expected: [...CANARY_REVIEW_DETECTORS],
+    });
+  });
+
+  it('lets a project declaration win over the default at this host too', () => {
+    const config: SkillHooksConfigHolder = {
+      skillHooks: {
+        [HOST]: {
+          [EVENT]: [
+            { type: 'skill', skill: 'canary:canary-katana', blocking: true },
+            { type: 'skill', skill: 'canary-savant', enabled: false },
+          ],
+        },
+      },
+    };
+    const hooks = resolveReviewHooksWithCanary(config, HOST, EVENT, {
+      canaryPresent: true,
+      availableSkills: CATALOG,
+      changedFiles: TEST_DIFF,
+    });
+    expect(names(hooks)).toEqual(['canary:canary-katana', 'canary-blackhawk', 'canary-cassandra']);
+    expect(hooks[0]).toMatchObject({ blocking: true });
+  });
+
+  it('keeps the two hosts apart: neither wires at the other event', () => {
+    const opts = { canaryPresent: true, availableSkills: CATALOG };
+    expect(CANARY_REVIEW_EVENTS_BY_HOST).toEqual({
+      'harness-autopilot': [...CANARY_REVIEW_EVENTS],
+      'harness-code-review': [EVENT],
+    });
+    expect(resolveReviewHooksWithCanary(undefined, 'harness-autopilot', EVENT, opts)).toEqual([]);
+    for (const event of CANARY_REVIEW_EVENTS) {
+      expect(resolveReviewHooksWithCanary(undefined, HOST, event, opts)).toEqual([]);
+    }
+  });
+
+  it('wires nothing for a host outside the table, the pre-commit review included', () => {
+    const opts = { canaryPresent: true, availableSkills: CATALOG };
+    for (const host of ['harness-pre-commit-review', 'constructor']) {
+      expect(resolveReviewHooksWithCanary(undefined, host, EVENT, opts)).toEqual([]);
+    }
+  });
+});
+
+describe('diff scope', () => {
+  const plan = (changedFiles?: string[]) =>
+    planCanaryReviewDetectors(true, 'after:mechanical', ALL_INSTALLED, changedFiles);
+
+  it('skips every detector with a reason when the diff holds no test file', () => {
+    for (const diff of [[], ['README.md', 'src/cart.ts']]) {
+      expect(plan(diff)).toEqual({
+        wired: [],
+        skipped: [...CANARY_REVIEW_DETECTORS],
+        skipReason: 'no-test-files',
+        expected: [...CANARY_REVIEW_DETECTORS],
+      });
+      expect(
+        resolveReviewHooksWithCanary(undefined, 'harness-code-review', 'after:mechanical', {
+          canaryPresent: true,
+          availableSkills: ALL_INSTALLED,
+          changedFiles: diff,
+        })
+      ).toEqual([]);
+    }
+  });
+
+  it.each([
+    'src/cart.test.ts',
+    'src/__tests__/cart.ts',
+    'pkg/test_cart.py',
+    'pkg/cart_test.py',
+    'src/CartTest.php',
+    'Tests/Unit/Cart.php',
+    'test-cart.php',
+    'cypress/e2e/cart.cy.ts',
+    'e2e/checkout.ts',
+    'spec/cart_spec.rb',
+    'src\\cart.spec.ts',
+  ])('runs for %s', (file) => {
+    expect(plan(['src/other.ts', file]).wired).toHaveLength(4);
+  });
+
+  it('runs when the changed-file set is unknown, so autopilot is unaffected', () => {
+    expect(plan(undefined).wired).toHaveLength(4);
   });
 });

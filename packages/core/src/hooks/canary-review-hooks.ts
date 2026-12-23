@@ -35,6 +35,10 @@
 // availability is unknown (undefined), a detector is treated as NOT installed and
 // skipped: the safe default is "wire nothing extra", never "wire an optimistic
 // default that then hard-halts".
+//
+// SECOND HOST. `harness-code-review` wires the same planner at its own event,
+// `after:mechanical` (see CANARY_REVIEW_EVENTS_BY_HOST). `harness-pre-commit-review`
+// is left out on purpose: a pre-commit check stays fast.
 
 import {
   bareSkillName,
@@ -75,8 +79,21 @@ export const CANARY_REVIEW_DETECTORS = [
  */
 export const CANARY_REVIEW_EVENTS = ['after:REVIEW', 'after:FINAL_REVIEW'] as const;
 
-/** The host skill canary detectors attach to. */
+/** The host skill whose review events are {@link CANARY_REVIEW_EVENTS}. */
 export const CANARY_REVIEW_HOST_SKILL = 'harness-autopilot';
+
+/**
+ * Which event each host skill wires the detectors at. The events are disjoint,
+ * so an event alone identifies its host.
+ *
+ * `after:mechanical` does not tokenize to a review moment, so
+ * {@link defaultBlocking} makes the detectors ADVISORY in a code review, where
+ * they run before the reviewers. A project that wants one to block declares it.
+ */
+export const CANARY_REVIEW_EVENTS_BY_HOST = {
+  [CANARY_REVIEW_HOST_SKILL]: CANARY_REVIEW_EVENTS,
+  'harness-code-review': ['after:mechanical'],
+} as const satisfies Record<string, readonly string[]>;
 
 /**
  * Re-exported from `./skill-availability` so every existing importer of this
@@ -85,24 +102,47 @@ export const CANARY_REVIEW_HOST_SKILL = 'harness-autopilot';
  */
 export type { SkillAvailability };
 
+/** Why canary's default detectors did not wire. */
+export type CanarySkipReason = 'not-installed' | 'no-test-files';
+
 /**
  * The outcome of resolving canary's default detectors at a review event: which
- * are WIRED (installed → ready to dispatch as blocking hooks), which are SKIPPED
- * (not installed → forward-wired, no hard halt), and the full EXPECTED set (the
+ * are WIRED (installed → ready to dispatch, blocking per the event), which are SKIPPED
+ * (with `skipReason`, no hard halt), and the full EXPECTED set (the
  * denominator the consuming skill reports, e.g. "2/4 detectors ran, 2 skipped:
  * not installed").
  */
 export interface CanaryReviewDetectorPlan {
   wired: NormalizedHook[];
   skipped: string[];
+  /** Why every entry of `skipped` was skipped. Absent when nothing was. */
+  skipReason?: CanarySkipReason;
   expected: readonly string[];
 }
 
 function isCanaryReviewEvent(event: string): boolean {
-  // Matched case-sensitively against the canonical uppercase keys documented in
-  // harness-autopilot/SKILL.md.
-  return (CANARY_REVIEW_EVENTS as readonly string[]).includes(event);
+  // Matched case-sensitively against the canonical keys documented in each
+  // host's SKILL.md.
+  return Object.values<readonly string[]>(CANARY_REVIEW_EVENTS_BY_HOST).some((events) =>
+    events.includes(event)
+  );
 }
+
+/** True only for an event the given host actually wires. */
+function hostWiresCanaryAt(hostSkill: string, event: string): boolean {
+  if (!Object.hasOwn(CANARY_REVIEW_EVENTS_BY_HOST, hostSkill)) return false;
+  return (CANARY_REVIEW_EVENTS_BY_HOST as Record<string, readonly string[]>)[hostSkill]!.includes(
+    event
+  );
+}
+
+/**
+ * A path that may hold a test, the only thing the detectors judge. Deliberately
+ * loose, and wider than craft's test patterns (it covers PHP, Ruby and Cypress
+ * layouts): a false match costs one deterministic scan, while a miss would drop
+ * all four detectors from a review that needed them.
+ */
+const MAY_HOLD_TESTS = /test|spec|e2e|cypress/i;
 
 /**
  * The plugin qualification canary's own catalog uses for its skills.
@@ -133,21 +173,33 @@ const CANARY_SKILL_PROBE_FORMS: readonly ((skill: string) => string)[] = [
 /**
  * Plan canary's default detectors at `event`, given canary presence and which
  * skills are installed. Partitions {@link CANARY_REVIEW_DETECTORS} into `wired`
- * (installed → blocking `skill` hooks) and `skipped` (not installed → dropped
+ * (installed → `skill` hooks, blocking per the event) and `skipped` (not installed → dropped
  * without a hard halt), and reports the `expected` denominator.
  *
  * - `canaryPresent === false` ⇒ empty plan (canary absent = today's behavior).
- * - `event` not a canary review event ⇒ empty plan (detectors wire ONLY at
- *   REVIEW / FINAL_REVIEW).
+ * - `event` not a canary review event ⇒ empty plan (detectors wire ONLY at the
+ *   events in {@link CANARY_REVIEW_EVENTS_BY_HOST}).
+ * - `changedFiles` given and none may hold a test ⇒ every detector is skipped as
+ *   `no-test-files`. When it is omitted the diff is unknown and nothing is
+ *   scoped out.
  * - otherwise ⇒ every detector reported available is wired; the rest are skipped.
  */
 export function planCanaryReviewDetectors(
   canaryPresent: boolean,
   event: string,
-  availableSkills?: SkillAvailability
+  availableSkills?: SkillAvailability,
+  changedFiles?: readonly string[]
 ): CanaryReviewDetectorPlan {
   if (!canaryPresent || !isCanaryReviewEvent(event)) {
     return { wired: [], skipped: [], expected: [] };
+  }
+  if (changedFiles && !changedFiles.some((file) => MAY_HOLD_TESTS.test(file))) {
+    return {
+      wired: [],
+      skipped: [...CANARY_REVIEW_DETECTORS],
+      skipReason: 'no-test-files',
+      expected: CANARY_REVIEW_DETECTORS,
+    };
   }
   const blocking = defaultBlocking(event);
   const isInstalled = makeAvailabilityPredicate(availableSkills, CANARY_SKILL_PROBE_FORMS);
@@ -160,7 +212,12 @@ export function planCanaryReviewDetectors(
       skipped.push(skill);
     }
   }
-  return { wired, skipped, expected: CANARY_REVIEW_DETECTORS };
+  return {
+    wired,
+    skipped,
+    ...(skipped.length > 0 && { skipReason: 'not-installed' as const }),
+    expected: CANARY_REVIEW_DETECTORS,
+  };
 }
 
 /**
@@ -205,15 +262,24 @@ export function resolveReviewHooksWithCanary(
   config: SkillHooksConfigHolder | null | undefined,
   skillName: string,
   event: string,
-  opts: { canaryPresent: boolean; availableSkills?: SkillAvailability }
+  opts: {
+    canaryPresent: boolean;
+    availableSkills?: SkillAvailability;
+    changedFiles?: readonly string[];
+  }
 ): NormalizedHook[] {
   const configured = resolveSkillHooks(config, skillName, event);
 
-  // Canary defaults only attach to autopilot's review events; a different host
-  // skill or a non-review event never gains canary detectors.
-  if (skillName !== CANARY_REVIEW_HOST_SKILL) return configured;
+  // Canary defaults only attach where the host wires them; a different host skill
+  // or another host's event never gains canary detectors.
+  if (!hostWiresCanaryAt(skillName, event)) return configured;
 
-  const { wired } = planCanaryReviewDetectors(opts.canaryPresent, event, opts.availableSkills);
+  const { wired } = planCanaryReviewDetectors(
+    opts.canaryPresent,
+    event,
+    opts.availableSkills,
+    opts.changedFiles
+  );
   if (wired.length === 0) return configured;
 
   // Dedup on the BARE name so a project's declaration wins whether it was written
