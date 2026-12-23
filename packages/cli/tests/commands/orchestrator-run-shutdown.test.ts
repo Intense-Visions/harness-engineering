@@ -126,6 +126,62 @@ describe('harness orchestrator run: shutdown awaits stop()', () => {
     stopping.resolve();
     await vi.waitFor(() => expect(exitCodes).toEqual([ExitCode.SUCCESS]));
   });
+
+  // review9 on #2808: in TUI mode Ink takes the first Ctrl+C (it unmounts the
+  // TUI; no SIGINT). The post-TUI stop did not set the shutdown latch, so the
+  // second Ctrl+C (now a SIGINT) started a SECOND stop() and waited again.
+  it('TUI closed by Ctrl+C: a second Ctrl+C (SIGINT) exits at once and stop() runs once', async () => {
+    const tuiExit = deferred();
+    mockLaunchTUI.mockReturnValue({ waitUntilExit: () => tuiExit.promise });
+    mockStop.mockReturnValue(new Promise<void>(() => {}));
+    run([]);
+    await vi.waitFor(() => expect(mockLaunchTUI).toHaveBeenCalled());
+    tuiExit.resolve();
+    await vi.waitFor(() => expect(mockStop).toHaveBeenCalledTimes(1));
+
+    process.emit('SIGINT');
+    await vi.waitFor(() => expect(exitCodes).toEqual([ExitCode.ERROR]));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(mockStop).toHaveBeenCalledTimes(1);
+  });
+
+  it('a signal during the TUI owns the shutdown: stop() runs once when the TUI then unmounts', async () => {
+    const tuiExit = deferred();
+    mockLaunchTUI.mockReturnValue({ waitUntilExit: () => tuiExit.promise });
+    const stopping = deferred();
+    mockStop.mockReturnValue(stopping.promise);
+    run([]);
+    await vi.waitFor(() => expect(mockLaunchTUI).toHaveBeenCalled());
+    process.emit('SIGTERM');
+    await vi.waitFor(() => expect(mockStop).toHaveBeenCalledTimes(1));
+    tuiExit.resolve();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(mockStop).toHaveBeenCalledTimes(1);
+    expect(exitCodes).toEqual([]);
+    stopping.resolve();
+    await vi.waitFor(() => expect(exitCodes).toEqual([ExitCode.SUCCESS]));
+  });
+
+  it('a signal during a failing start() stops the daemon once', async () => {
+    let rejectStart!: (e: Error) => void;
+    mockStart.mockReturnValue(
+      new Promise<void>((_, reject) => {
+        rejectStart = reject;
+      })
+    );
+    const stopping = deferred();
+    mockStop.mockReturnValue(stopping.promise);
+    run(['--headless']);
+    await vi.waitFor(() => expect(mockStart).toHaveBeenCalled());
+    process.emit('SIGINT');
+    await vi.waitFor(() => expect(mockStop).toHaveBeenCalledTimes(1));
+    rejectStart(new Error('bind failed'));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(mockStop).toHaveBeenCalledTimes(1);
+    expect(exitCodes).toEqual([]);
+    stopping.resolve();
+    await vi.waitFor(() => expect(exitCodes).toEqual([ExitCode.SUCCESS]));
+  });
 });
 
 describe('stopWithin', () => {

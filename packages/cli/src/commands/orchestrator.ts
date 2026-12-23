@@ -7,7 +7,7 @@ import {
   discoverCandidates,
 } from '@harness-engineering/orchestrator';
 import { logger } from '../output/logger';
-import { ExitCode } from '../utils/errors';
+import { ExitCode, type ExitCodeType } from '../utils/errors';
 import { createBlackBoxCommand } from './orchestrator-black-box';
 
 /**
@@ -89,16 +89,25 @@ export function createOrchestratorCommand(): Command {
       // Await the teardown (bounded) before exiting: a bare `daemon.stop()`
       // followed by `process.exit` cut off everything stop() does after its
       // first await (the tick drain), including the webhook drain and the API
-      // server close. A second signal while stopping exits at once.
+      // server close.
+      //
+      // Every exit path (a signal, the TUI closing, a failed start) goes
+      // through `shutdown`, so daemon.stop() runs at most once per process and
+      // any signal that arrives while it runs exits at once. In TUI mode Ink
+      // owns the first Ctrl+C (raw mode: it unmounts the TUI, no SIGINT); once
+      // the TUI has unmounted, a second Ctrl+C arrives here as SIGINT.
       let shuttingDown = false;
-      const shutdown = async (): Promise<void> => {
+      let stopping: Promise<boolean> | null = null;
+      const shutdown = async (code: ExitCodeType = ExitCode.SUCCESS): Promise<void> => {
         if (shuttingDown) {
           logger.warn('Second interrupt: exiting without waiting for shutdown to finish');
           process.exit(ExitCode.ERROR);
+          return;
         }
         shuttingDown = true;
-        await stopWithin(() => daemon.stop());
-        process.exit(ExitCode.SUCCESS);
+        stopping ??= stopWithin(() => daemon.stop());
+        await stopping;
+        process.exit(code);
       };
       const onSignal = (): void => {
         void shutdown();
@@ -116,10 +125,11 @@ export function createOrchestratorCommand(): Command {
         logger.error(
           `Orchestrator failed to start: ${err instanceof Error ? err.message : String(err)}`
         );
-        await daemon.stop().catch((stopErr: unknown) => {
-          logger.warn(`Orchestrator cleanup after failed start also failed: ${String(stopErr)}`);
-        });
-        process.exit(ExitCode.ERROR);
+        // A signal that arrived during start() already owns the shutdown and
+        // its exit; do not stop the daemon a second time. Park until it exits.
+        if (shuttingDown) await new Promise<never>(() => {});
+        await shutdown(ExitCode.ERROR);
+        return;
       }
 
       if (opts.headless) {
@@ -131,12 +141,11 @@ export function createOrchestratorCommand(): Command {
       } else {
         const { waitUntilExit } = launchTUI(daemon);
         await waitUntilExit();
-        // The TUI exits on 'q' or Ctrl+C (Ink handles Ctrl+C in raw mode, so
-        // no SIGINT reaches the handler above). Stop the daemon before exiting.
-        await stopWithin(() => daemon.stop());
+        // The TUI unmounts on 'q' or Ctrl+C and leaves stopping the daemon to
+        // this command. If a signal already started the shutdown, it owns the
+        // exit; otherwise start it here, so a later Ctrl+C exits at once.
+        if (!shuttingDown) await shutdown();
       }
-
-      process.exit(ExitCode.SUCCESS);
     });
 
   return orchestrator;

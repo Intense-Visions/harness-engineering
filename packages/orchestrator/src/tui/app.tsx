@@ -1,10 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Box, Text, useApp, useInput } from 'ink';
 import { Orchestrator } from '../orchestrator';
 import { Header } from './components/Header';
 import { Stats } from './components/Stats';
 import { AgentsTable } from './components/AgentsTable';
-import { quitDashboard } from './quit';
 import { TokenTotals, RunningEntry, RetryEntry } from '../types/internal';
 
 export interface DashboardProps {
@@ -32,7 +31,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ orchestrator }) => {
     orchestrator.getSnapshot() as unknown as DashboardState
   );
   const { exit } = useApp();
-  const quitting = useRef(false);
 
   useEffect(() => {
     const handleStateChange = (newState: DashboardState) => {
@@ -46,16 +44,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ orchestrator }) => {
     };
   }, [orchestrator]);
 
-  useInput((input, key) => {
-    if (input === 'q' || (key.ctrl && input === 'c')) {
-      // A second press while stopping unmounts at once.
-      if (quitting.current) {
-        exit();
-        return;
-      }
-      quitting.current = true;
-      void quitDashboard(orchestrator, exit);
-    }
+  // 'q' unmounts the TUI. Ctrl+C is Ink's (exitOnCtrlC, the default): it
+  // unmounts the TUI before any handler here would see it. The CLI that
+  // launched the TUI stops the orchestrator once it unmounts, exactly once,
+  // and exits at once on a second Ctrl+C, which then arrives as SIGINT.
+  useInput((input) => {
+    if (input === 'q') exit();
   });
 
   const runningAgents = state.running.map(([_, entry]: [string, RunningEntry]) => entry);
