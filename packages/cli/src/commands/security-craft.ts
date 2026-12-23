@@ -86,7 +86,11 @@ export function createSecurityCraftCommand(): Command {
 
 function securityScanTally(summary: SecurityCraftOutput['summary']): CraftScanTally {
   const { filesScanned, filesSkippedNoSignal } = summary.counts;
-  if (filesScanned === 0 && filesSkippedNoSignal === 0) {
+  // An unanalyzable file is never folded into "skipped, no signal" (#1925).
+  const unanalyzable = summary.counts.filesUnanalyzable ?? 0;
+  // Only "no source files" when there were none: a run whose every file
+  // failed to parse or read DID find source files (#1925).
+  if (filesScanned === 0 && filesSkippedNoSignal === 0 && unanalyzable === 0) {
     return {
       unit: 'files',
       analyzed: 0,
@@ -101,8 +105,6 @@ function securityScanTally(summary: SecurityCraftOutput['summary']): CraftScanTa
   };
   const reasons: string[] = [];
   if (filesSkippedNoSignal > 0) reasons.push('no security signal');
-  // An unanalyzable file is never folded into "skipped, no signal" (#1925).
-  const unanalyzable = summary.counts.filesUnanalyzable ?? 0;
   if (unanalyzable > 0) reasons.push(`${unanalyzable} could not be analyzed`);
   if (reasons.length > 0) tally.skipReason = reasons.join('; ');
   return tally;
