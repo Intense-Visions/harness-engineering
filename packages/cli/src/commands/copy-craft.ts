@@ -11,6 +11,7 @@ import type { OutputModeType } from '../output/formatter';
 import { resolveOutputMode } from '../utils/output';
 import { logger } from '../output/logger';
 import { ExitCode } from '../utils/errors';
+import { integerFlag, choiceListFlag } from '../utils/flag-parsers';
 import {
   runCopyCraft,
   type CopyCraftInput,
@@ -20,13 +21,22 @@ import {
 import { resolveCraftLlmConfig, type CraftLlmResolution } from '../shared/craft/llm/provider.js';
 import { formatCraftDiagnostic, type CraftScanTally } from '../shared/craft/diagnostics.js';
 
+/** Valid `--surfaces` values; mirrors the MCP tool's enum (#1957). */
+const COPY_SURFACE_CHOICES: readonly CopySurface[] = [
+  'error',
+  'log',
+  'cli-output',
+  'commit',
+  'pr-description',
+  'comment',
+];
 interface CopyCraftCliOptions {
   files?: string[];
-  surfaces?: string[];
-  maxFiles?: string;
-  maxItemsPerFile?: string;
+  surfaces?: CopySurface[];
+  maxFiles?: number;
+  maxItemsPerFile?: number;
   commitsSince?: string;
-  prLimit?: string;
+  prLimit?: number;
 }
 
 export function createCopyCraftCommand(): Command {
@@ -39,12 +49,13 @@ export function createCopyCraftCommand(): Command {
     .option('-f, --files <files...>', 'Optional source file/glob scope')
     .option(
       '-s, --surfaces <surfaces...>',
-      'Restrict to: error / log / cli-output / commit / pr-description / comment'
+      'Restrict to: error / log / cli-output / commit / pr-description / comment',
+      choiceListFlag(COPY_SURFACE_CHOICES)
     )
-    .option('--max-files <n>', 'Cap source file count (default: 100)')
-    .option('--max-items-per-file <n>', 'Cap per-file item sampling (default: 20)')
+    .option('--max-files <n>', 'Cap source file count (default: 100)', integerFlag())
+    .option('--max-items-per-file <n>', 'Cap per-file item sampling (default: 20)', integerFlag())
     .option('--commits-since <when>', "Commit window (default: '1 month ago')")
-    .option('--pr-limit <n>', 'PR count cap (default: 20)')
+    .option('--pr-limit <n>', 'PR count cap (default: 20)', integerFlag(0))
     .action(async (opts: CopyCraftCliOptions, cmd) => {
       const globalOpts = cmd.optsWithGlobals();
       const outputMode = resolveOutputMode(globalOpts);
@@ -53,12 +64,11 @@ export function createCopyCraftCommand(): Command {
 
       const input: CopyCraftInput = { path: cwd };
       if (opts.files !== undefined) input.files = opts.files;
-      if (opts.surfaces !== undefined) input.surfaces = opts.surfaces as CopySurface[];
-      if (opts.maxFiles !== undefined) input.maxFiles = parseInt(opts.maxFiles, 10);
-      if (opts.maxItemsPerFile !== undefined)
-        input.maxItemsPerFile = parseInt(opts.maxItemsPerFile, 10);
+      if (opts.surfaces !== undefined) input.surfaces = opts.surfaces;
+      if (opts.maxFiles !== undefined) input.maxFiles = opts.maxFiles;
+      if (opts.maxItemsPerFile !== undefined) input.maxItemsPerFile = opts.maxItemsPerFile;
       if (opts.commitsSince !== undefined) input.commitsSince = opts.commitsSince;
-      if (opts.prLimit !== undefined) input.prLimit = parseInt(opts.prLimit, 10);
+      if (opts.prLimit !== undefined) input.prLimit = opts.prLimit;
 
       let result: CopyCraftOutput;
       try {

@@ -45,7 +45,10 @@ Phases:
    harness adoption retrospective            # writes docs/retrospectives/<date>.md
    harness adoption retrospective --no-write # print to stdout without writing a file
    harness adoption retrospective --json     # structured output for further processing
+   harness adoption retrospective --force    # replace an existing report for the same date
    ```
+
+   An existing report is never overwritten silently: a second run on the same date (or an `--out` path that already exists) exits 1 unless `--force` is passed.
 
    Optional flags: `--inactive-days <n>` (stale threshold, default 90), `--top <n>` (rows per section, default 10), `--out <path>` (override the output file).
 
@@ -90,7 +93,7 @@ Read the report with these discriminations:
 4. The report states telemetry coverage (how much of the catalog emits any signal) when the catalog is discoverable.
 5. The stale-skills section notes when the record window is shorter than the inactivity threshold instead of silently reporting zero.
 6. The summary separates real signal (defect-shaped failures, mid-workflow abandonment) from telemetry gaps (uninstrumented skills) and from expected gate failures.
-7. A dated report is written to `docs/retrospectives/<date>.md` (unless `--no-write`/`--json` is requested).
+7. A dated report is written to `docs/retrospectives/<date>.md` (unless `--no-write`/`--json` is requested); an existing file is replaced only with `--force`.
 8. The skill recommends but never prunes, edits, or deletes catalog skills.
 
 ## Rationalizations to Reject

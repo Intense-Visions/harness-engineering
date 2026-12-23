@@ -5,12 +5,13 @@
  *   (Surface area → CLI).
  */
 
-import { Command } from 'commander';
+import { Command, Option } from 'commander';
 import { OutputFormatter, OutputMode } from '../output/formatter';
 import type { OutputModeType } from '../output/formatter';
 import { resolveOutputMode } from '../utils/output';
 import { logger } from '../output/logger';
 import { ExitCode } from '../utils/errors';
+import { integerFlag } from '../utils/flag-parsers';
 import {
   runSecurityCraft,
   type SecurityCraftInput,
@@ -22,8 +23,16 @@ import { formatCraftDiagnostic, type CraftScanTally } from '../shared/craft/diag
 interface SecurityCraftCliOptions {
   files?: string[];
   packages?: string[];
-  maxFiles?: string;
-  maxSignalsPerFile?: string;
+  maxFiles?: number;
+  maxSignalsPerFile?: number;
+}
+
+/** Validated options (#1921, #1957), built outside the command chain. */
+function maxSignalsPerFileOption(): Option {
+  return new Option(
+    '--max-signals-per-file <n>',
+    'Cap per-file signal critique (default: 10)'
+  ).argParser(integerFlag());
 }
 
 export function createSecurityCraftCommand(): Command {
@@ -36,8 +45,8 @@ export function createSecurityCraftCommand(): Command {
     )
     .option('-f, --files <files...>', 'Optional file scope (overrides discovery)')
     .option('-p, --packages <names...>', 'Restrict to specific packages under packages/')
-    .option('--max-files <n>', 'Cap source-file count (default: 100)')
-    .option('--max-signals-per-file <n>', 'Cap per-file signal critique (default: 10)')
+    .option('--max-files <n>', 'Cap source-file count (default: 100)', integerFlag())
+    .addOption(maxSignalsPerFileOption())
     .action(async (opts: SecurityCraftCliOptions, cmd) => {
       const globalOpts = cmd.optsWithGlobals();
       const outputMode = resolveOutputMode(globalOpts);
@@ -47,9 +56,8 @@ export function createSecurityCraftCommand(): Command {
       const input: SecurityCraftInput = { path: cwd };
       if (opts.files !== undefined) input.files = opts.files;
       if (opts.packages !== undefined) input.packages = opts.packages;
-      if (opts.maxFiles !== undefined) input.maxFiles = parseInt(opts.maxFiles, 10);
-      if (opts.maxSignalsPerFile !== undefined)
-        input.maxSignalsPerFile = parseInt(opts.maxSignalsPerFile, 10);
+      if (opts.maxFiles !== undefined) input.maxFiles = opts.maxFiles;
+      if (opts.maxSignalsPerFile !== undefined) input.maxSignalsPerFile = opts.maxSignalsPerFile;
 
       let result: SecurityCraftOutput;
       try {

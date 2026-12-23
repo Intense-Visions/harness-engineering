@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/skill'
-sourceHash: 'c930ebd2ed1eddccc6386083a5eec409940773490205e8380dbee7c3538e1581'
+sourceHash: '98b8fd165e3a05e9205659ef4c33a86d506f5d7c123f6dbcc2ae40aaa0378919'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -65,6 +65,7 @@ export computeParallelSafe
 export computeSkillsDirHash
 export computeStackMatch
 export computeTermOverlap
+export containsMarker
 export deriveCapabilities
 export derivePackageJson
 export deriveSignals
@@ -135,7 +136,7 @@ import { buildSkillAddressIndex, recommend } from './recommendation-engine.js'
 import { FALLBACK_RULES } from './recommendation-rules.js'
 import { Recommendation, RecommendationResult, RecommendationUrgency } from './recommendation-types.js'
 import { SkillAddress, SkillMetadataSchema } from './schema.js'
-import { simpleStem } from './signal-extractor.js'
+import { containsMarker, simpleStem } from './signal-extractor.js'
 import { StackProfile, detectDomainsFromFiles } from './stack-profile.js'
 import { ChangeType, DiffInfo, HEALTH_SIGNAL_NAMES, SIGNAL_CATEGORY_MAP, SignalName, detectChangeType, reconcilePassed } from '@harness-engineering/core'
 import '@harness-engineering/graph'

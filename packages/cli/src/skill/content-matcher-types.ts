@@ -86,6 +86,7 @@ export const DOMAIN_KEYWORD_MAP: Record<string, string[]> = {
     'css',
   ],
   auth: [
+    'auth',
     'authentication',
     'authorization',
     'oauth',
