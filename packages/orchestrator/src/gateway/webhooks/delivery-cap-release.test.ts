@@ -46,22 +46,48 @@ function gatedFetch() {
   };
 }
 
+/**
+ * Wait until the worker has run at least `n` more claim ticks (#1870).
+ *
+ * These cases assert an invariant that must hold while the sub sits at its
+ * cap, so they need several ticks to have actually happened. A fixed 80ms sleep
+ * only guessed that: on a loaded runner, a 10ms interval can fire zero times in
+ * 80ms and the assertion then checks a state no over-cap tick ever touched.
+ * Counting `queue.claim` calls makes "several ticks ran" a fact.
+ */
+async function afterClaimTicks(
+  claim: { mock: { calls: readonly unknown[] } },
+  n: number
+): Promise<void> {
+  const start = claim.mock.calls.length;
+  await vi.waitFor(
+    () => {
+      if (claim.mock.calls.length < start + n) throw new Error('worker has not ticked enough');
+    },
+    { timeout: 10_000, interval: 5 }
+  );
+}
+
 describe('WebhookDelivery concurrency cap never strands claimed rows (#2553)', () => {
   let dir: string;
   let store: WebhookStore;
   let queue: WebhookQueue;
   let worker: WebhookDelivery | null = null;
+  let claimSpy: { mock: { calls: readonly unknown[] } };
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'harness-dlv-cap-'));
     store = new WebhookStore(join(dir, 'webhooks.json'));
     queue = new WebhookQueue(':memory:');
+    // Spy (pass-through) so tests can count worker ticks.
+    claimSpy = vi.spyOn(queue, 'claim');
   });
 
   afterEach(async () => {
     if (worker) await worker.stop();
     worker = null;
     queue.close();
+    vi.restoreAllMocks();
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -87,7 +113,7 @@ describe('WebhookDelivery concurrency cap never strands claimed rows (#2553)', (
     // The first delivery is executing and held open by the gated fetch.
     await vi.waitFor(() => expect(fetcher.calls).toHaveLength(1), { timeout: 2_000 });
     // Let several more ticks run while the sub is at its cap.
-    await new Promise((r) => setTimeout(r, 80));
+    await afterClaimTicks(claimSpy, 3);
 
     // Invariant: every in_flight row is owned by an executing delivery.
     expect(queue.stats().inFlight).toBe(fetcher.outstanding());
@@ -131,7 +157,7 @@ describe('WebhookDelivery concurrency cap never strands claimed rows (#2553)', (
 
     // One slot per sub: both subs get exactly one executing delivery.
     await vi.waitFor(() => expect(fetcher.calls).toHaveLength(2), { timeout: 2_000 });
-    await new Promise((r) => setTimeout(r, 80));
+    await afterClaimTicks(claimSpy, 3);
     expect(queue.stats().inFlight).toBe(fetcher.outstanding());
     expect(queue.list({ subscriptionId: quiet.id, status: 'in_flight' })).toHaveLength(1);
 

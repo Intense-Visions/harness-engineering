@@ -1,0 +1,14 @@
+{
+  "issues": [1930],
+  "route": "bug",
+  "stages": ["debugging"],
+  "closingKeyword": "Closes #1930",
+  "reproducingTest": "packages/cli/tests/commands/roadmap/install-hook-cov544.test.ts",
+  "assumptions": [
+    "The --command value is code by design (the adopter chose what the hook runs); the hardening is that it reaches the hook through exactly one single-quoted assignment and runs via `sh -c \"$harness_regen_cmd\"`, so it can never alter the hook's own grammar or be re-evaluated by the failure message.",
+    "Values that could escape their line (newline / any C0 control or DEL) or forge a managed-block marker are refused (exit 1, VALIDATION_FAILED) rather than written.",
+    "The repo's own .husky/pre-commit dogfoods buildRegenBlock verbatim (#1079), so it was regenerated through the installer itself, not hand-edited.",
+    "Sweep: the other durable hook/script writers in packages/cli (init --tier minimal pre-commit block, ci init generic script, hooks init/add settings commands, agent-retrospect configs) interpolate only constants; no change needed there.",
+    "Noted, not changed: `harness burn install` writes its resolved HUD binary path unquoted into ~/.claude/settings.json commands; that is an install-location (not user/config) string, and quoting it correctly depends on the shell Claude Code uses per platform."
+  ]
+}

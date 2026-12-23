@@ -11,7 +11,7 @@ import type {
   SkillMatchTier,
 } from './content-matcher-types.js';
 import { TIER_THRESHOLDS, SCORING_WEIGHTS, DOMAIN_KEYWORD_MAP } from './content-matcher-types.js';
-import { simpleStem } from './signal-extractor.js';
+import { simpleStem, containsMarker } from './signal-extractor.js';
 
 // ---------------------------------------------------------------------------
 // Scoring sub-functions
@@ -84,19 +84,20 @@ export function computeTermOverlap(skillDescription: string, specText: string): 
 
 /**
  * Compute domain match.
- * Checks if any skill keyword stems match a feature domain category name.
+ * Checks whether any skill keyword and any marker of a feature domain match as
+ * whole words (in either direction, so `dark` matches the marker `dark mode`),
+ * never as a substring inside another word: the marker `ui` must not make
+ * `build` a design match (#1905).
  * Returns 1.0 if any match, 0 otherwise.
  */
 export function computeDomainMatch(entry: SkillIndexEntry, featureDomains: string[]): number {
   if (featureDomains.length === 0 || entry.keywords.length === 0) return 0;
 
-  const skillKeywordsLower = entry.keywords.map((k) => k.toLowerCase());
-
   for (const domain of featureDomains) {
     const domainKeywords = DOMAIN_KEYWORD_MAP[domain];
     if (!domainKeywords) continue;
-    const hasMatch = skillKeywordsLower.some((kw) =>
-      domainKeywords.some((dk) => kw.includes(dk) || dk.includes(kw))
+    const hasMatch = entry.keywords.some((kw) =>
+      domainKeywords.some((dk) => containsMarker(kw, dk) || containsMarker(dk, kw))
     );
     if (hasMatch) return 1.0;
   }
@@ -222,17 +223,31 @@ function buildMatchReasons(entry: SkillIndexEntry, signals: ContentSignals): str
   return reasons;
 }
 
+/**
+ * Category markers, checked in order; the first category with a whole-word
+ * marker hit wins. Matched with `containsMarker`, not a bare substring regex,
+ * so `build` is not `design` (via `ui`) and `decide` is not `infra` (via `ci`).
+ */
+const CATEGORY_MARKERS: ReadonlyArray<readonly [string, readonly string[]]> = [
+  ['design', ['design', 'layout', 'responsive', 'css', 'ui', 'ux', 'theme', 'color']],
+  [
+    'security',
+    ['auth', 'authentication', 'authorization', 'oauth', 'session', 'token', 'jwt', 'login'],
+  ],
+  ['a11y', ['a11y', 'accessibility', 'aria', 'wcag']],
+  ['perf', ['perf', 'performance', 'cache', 'optimization', 'lighthouse']],
+  ['testing', ['test', 'tdd', 'coverage', 'mock', 'e2e']],
+  ['data', ['database', 'sql', 'orm', 'migration', 'schema']],
+  ['api', ['api', 'rest', 'graphql', 'endpoint']],
+  ['infra', ['docker', 'kubernetes', 'deploy', 'ci', 'terraform']],
+  ['framework', ['react', 'vue', 'angular', 'svelte', 'next', 'nextjs']],
+];
+
 function inferCategory(entry: SkillIndexEntry): string {
-  const keywordsLower = entry.keywords.map((k) => k.toLowerCase()).join(' ');
-  if (/design|layout|responsive|css|ui|ux|theme|color/.test(keywordsLower)) return 'design';
-  if (/auth|oauth|session|token|jwt|login/.test(keywordsLower)) return 'security';
-  if (/a11y|accessibility|aria|wcag/.test(keywordsLower)) return 'a11y';
-  if (/perf|performance|cache|optimization|lighthouse/.test(keywordsLower)) return 'perf';
-  if (/test|tdd|coverage|mock|e2e/.test(keywordsLower)) return 'testing';
-  if (/database|sql|orm|migration|schema/.test(keywordsLower)) return 'data';
-  if (/api|rest|graphql|endpoint/.test(keywordsLower)) return 'api';
-  if (/docker|kubernetes|deploy|ci|terraform/.test(keywordsLower)) return 'infra';
-  if (/react|vue|angular|svelte|next/.test(keywordsLower)) return 'framework';
+  const keywords = entry.keywords.join(' ');
+  for (const [category, markers] of CATEGORY_MARKERS) {
+    if (markers.some((m) => containsMarker(keywords, m))) return category;
+  }
   return 'patterns';
 }
 

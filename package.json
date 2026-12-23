@@ -91,7 +91,7 @@
       "cpu-features"
     ],
     "overrides": {
-      "hono": ">=4.13.16",
+      "hono": ">=4.13.26 <5",
       "zod": ">=4.6.6 <5",
       "@grpc/grpc-js": "^1.14.5",
       "@hono/node-server": ">=2.1.6",
@@ -126,7 +126,7 @@
       "uuid": "^11.1.1",
       "proxy-addr": ">=2.0.8",
       "source-map-js": ">=1.2.2",
-      "postcss-selector-parser": ">=7.1.6",
+      "postcss-selector-parser": ">=7.1.8 <8",
       "@vue/server-renderer": ">=3.5.42",
       "vue": ">=3.5.42",
       "filelist": ">=2.0.2 <3",
@@ -137,7 +137,8 @@
       "minimatch@11": ">=11.0.8 <12",
       "glob@14": ">=14.0.6 <15",
       "cross-spawn@7": ">=7.1.1 <8",
-      "ws@8": ">=8.23.0 <9"
+      "ws@8": ">=8.23.0 <9",
+      "parse5": ">=8.1.1 <9"
     }
   },
   "auditExceptions": {},
