@@ -103,6 +103,10 @@ describe('hardcoded-secret findings honor the scanner rule their annotation name
     /* 10 */ "const ABOVE_API_KEY = 'mn63bvc2xz5lkj9';",
     /* 11 */ '',
     /* 12 */ "const DB_PASSWORD = 'hunter2hunter2'; // harness-ignore SEC-SEC-004: local dev database only",
+    /* 13 */ '',
+    /* 14 */ "const NO_REASON_API_KEY = 'rt94gkm5np1uio7'; // harness-ignore SEC-SEC-002",
+    /* 15 */ '',
+    /* 16 */ "const EMPTY_REASON_API_KEY = 'vb27hjk8wq3asd6'; // harness-ignore SEC-SEC-002:",
     '',
   ].join('\n');
 
@@ -142,7 +146,7 @@ describe('hardcoded-secret findings honor the scanner rule their annotation name
       .filter((f) => f.cweId === 'CWE-798')
       .map((f) => f.lineRange[0])
       .sort((a, b) => a - b);
-    expect(lines).toEqual([1, 3, 5, 7, 10, 12]);
+    expect(lines).toEqual([1, 3, 5, 7, 10, 12, 14, 16]);
   });
 
   it('tags each finding with the scanner rule that matches its line', () => {
@@ -158,7 +162,8 @@ describe('hardcoded-secret findings honor the scanner rule their annotation name
   it('silences only lines whose annotation names the matching rule', async () => {
     // 1: same-line SEC-SEC-002 (the lm-studio line), 10: prior-line SEC-SEC-002,
     // 12: same-line SEC-SEC-004 on a password. All suppressed.
-    // 3: no annotation, 5: names the wrong rule, 7: names no rule. All kept.
-    expect(await validatedSecretLines()).toEqual([3, 5, 7]);
+    // 3: no annotation, 5: names the wrong rule, 7: names no rule,
+    // 14 and 16: name the right rule but give no reason. All kept.
+    expect(await validatedSecretLines()).toEqual([3, 5, 7, 14, 16]);
   });
 });

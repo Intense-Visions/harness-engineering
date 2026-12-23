@@ -165,8 +165,8 @@ function lookupChangedContent(
 }
 
 /**
- * True when a heuristic finding's line carries a matching `// harness-ignore
- * SEC-XXX-NNN` annotation (#1302). The heuristic security agent tags each
+ * True when a heuristic finding's line carries a matching, justified
+ * `// harness-ignore SEC-XXX-NNN: <reason>` annotation (#1302). The heuristic security agent tags each
  * finding with the SecurityScanner rule it mirrors (`securityRuleId`); here we
  * reuse that scanner's own {@link parseHarnessIgnore} so the suppression is
  * byte-for-byte the mechanical path's — same-line first (trailing-comment
@@ -189,10 +189,17 @@ function isSuppressedByAnnotation(
   const lines = content.split('\n');
   const lineNumber = finding.lineRange[0]; // 1-indexed
   const sameLine = lines[lineNumber - 1];
-  if (sameLine !== undefined && parseHarnessIgnore(sameLine, ruleId)) return true;
-
   const priorLine = lineNumber >= 2 ? lines[lineNumber - 2] : undefined;
-  return priorLine !== undefined && parseHarnessIgnore(priorLine, ruleId) !== null;
+  // Same precedence as the scanner: the same-line annotation wins, the prior
+  // line is consulted only when the same line has none.
+  const match =
+    (sameLine !== undefined ? parseHarnessIgnore(sameLine, ruleId) : null) ??
+    (priorLine !== undefined ? parseHarnessIgnore(priorLine, ruleId) : null);
+  // A reason is required. The scanner never lets a reason-less annotation pass
+  // silently (it reports "Suppression of <RULE> requires justification" in the
+  // finding's place); the review floor has no such finding to emit, so it keeps
+  // the original one instead.
+  return match !== null && match.justification !== null;
 }
 
 function isMechanicallyExcluded(
