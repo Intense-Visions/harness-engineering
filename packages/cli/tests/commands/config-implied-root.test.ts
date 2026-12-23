@@ -60,6 +60,7 @@ import { runCheckDeps } from '../../src/commands/check-deps';
 import { runAdd } from '../../src/commands/add';
 import { resolveProject } from '../../src/config/loader';
 import { logger } from '../../src/output/logger';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /** Make a tmpdir project, run `fn` with its config path, always clean up. */
 async function withProject(
@@ -923,6 +924,7 @@ describe('-c selects the project root, not just the config file (#911 class)', (
         // right to be loose; the fixture helper can simply not collide.
         const gitExec = (...args: string[]): void => {
           execFileSync('git', args, {
+            ...SPAWN_BOUND,
             cwd: root,
             encoding: 'utf-8',
             stdio: ['pipe', 'pipe', 'pipe'],

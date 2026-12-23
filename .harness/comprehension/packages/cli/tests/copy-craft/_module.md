@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/copy-craft'
-sourceHash: 'baf048fe47d692e8a04bca0a811fd274e2b5b839de99d5c33f336617fc3f1fa3'
+sourceHash: '997de4e1376f10fb1c939ecf9ffe239f6c7dd78be2d7183a0c1ff2a4c01e8c09'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -38,6 +38,7 @@ import { collectCopyCraftPrompts, critiqueCopyInFile, finalizeCopyCraft, runCopy
 import { critiqueOne } from '../../src/copy-craft/phases/critique'
 import { InSessionLlmProvider, MockLlmProvider } from '../../src/shared/craft/llm/provider'
 import { InSessionLlmProvider, MockLlmProvider } from '../../src/shared/craft/llm/provider.js'
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound'
 import { execSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as os from 'node:os'

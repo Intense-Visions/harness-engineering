@@ -72,8 +72,13 @@ export class SSEManager {
   }
 
   private start(ctx: SSEContext): void {
+    // A timer-fired tick must never reject unobserved (#1868): a gatherer or
+    // broadcast failure would otherwise surface as a process-level unhandled
+    // rejection with no owner. Log it; the next interval retries.
     this.timer = setInterval(() => {
-      void this.tick(ctx);
+      this.tick(ctx).catch((err: unknown) => {
+        console.error('[dashboard] SSE poll tick failed:', err);
+      });
     }, ctx.pollIntervalMs);
   }
 

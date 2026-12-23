@@ -4,15 +4,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execSync } from 'node:child_process';
 import { runCompoundScanCandidatesCommand } from '../../src/commands/compound/scan-candidates';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 function gitInit(cwd: string) {
   execSync('git init -q && git config user.email "t@t" && git config user.name "T"', {
+    ...SPAWN_BOUND,
     cwd,
   });
 }
 function commitFile(cwd: string, file: string, content: string, msg: string) {
   writeFileSync(join(cwd, file), content);
-  execSync(`git add . && git commit -q -m "${msg}"`, { cwd });
+  execSync(`git add . && git commit -q -m "${msg}"`, { ...SPAWN_BOUND, cwd });
 }
 
 describe('harness compound scan-candidates', () => {

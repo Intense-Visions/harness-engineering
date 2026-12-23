@@ -12,6 +12,7 @@ import {
   readdirSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 const HOOK_SRC = resolve(__dirname, '../../src/hooks/session-retrospect.js');
 const CORE_SRC = resolve(__dirname, '../../src/hooks/session-retrospect-core.js');
@@ -210,6 +211,7 @@ describe('session-retrospect', { timeout: 60000 }, () => {
 
   it('exits 0 on empty stdin', () => {
     const result = spawnSync('node', [join(dir, 'session-retrospect.js')], {
+      ...SPAWN_BOUND,
       input: '',
       encoding: 'utf-8',
       cwd: dir,
@@ -220,6 +222,7 @@ describe('session-retrospect', { timeout: 60000 }, () => {
 
   it('exits 0 on malformed stdin', () => {
     const result = spawnSync('node', [join(dir, 'session-retrospect.js')], {
+      ...SPAWN_BOUND,
       input: 'not json',
       encoding: 'utf-8',
       cwd: dir,

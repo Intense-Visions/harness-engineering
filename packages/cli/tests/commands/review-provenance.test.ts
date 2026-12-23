@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 import { Command } from 'commander';
 import { PROVENANCE_MARKER, parseProvenanceStamp } from '@harness-engineering/core';
 import {
@@ -449,7 +450,7 @@ describe('fix 11: commits after the final review are visible', () => {
           'commit.gpgsign=false',
           ...args,
         ],
-        { cwd: tmp, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
+        { ...SPAWN_BOUND, cwd: tmp, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
       ).trim();
     const commit = (file: string) => {
       fs.writeFileSync(path.join(tmp, file), `${file}\n`);
@@ -937,7 +938,7 @@ describe('unit 3 fix round 2: render against real git', () => {
         'core.hooksPath=/dev/null',
         ...args,
       ],
-      { cwd: tmp, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
+      { ...SPAWN_BOUND, cwd: tmp, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
     ).trim();
   const commit = (file: string) => {
     fs.writeFileSync(path.join(tmp, file), `${file}\n`);

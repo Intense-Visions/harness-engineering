@@ -4,6 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { handleRunSecurityScan, runSecurityScanDefinition } from '../../../src/mcp/tools/security';
+import { SPAWN_BOUND } from '../../e2e/support/spawn-bound';
 
 /**
  * Issue #2474: `run_security_scan` appends to the TRACKED
@@ -17,7 +18,8 @@ describe('handleRunSecurityScan timeline recording (#2474)', () => {
 
   beforeEach(() => {
     repo = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-sec-record-'));
-    const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, stdio: 'ignore' });
+    const git = (...args: string[]) =>
+      execFileSync('git', args, { ...SPAWN_BOUND, cwd: repo, stdio: 'ignore' });
     git('init', '-q');
     git('config', 'user.email', 't@example.com');
     git('config', 'user.name', 't');

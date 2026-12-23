@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import * as os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { runValidate } from '../../src/commands/validate';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 function makeGitProject(opts: { gitattributes?: string; driver?: string }): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'validate-merge-driver-'));
@@ -15,9 +16,10 @@ function makeGitProject(opts: { gitattributes?: string; driver?: string }): stri
   if (opts.gitattributes !== undefined) {
     fs.writeFileSync(path.join(dir, '.gitattributes'), opts.gitattributes);
   }
-  execFileSync('git', ['init'], { cwd: dir, stdio: 'ignore' });
+  execFileSync('git', ['init'], { ...SPAWN_BOUND, cwd: dir, stdio: 'ignore' });
   if (opts.driver !== undefined) {
     execFileSync('git', ['config', 'merge.ours.driver', opts.driver], {
+      ...SPAWN_BOUND,
       cwd: dir,
       stdio: 'ignore',
     });

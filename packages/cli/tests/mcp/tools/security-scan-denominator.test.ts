@@ -4,6 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { handleRunSecurityScan } from '../../../src/mcp/tools/security';
+import { SPAWN_BOUND } from '../../e2e/support/spawn-bound';
 
 /**
  * Issue #2622: `run_security_scan` on a nonexistent path returned
@@ -49,7 +50,8 @@ describe('run_security_scan denominator (#2622)', () => {
   });
 
   it('never records a zero-file scan to the security timeline', async () => {
-    const git = (...args: string[]) => execFileSync('git', args, { cwd: tmp, stdio: 'ignore' });
+    const git = (...args: string[]) =>
+      execFileSync('git', args, { ...SPAWN_BOUND, cwd: tmp, stdio: 'ignore' });
     git('init', '-q');
     git('config', 'user.email', 't@example.com');
     git('config', 'user.name', 't');

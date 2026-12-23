@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { runReviewAttributionRecord } from '../../src/review-receipts/attribution';
 import { FULL_IDS, stampAt } from './round4-attribution-helpers';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /**
  * Part E, unit 5, `adversarial-done-commits-starve-measure`, with real git. The PR body's stamp
@@ -30,7 +31,7 @@ const g = (...args: string[]) =>
   execFileSync(
     'git',
     ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args],
-    { cwd: root, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
+    { ...SPAWN_BOUND, cwd: root, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
   ).trim();
 const commit = (file: string, text: string) => {
   fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });

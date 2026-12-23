@@ -1,263 +1,11 @@
 ---
 schemaVersion: 1
-module: 'packages/cli/tests/commands'
-sourceHash: '0f5fe1446d1ce3e8ab78690949d48c5bf1535098d73b5f39d38376f4ac6ca9a5'
-compiler: { static: '1.0.0', semantic: '1.0.0' }
+module: "packages/cli/tests/commands"
+sourceHash: "482b5be46932b1e1f55cc7b7599d515eb016e429c20353c4ddc243b7bc5e28a8"
+compiler: { static: "1.0.0", semantic: "1.0.0" }
 model: null
 semantic: absent
-members:
-  [
-    'add-extra.test.ts',
-    'add.test.ts',
-    'adoption-retrospective.test.ts',
-    'adoption.test.ts',
-    'agent-review-file-diffs.test.ts',
-    'agent-review.test.ts',
-    'agent-run-persona.test.ts',
-    'agent-run.test.ts',
-    'agent.test.ts',
-    'align-design-system-command.test.ts',
-    'align-design-system-cov544.test.ts',
-    'api-craft-command.test.ts',
-    'api-craft-cov544.test.ts',
-    'audit-protected-cov544b.test.ts',
-    'audit-protected.test.ts',
-    'autonomy-command.test.ts',
-    'autonomy-log.test.ts',
-    'autonomy-project-root.test.ts',
-    'autonomy-set-eof.test.ts',
-    'autonomy-set.test.ts',
-    'autonomy-show.test.ts',
-    'backfill-skill-provenance.test.ts',
-    'bugfleet-publish-analyses-prefix-crosstalk.test.ts',
-    'check-arch-abstention.test.ts',
-    'check-arch-dependency-rules.test.ts',
-    'check-arch.test.ts',
-    'check-deployment.test.ts',
-    'check-deps-cov544b.test.ts',
-    'check-deps-cycle-chain.test.ts',
-    'check-deps-err-swallow.test.ts',
-    'check-deps-fresh-scaffold.test.ts',
-    'check-deps-no-layers-cycle.test.ts',
-    'check-deps-skipped-abstention.test.ts',
-    'check-deps-unparseable-files.test.ts',
-    'check-deps-workspace-packages.test.ts',
-    'check-deps.test.ts',
-    'check-design-cov544.test.ts',
-    'check-design-json-abstention.test.ts',
-    'check-design.test.ts',
-    'check-docs.test.ts',
-    'check-harness-strength-cov544.test.ts',
-    'check-harness-strength.test.ts',
-    'check-operational-drift-cov544.test.ts',
-    'check-perf-cov544.test.ts',
-    'check-perf-exclusions.test.ts',
-    'check-perf.test.ts',
-    'check-phase-gate.test.ts',
-    'check-review-receipt.test.ts',
-    'check-security-cov544.test.ts',
-    'check-security-readonly.test.ts',
-    'check-security.test.ts',
-    'check-vocabulary-cov544b.test.ts',
-    'check-vocabulary.test.ts',
-    'cleanup-cov544b.test.ts',
-    'cleanup-duplication-baseline.test.ts',
-    'cleanup-duplication.test.ts',
-    'cleanup-entropy-enabled.test.ts',
-    'cleanup-findings-items.test.ts',
-    'cleanup-sessions-cov544.test.ts',
-    'cleanup-sessions.test.ts',
-    'cleanup.test.ts',
-    'cli-command-harness.ts',
-    'cli-ergonomics-craft-command.test.ts',
-    'cli-ergonomics-craft-cov544.test.ts',
-    'code-craft-command.test.ts',
-    'code-craft-cov544.test.ts',
-    'compound-scan-candidates.test.ts',
-    'comprehend-cov544.test.ts',
-    'config-implied-root.test.ts',
-    'copy-craft-command.test.ts',
-    'copy-craft-cov544.test.ts',
-    'craft-command-harness-cohort-b.ts',
-    'craft-command-harness.ts',
-    'create-skill.test.ts',
-    'cross-check.test.ts',
-    'dashboard.test.ts',
-    'deprecated-graph-aliases.test.ts',
-    'design-command-harness.ts',
-    'design-pipeline-command.test.ts',
-    'design-pipeline-cov544.test.ts',
-    'distortion.test.ts',
-    'docs-craft-command.test.ts',
-    'docs-craft-cov544.test.ts',
-    'doctor-hardening.test.ts',
-    'doctor.test.ts',
-    'entry-point-not-found-message.test.ts',
-    'fix-drift-cov544.test.ts',
-    'fix-drift.test.ts',
-    'generate-agent-definitions-cov544b.test.ts',
-    'generate-agent-definitions-links.test.ts',
-    'generate-agent-definitions.test.ts',
-    'generate-slash-commands-cov544.test.ts',
-    'generate-slash-commands.test.ts',
-    'generate.test.ts',
-    'golden-build-command.test.ts',
-    'golden-build.test.ts',
-    'graph-ingest-decisions.integration.test.ts',
-    'graph-ingest.test.ts',
-    'graph-integrity.test.ts',
-    'graph.test.ts',
-    'holiday-confidence-cov544.test.ts',
-    'hooks.test.ts',
-    'impact-preview.test.ts',
-    'ingest-options.test.ts',
-    'init-cov544.test.ts',
-    'init-extra.test.ts',
-    'init-first-run.test.ts',
-    'init-minimal.test.ts',
-    'init-named-template-config.test.ts',
-    'init-tier-upgrade.test.ts',
-    'init.test.ts',
-    'insights.test.ts',
-    'install-constraints-cov544.test.ts',
-    'install-constraints.test.ts',
-    'install-cov544b.test.ts',
-    'install.test.ts',
-    'integrations-sync.test.ts',
-    'integrations.test.ts',
-    'json-result-channel.test.ts',
-    'knowledge-craft-command.test.ts',
-    'knowledge-craft-cov544.test.ts',
-    'knowledge-pipeline-cov544b.test.ts',
-    'learnings-prune.test.ts',
-    'linter-generate.test.ts',
-    'maintenance-command-shape.test.ts',
-    'maintenance-cov544.test.ts',
-    'maintenance-run-check-runner.test.ts',
-    'maintenance-run-integration.test.ts',
-    'maintenance-run-selection.test.ts',
-    'mcp-context-report.test.ts',
-    'mcp-cov544.test.ts',
-    'mcp-guard-cov544.test.ts',
-    'mcp-guard.test.ts',
-    'mcp-list-capabilities.test.ts',
-    'mcp-refinement-demand.test.ts',
-    'migrate-backends-cov544b.test.ts',
-    'migrate-backends.test.ts',
-    'migrate-cov544.test.ts',
-    'migrate.test.ts',
-    'models-cov544.test.ts',
-    'models-probe.test.ts',
-    'models.test.ts',
-    'naming-craft-command.test.ts',
-    'naming-craft-cov544.test.ts',
-    'outcome-eval-ci-cov544b.test.ts',
-    'outcome-eval-ci-maxbuffer.test.ts',
-    'outcome-eval-ci.test.ts',
-    'perf.test.ts',
-    'persona-list.test.ts',
-    'persona.test.ts',
-    'pre-merge-brief-cov544.test.ts',
-    'pre-merge-brief-guardian.test.ts',
-    'pre-merge-brief-maxbuffer.test.ts',
-    'pre-merge-brief-provenance.test.ts',
-    'pre-merge-brief-sticky.test.ts',
-    'pre-merge-brief.test.ts',
-    'predict.test.ts',
-    'proposals-cov544b.test.ts',
-    'proposals-status.test.ts',
-    'proposals.test.ts',
-    'provenance.test.ts',
-    'public-outposts.test.ts',
-    'publish-analyses.test.ts',
-    'pulse-run.test.ts',
-    'recommend.test.ts',
-    'rehearse-cov544.test.ts',
-    'resolve-skill-sources.test.ts',
-    'review-attribution-merges.test.ts',
-    'review-attribution.test.ts',
-    'review-ci-local-adapter.test.ts',
-    'review-ci.test.ts',
-    'review-provenance-guide.test.ts',
-    'review-provenance.test.ts',
-    'review-receipt-registration.test.ts',
-    'review-round3-suggestions.test.ts',
-    'review-tier-base.test.ts',
-    'review-tier.test.ts',
-    'rollback.test.ts',
-    'round4-archive-round.test.ts',
-    'round4-attribution-dismissed.test.ts',
-    'round4-attribution-helpers.ts',
-    'round4-attribution-identity.test.ts',
-    'round4-attribution-stamp.test.ts',
-    'round4-empty-final.test.ts',
-    'round4-final-base.test.ts',
-    'round4-robustness.test.ts',
-    'scan-config-cov544b.test.ts',
-    'scan-config.test.ts',
-    'search.test.ts',
-    'security-craft-command.test.ts',
-    'security-craft-cov544.test.ts',
-    'setup-cov544b.test.ts',
-    'setup-mcp.picker-message.test.ts',
-    'setup-mcp.test.ts',
-    'setup.test.ts',
-    'share.test.ts',
-    'skill-create.test.ts',
-    'skill-info.test.ts',
-    'skill-list.test.ts',
-    'skill-local-resolution.test.ts',
-    'skill-publish.test.ts',
-    'skill-regression-cov544b.test.ts',
-    'skill-run.test.ts',
-    'skill-search.test.ts',
-    'skill-update.test.ts',
-    'skill-validate.test.ts',
-    'skill.test.ts',
-    'snapshot-cov544b.test.ts',
-    'snapshot.test.ts',
-    'spec-craft-command.test.ts',
-    'spec-craft-cov544.test.ts',
-    'stale-constraints.test.ts',
-    'state-show.test.ts',
-    'state-streams.test.ts',
-    'state.test.ts',
-    'sync-analyses-action.test.ts',
-    'sync-analyses.test.ts',
-    'sync-main.test.ts',
-    'taint.test.ts',
-    'telemetry-synthesize.test.ts',
-    'telemetry-wizard-cov544b.test.ts',
-    'telemetry-wizard-run.test.ts',
-    'telemetry-wizard.test.ts',
-    'telemetry.test.ts',
-    'test-craft-command.test.ts',
-    'test-craft-cov544.test.ts',
-    'traceability-cov544b.test.ts',
-    'traceability.test.ts',
-    'u5b-attribution-unproven.test.ts',
-    'uninstall-constraints.test.ts',
-    'uninstall.test.ts',
-    'unit5-round1-record.test.ts',
-    'unit5-round2-record.test.ts',
-    'update-cov544.test.ts',
-    'update-integrations-sync.test.ts',
-    'update-skill-providers.test.ts',
-    'update.test.ts',
-    'usage-pipeline.test.ts',
-    'usage.test.ts',
-    'validate-cov544.test.ts',
-    'validate-cross-check.test.ts',
-    'validate-scope.test.ts',
-    'validate.changed.test.ts',
-    'validate.merge-driver.test.ts',
-    'validate.roadmap-abstention.test.ts',
-    'validate.roadmap-health.test.ts',
-    'validate.roadmap-mode.test.ts',
-    'validate.test.ts',
-    'waypoint-ship.test.ts',
-    'waypoint.test.ts',
-  ]
+members: ["add-extra.test.ts", "add.test.ts", "adoption-retrospective.test.ts", "adoption.test.ts", "agent-review-file-diffs.test.ts", "agent-review.test.ts", "agent-run-persona.test.ts", "agent-run.test.ts", "agent.test.ts", "align-design-system-command.test.ts", "align-design-system-cov544.test.ts", "api-craft-command.test.ts", "api-craft-cov544.test.ts", "audit-protected-cov544b.test.ts", "audit-protected.test.ts", "autonomy-command.test.ts", "autonomy-log.test.ts", "autonomy-project-root.test.ts", "autonomy-set-eof.test.ts", "autonomy-set.test.ts", "autonomy-show.test.ts", "backfill-skill-provenance.test.ts", "bugfleet-publish-analyses-prefix-crosstalk.test.ts", "check-arch-abstention.test.ts", "check-arch-dependency-rules.test.ts", "check-arch.test.ts", "check-deployment.test.ts", "check-deps-cov544b.test.ts", "check-deps-cycle-chain.test.ts", "check-deps-err-swallow.test.ts", "check-deps-fresh-scaffold.test.ts", "check-deps-no-layers-cycle.test.ts", "check-deps-skipped-abstention.test.ts", "check-deps-unparseable-files.test.ts", "check-deps-workspace-packages.test.ts", "check-deps.test.ts", "check-design-cov544.test.ts", "check-design-json-abstention.test.ts", "check-design.test.ts", "check-docs.test.ts", "check-harness-strength-cov544.test.ts", "check-harness-strength.test.ts", "check-operational-drift-cov544.test.ts", "check-perf-cov544.test.ts", "check-perf-exclusions.test.ts", "check-perf.test.ts", "check-phase-gate.test.ts", "check-review-receipt.test.ts", "check-security-cov544.test.ts", "check-security-readonly.test.ts", "check-security.test.ts", "check-vocabulary-cov544b.test.ts", "check-vocabulary.test.ts", "cleanup-cov544b.test.ts", "cleanup-duplication-baseline.test.ts", "cleanup-duplication.test.ts", "cleanup-entropy-enabled.test.ts", "cleanup-findings-items.test.ts", "cleanup-sessions-cov544.test.ts", "cleanup-sessions.test.ts", "cleanup.test.ts", "cli-command-harness.ts", "cli-ergonomics-craft-command.test.ts", "cli-ergonomics-craft-cov544.test.ts", "cli-flag-validation.test.ts", "code-craft-command.test.ts", "code-craft-cov544.test.ts", "compound-scan-candidates.test.ts", "comprehend-cov544.test.ts", "config-implied-root.test.ts", "copy-craft-command.test.ts", "copy-craft-cov544.test.ts", "craft-command-harness-cohort-b.ts", "craft-command-harness.ts", "create-skill.test.ts", "cross-check.test.ts", "dashboard.test.ts", "deprecated-graph-aliases.test.ts", "design-command-harness.ts", "design-pipeline-command.test.ts", "design-pipeline-cov544.test.ts", "distortion.test.ts", "docs-craft-command.test.ts", "docs-craft-cov544.test.ts", "doctor-hardening.test.ts", "doctor.test.ts", "entry-point-not-found-message.test.ts", "fix-drift-cov544.test.ts", "fix-drift.test.ts", "generate-agent-definitions-cov544b.test.ts", "generate-agent-definitions-links.test.ts", "generate-agent-definitions.test.ts", "generate-slash-commands-cov544.test.ts", "generate-slash-commands.test.ts", "generate.test.ts", "golden-build-command.test.ts", "golden-build.test.ts", "graph-ingest-decisions.integration.test.ts", "graph-ingest.test.ts", "graph-integrity.test.ts", "graph.test.ts", "holiday-confidence-cov544.test.ts", "hooks.test.ts", "impact-preview.test.ts", "ingest-options.test.ts", "init-cov544.test.ts", "init-extra.test.ts", "init-first-run.test.ts", "init-minimal.test.ts", "init-named-template-config.test.ts", "init-tier-upgrade.test.ts", "init.test.ts", "insights.test.ts", "install-constraints-cov544.test.ts", "install-constraints.test.ts", "install-cov544b.test.ts", "install.test.ts", "integrations-sync.test.ts", "integrations.test.ts", "json-result-channel.test.ts", "knowledge-craft-command.test.ts", "knowledge-craft-cov544.test.ts", "knowledge-pipeline-cov544b.test.ts", "learnings-prune.test.ts", "linter-generate.test.ts", "maintenance-command-shape.test.ts", "maintenance-cov544.test.ts", "maintenance-run-check-runner.test.ts", "maintenance-run-integration.test.ts", "maintenance-run-selection.test.ts", "mcp-context-report.test.ts", "mcp-cov544.test.ts", "mcp-guard-cov544.test.ts", "mcp-guard.test.ts", "mcp-list-capabilities.test.ts", "mcp-refinement-demand.test.ts", "migrate-backends-cov544b.test.ts", "migrate-backends.test.ts", "migrate-cov544.test.ts", "migrate.test.ts", "models-cov544.test.ts", "models-probe.test.ts", "models.test.ts", "naming-craft-command.test.ts", "naming-craft-cov544.test.ts", "outcome-eval-ci-cov544b.test.ts", "outcome-eval-ci-maxbuffer.test.ts", "outcome-eval-ci.test.ts", "perf.test.ts", "persona-list.test.ts", "persona.test.ts", "pre-merge-brief-cov544.test.ts", "pre-merge-brief-guardian.test.ts", "pre-merge-brief-maxbuffer.test.ts", "pre-merge-brief-provenance.test.ts", "pre-merge-brief-sticky.test.ts", "pre-merge-brief.test.ts", "predict.test.ts", "proposals-cov544b.test.ts", "proposals-status.test.ts", "proposals.test.ts", "provenance.test.ts", "public-outposts.test.ts", "publish-analyses.test.ts", "pulse-run.test.ts", "recommend.test.ts", "rehearse-cov544.test.ts", "resolve-skill-sources.test.ts", "review-attribution-merges.test.ts", "review-attribution.test.ts", "review-ci-local-adapter.test.ts", "review-ci.test.ts", "review-provenance-guide.test.ts", "review-provenance.test.ts", "review-receipt-registration.test.ts", "review-round3-suggestions.test.ts", "review-tier-base.test.ts", "review-tier.test.ts", "rollback.test.ts", "round4-archive-round.test.ts", "round4-attribution-dismissed.test.ts", "round4-attribution-helpers.ts", "round4-attribution-identity.test.ts", "round4-attribution-stamp.test.ts", "round4-empty-final.test.ts", "round4-final-base.test.ts", "round4-robustness.test.ts", "scan-config-cov544b.test.ts", "scan-config.test.ts", "search.test.ts", "security-craft-command.test.ts", "security-craft-cov544.test.ts", "setup-cov544b.test.ts", "setup-mcp.picker-message.test.ts", "setup-mcp.test.ts", "setup.test.ts", "share.test.ts", "skill-create.test.ts", "skill-info.test.ts", "skill-list.test.ts", "skill-local-resolution.test.ts", "skill-publish.test.ts", "skill-regression-cov544b.test.ts", "skill-run.test.ts", "skill-search.test.ts", "skill-update.test.ts", "skill-validate.test.ts", "skill.test.ts", "snapshot-cov544b.test.ts", "snapshot.test.ts", "spec-craft-command.test.ts", "spec-craft-cov544.test.ts", "stale-constraints.test.ts", "state-show.test.ts", "state-streams.test.ts", "state.test.ts", "sync-analyses-action.test.ts", "sync-analyses.test.ts", "sync-main.test.ts", "taint.test.ts", "telemetry-synthesize.test.ts", "telemetry-wizard-cov544b.test.ts", "telemetry-wizard-run.test.ts", "telemetry-wizard.test.ts", "telemetry.test.ts", "test-craft-command.test.ts", "test-craft-cov544.test.ts", "traceability-cov544b.test.ts", "traceability.test.ts", "u5b-attribution-unproven.test.ts", "uninstall-constraints.test.ts", "uninstall.test.ts", "unit5-round1-record.test.ts", "unit5-round2-record.test.ts", "update-cov544.test.ts", "update-integrations-sync.test.ts", "update-skill-providers.test.ts", "update.test.ts", "usage-pipeline.test.ts", "usage.test.ts", "validate-cov544.test.ts", "validate-cross-check.test.ts", "validate-scope.test.ts", "validate.changed.test.ts", "validate.merge-driver.test.ts", "validate.roadmap-abstention.test.ts", "validate.roadmap-health.test.ts", "validate.roadmap-mode.test.ts", "validate.test.ts", "waypoint-ship.test.ts", "waypoint.test.ts"]
 ---
 
 ## Interface Contract
@@ -299,11 +47,13 @@ import { CodeCraftInput, runCodeCraft } from '../../src/code-craft/index.js'
 import { commandCreators } from '../../src/commands/_registry'
 import { createAddCommand, runAdd } from '../../src/commands/add'
 import { createAdoptionCommand } from '../../src/commands/adoption'
+import '../../src/commands/adoption.js'
 import { createAgentCommand } from '../../src/commands/agent'
 import { createReviewCommand, runAgentReview } from '../../src/commands/agent/review'
 import { createRunCommand, runAgentTask } from '../../src/commands/agent/run'
 import { createAlignDesignSystemCommand } from '../../src/commands/align-design-system'
 import { createApiCraftCommand } from '../../src/commands/api-craft'
+import '../../src/commands/api-craft.js'
 import { createAuditProtectedCommand, runAuditProtected } from '../../src/commands/audit-protected'
 import { createAutonomyCommand } from '../../src/commands/autonomy/index'
 import { createAutonomyLogCommand, formatAutonomyLog, runAutonomyLog } from '../../src/commands/autonomy/log'
@@ -326,7 +76,9 @@ import '../../src/commands/ci/check'
 import { buildCleanupFindingItems, createCleanupCommand, printCleanupResult, runCleanup } from '../../src/commands/cleanup'
 import { createCleanupSessionsCommand, printCleanupAllResult, printCleanupSessionsResult, runCleanupAll, runCleanupSessions } from '../../src/commands/cleanup-sessions'
 import { createCliErgonomicsCraftCommand } from '../../src/commands/cli-ergonomics-craft'
+import '../../src/commands/cli-ergonomics-craft.js'
 import { createCodeCraftCommand } from '../../src/commands/code-craft'
+import '../../src/commands/code-craft.js'
 import { runCompoundScanCandidatesCommand } from '../../src/commands/compound/scan-candidates'
 import { createComprehendCommand } from '../../src/commands/comprehend'
 import { createCopyCraftCommand } from '../../src/commands/copy-craft'
@@ -337,6 +89,7 @@ import { createDashboardCommand } from '../../src/commands/dashboard'
 import { createDesignPipelineCommand } from '../../src/commands/design-pipeline'
 import { createDistortionCommand } from '../../src/commands/distortion'
 import { createDocsCraftCommand } from '../../src/commands/docs-craft'
+import '../../src/commands/docs-craft.js'
 import { checkBaselineFreshness, checkCatalogFreshness, checkHookValidity, checkLivePings, checkSessionCorruption, isCatalogStale, runDoctor } from '../../src/commands/doctor'
 import { createFixDriftCommand, runFixDrift } from '../../src/commands/fix-drift'
 import { createGenerateCommand } from '../../src/commands/generate'
@@ -371,6 +124,7 @@ import '../../src/commands/integrations/list'
 import '../../src/commands/integrations/remove'
 import { SyncIO, runSyncIntegrations } from '../../src/commands/integrations/sync'
 import { createKnowledgeCraftCommand } from '../../src/commands/knowledge-craft'
+import '../../src/commands/knowledge-craft.js'
 import { createKnowledgePipelineCommand } from '../../src/commands/knowledge-pipeline'
 import { createGenerateCommand } from '../../src/commands/linter/generate'
 import { createMaintenanceCommand } from '../../src/commands/maintenance'
@@ -405,6 +159,7 @@ import '../../src/commands/roadmap'
 import { referencesTargetPr, runRollbackEvaluate, runRollbackSweepCommand, summarizeSweepReport } from '../../src/commands/rollback'
 import { createScanConfigCommand, runScanConfig } from '../../src/commands/scan-config'
 import { createSearchCommand } from '../../src/commands/search'
+import '../../src/commands/search.js'
 import { createSecurityCraftCommand } from '../../src/commands/security-craft'
 import '../../src/commands/security-craft.js'
 import { configureTier0Integrations, createSetupCommand, runSetup } from '../../src/commands/setup'
@@ -441,6 +196,7 @@ import { createUninstallCommand, runUninstall } from '../../src/commands/uninsta
 import { runUninstallConstraints } from '../../src/commands/uninstall-constraints'
 import { createUpdateCommand, detectPackageManager, detectPackageManagerFromPath, findAllInstalls, getActiveInstallDir, getInstalledPackages, getInstalledVersion, getInstalledVersions, getLatestVersion, getLatestVersionAsync, offerIntegrationsSync, offerSkillProviderUpdates } from '../../src/commands/update'
 import { createUsageCommand } from '../../src/commands/usage'
+import '../../src/commands/usage.js'
 import { createValidateCommand, runValidate } from '../../src/commands/validate'
 import { runCrossCheck } from '../../src/commands/validate-cross-check'
 import { SCOPED_WALKERS, deriveChangedSurface, filterToDesignSurface } from '../../src/commands/validate-scope'

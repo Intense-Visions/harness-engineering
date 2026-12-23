@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { resolve, join } from 'node:path';
 import { existsSync } from 'node:fs';
 import { PROFILES, HOOK_SCRIPTS } from '../../src/hooks/profiles.js';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 const HOOKS_DIR = resolve(__dirname, '../../src/hooks');
 
@@ -30,7 +31,7 @@ describe('hook scripts integration', () => {
         const hookPath = join(HOOKS_DIR, `${hookName}.js`);
         // node --check validates syntax without executing
         expect(() => {
-          execFileSync('node', ['--check', hookPath], { encoding: 'utf-8' });
+          execFileSync('node', ['--check', hookPath], { ...SPAWN_BOUND, encoding: 'utf-8' });
         }).not.toThrow();
       }
     },
@@ -56,6 +57,7 @@ describe('hook scripts integration', () => {
         const hookPath = join(HOOKS_DIR, `${hookName}.js`);
         try {
           execFileSync('node', [hookPath], {
+            ...SPAWN_BOUND,
             input: '',
             encoding: 'utf-8',
             stdio: ['pipe', 'pipe', 'pipe'],

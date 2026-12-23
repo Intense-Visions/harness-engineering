@@ -5,6 +5,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import { createCheckArchCommand, runCheckArch } from '../../src/commands/check-arch';
 import * as path from 'path';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 const validProjectPath = path.join(__dirname, '../fixtures/valid-project');
 
@@ -682,7 +683,7 @@ describe('check-arch command', () => {
 // ---------------------------------------------------------------------------
 describe('check-arch: base-aware gating + allowances (PR context)', () => {
   function gitq(cwd: string, args: string[]): void {
-    execFileSync('git', args, { cwd, stdio: 'ignore' });
+    execFileSync('git', args, { ...SPAWN_BOUND, cwd, stdio: 'ignore' });
   }
 
   /**
@@ -699,7 +700,7 @@ describe('check-arch: base-aware gating + allowances (PR context)', () => {
     restore: () => void;
   }> {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'check-arch-allow-'));
-    execFileSync('git', ['init', '-b', 'main'], { cwd: tmpDir, stdio: 'ignore' });
+    execFileSync('git', ['init', '-b', 'main'], { ...SPAWN_BOUND, cwd: tmpDir, stdio: 'ignore' });
     gitq(tmpDir, ['config', 'user.email', 'test@example.com']);
     gitq(tmpDir, ['config', 'user.name', 'Test']);
 
@@ -775,6 +776,7 @@ describe('check-arch: base-aware gating + allowances (PR context)', () => {
       // baselines.json is UNCHANGED (the whole point — no snapshot rewrite on the branch).
       expect(fs.readFileSync(ctx.baselinePath, 'utf-8')).toBe(before);
       const gitDiff = execFileSync('git', ['diff', 'main', '--', '.harness/arch/baselines.json'], {
+        ...SPAWN_BOUND,
         cwd: ctx.tmpDir,
         encoding: 'utf-8',
       });
@@ -893,17 +895,29 @@ describe('check-arch: base-aware gating + allowances (PR context)', () => {
       `\n  return 0;\n}\n`;
 
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'check-arch-iter-'));
-    execFileSync('git', ['init', '-b', 'main'], { cwd: tmpDir, stdio: 'ignore' });
-    execFileSync('git', ['config', 'user.email', 't@e.com'], { cwd: tmpDir, stdio: 'ignore' });
-    execFileSync('git', ['config', 'user.name', 'T'], { cwd: tmpDir, stdio: 'ignore' });
+    execFileSync('git', ['init', '-b', 'main'], { ...SPAWN_BOUND, cwd: tmpDir, stdio: 'ignore' });
+    execFileSync('git', ['config', 'user.email', 't@e.com'], {
+      ...SPAWN_BOUND,
+      cwd: tmpDir,
+      stdio: 'ignore',
+    });
+    execFileSync('git', ['config', 'user.name', 'T'], {
+      ...SPAWN_BOUND,
+      cwd: tmpDir,
+      stdio: 'ignore',
+    });
     const configPath = path.join(tmpDir, 'harness.config.json');
     fs.writeFileSync(configPath, JSON.stringify({ version: 1, architecture: { enabled: true } }));
     fs.writeFileSync(path.join(tmpDir, 'code.ts'), 'export const x = 1;\n');
     // Baseline on main (no long functions → no functionLength violations), committed.
     await runCheckArch({ cwd: tmpDir, configPath, updateBaseline: true });
-    execFileSync('git', ['add', '-A'], { cwd: tmpDir, stdio: 'ignore' });
-    execFileSync('git', ['commit', '-m', 'seed'], { cwd: tmpDir, stdio: 'ignore' });
-    execFileSync('git', ['checkout', '-b', 'feature'], { cwd: tmpDir, stdio: 'ignore' });
+    execFileSync('git', ['add', '-A'], { ...SPAWN_BOUND, cwd: tmpDir, stdio: 'ignore' });
+    execFileSync('git', ['commit', '-m', 'seed'], { ...SPAWN_BOUND, cwd: tmpDir, stdio: 'ignore' });
+    execFileSync('git', ['checkout', '-b', 'feature'], {
+      ...SPAWN_BOUND,
+      cwd: tmpDir,
+      stdio: 'ignore',
+    });
 
     const prev = process.env.HARNESS_ARCH_BASE_REF;
     process.env.HARNESS_ARCH_BASE_REF = 'main';
@@ -949,16 +963,28 @@ describe('check-arch: base-aware gating + allowances (PR context)', () => {
       `\n  return 0;\n}\n`;
 
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'check-arch-reasons-'));
-    execFileSync('git', ['init', '-b', 'main'], { cwd: tmpDir, stdio: 'ignore' });
-    execFileSync('git', ['config', 'user.email', 't@e.com'], { cwd: tmpDir, stdio: 'ignore' });
-    execFileSync('git', ['config', 'user.name', 'T'], { cwd: tmpDir, stdio: 'ignore' });
+    execFileSync('git', ['init', '-b', 'main'], { ...SPAWN_BOUND, cwd: tmpDir, stdio: 'ignore' });
+    execFileSync('git', ['config', 'user.email', 't@e.com'], {
+      ...SPAWN_BOUND,
+      cwd: tmpDir,
+      stdio: 'ignore',
+    });
+    execFileSync('git', ['config', 'user.name', 'T'], {
+      ...SPAWN_BOUND,
+      cwd: tmpDir,
+      stdio: 'ignore',
+    });
     const configPath = path.join(tmpDir, 'harness.config.json');
     fs.writeFileSync(configPath, JSON.stringify({ version: 1, architecture: { enabled: true } }));
     fs.writeFileSync(path.join(tmpDir, 'code.ts'), 'export const x = 1;\n');
     await runCheckArch({ cwd: tmpDir, configPath, updateBaseline: true });
-    execFileSync('git', ['add', '-A'], { cwd: tmpDir, stdio: 'ignore' });
-    execFileSync('git', ['commit', '-m', 'seed'], { cwd: tmpDir, stdio: 'ignore' });
-    execFileSync('git', ['checkout', '-b', 'feature'], { cwd: tmpDir, stdio: 'ignore' });
+    execFileSync('git', ['add', '-A'], { ...SPAWN_BOUND, cwd: tmpDir, stdio: 'ignore' });
+    execFileSync('git', ['commit', '-m', 'seed'], { ...SPAWN_BOUND, cwd: tmpDir, stdio: 'ignore' });
+    execFileSync('git', ['checkout', '-b', 'feature'], {
+      ...SPAWN_BOUND,
+      cwd: tmpDir,
+      stdio: 'ignore',
+    });
 
     const prev = process.env.HARNESS_ARCH_BASE_REF;
     process.env.HARNESS_ARCH_BASE_REF = 'main';
@@ -1016,7 +1042,7 @@ describe('check-arch: base-aware gating + allowances (PR context)', () => {
 // ---------------------------------------------------------------------------
 describe('check-arch: feature-branch safety net when the base ref is unreadable', () => {
   function gitq(cwd: string, args: string[]): void {
-    execFileSync('git', args, { cwd, stdio: 'ignore' });
+    execFileSync('git', args, { ...SPAWN_BOUND, cwd, stdio: 'ignore' });
   }
 
   /**
@@ -1033,7 +1059,7 @@ describe('check-arch: feature-branch safety net when the base ref is unreadable'
     restore: () => void;
   }> {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'check-arch-unreach-'));
-    execFileSync('git', ['init', '-b', 'main'], { cwd: tmpDir, stdio: 'ignore' });
+    execFileSync('git', ['init', '-b', 'main'], { ...SPAWN_BOUND, cwd: tmpDir, stdio: 'ignore' });
     gitq(tmpDir, ['config', 'user.email', 'test@example.com']);
     gitq(tmpDir, ['config', 'user.name', 'Test']);
     const configPath = path.join(tmpDir, 'harness.config.json');
@@ -1081,6 +1107,7 @@ describe('check-arch: feature-branch safety net when the base ref is unreadable'
       // THE FIX: baselines.json is byte-identical — no snapshot rewrite, no merge cascade.
       expect(fs.readFileSync(ctx.baselinePath, 'utf-8')).toBe(before);
       const gitDiff = execFileSync('git', ['diff', 'main', '--', '.harness/arch/baselines.json'], {
+        ...SPAWN_BOUND,
         cwd: ctx.tmpDir,
         encoding: 'utf-8',
       });

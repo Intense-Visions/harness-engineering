@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const execFileSync = vi.fn();
 vi.mock('node:child_process', () => ({
+  // spawn-bound: forwards to the vi.fn above; no process is spawned.
   execFileSync: (...a: unknown[]) => execFileSync(...a),
 }));
 

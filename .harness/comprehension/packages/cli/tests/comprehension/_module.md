@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/comprehension'
-sourceHash: 'a17371125a6c9e5edb8ee559ad5f8b2425de4f142d76e924c610c2e10b3a3c04'
+sourceHash: '46ff697a9519160088d6b62feb23890391db44f5973843bf309613d353634cee'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -47,6 +47,8 @@ import { RefReadDeps, SemanticState, detectCommittedSemanticOnBranch, detectSema
 import { assessSemanticCoverage, formatSemanticCoverage } from '../../src/comprehension/semantic-coverage'
 import { createStaticExtractor } from '../../src/comprehension/static-extractor'
 import { ComprehensionConfigSchema, HarnessConfig, HarnessConfigSchema } from '../../src/config/schema'
+import { runHarness } from '../e2e/support/harness-cli'
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound'
 import { ComprehensionStore, SemanticInput, SourceFile, StaticExtraction, compileModule, createNodeComprehensionIO, createNodeModuleSourceReader, serveGate } from '@harness-engineering/core'
 import { AnalysisProvider, AnalysisRequest, AnalysisResponse } from '@harness-engineering/intelligence'
 import { spawnSync } from 'node:child_process'
