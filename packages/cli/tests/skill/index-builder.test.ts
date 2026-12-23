@@ -222,6 +222,18 @@ describe('buildIndex — tier gating', () => {
     expect(index.skills['internal-skill']).toBeUndefined();
   });
 
+  it('drops blank keywords, stack signals and path globs at load time', () => {
+    writeSkillYaml('blank-lists', {
+      keywords: ['', '  ', ' auth '],
+      stack_signals: ['', 'react'],
+      paths: ['   ', '**/*.tsx'],
+    });
+    const entry = buildWithTmpDir().skills['blank-lists']!;
+    expect(entry.keywords).toEqual(['auth']);
+    expect(entry.stackSignals).toEqual(['react']);
+    expect(entry.paths).toEqual(['**/*.tsx']);
+  });
+
   it('applies tier overrides and still indexes the skill', () => {
     writeSkillYaml('overridden-skill', { tier: 3 });
     const index = buildWithTmpDir({ 'overridden-skill': 1 });

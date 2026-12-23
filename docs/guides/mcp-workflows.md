@@ -37,8 +37,9 @@ Assess the codebase, get skill recommendations, and gather context before writin
 ### Example Sequence
 
 ```
-1. recommend_skills(path: ".", recentFiles: ["src/services/payment.ts"])
+1. recommend_skills(path: ".", task: "add payment retry logic", recentFiles: ["src/services/payment.ts"])
    -> "High: align-documentation (3 stale refs), Medium: detect-doc-drift"
+      plus knowledge skills for the task (autoInjectKnowledge, knowledgeRecommendations)
 
 2. gather_context(path: ".", intent: "add payment retry logic")
    -> Graph context for payment service, related learnings, session history

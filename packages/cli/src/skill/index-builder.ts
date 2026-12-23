@@ -65,6 +65,15 @@ export function computeSkillsDirHash(
 }
 
 /**
+ * The trimmed, non-blank entries of a skill.yaml string list. A blank keyword,
+ * stack signal or path glob carries no meaning, and as a matcher it is worse
+ * than absent: an empty string is a substring of every file path and query.
+ */
+function nonBlank(values: string[] | undefined): string[] {
+  return (values ?? []).map((v) => v.trim()).filter((v) => v.length > 0);
+}
+
+/**
  * Try to parse a single skill.yaml and return an index entry if it qualifies.
  * Returns null if the skill should not be indexed.
  */
@@ -87,11 +96,11 @@ function parseSkillEntry(
     tier: effectiveTier ?? 3,
     type: meta.type,
     description: meta.description,
-    keywords: meta.keywords ?? [],
-    stackSignals: meta.stack_signals ?? [],
+    keywords: nonBlank(meta.keywords),
+    stackSignals: nonBlank(meta.stack_signals),
     cognitiveMode: meta.cognitive_mode,
     phases: (meta.phases ?? []).map((p) => p.name),
-    paths: meta.paths ?? [],
+    paths: nonBlank(meta.paths),
     relatedSkills: meta.related_skills ?? [],
     source,
     addresses: meta.addresses ?? [],

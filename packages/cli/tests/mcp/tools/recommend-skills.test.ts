@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   recommendSkillsDefinition,
   handleRecommendSkills,
+  KNOWLEDGE_NEEDS_TASK,
 } from '../../../src/mcp/tools/recommend-skills.js';
 
 // Mock dependencies
@@ -17,6 +18,10 @@ vi.mock('../../../src/skill/recommendation-engine', () => ({
 
 vi.mock('../../../src/skill/index-builder', () => ({
   loadOrRebuildIndex: vi.fn(),
+}));
+
+vi.mock('../../../src/skill/stack-profile', () => ({
+  loadOrGenerateProfile: vi.fn(),
 }));
 
 vi.mock('../../../src/config/loader', () => ({
@@ -39,6 +44,7 @@ import {
 import { recommend } from '../../../src/skill/recommendation-engine';
 import { loadOrRebuildIndex } from '../../../src/skill/index-builder';
 import { suggest } from '../../../src/skill/dispatcher';
+import { loadOrGenerateProfile } from '../../../src/skill/stack-profile';
 import type { HealthSnapshot } from '../../../src/skill/health-snapshot';
 
 const MOCK_SNAPSHOT: HealthSnapshot = {
@@ -100,8 +106,15 @@ const MOCK_INDEX = {
   },
 };
 
+const MOCK_PROFILE = {
+  generatedAt: '2026-04-04',
+  signals: { react: true },
+  detectedDomains: ['react'],
+};
+
 beforeEach(() => {
   vi.resetAllMocks();
+  (loadOrGenerateProfile as ReturnType<typeof vi.fn>).mockReturnValue(MOCK_PROFILE);
   (loadOrRebuildIndex as ReturnType<typeof vi.fn>).mockReturnValue(MOCK_INDEX);
   (recommend as ReturnType<typeof vi.fn>).mockReturnValue(MOCK_RESULT);
   (captureHealthSnapshot as ReturnType<typeof vi.fn>).mockResolvedValue(MOCK_SNAPSHOT);
@@ -193,23 +206,57 @@ describe('handleRecommendSkills — knowledge skill wiring', () => {
 
     const result = await handleRecommendSkills({
       path: '/tmp/test',
+      task: 'react hooks state',
       recentFiles: ['src/App.tsx'],
     });
     const parsed = JSON.parse(result.content[0].text);
-    expect(parsed).toHaveProperty('autoInjectKnowledge');
-    expect(Array.isArray(parsed.autoInjectKnowledge)).toBe(true);
+    expect(parsed.autoInjectKnowledge.map((s: { name: string }) => s.name)).toEqual([
+      'react-hooks-pattern',
+    ]);
   });
 
-  it('includes empty autoInjectKnowledge when no recentFiles provided', async () => {
+  it('scores knowledge skills against the task, the stack profile and the recent files', async () => {
     (suggest as ReturnType<typeof vi.fn>).mockReturnValue({
       suggestions: [],
       autoInjectKnowledge: [],
+      knowledgeRecommendations: [{ name: 'react-context-pattern', score: 0.5 }],
     });
 
-    const result = await handleRecommendSkills({ path: '/tmp/test', noCache: true });
+    const result = await handleRecommendSkills({
+      path: '/tmp/test',
+      noCache: true,
+      task: '  react hooks state  ',
+      recentFiles: ['src/App.tsx'],
+    });
+    expect(suggest).toHaveBeenCalledWith(MOCK_INDEX, 'react hooks state', MOCK_PROFILE, [
+      'src/App.tsx',
+    ]);
     const parsed = JSON.parse(result.content[0].text);
-    expect(parsed).toHaveProperty('autoInjectKnowledge');
+    expect(parsed.knowledgeRecommendations).toEqual([
+      { name: 'react-context-pattern', score: 0.5 },
+    ]);
+    expect(parsed).not.toHaveProperty('knowledgeNote');
+  });
+
+  it('without a task, returns no knowledge skills and says that it needs one', async () => {
+    // An empty query scores at most 0.3, below every dispatcher cutoff, so the
+    // old call could never return a knowledge skill.
+    const result = await handleRecommendSkills({
+      path: '/tmp/test',
+      noCache: true,
+      recentFiles: ['src/App.tsx'],
+    });
+    expect(suggest).not.toHaveBeenCalled();
+    const parsed = JSON.parse(result.content[0].text);
     expect(parsed.autoInjectKnowledge).toEqual([]);
+    expect(parsed.knowledgeRecommendations).toEqual([]);
+    expect(parsed.knowledgeNote).toBe(KNOWLEDGE_NEEDS_TASK);
+  });
+
+  it('a blank task counts as no task', async () => {
+    const result = await handleRecommendSkills({ path: '/tmp/test', noCache: true, task: '   ' });
+    expect(suggest).not.toHaveBeenCalled();
+    expect(JSON.parse(result.content[0].text).knowledgeNote).toBe(KNOWLEDGE_NEEDS_TASK);
   });
 });
 

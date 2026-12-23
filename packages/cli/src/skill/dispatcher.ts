@@ -167,20 +167,60 @@ export const QUERY_STOPWORDS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Two-letter words that name a whole domain, so a query keeps them although it
+ * drops every other word shorter than 3 characters: "set up ci" is about CI,
+ * not about `set`. Skill name segments (`db-`, `ui-`) keep them too.
+ */
+export const SHORT_QUERY_TERMS: ReadonlySet<string> = new Set([
+  'ai',
+  'cd',
+  'ci',
+  'db',
+  'ml',
+  'qa',
+  'ts',
+  'ui',
+  'ux',
+]);
+
+/** True when a word is long enough to match on, or is a {@link SHORT_QUERY_TERMS} word. */
+function isMatchableWord(word: string): boolean {
+  return word.length > 2 || SHORT_QUERY_TERMS.has(word);
+}
+
+/**
  * Split a task description or search query into the terms {@link scoreSkill}
  * matches: lower-cased, whitespace-separated, stripped of leading and trailing
  * punctuation (`test,` is `test`; `c++` and `c#` keep their suffix), at least 3
- * characters, and not a {@link QUERY_STOPWORDS} filler word.
+ * characters or a {@link SHORT_QUERY_TERMS} word, and not a
+ * {@link QUERY_STOPWORDS} filler word.
  */
 export function queryTermsOf(text: string): string[] {
   const terms = text
     .toLowerCase()
+    // The phrasal verb "set up" is filler like "add" or "make"; alone, `set`
+    // found db-nested-sets for "set up ci". `set` by itself is a catalog keyword,
+    // so it stays a term.
+    .replace(/\bset\s+up\b/g, ' ')
     .split(/\s+/)
     .map((t) => t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}+#]+$/gu, ''))
-    .filter((t) => t.length > 2 && !QUERY_STOPWORDS.has(t));
+    .filter((t) => isMatchableWord(t) && !QUERY_STOPWORDS.has(t));
   // Each distinct term counts once: a repeated word must not inflate the term
   // count, which would both dilute every match and lower scoreCutoff.
   return [...new Set(terms)];
+}
+
+/**
+ * How many query terms {@link scoreSkill}'s match fractions divide by, and
+ * {@link scoreCutoff} scales by: the terms that are not {@link SHORT_QUERY_TERMS}
+ * words. A short domain word is a bonus when it matches and no penalty when it
+ * does not, because many skills about a domain never spell its abbreviation
+ * ("db migration" must find drizzle-migrations). A query of short words only
+ * ("ci") divides by all of them.
+ */
+export function scoringTermCount(queryTerms: readonly string[]): number {
+  const long = queryTerms.filter((t) => !SHORT_QUERY_TERMS.has(t)).length;
+  return long > 0 ? long : queryTerms.length;
 }
 
 /**
@@ -196,6 +236,25 @@ export function queryTermsOf(text: string): string[] {
  */
 export function scoreCutoff(base: number, termCount: number): number {
   return base * Math.max(0.5, Math.min(1, 2 / Math.max(termCount, 1)));
+}
+
+/**
+ * True when a search query is a skill's own name: `harness-brainstorming`,
+ * `harness brainstorming`, the slash-command form `/harness:brainstorming`, or
+ * the bare `brainstorming` for a `harness-` skill. {@link scoreSkill} caps a
+ * name match at 0.15, below the search cutoff, so a skill without keywords
+ * could not be found by its own name.
+ */
+export function isExactNameQuery(query: string, skillName: string): boolean {
+  const q = query
+    .trim()
+    .toLowerCase()
+    .replace(/^\/+/, '')
+    .replace(/^harness:/, 'harness-')
+    .replace(/[\s_]+/g, '-');
+  if (q.length === 0) return false;
+  const name = skillName.toLowerCase();
+  return q === name || `harness-${q}` === name;
 }
 
 /**
@@ -234,33 +293,42 @@ export function scoreSkill(
     // keyword matches nothing.
     return keywordsLower.some((kw) => matchesWholeWord(kw, t));
   });
-  const keywordScore = queryTerms.length > 0 ? matchedKeywordTerms.length / queryTerms.length : 0;
-
   // Name match — skill name segments matched against query terms
-  let nameScore = 0;
-  if (skillName.length > 0 && queryTerms.length > 0) {
-    const nameSegments = skillName
-      .toLowerCase()
-      .split('-')
-      .filter((s) => s.length > 2);
-    // Whole words, as for keywords: a substring test made `brainstorming` match
-    // the segment `storming` (events-event-storming) and `latest` match `test`.
-    const matchedNameSegments = queryTerms.filter((term) =>
-      nameSegments.some((seg) => matchesWholeWord(seg, term))
-    );
-    nameScore = matchedNameSegments.length / queryTerms.length;
-  }
+  const nameSegments =
+    skillName.length > 0 ? skillName.toLowerCase().split('-').filter(isMatchableWord) : [];
+  // Whole words, as for keywords: a substring test made `brainstorming` match
+  // the segment `storming` (events-event-storming) and `latest` match `test`.
+  const matchedNameTerms = queryTerms.filter((term) =>
+    nameSegments.some((seg) => matchesWholeWord(seg, term))
+  );
 
-  // Description match — query terms found in description text
-  let descScore = 0;
-  if (queryTerms.length > 0) {
-    // A whole word of the description, not a substring: `form` must not match
-    // "performance" or "platform". Pass the description as written:
-    // containsMarker lower-cases it itself, and needs the original case to split
-    // camelCase words, so `svelte` still matches "SvelteKit".
-    const matchedDescTerms = queryTerms.filter((term) => containsMarker(entry.description, term));
-    descScore = matchedDescTerms.length / queryTerms.length;
-  }
+  // Description match — query terms found in description text. A whole word of
+  // the description, not a substring: `form` must not match "performance" or
+  // "platform". Pass the description as written: containsMarker lower-cases it
+  // itself, and needs the original case to split camelCase words, so `svelte`
+  // still matches "SvelteKit".
+  const matchedDescTerms = queryTerms.filter((term) => containsMarker(entry.description, term));
+
+  // A two-letter domain word (SHORT_QUERY_TERMS) in a query that also has longer
+  // terms is a bonus: the fractions divide by the longer terms only
+  // (scoringTermCount), so "db migration" still finds drizzle-migrations, which
+  // never says "db". The bonus counts only for a skill that matches a longer
+  // term too; a skill matching `db` alone must not score as if it matched
+  // "migration".
+  const termCount = scoringTermCount(queryTerms);
+  const isBonusTerm = (t: string): boolean =>
+    termCount < queryTerms.length && SHORT_QUERY_TERMS.has(t);
+  const matchesLongTerm = [matchedKeywordTerms, matchedNameTerms, matchedDescTerms].some((terms) =>
+    terms.some((t) => !isBonusTerm(t))
+  );
+  const fraction = (matched: string[]): number => {
+    if (termCount === 0) return 0;
+    const counted = matchesLongTerm ? matched.length : 0;
+    return Math.min(1, counted / termCount);
+  };
+  const keywordScore = fraction(matchedKeywordTerms);
+  const nameScore = fraction(matchedNameTerms);
+  const descScore = fraction(matchedDescTerms);
 
   // Stack signal match
   let stackScore = 0;
@@ -280,7 +348,9 @@ export function scoreSkill(
   let recencyBoost = 0;
   if (recentFiles.length > 0) {
     const hasRecentMatch = entry.stackSignals.some((signal) => {
-      const cleanSignal = signal.replace(/\*/g, '');
+      const cleanSignal = signal.replace(/\*/g, '').trim();
+      // A signal that is blank or all `*` would be a substring of every path.
+      if (cleanSignal.length === 0) return false;
       return recentFiles.some((f) => f.includes(cleanSignal));
     });
     recencyBoost = hasRecentMatch ? 1.0 : 0;
@@ -339,8 +409,8 @@ export function suggest(
 ): SuggestResult {
   const queryTerms = queryTermsOf(taskDescription);
   // 0.7 / 0.4 are the cutoffs for a one- or two-term task; see scoreCutoff.
-  const autoInjectCutoff = scoreCutoff(0.7, queryTerms.length);
-  const recommendCutoff = scoreCutoff(0.4, queryTerms.length);
+  const autoInjectCutoff = scoreCutoff(0.7, scoringTermCount(queryTerms));
+  const recommendCutoff = scoreCutoff(0.4, scoringTermCount(queryTerms));
 
   const behavioralScored: Suggestion[] = [];
   let autoInjectKnowledge: Suggestion[] = [];
