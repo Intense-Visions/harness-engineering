@@ -543,3 +543,34 @@ Build a responsive dashboard with dark mode support, custom breakpoints, and acc
     }
   });
 });
+
+// ---------------------------------------------------------------------------
+// match reasons: whole-word keyword matching
+// ---------------------------------------------------------------------------
+
+describe('matchContent keyword reasons', () => {
+  // The skill matches on its stack signal, so it is listed; the question is
+  // only which of its keywords the reasons claim the spec matched.
+  const index = makeIndex({
+    'prisma-setup': makeEntry({ keywords: ['orm', '', '  ', 'prisma'], stackSignals: ['prisma'] }),
+  });
+
+  it('does not report a keyword that is only a substring of a spec keyword, or a blank one', () => {
+    const result = matchContent(
+      index,
+      makeSignals({ specKeywords: ['brainstorming'], stackSignals: ['prisma'] })
+    );
+    const match = result.matches.find((m) => m.skillName === 'prisma-setup');
+    expect(match).toBeDefined();
+    expect(match!.matchReasons.filter((r) => r.startsWith('Keywords:'))).toEqual([]);
+  });
+
+  it('reports a keyword the spec matches as a whole word (positive control)', () => {
+    const result = matchContent(
+      index,
+      makeSignals({ specKeywords: ['prisma orm'], stackSignals: ['prisma'] })
+    );
+    const match = result.matches.find((m) => m.skillName === 'prisma-setup');
+    expect(match!.matchReasons).toContain('Keywords: orm, prisma');
+  });
+});

@@ -11,7 +11,7 @@ import type {
   SkillMatchTier,
 } from './content-matcher-types.js';
 import { TIER_THRESHOLDS, SCORING_WEIGHTS, DOMAIN_KEYWORD_MAP } from './content-matcher-types.js';
-import { simpleStem, containsMarker } from './signal-extractor.js';
+import { simpleStem, containsMarker, matchesWholeWord } from './signal-extractor.js';
 
 // ---------------------------------------------------------------------------
 // Scoring sub-functions
@@ -97,7 +97,7 @@ export function computeDomainMatch(entry: SkillIndexEntry, featureDomains: strin
     const domainKeywords = DOMAIN_KEYWORD_MAP[domain];
     if (!domainKeywords) continue;
     const hasMatch = entry.keywords.some((kw) =>
-      domainKeywords.some((dk) => containsMarker(kw, dk) || containsMarker(dk, kw))
+      domainKeywords.some((dk) => matchesWholeWord(kw, dk))
     );
     if (hasMatch) return 1.0;
   }
@@ -200,11 +200,11 @@ export function scoreSkillByContent(entry: SkillIndexEntry, signals: ContentSign
 function buildMatchReasons(entry: SkillIndexEntry, signals: ContentSignals): string[] {
   const reasons: string[] = [];
 
+  // Whole words, either way round, as in computeDomainMatch: a substring test
+  // reported the keyword `orm` as matched by the spec keyword `brainstorming`,
+  // and a blank keyword as matched by everything.
   const matchedKeywords = entry.keywords.filter((kw) =>
-    signals.specKeywords.some(
-      (sk) =>
-        kw.toLowerCase().includes(sk.toLowerCase()) || sk.toLowerCase().includes(kw.toLowerCase())
-    )
+    signals.specKeywords.some((sk) => matchesWholeWord(kw, sk))
   );
   if (matchedKeywords.length > 0) {
     reasons.push(`Keywords: ${matchedKeywords.join(', ')}`);

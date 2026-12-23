@@ -2,7 +2,7 @@ import { minimatch } from 'minimatch';
 import type { SkillsIndex, SkillIndexEntry } from './index-builder.js';
 import type { StackProfile } from './stack-profile.js';
 import type { HealthSnapshot } from './health-snapshot.js';
-import { containsMarker } from './signal-extractor.js';
+import { containsMarker, matchesWholeWord } from './signal-extractor.js';
 
 export interface DispatcherConfig {
   alwaysSuggest?: string[];
@@ -168,13 +168,15 @@ export const QUERY_STOPWORDS: ReadonlySet<string> = new Set([
 
 /**
  * Split a task description or search query into the terms {@link scoreSkill}
- * matches: lower-cased, whitespace-separated, at least 3 characters, and not a
- * {@link QUERY_STOPWORDS} filler word.
+ * matches: lower-cased, whitespace-separated, stripped of leading and trailing
+ * punctuation (`test,` is `test`; `c++` and `c#` keep their suffix), at least 3
+ * characters, and not a {@link QUERY_STOPWORDS} filler word.
  */
 export function queryTermsOf(text: string): string[] {
   const terms = text
     .toLowerCase()
     .split(/\s+/)
+    .map((t) => t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}+#]+$/gu, ''))
     .filter((t) => t.length > 2 && !QUERY_STOPWORDS.has(t));
   // Each distinct term counts once: a repeated word must not inflate the term
   // count, which would both dilute every match and lower scoreCutoff.
@@ -228,8 +230,9 @@ export function scoreSkill(
     const t = term.toLowerCase();
     // Whole-word containment, either way round ("unit testing" carries "testing",
     // "oauth2" carries "oauth"). A bare substring test let the two-letter keyword
-    // `in` match every -ing / -tion term ("monitoring", "integration").
-    return keywordsLower.some((kw) => containsMarker(kw, t) || containsMarker(t, kw));
+    // `in` match every -ing / -tion term ("monitoring", "integration"). A blank
+    // keyword matches nothing.
+    return keywordsLower.some((kw) => matchesWholeWord(kw, t));
   });
   const keywordScore = queryTerms.length > 0 ? matchedKeywordTerms.length / queryTerms.length : 0;
 
@@ -240,8 +243,10 @@ export function scoreSkill(
       .toLowerCase()
       .split('-')
       .filter((s) => s.length > 2);
+    // Whole words, as for keywords: a substring test made `brainstorming` match
+    // the segment `storming` (events-event-storming) and `latest` match `test`.
     const matchedNameSegments = queryTerms.filter((term) =>
-      nameSegments.some((seg) => seg.includes(term) || term.includes(seg))
+      nameSegments.some((seg) => matchesWholeWord(seg, term))
     );
     nameScore = matchedNameSegments.length / queryTerms.length;
   }
@@ -250,7 +255,9 @@ export function scoreSkill(
   let descScore = 0;
   if (queryTerms.length > 0) {
     const descLower = entry.description.toLowerCase();
-    const matchedDescTerms = queryTerms.filter((term) => descLower.includes(term));
+    // A whole word of the description, not a substring: `form` must not match
+    // "performance" or "platform".
+    const matchedDescTerms = queryTerms.filter((term) => containsMarker(descLower, term));
     descScore = matchedDescTerms.length / queryTerms.length;
   }
 

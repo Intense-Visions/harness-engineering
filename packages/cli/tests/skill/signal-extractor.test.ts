@@ -5,6 +5,8 @@ import {
   inferDomain,
   extractSignals,
   simpleStem,
+  containsMarker,
+  matchesWholeWord,
 } from '../../src/skill/signal-extractor.js';
 
 describe('simpleStem', () => {
@@ -156,5 +158,27 @@ describe('extractSignals', () => {
     const specText = `**Keywords:** auth\n\nSpec body.`;
     const result = extractSignals(specText, {}, {}, [], 'Implement login form');
     expect(result.taskText).toBe('Implement login form');
+  });
+});
+
+describe('containsMarker / matchesWholeWord', () => {
+  it('keeps matching a spaced marker inside a camelCase identifier (fast path must not skip it)', () => {
+    expect(containsMarker('useQuery', 'use query')).toBe(true);
+    expect(containsMarker('loadComponent', 'component')).toBe(true);
+    expect(containsMarker('GraphQL', 'graphql')).toBe(true);
+  });
+
+  it('rejects substrings and accepts inflections', () => {
+    expect(containsMarker('brainstorming', 'orm')).toBe(false);
+    expect(containsMarker('unit testing', 'test')).toBe(true);
+  });
+
+  it('matchesWholeWord works either way round and ignores blank sides', () => {
+    expect(matchesWholeWord('unit testing', 'testing')).toBe(true);
+    expect(matchesWholeWord('oauth', 'oauth2')).toBe(true);
+    expect(matchesWholeWord('storming', 'brainstorming')).toBe(false);
+    expect(matchesWholeWord('', 'database')).toBe(false);
+    expect(matchesWholeWord('   ', 'dark mode')).toBe(false);
+    expect(matchesWholeWord('dark mode', ' ')).toBe(false);
   });
 });

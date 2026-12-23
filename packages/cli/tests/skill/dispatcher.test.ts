@@ -195,7 +195,57 @@ describe('scoreSkill', () => {
 
   it('repeated query terms count once (#1904)', () => {
     expect(queryTermsOf('data data data data data data data data')).toEqual(['data']);
-    expect(queryTermsOf('Test the test, test')).toEqual(['test', 'test,']);
+    // Punctuation is not part of a term: `test,` is the same term as `test`.
+    expect(queryTermsOf('Test the test, test')).toEqual(['test']);
+  });
+
+  it('query terms drop leading and trailing punctuation but keep c++ / c#', () => {
+    expect(queryTermsOf('fix the test, then ship (docs).')).toEqual([
+      'fix',
+      'test',
+      'ship',
+      'docs',
+    ]);
+    // `c++` keeps its suffix; `c#` does too, but at two characters the length rule drops it.
+    expect(queryTermsOf('port it to c++ and c#!')).toEqual(['port', 'c++', 'and']);
+    expect(queryTermsOf('"oauth2" node.js')).toEqual(['oauth2', 'node.js']);
+  });
+
+  it('a query term with trailing punctuation still matches its skill', () => {
+    const index = makeIndex({ 'unit-testing': makeEntry({ keywords: ['test'] }) });
+    expect(suggest(index, 'test,', null, []).suggestions.map((s) => s.name)).toEqual([
+      'unit-testing',
+    ]);
+  });
+
+  it('a name segment matches only a whole query word, not a substring of one', () => {
+    const blank = { keywords: [], description: '' };
+    // `brainstorming` carries `storming` and `orm` as substrings only.
+    for (const name of ['events-event-storming', 'prisma-orm-setup']) {
+      expect(scoreSkill(makeEntry(blank), ['brainstorming'], null, [], name)).toBe(0);
+    }
+    // `latest` carries `test`; `form` is inside `platform`.
+    expect(scoreSkill(makeEntry(blank), ['latest'], null, [], 'unit-test-patterns')).toBe(0);
+    expect(scoreSkill(makeEntry(blank), ['form'], null, [], 'platform-setup')).toBe(0);
+    // Positive control: whole words and their inflections still match.
+    expect(scoreSkill(makeEntry(blank), ['testing'], null, [], 'unit-test-patterns')).toBeCloseTo(
+      0.15
+    );
+    expect(
+      scoreSkill(makeEntry(blank), ['storming'], null, [], 'events-event-storming')
+    ).toBeCloseTo(0.15);
+  });
+
+  it('a description matches only whole query words, not substrings', () => {
+    const entry = makeEntry({ keywords: [], description: 'Performance tuning for the platform' });
+    expect(scoreSkill(entry, ['form'], null, [], '')).toBe(0);
+    // Positive control.
+    expect(scoreSkill(entry, ['platform'], null, [], '')).toBeCloseTo(0.1);
+  });
+
+  it('a blank keyword matches no query term', () => {
+    const entry = makeEntry({ keywords: ['', '   '], description: '' });
+    expect(scoreSkill(entry, ['database', 'test'], null, [], '')).toBe(0);
   });
 
   it('a short keyword matches only a whole query word, not a substring of one (#1904)', () => {

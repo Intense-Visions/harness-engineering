@@ -44,6 +44,7 @@ keywords:
   - auth
   - authentication
   - authorization
+  - login
   - OAuth2
   - JWT
   - RBAC

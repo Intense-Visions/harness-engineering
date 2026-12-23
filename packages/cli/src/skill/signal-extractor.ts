@@ -83,13 +83,32 @@ function markerPattern(marker: string): RegExp {
 export function containsMarker(text: string, marker: string): boolean {
   const m = marker.toLowerCase();
   if (m.length === 0) return false;
+  const lower = text.toLowerCase();
+  // Fast path: every match contains the marker itself, and splitting camelCase
+  // only inserts spaces, which cannot create a space-free marker that the text
+  // lacks. So a marker with no whitespace that is not a substring cannot match.
+  if (!/\s/.test(m) && !lower.includes(m)) return false;
   const re = markerPattern(m);
-  if (re.test(text.toLowerCase())) return true;
+  if (re.test(lower)) return true;
   // Also try camelCase words split apart, so `useQuery` / `loadComponent`
   // still carry the words `query` / `component`. The unsplit form is tried
   // first so glued acronyms like `GraphQL` / `OAuth` keep matching.
   const split = text.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
   return split !== text && re.test(split.toLowerCase());
+}
+
+/**
+ * True when `a` contains `b` or `b` contains `a` as a whole word (see
+ * {@link containsMarker}), so `unit testing` matches `testing` and `oauth2`
+ * matches `oauth`, but `brainstorming` never matches `storming` or `orm`. An
+ * empty or whitespace-only side matches nothing: a blank keyword in a skill's
+ * metadata must not match every term.
+ */
+export function matchesWholeWord(a: string, b: string): boolean {
+  const left = a.trim();
+  const right = b.trim();
+  if (left.length === 0 || right.length === 0) return false;
+  return containsMarker(left, right) || containsMarker(right, left);
 }
 
 // ---------------------------------------------------------------------------
