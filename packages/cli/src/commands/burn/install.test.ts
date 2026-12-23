@@ -158,6 +158,20 @@ describe("settings rewrite — ownership of the user's hook groups", () => {
     expect(migrated.hooks).toMatchObject({ Notification: [], PreToolUse: 'odd' });
   });
 
+  // null means "nothing here", as it did before the refusal existed.
+  it.each([{ hooks: null }, { hooks: { Stop: null } }, { hooks: { SessionStart: null } }])(
+    'treats null as absent and installs (%j)',
+    (settings) => {
+      expect(unmergeableHooks(settings)).toBeNull();
+      const migrated = applySettings(settings, BIN);
+      const hooks = migrated.hooks as Record<string, unknown[]>;
+      expect(hooks.Stop).toEqual([{ hooks: [{ type: 'command', command: `${BIN} stop` }] }]);
+      expect(hooks.SessionStart).toEqual([
+        { hooks: [{ type: 'command', command: `${BIN} session-start` }] },
+      ]);
+    }
+  );
+
   it('refuses, rather than replaces, a value it has nowhere to merge into', () => {
     expect(unmergeableHooks({})).toBeNull();
     expect(unmergeableHooks({ hooks: { Stop: [] } })).toBeNull();
@@ -190,6 +204,13 @@ describe('install — writes only the settings file it is given', () => {
     const written = JSON.parse(readFileSync(settingsPath, 'utf8'));
     expect(written.hooks.Stop[0]).toEqual({ hooks: [] });
     expect(written.hooks.Stop).toHaveLength(2);
+  });
+
+  it('installs into a file whose Stop is null, as main did', () => {
+    writeFileSync(settingsPath, JSON.stringify({ hooks: { Stop: null } }));
+    expect(install(false, settingsPath)).toBe(0);
+    const written = JSON.parse(readFileSync(settingsPath, 'utf8'));
+    expect(written.hooks.Stop).toHaveLength(1);
   });
 
   it('refuses a file whose hook event is not a list and leaves it byte-identical', () => {

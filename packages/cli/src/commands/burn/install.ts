@@ -82,12 +82,16 @@ function stripBurnHudGroups(groups: unknown[]): unknown[] {
  * HUD's entry: writing one would replace the user's value, so install refuses.
  */
 export function unmergeableHooks(settings: Record<string, unknown>): string | null {
+  // null is "nothing here", as it was before this check existed: it is
+  // replaced by the HUD's entries rather than refused.
   const hooks = settings.hooks;
-  if (hooks === undefined) return null;
+  if (hooks === undefined || hooks === null) return null;
   if (!isPlainObject(hooks)) return '"hooks" is not an object';
   for (const [event] of HUD_EVENTS) {
     const groups = hooks[event];
-    if (groups !== undefined && !Array.isArray(groups)) return `"hooks.${event}" is not a list`;
+    if (groups !== undefined && groups !== null && !Array.isArray(groups)) {
+      return `"hooks.${event}" is not a list`;
+    }
   }
   return null;
 }
@@ -98,6 +102,12 @@ export function unmergeableHooks(settings: Record<string, unknown>): string | nu
  * These are substrings of a shell command already written into settings.json,
  * not paths being constructed — the separator is whatever the user's shell
  * recorded, so `path.join` has nothing to contribute here.
+ *
+ * Known limit: the match is broad. Any command containing `burn-hud`,
+ * `claude-burn` or `.claude/hud/` counts as the HUD's, so a user's own script
+ * under `~/.claude/hud/` is treated as the predecessor's and removed (it stays
+ * in the `.bak` backup). It is kept broad because the predecessor's exact
+ * file set is not pinned here, and missing one would leave both HUDs running.
  */
 function isBurnHudCommand(command: string | undefined): boolean {
   if (!command) return false;
