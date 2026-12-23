@@ -39,28 +39,33 @@ export function stripHarnessHooks(hooks: unknown): Record<string, unknown> {
   if (!isPlainObject(hooks)) return {};
   const kept: Record<string, unknown> = {};
   for (const [event, groups] of Object.entries(hooks)) {
-    if (!Array.isArray(groups)) {
-      kept[event] = groups;
-      continue;
-    }
-    const keptGroups: unknown[] = [];
-    let strippedGroup = false;
-    for (const group of groups) {
-      if (!isPlainObject(group) || !Array.isArray((group as MatcherGroup).hooks)) {
-        keptGroups.push(group);
-        continue;
-      }
-      const entries = (group as MatcherGroup).hooks as unknown[];
-      const userEntries = entries.filter((e) => !isHarnessHookEntry(e));
-      if (userEntries.length === entries.length) {
-        keptGroups.push(group);
-      } else if (userEntries.length > 0) {
-        keptGroups.push({ ...group, hooks: userEntries });
-      } else {
-        strippedGroup = true;
-      }
-    }
-    if (keptGroups.length > 0 || !strippedGroup) kept[event] = keptGroups;
+    const keptGroups = Array.isArray(groups) ? stripEventGroups(groups) : groups;
+    if (keptGroups !== undefined) kept[event] = keptGroups;
   }
   return kept;
+}
+
+/**
+ * Strip harness entries from one event's matcher groups. Returns `undefined`
+ * when stripping emptied the event (drop it), otherwise the kept groups.
+ */
+function stripEventGroups(groups: unknown[]): unknown[] | undefined {
+  const keptGroups: unknown[] = [];
+  let strippedGroup = false;
+  for (const group of groups) {
+    if (!isPlainObject(group) || !Array.isArray((group as MatcherGroup).hooks)) {
+      keptGroups.push(group);
+      continue;
+    }
+    const entries = (group as MatcherGroup).hooks as unknown[];
+    const userEntries = entries.filter((e) => !isHarnessHookEntry(e));
+    if (userEntries.length === entries.length) {
+      keptGroups.push(group);
+    } else if (userEntries.length > 0) {
+      keptGroups.push({ ...group, hooks: userEntries });
+    } else {
+      strippedGroup = true;
+    }
+  }
+  return keptGroups.length === 0 && strippedGroup ? undefined : keptGroups;
 }
