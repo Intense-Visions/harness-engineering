@@ -672,7 +672,7 @@ Full-text search over archived + live session content.
 
 **Options:**
 
-- `-n, --limit` — Max results (default: "20")
+- `-n, --limit` — Max results (default: 20)
 - `--archived-only` — Skip live sessions, only search archived ones
 - `--json` — Emit JSON to stdout instead of pretty text
 - `--reindex` — Drop and rebuild the index from .harness/archive/sessions before searching
@@ -858,7 +858,7 @@ Show recent skill invocations
 
 **Options:**
 
-- `--limit` — Number of invocations to show (default: 20) (default: "20")
+- `--limit` — Number of invocations to show (default: 20) (default: 20)
 
 ### `harness adoption retrospective`
 
@@ -866,10 +866,11 @@ Generate a catalog retrospective from adoption telemetry
 
 **Options:**
 
-- `--inactive-days` — Inactivity threshold in days (default: 90) (default: "90")
-- `--top` — Rows per ranked section (default: 10) (default: "10")
+- `--inactive-days` — Inactivity threshold in days (default: 90) (default: 90)
+- `--top` — Rows per ranked section (default: 10) (default: 10)
 - `--out` — Output file path (default: docs/retrospectives/YYYY-MM-DD.md)
 - `--no-write` — Print the report to stdout instead of writing a file
+- `--force` — Overwrite the output file if it already exists
 
 ### `harness adoption skill <name>`
 
@@ -881,7 +882,7 @@ Show top skills by invocation count
 
 **Options:**
 
-- `--limit` — Number of skills to show (default: 20) (default: "20")
+- `--limit` — Number of skills to show (default: 20) (default: 20)
 
 ## Agent Commands
 
@@ -2214,7 +2215,7 @@ Show per-day token usage and cost
 
 **Options:**
 
-- `--limit` — Number of days to show (default: 7, max: 90) (default: "7")
+- `--limit` — Number of days to show (default: 7, max: 90) (default: 7)
 - `--days` — Deprecated alias of --limit
 
 ### `harness usage latest`
@@ -2231,7 +2232,7 @@ List recent sessions with token usage and cost
 
 **Options:**
 
-- `--limit` — Number of sessions to show (default: 10, max: 100) (default: "10")
+- `--limit` — Number of sessions to show (default: 10, max: 100) (default: 10)
 
 ## Waypoint Commands
 
