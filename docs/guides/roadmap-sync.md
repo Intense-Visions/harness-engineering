@@ -338,15 +338,15 @@ harness roadmap sync --apply --no-create --no-state-change
 
 ### Flags
 
-| Flag                | Effect                                                                                                                                         |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| _(none)_            | **Dry run.** Computes and reports every intended change; issues zero write requests — no ticket create, no ticket patch, no roadmap writeback. |
-| `--apply`           | Actually write. Required for any change to land.                                                                                               |
-| `--no-create`       | Never create a ticket for a row lacking an `External-ID`; report each skipped row instead.                                                     |
-| `--no-state-change` | **CI-safe mode.** Never patch an issue's open/closed state — labels converge, but no issue can be closed or reopened.                          |
-| `--force`           | Allow status regressions (`done` → `in-progress`). Overrides the human-always-wins rule.                                                       |
-| `--json`            | Emit the machine-readable report instead of prose.                                                                                             |
-| `--cwd <dir>`       | Project root (defaults to the current working directory).                                                                                      |
+| Flag                | Effect                                                                                                                                          |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| _(none)_            | **Dry run.** Computes and reports every intended change; issues zero write requests — no ticket create, no ticket patch, no roadmap writeback.  |
+| `--apply`           | Actually write. Required for any change to land.                                                                                                |
+| `--no-create`       | Never create a ticket for a row lacking an `External-ID`; report each skipped row instead.                                                      |
+| `--no-state-change` | **CI-safe mode.** Never patch an issue's open/closed state — labels converge, but no issue can be closed or reopened.                           |
+| `--force`           | Allow status regressions (`done` → `in-progress`). Overrides the human-always-wins rule, but never leaves a row `in-progress` with no assignee. |
+| `--json`            | Emit the machine-readable report instead of prose.                                                                                              |
+| `--cwd <dir>`       | Project root (defaults to the current working directory).                                                                                       |
 
 ### Exit codes
 
@@ -389,6 +389,7 @@ Issue **closure** stays with the PR-merge auto-done path (`harness roadmap recon
 ### Pitfalls and watch-outs
 
 - **`--force` is not for CI.** It overrides the human-always-wins rule and will happily walk a hand-set `done` back to `in-progress`. Use it interactively, after looking at the dry run.
+- **`--force` does not override `assignee ≠ null ⟺ in-progress` (RMH005).** A move onto `in-progress` from an issue nobody is assigned to is refused when the row has no assignee either, and a forced unassign is refused when the row would stay `in-progress`. Each refusal is reported as a withheld inbound write with reason `tracker-in-progress-without-assignee`; assign the issue (or the row) and sync again.
 - **Dry run does not prove a later apply is identical.** The tracker can change between the two runs; treat the dry-run report as a preview, not a contract.
 - **`--no-state-change` does not stop the local pull.** Inbound status still updates roadmap rows (that direction is not destructive to the tracker). Only the outbound state patch is suppressed.
 - **`--no-create` leaves rows unlinked.** Skipped rows stay without an `External-ID` run after run; the skip list is the signal to create them deliberately.

@@ -1,0 +1,14 @@
+{
+  "issues": [1899],
+  "route": "bug",
+  "stages": ["debugging"],
+  "closingKeyword": "Closes",
+  "assumptions": [
+    "Policy ruling the issue asked for: refuse the transition. A tracker that reports in-progress with no assignee supplies half of what the transition needs, so the row keeps its status and the withheld write is recorded in suppressedInbound with reason 'tracker-in-progress-without-assignee'. The other two options (force an assignee, clear the label outbound) would invent data or write to the tracker from a pull",
+    "The guard holds under forceSync too: force overrides the direction guards (regression, blocked->planned, backlog->planned), not the RMH005 invariant",
+    "A local assignee the tracker is silent about still satisfies the invariant, so that row still moves",
+    "Two sync-engine.test.ts direction-guard tests used unassigned in-progress tickets incidentally; they now carry an assignee so they keep testing the direction guard",
+    "Sibling partial-update paths pinned by existing tests as intended (inbound assignment onto a planned row; forceSync clearing the assignee of an in-progress row) are left unchanged and reported as a policy question, not fixed"
+  ],
+  "reproducingTest": "packages/core/tests/roadmap/sync-engine-guards.test.ts"
+}
