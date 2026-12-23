@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/dashboard/tests/server'
-sourceHash: '6185f9801789078c9ce88cb7873372cbbb494c7d546e8b229734de59879d48ab'
+sourceHash: '844c11e9f436d9c147e67992025e0d8978732cf29028ec2a0914cea724869fdd'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -32,6 +32,7 @@ members:
 import { DataCache } from '../../src/server/cache'
 import { ServerContext } from '../../src/server/context'
 import { GatherCache } from '../../src/server/gather-cache'
+import { gatherRoadmap } from '../../src/server/gather/roadmap'
 import '../../src/server/gather/security'
 import { clearIdentityCache, resolveIdentity, resolveRole } from '../../src/server/identity'
 import { app } from '../../src/server/index'

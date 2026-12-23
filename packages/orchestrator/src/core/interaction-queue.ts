@@ -38,6 +38,18 @@ function isTransientRenameError(err: unknown): boolean {
 
 let tmpCounter = 0;
 
+/** The temp-file name {@link InteractionQueue} writes before renaming into place:
+ *  `<id>.json.<pid>.<epoch ms>.<counter>.tmp`. */
+const TEMP_FILE_RE = /\.json\.\d+\.\d+\.\d+\.tmp$/;
+
+/**
+ * How old a temp file must be before {@link InteractionQueue.sweepOrphanedTempFiles}
+ * removes it. A live write holds its temp file for the write plus at most the
+ * rename retry budget (1270 ms), so a minute is far past any write still running,
+ * including one by another process sharing the directory.
+ */
+export const ORPHANED_TEMP_FILE_MAX_AGE_MS = 60_000;
+
 /**
  * A pending human interaction, typically from an escalation.
  */
@@ -159,6 +171,39 @@ export class InteractionQueue {
         signal?.throwIfAborted();
       }
     }
+  }
+
+  /**
+   * Remove temp files a crashed or killed process left behind between writing a
+   * temp file and renaming it into place. `list()` already ignores them (they do
+   * not end in `.json`), so they only take disk space, but nothing else ever
+   * removes them. Only files that match the queue's own temp-file name and are
+   * older than `maxAgeMs` are removed, so a write still in flight is left alone.
+   * Returns how many were removed; never throws (a missing directory is 0, and a
+   * file that cannot be removed is skipped).
+   */
+  async sweepOrphanedTempFiles(maxAgeMs: number = ORPHANED_TEMP_FILE_MAX_AGE_MS): Promise<number> {
+    let files: string[];
+    try {
+      files = await fs.readdir(this.dir);
+    } catch {
+      return 0;
+    }
+    const cutoff = Date.now() - maxAgeMs;
+    let removed = 0;
+    for (const file of files) {
+      if (!TEMP_FILE_RE.test(file)) continue;
+      const filePath = path.join(this.dir, file);
+      try {
+        const stat = await fs.stat(filePath);
+        if (!stat.isFile() || stat.mtimeMs > cutoff) continue;
+        await fs.unlink(filePath);
+        removed++;
+      } catch {
+        // Gone already, or not removable: leave it for the next sweep.
+      }
+    }
+    return removed;
   }
 
   /**

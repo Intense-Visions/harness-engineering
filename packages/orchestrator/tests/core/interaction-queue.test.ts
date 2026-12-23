@@ -408,4 +408,29 @@ describe('InteractionQueue', () => {
       await noTmp();
     });
   });
+
+  // A process killed between writing its temp file and renaming it leaves the
+  // temp file behind for good: list() ignores it and nothing else removed it.
+  describe('sweepOrphanedTempFiles', () => {
+    it('removes old queue temp files and leaves fresh ones and other files', async () => {
+      const old = path.join(tmpDir, 'int-a.json.4242.1700000000000.1.tmp');
+      const fresh = path.join(tmpDir, 'int-b.json.4242.1700000000001.2.tmp');
+      const foreign = path.join(tmpDir, 'notes.tmp');
+      const real = path.join(tmpDir, 'int-c.json');
+      for (const f of [old, fresh, foreign, real]) await fs.writeFile(f, '{');
+      const longAgo = new Date(Date.now() - 10 * 60_000);
+      await fs.utimes(old, longAgo, longAgo);
+      await fs.utimes(foreign, longAgo, longAgo);
+
+      expect(await queue.sweepOrphanedTempFiles()).toBe(1);
+      expect((await fs.readdir(tmpDir)).sort()).toEqual(
+        ['int-b.json.4242.1700000000001.2.tmp', 'int-c.json', 'notes.tmp'].sort()
+      );
+    });
+
+    it('returns 0 for a missing directory', async () => {
+      const q = new InteractionQueue(path.join(tmpDir, 'absent'));
+      expect(await q.sweepOrphanedTempFiles()).toBe(0);
+    });
+  });
 });

@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Box, Text, useApp, useInput } from 'ink';
 import { Orchestrator } from '../orchestrator';
 import { Header } from './components/Header';
 import { Stats } from './components/Stats';
 import { AgentsTable } from './components/AgentsTable';
+import { quitDashboard } from './quit';
 import { TokenTotals, RunningEntry, RetryEntry } from '../types/internal';
 
 export interface DashboardProps {
@@ -31,6 +32,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ orchestrator }) => {
     orchestrator.getSnapshot() as unknown as DashboardState
   );
   const { exit } = useApp();
+  const quitting = useRef(false);
 
   useEffect(() => {
     const handleStateChange = (newState: DashboardState) => {
@@ -46,8 +48,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ orchestrator }) => {
 
   useInput((input, key) => {
     if (input === 'q' || (key.ctrl && input === 'c')) {
-      orchestrator.stop();
-      exit();
+      // A second press while stopping unmounts at once.
+      if (quitting.current) {
+        exit();
+        return;
+      }
+      quitting.current = true;
+      void quitDashboard(orchestrator, exit);
     }
   });
 

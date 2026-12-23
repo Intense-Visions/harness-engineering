@@ -5372,6 +5372,15 @@ export class Orchestrator extends EventEmitter {
     // lower it behind that stop.
     this.stopRequested = false;
 
+    // Remove interaction-queue temp files a crashed process left between its
+    // write and its rename. Fire-and-forget: it never throws and only touches
+    // files old enough that no write can still own them.
+    void this.interactionQueue.sweepOrphanedTempFiles().then((removed) => {
+      if (removed > 0) {
+        this.logger.info(`Removed ${removed} orphaned interaction-queue temp file(s)`);
+      }
+    });
+
     // Point the eval MCP tools (acceptance_eval / outcome_eval) at the local
     // reasoner so their LLM judgment runs fully-locally instead of degrading to
     // an advisory stub without an ANTHROPIC_API_KEY. Applied before any dispatch
@@ -5570,8 +5579,11 @@ export class Orchestrator extends EventEmitter {
     this.refreshScheduler?.stop();
     this.refreshScheduler = null;
     if (this.maintenanceScheduler) {
-      this.maintenanceScheduler.stop();
+      // Drains (bounded) an evaluation already running, so its task does not
+      // keep reporting through what is torn down below.
+      const scheduler = this.maintenanceScheduler;
       this.maintenanceScheduler = null;
+      await scheduler.stop();
     }
     if (this.webhookFanoutOff) {
       this.webhookFanoutOff();

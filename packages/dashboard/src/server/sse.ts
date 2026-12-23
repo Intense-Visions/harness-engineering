@@ -29,10 +29,18 @@ export interface SSEContext {
  * Manages all active SSE connections and runs a single shared polling loop.
  * When the first client connects the loop starts; when the last disconnects it stops.
  */
+/**
+ * Upper bound on how long {@link SSEManager.stop} waits for a tick already
+ * running (its gatherers shell out and read the graph, so a tick can be slow).
+ */
+export const SSE_STOP_DRAIN_MS = 10_000;
+
 export class SSEManager {
   private connections = new Map<SSEStreamingApi, SSEContext>();
   private timer: ReturnType<typeof setInterval> | null = null;
   private ticking = false;
+  /** The tick currently running, so stop() can wait for it to settle. */
+  private inFlightTick: Promise<void> | null = null;
 
   get connectionCount(): number {
     return this.connections.size;
@@ -52,7 +60,7 @@ export class SSEManager {
     stream.onAbort(() => {
       this.connections.delete(stream);
       if (this.connections.size === 0) {
-        this.stop();
+        this.stopLoop();
       }
     });
 
@@ -63,8 +71,39 @@ export class SSEManager {
     }
   }
 
-  /** Stop the polling loop and clear all connections. */
-  stop(): void {
+  /**
+   * Stop the polling loop, then wait for a tick already running to settle,
+   * bounded by `drainTimeoutMs`, so no gather or broadcast is still running after
+   * stop() resolved. A tick that outlives the bound is reported and left to
+   * finish on its own; stop() never throws.
+   */
+  async stop(drainTimeoutMs: number = SSE_STOP_DRAIN_MS): Promise<void> {
+    this.stopLoop();
+    const run = this.inFlightTick;
+    if (!run) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const settled = await Promise.race([
+      run.then(
+        () => true,
+        () => true
+      ),
+      new Promise<false>((resolve) => {
+        timer = setTimeout(() => resolve(false), drainTimeoutMs);
+        timer.unref?.();
+      }),
+    ]);
+    if (timer) clearTimeout(timer);
+    if (!settled) {
+      console.warn(
+        `[dashboard] SSE stop: in-flight tick did not settle within ${drainTimeoutMs}ms; continuing`
+      );
+    }
+  }
+
+  /** Clear the polling timer without waiting. Used from inside a tick (the last
+   *  stream went away mid-broadcast), where waiting for the tick would wait for
+   *  itself. */
+  private stopLoop(): void {
     if (this.timer !== null) {
       clearInterval(this.timer);
       this.timer = null;
@@ -86,10 +125,13 @@ export class SSEManager {
   async tick(ctx: SSEContext): Promise<void> {
     if (this.ticking) return;
     this.ticking = true;
+    const run = this._tick(ctx);
+    this.inFlightTick = run;
     try {
-      await this._tick(ctx);
+      await run;
     } finally {
       this.ticking = false;
+      if (this.inFlightTick === run) this.inFlightTick = null;
     }
   }
 
@@ -125,7 +167,7 @@ export class SSEManager {
       this.connections.delete(stream);
     }
     if (this.connections.size === 0) {
-      this.stop();
+      this.stopLoop();
     }
   }
 

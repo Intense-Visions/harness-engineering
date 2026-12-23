@@ -825,6 +825,8 @@ export class OrchestratorServer {
 
     // Start plan watcher if interaction queue is available
     if (this.interactionQueue) {
+      // A start() without a stop() in between must not leak the previous watcher.
+      this.planWatcher?.stop();
       this.planWatcher = new PlanWatcher(
         this.plansDir,
         this.interactionQueue,

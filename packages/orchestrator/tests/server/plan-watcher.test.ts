@@ -5,7 +5,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as os from 'node:os';
 import { EventEmitter } from 'node:events';
-import { PlanWatcher } from '../../src/server/plan-watcher';
+import { PlanWatcher, planNameMatchesIssue } from '../../src/server/plan-watcher';
 import { OrchestratorServer } from '../../src/server/http';
 import { InteractionQueue } from '../../src/core/interaction-queue';
 
@@ -630,5 +630,101 @@ describe('PlanWatcher', () => {
     priv.onFsEvent('poll', null);
     await priv.handling;
     expect((await queue.list()).find((i) => i.id === 'int-restart')?.status).toBe('resolved');
+  });
+
+  // A second start() replaced the fs.watch handle and the poll timer without
+  // closing the first ones, which kept polling and kept the process alive.
+  it('start() twice keeps one watcher and one poll timer', () => {
+    watcher = new PlanWatcher(plansDir, queue);
+    watcher.start();
+    const priv = watcher as unknown as { watcher: unknown; pollTimer: unknown };
+    const firstWatcher = priv.watcher;
+    const firstTimer = priv.pollTimer;
+    expect(firstWatcher).not.toBeNull();
+    expect(firstTimer).not.toBeNull();
+    watcher.start();
+    expect(priv.watcher).toBe(firstWatcher);
+    expect(priv.pollTimer).toBe(firstTimer);
+  });
+
+  it('OrchestratorServer.start() without a stop() in between stops the old watcher', async () => {
+    const orch = Object.assign(new EventEmitter(), {
+      getSnapshot: () => ({ running: [], retryAttempts: [], claimed: [] }),
+    });
+    const server = new OrchestratorServer(orch as never, 0, { interactionQueue: queue, plansDir });
+    const prevHost = process.env['HOST'];
+    process.env['HOST'] = '127.0.0.1';
+    const pw = () => (server as unknown as { planWatcher: { watcher: unknown } }).planWatcher;
+    try {
+      await server.start();
+      const first = pw();
+      expect(first.watcher).not.toBeNull();
+      // The second bind fails (the server is already listening); the old
+      // watcher must not be left running either way.
+      await server.start().catch(() => undefined);
+      expect(first.watcher).toBeNull();
+    } finally {
+      server.stop();
+      if (prevHost === undefined) delete process.env['HOST'];
+      else process.env['HOST'] = prevHost;
+    }
+  });
+
+  // A plain substring test resolved CORE-4's interaction when the plan for
+  // CORE-42 was written (or edited in place).
+  it('resolves only the interaction whose issueId is a whole token of the plan name', async () => {
+    for (const [id, issueId] of [
+      ['int-4', 'CORE-4'],
+      ['int-42', 'CORE-42'],
+      ['int-ore', 'ORE-42'],
+    ] as const) {
+      await queue.push({
+        id,
+        issueId,
+        type: 'needs-human',
+        reasons: ['test'],
+        context: {
+          issueTitle: issueId,
+          issueDescription: null,
+          specPath: null,
+          planPath: null,
+          relatedFiles: [],
+        },
+        createdAt: '2026-01-01T00:00:00Z',
+        status: 'pending',
+      });
+    }
+    watcher = new PlanWatcher(plansDir, queue, { pollMs: null });
+    watcher.start();
+    (watcher as unknown as { watcher: { close(): void } | null }).watcher?.close();
+    const priv = watcher as unknown as {
+      onFsEvent: (e: string, f: string | null) => void;
+      handling: Promise<void>;
+    };
+    const plan = path.join(plansDir, '2026-04-14-core-42-feature-plan.md');
+    await fs.writeFile(plan, '# v1');
+    priv.onFsEvent('poll', null);
+    await priv.handling;
+    // An in-place edit of the same plan is handled again; still no false match.
+    const later = new Date(Date.now() + 60_000);
+    await fs.utimes(plan, later, later);
+    priv.onFsEvent('poll', null);
+    await priv.handling;
+
+    const status = async (id: string) => (await queue.list()).find((i) => i.id === id)?.status;
+    expect(await status('int-42')).toBe('resolved');
+    expect(await status('int-4')).toBe('pending');
+    expect(await status('int-ore')).toBe('pending');
+  });
+
+  it('planNameMatchesIssue matches whole tokens only', () => {
+    expect(planNameMatchesIssue('2026-04-14-CORE-42-plan.md', 'CORE-42')).toBe(true);
+    expect(planNameMatchesIssue('CORE-42.md', 'core-42')).toBe(true);
+    expect(planNameMatchesIssue('x_CORE-42_y.md', 'CORE-42')).toBe(true);
+    expect(planNameMatchesIssue('2026-04-14-CORE-42-plan.md', 'CORE-4')).toBe(false);
+    expect(planNameMatchesIssue('2026-04-14-CORE-42-plan.md', 'ORE-42')).toBe(false);
+    // A later whole-token occurrence still matches after an embedded one.
+    expect(planNameMatchesIssue('CORE-42-and-CORE-4-plan.md', 'CORE-4')).toBe(true);
+    expect(planNameMatchesIssue('plan.md', '')).toBe(false);
   });
 });

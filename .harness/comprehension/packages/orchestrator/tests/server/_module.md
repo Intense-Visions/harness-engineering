@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/orchestrator/tests/server'
-sourceHash: 'b0cf94e44eada77124e3d0bba4045e738dc1d62f45b992915ccd323e27d1b811'
+sourceHash: 'aa999ddfdba335881839bfeb89da862370b04f43dc6f3f9f779b5721f485f33a'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -33,7 +33,7 @@ import { wireNotificationSinks } from '../../src/notifications/events'
 import { SinkRegistry } from '../../src/notifications/registry'
 import { ModelHandlerDeps, ModelPoolOps, onApproveModelProposal } from '../../src/proposals/model-handlers'
 import { OrchestratorServer, getBindHost } from '../../src/server/http'
-import { PlanWatcher } from '../../src/server/plan-watcher'
+import { PlanWatcher, planNameMatchesIssue } from '../../src/server/plan-watcher'
 import { handleStaticFile } from '../../src/server/static'
 import { WebSocketBroadcaster } from '../../src/server/websocket'
 import { EvictRequest, InstallAdapter, InstallRequest, InstallResult, PoolEntry, PoolFilesystem, PoolManager, PoolState, PoolStateStore, TickResult } from '@harness-engineering/local-models'

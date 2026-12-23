@@ -34,6 +34,12 @@ export interface MaintenanceSchedulerOptions {
 }
 
 /**
+ * Upper bound on how long {@link MaintenanceScheduler.stop} waits for an
+ * evaluation already running. Matches the orchestrator's tick drain bound.
+ */
+export const MAINTENANCE_STOP_DRAIN_MS = 10_000;
+
+/**
  * MaintenanceScheduler evaluates cron schedules on an interval timer,
  * claims leader election via ClaimManager, and invokes onTaskDue for
  * each task whose schedule matches the current time.
@@ -54,6 +60,9 @@ export class MaintenanceScheduler {
    * and before each task; start() lowers it so a restart runs again.
    */
   private stopped = false;
+  /** Every evaluate() still running (a task that outlasts the interval lets two
+   *  overlap), so stop() can wait for them to settle. */
+  private inFlightEvaluates = new Set<Promise<void>>();
   private isLeader = false;
   private lastLeaderClaim: string | null = null;
 
@@ -155,14 +164,36 @@ export class MaintenanceScheduler {
     }, intervalMs);
   }
 
-  /** Stop the scheduler and clear the interval timer. */
-  stop(): void {
+  /**
+   * Stop the scheduler: clear the interval timer, raise the shutdown latch so no
+   * further task is dispatched, then wait for an evaluate() already running to
+   * settle, bounded by `drainTimeoutMs`, so its task does not keep running (and
+   * reporting) after stop() resolved. A task that outlives the bound is reported
+   * as a warning and left to finish on its own; stop() never throws.
+   */
+  async stop(drainTimeoutMs: number = MAINTENANCE_STOP_DRAIN_MS): Promise<void> {
     this.stopped = true;
     if (this.interval) {
       clearInterval(this.interval);
       this.interval = null;
     }
     this.isLeader = false;
+    if (this.inFlightEvaluates.size > 0) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const settled = await Promise.race([
+        Promise.allSettled([...this.inFlightEvaluates]).then(() => true),
+        new Promise<false>((resolve) => {
+          timer = setTimeout(() => resolve(false), drainTimeoutMs);
+          timer.unref?.();
+        }),
+      ]);
+      if (timer) clearTimeout(timer);
+      if (!settled) {
+        this.logger.warn(
+          `MaintenanceScheduler stop: in-flight evaluation did not settle within ${drainTimeoutMs}ms; continuing shutdown`
+        );
+      }
+    }
     this.logger.info('MaintenanceScheduler stopped');
   }
 
@@ -174,6 +205,16 @@ export class MaintenanceScheduler {
    * 3. Process due tasks sequentially
    */
   async evaluate(now?: Date): Promise<void> {
+    const run = this.evaluateOnce(now);
+    this.inFlightEvaluates.add(run);
+    try {
+      await run;
+    } finally {
+      this.inFlightEvaluates.delete(run);
+    }
+  }
+
+  private async evaluateOnce(now?: Date): Promise<void> {
     const evalTime = now ?? new Date();
 
     const isLeader = await this.attemptLeaderClaim(evalTime);

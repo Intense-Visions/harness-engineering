@@ -404,6 +404,80 @@ describe('MaintenanceScheduler', () => {
       expect(onTaskDue).toHaveBeenCalledTimes(1);
     });
 
+    // stop() resolved while the running task was still going, so the task kept
+    // reporting through a torn-down orchestrator. It now waits (bounded).
+    describe('stop() drains an evaluation already running', () => {
+      function oneTaskConfig(): MaintenanceConfig {
+        const config: MaintenanceConfig = {
+          enabled: true,
+          tasks: Object.fromEntries(
+            new MaintenanceScheduler({
+              config: { enabled: true },
+              leaderElector: createMockLeaderElector() as any,
+              logger: createMockLogger() as any,
+              onTaskDue: vi.fn(),
+            })
+              .getResolvedTasks()
+              .map((t) => [t.id, { enabled: false }])
+          ),
+        };
+        config.tasks!['arch-violations'] = { enabled: true, schedule: '* * * * *' };
+        return config;
+      }
+
+      it('resolves only after the running task settles', async () => {
+        let release!: () => void;
+        const taskDone = vi.fn();
+        const scheduler = new MaintenanceScheduler({
+          config: oneTaskConfig(),
+          leaderElector: createMockLeaderElector() as any,
+          logger: createMockLogger() as any,
+          onTaskDue: async () => {
+            await new Promise<void>((r) => (release = r));
+            taskDone();
+          },
+        });
+        const evaluating = scheduler.evaluate(new Date('2026-04-17T02:00:00'));
+        await vi.waitFor(() => expect(release).toBeDefined());
+
+        let stopped = false;
+        const stopping = scheduler.stop().then(() => (stopped = true));
+        await vi.advanceTimersByTimeAsync(100);
+        expect(stopped).toBe(false);
+
+        release();
+        await stopping;
+        expect(taskDone).toHaveBeenCalledTimes(1);
+        await evaluating;
+      });
+
+      it('gives up after the bound, warns, and still resolves', async () => {
+        const logger = createMockLogger();
+        let started = false;
+        const scheduler = new MaintenanceScheduler({
+          config: oneTaskConfig(),
+          leaderElector: createMockLeaderElector() as any,
+          logger: logger as any,
+          onTaskDue: () => {
+            started = true;
+            return new Promise<void>(() => {}); // never settles
+          },
+        });
+        void scheduler.evaluate(new Date('2026-04-17T02:00:00'));
+        await vi.waitFor(() => expect(started).toBe(true));
+
+        let stopped = false;
+        const stopping = scheduler.stop(500).then(() => (stopped = true));
+        await vi.advanceTimersByTimeAsync(499);
+        expect(stopped).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        await stopping;
+        expect(logger.warn).toHaveBeenCalledWith(
+          expect.stringContaining('did not settle within 500ms')
+        );
+      });
+    });
+
     // Quality round 2 S3: start() lowers the stop latch, so a scheduler that was
     // stopped and started again evaluates tasks again.
     it('a scheduler restarted after stop() dispatches tasks again', async () => {

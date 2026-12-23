@@ -155,6 +155,59 @@ describe('LocalModelResolver — lifecycle (fake timers)', () => {
     resolver.stop();
   });
 
+  // The idempotence check ran before the first probe's await, so a second
+  // start() during that probe armed a second interval and leaked the first.
+  it('a start() during the first probe arms one interval, not two', async () => {
+    let release!: (v: string[]) => void;
+    const fetchModels = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise<string[]>((r) => (release = r)))
+      .mockResolvedValue(['a']);
+    const resolver = new LocalModelResolver({
+      endpoint: 'http://localhost:11434/v1',
+      configured: ['a'],
+      probeIntervalMs: 30_000,
+      fetchModels,
+    });
+    const first = resolver.start();
+    const second = resolver.start();
+    release(['a']);
+    await Promise.all([first, second]);
+    expect(fetchModels).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(fetchModels).toHaveBeenCalledTimes(2); // one interval fired, not two
+    resolver.stop();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(fetchModels).toHaveBeenCalledTimes(2); // nothing left armed
+  });
+
+  it('a stop() during the first probe leaves nothing armed', async () => {
+    let release!: (v: string[]) => void;
+    const fetchModels = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise<string[]>((r) => (release = r)))
+      .mockResolvedValue(['a']);
+    const resolver = new LocalModelResolver({
+      endpoint: 'http://localhost:11434/v1',
+      configured: ['a'],
+      probeIntervalMs: 30_000,
+      fetchModels,
+    });
+    const starting = resolver.start();
+    resolver.stop();
+    release(['a']);
+    await starting;
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(fetchModels).toHaveBeenCalledTimes(1);
+
+    // A later start() still works.
+    await resolver.start();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(fetchModels).toHaveBeenCalledTimes(3);
+    resolver.stop();
+  });
+
   it('stop() clears the timer (SC12)', async () => {
     const fetchModels = vi.fn().mockResolvedValue(['a']);
     const resolver = new LocalModelResolver({

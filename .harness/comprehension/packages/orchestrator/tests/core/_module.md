@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/orchestrator/tests/core'
-sourceHash: 'c54f7be2d4854163dc369c272f52afa838c8ab8d7cfbaca1d45d645af656eeb4'
+sourceHash: '99d2e9ef88abf5d773693634405633f7f96604bb1748bcc535a67e9acc52ad05'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -28,6 +28,7 @@ members:
     'model-router.test.ts',
     'naming-aliases.test.ts',
     'orchestrator-identity.test.ts',
+    'orchestrator-teardown.test.ts',
     'published-index.test.ts',
     'rate-limit.test.ts',
     'rate-limiter.test.ts',
@@ -81,6 +82,7 @@ import { StreamRecorder } from '../../src/core/stream-recorder'
 import { extractTitlePrefix, triageIssue } from '../../src/core/triage-router'
 import * as orch from '../../src/index'
 import { MaintenanceReporter } from '../../src/maintenance/reporter'
+import { MaintenanceScheduler } from '../../src/maintenance/scheduler'
 import { Orchestrator } from '../../src/orchestrator'
 import { OrchestratorServer } from '../../src/server/http'
 import { ClaimEffect, DispatchEffect, EscalateEffect, OrchestratorEvent, ScheduleRetryEffect, SideEffect } from '../../src/types/events'
