@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/skill'
-sourceHash: '98b8fd165e3a05e9205659ef4c33a86d506f5d7c123f6dbcc2ae40aaa0378919'
+sourceHash: 'dc163176d6ca6bcc5cc2c15492669112db84336fd8d708819a70eb3c9a503beb'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -40,6 +40,7 @@ export DOMAIN_SIGNALS
 export FALLBACK_RULES
 export FILESYSTEM_LEVELS
 export HEALTH_SIGNALS
+export QUERY_STOPWORDS
 export REWORK_ATTENTION_THRESHOLD
 export SCORING_WEIGHTS
 export SIGNAL_CATEGORIES
@@ -99,6 +100,7 @@ export matchHardRules
 export parseNewFilesOutput
 export parseNumstatOutput
 export parseSkillsMd
+export queryTermsOf
 export readLastHead
 export recommend
 export resolveMetricValue
@@ -107,6 +109,7 @@ export runHealthChecks
 export runReworkMetrics
 export saveCachedSnapshot
 export scoreByHealth
+export scoreCutoff
 export scoreSkill
 export scoreSkillByContent
 export sequenceRecommendations
