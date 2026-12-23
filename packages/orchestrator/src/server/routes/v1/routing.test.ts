@@ -14,10 +14,52 @@ function makeReq(method: string, url: string): IncomingMessage {
   return r;
 }
 
+/**
+ * Resolve the instant the handler calls `res.end()` (#1870), bounded so a
+ * genuine hang fails loudly instead of timing out the suite. This replaces a
+ * fixed sleep that guessed how long the async handler would take: a loaded
+ * runner can outlast any guess, and then the assertion reads a response that
+ * was never written.
+ */
+const RESPONSE_END_TIMEOUT_MS = 10_000;
+
+function endedSignal(res: ServerResponse): () => Promise<void> {
+  let markEnded: () => void = () => {};
+  const ended = new Promise<void>((resolve) => {
+    markEnded = resolve;
+  });
+  const inner = res.end.bind(res);
+  res.end = ((...args: unknown[]) => {
+    const out = (inner as (...a: unknown[]) => ServerResponse)(...args);
+    markEnded();
+    return out;
+  }) as typeof res.end;
+  return async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        ended,
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(
+            () =>
+              reject(
+                new Error(`handler did not end the response within ${RESPONSE_END_TIMEOUT_MS}ms`)
+              ),
+            RESPONSE_END_TIMEOUT_MS
+          );
+        }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+}
+
 function makeRes(): {
   res: ServerResponse;
   chunks: string[];
   statusCode: () => number;
+  whenEnded: () => Promise<void>;
 } {
   const sock = new Socket();
   const r = new ServerResponse(new IncomingMessage(sock));
@@ -30,7 +72,7 @@ function makeRes(): {
     if (c) chunks.push(String(c));
     return r;
   }) as ServerResponse['end'];
-  return { res: r, chunks, statusCode: () => r.statusCode };
+  return { res: r, chunks, statusCode: () => r.statusCode, whenEnded: endedSignal(r) };
 }
 
 describe('handleV1RoutingRoute — GET /api/v1/routing/config', () => {
@@ -160,9 +202,9 @@ describe('handleV1RoutingRoute — POST /api/v1/routing/trace', () => {
     const req = makeJsonReq('POST', '/api/v1/routing/trace', {
       useCase: { kind: 'tier', tier: 'quick-fix' },
     });
-    const { res, chunks, statusCode } = makeRes();
+    const { res, chunks, statusCode, whenEnded } = makeRes();
     handleV1RoutingRoute(req, res, { router, bus, routing, backends });
-    await new Promise((r) => setTimeout(r, 20));
+    await whenEnded();
     expect(statusCode()).toBe(200);
     const body = JSON.parse(chunks.join(''));
     expect(body.decision.backendName).toBe('claude-opus');
@@ -179,9 +221,9 @@ describe('handleV1RoutingRoute — POST /api/v1/routing/trace', () => {
     const router = new BackendRouter({ backends, routing });
     const bus = new RoutingDecisionBus();
     const req = makeJsonReq('POST', '/api/v1/routing/trace', { useCase: { tier: 'quick-fix' } });
-    const { res, chunks, statusCode } = makeRes();
+    const { res, chunks, statusCode, whenEnded } = makeRes();
     handleV1RoutingRoute(req, res, { router, bus, routing, backends });
-    await new Promise((r) => setTimeout(r, 20));
+    await whenEnded();
     expect(statusCode()).toBe(400);
     expect(chunks.join('')).toContain('error');
   });
@@ -190,14 +232,14 @@ describe('handleV1RoutingRoute — POST /api/v1/routing/trace', () => {
     const req = makeJsonReq('POST', '/api/v1/routing/trace', {
       useCase: { kind: 'tier', tier: 'quick-fix' },
     });
-    const { res, statusCode } = makeRes();
+    const { res, statusCode, whenEnded } = makeRes();
     handleV1RoutingRoute(req, res, {
       router: null,
       bus: null,
       routing: null,
       backends: null,
     });
-    await new Promise((r) => setTimeout(r, 20));
+    await whenEnded();
     expect(statusCode()).toBe(503);
   });
 
@@ -223,9 +265,9 @@ describe('handleV1RoutingRoute — POST /api/v1/routing/trace', () => {
       complexity: 'complex',
       risk: 'high',
     });
-    const { res, chunks, statusCode } = makeRes();
+    const { res, chunks, statusCode, whenEnded } = makeRes();
     handleV1RoutingRoute(req, res, { router, bus, routing, backends });
-    await new Promise((r) => setTimeout(r, 20));
+    await whenEnded();
     expect(statusCode()).toBe(200);
     const body = JSON.parse(chunks.join(''));
     expect(body.decision.backendName).toBe('strong');
@@ -270,14 +312,14 @@ describe('handleV1RoutingRoute — POST /api/v1/routing/trace', () => {
       useCase: { kind: 'tier', tier: 'quick-fix' },
       complexity: 'trivial',
     });
-    const { res, chunks, statusCode } = makeRes();
+    const { res, chunks, statusCode, whenEnded } = makeRes();
     handleV1RoutingRoute(req, res, {
       router: new BackendRouter({ backends, routing }),
       bus: new RoutingDecisionBus(),
       routing,
       backends,
     });
-    await new Promise((r) => setTimeout(r, 20));
+    await whenEnded();
     expect(statusCode()).toBe(200);
     const body = JSON.parse(chunks.join(''));
     // The identity chain default is `primary`; AMR routes trivial → fast → `local`.
@@ -325,9 +367,9 @@ describe('handleV1RoutingRoute — POST /api/v1/routing/trace', () => {
       complexity: 'trivial', // ⇒ fast tier
       risk: 'low',
     });
-    const { res, chunks, statusCode } = makeRes();
+    const { res, chunks, statusCode, whenEnded } = makeRes();
     handleV1RoutingRoute(req, res, { router, bus, routing, backends });
-    await new Promise((r) => setTimeout(r, 20));
+    await whenEnded();
     expect(statusCode()).toBe(200);
     const body = JSON.parse(chunks.join(''));
 
@@ -353,9 +395,9 @@ describe('handleV1RoutingRoute — POST /api/v1/routing/trace', () => {
     const req = makeJsonReq('POST', '/api/v1/routing/trace', {
       useCase: { kind: 'tier', tier: 'quick-fix' },
     });
-    const { res, chunks, statusCode } = makeRes();
+    const { res, chunks, statusCode, whenEnded } = makeRes();
     handleV1RoutingRoute(req, res, { router, bus, routing, backends });
-    await new Promise((r) => setTimeout(r, 20));
+    await whenEnded();
     expect(statusCode()).toBe(200);
     const body = JSON.parse(chunks.join(''));
     expect(body.decision.backendName).toBe('claude-opus');

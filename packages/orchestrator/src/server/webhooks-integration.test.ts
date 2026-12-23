@@ -55,7 +55,7 @@ describe('webhooks end-to-end: subscribe → event → signed POST → HMAC veri
   let dir: string;
   let server: OrchestratorServer;
   let receiver: http.Server;
-  let received: Array<{ headers: http.IncomingHttpHeaders; body: string }>;
+  let received: Array<{ headers: http.IncomingHttpHeaders; body: string; url: string }>;
   let receiverPort: number;
   let orchestrator: FakeOrchestrator;
   let store: WebhookStore;
@@ -75,7 +75,7 @@ describe('webhooks end-to-end: subscribe → event → signed POST → HMAC veri
       let body = '';
       req.on('data', (c) => (body += c));
       req.on('end', () => {
-        received.push({ headers: req.headers, body });
+        received.push({ headers: req.headers, body, url: req.url ?? '' });
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end('{}');
       });
@@ -151,19 +151,53 @@ describe('webhooks end-to-end: subscribe → event → signed POST → HMAC veri
     expect(evt.id).toMatch(/^evt_[a-f0-9]+$/);
   });
 
-  it('DELETE stops further fan-out within 100ms', async () => {
-    const sub = await store.create({
+  it('DELETE stops fan-out for every later emit: nothing is enqueued for the deleted sub', async () => {
+    // #1870: this test used to sleep 200ms and assert nothing arrived, under a
+    // name promising "within 100ms". A negative assertion after a sleep cannot
+    // fail on a slow regression: a delivery that lands after 200ms passes it.
+    // Instead, wait for the fan-out decision itself and assert on it, with a
+    // live subscription as the positive control that proves the pipeline ran.
+    const deleted = await store.create({
       tokenId: 'tok_test',
-      url: `http://127.0.0.1:${receiverPort}/hook`,
+      url: `http://127.0.0.1:${receiverPort}/deleted`,
       events: ['maintenance.completed'],
     });
-    // Issue the DELETE through HTTP — but unauth-dev or seeded admin token
-    // is needed; pre-seed via store's mutation path is equivalent and avoids
-    // the auth-fixture coupling.
-    await store.delete(sub.id);
+    const live = await store.create({
+      tokenId: 'tok_test',
+      url: `http://127.0.0.1:${receiverPort}/live`,
+      events: ['maintenance.completed'],
+    });
+    // Issue the DELETE through the store's mutation path. An HTTP DELETE needs
+    // an unauth-dev or seeded admin token, and this path is equivalent without
+    // coupling the test to the auth fixture.
+    await store.delete(deleted.id);
+
+    const lookup = vi.spyOn(store, 'listForEvent');
+    const enqueue = vi.spyOn(delivery, 'enqueue');
     orchestrator.emit('maintenance:completed', { id: 'task_b' });
-    await new Promise((r) => setTimeout(r, 200));
-    expect(received).toHaveLength(0);
+
+    // wireWebhookFanout awaits listForEvent and then enqueues synchronously.
+    // Awaiting the same promise resumes after that continuation, so by now the
+    // fan-out has enqueued everything it ever will for this emit.
+    await vi.waitFor(() => expect(lookup).toHaveBeenCalledTimes(1), {
+      timeout: 10_000,
+      interval: 5,
+    });
+    await lookup.mock.results[0]!.value;
+
+    const enqueuedSubIds = enqueue.mock.calls.map(([sub]) => sub.id);
+    expect(enqueuedSubIds).toEqual([live.id]);
+
+    // Positive control: the live subscription's delivery lands. Nothing was
+    // enqueued for the deleted one, so no later delivery can reach /deleted.
+    await vi.waitFor(
+      () => {
+        if (received.length < 1) throw new Error('control delivery not received yet');
+      },
+      { timeout: 10_000, interval: 20 }
+    );
+    expect(received).toHaveLength(1);
+    expect(received[0]!.url).toBe('/live');
   });
 
   /**
