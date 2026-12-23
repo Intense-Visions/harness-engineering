@@ -6,13 +6,35 @@ import type { EventEmitter } from 'node:events';
  *  a test can pause a write midway and prove no reader sees the partial file. */
 export type InteractionQueueWriteFile = (filePath: string, data: string) => Promise<void>;
 
+/** The rename {@link InteractionQueue} uses to move a temp file into place.
+ *  Injectable so a test can make it fail the way Windows does. */
+export type InteractionQueueRename = (from: string, to: string) => Promise<void>;
+
 export interface InteractionQueueOptions {
   /** Defaults to `fs.writeFile(path, data, 'utf-8')`. */
   writeFile?: InteractionQueueWriteFile;
+  /** Defaults to `fs.rename`. */
+  rename?: InteractionQueueRename;
+  /** Delays (ms) between rename retries; see {@link RENAME_RETRY_DELAYS_MS}. */
+  renameRetryDelaysMs?: readonly number[];
 }
 
 const defaultWriteFile: InteractionQueueWriteFile = (filePath, data) =>
   fs.writeFile(filePath, data, 'utf-8');
+
+/**
+ * On Windows, renaming over a file that another handle has open (a concurrent
+ * `list()` reading it, a dashboard poll, an antivirus or indexer scan) fails with
+ * EPERM, EACCES or EBUSY for as long as that handle lives, which is usually a few
+ * milliseconds. The same codes are what graceful-fs retries. Back off and retry
+ * for 1270 ms in total (the sum of the delays) before giving up.
+ */
+export const RENAME_RETRY_DELAYS_MS: readonly number[] = [10, 20, 40, 80, 160, 320, 640];
+const TRANSIENT_RENAME_CODES = new Set(['EPERM', 'EACCES', 'EBUSY']);
+
+function isTransientRenameError(err: unknown): boolean {
+  return TRANSIENT_RENAME_CODES.has((err as NodeJS.ErrnoException)?.code ?? '');
+}
 
 let tmpCounter = 0;
 
@@ -79,6 +101,8 @@ export class InteractionQueue {
   private pushListeners: Array<(interaction: PendingInteraction) => void> = [];
   private emitter: EventEmitter | null;
   private writeFileImpl: InteractionQueueWriteFile;
+  private renameImpl: InteractionQueueRename;
+  private renameRetryDelaysMs: readonly number[];
 
   /**
    * @param dir - Directory path for storing interaction JSON files
@@ -93,6 +117,8 @@ export class InteractionQueue {
     this.dir = dir;
     this.emitter = emitter ?? null;
     this.writeFileImpl = options.writeFile ?? defaultWriteFile;
+    this.renameImpl = options.rename ?? ((from, to) => fs.rename(from, to));
+    this.renameRetryDelaysMs = options.renameRetryDelaysMs ?? RENAME_RETRY_DELAYS_MS;
   }
 
   /**
@@ -101,14 +127,37 @@ export class InteractionQueue {
    * first, and `JSON.parse` of the partial content throws out of `list()`). The
    * temp name does not end in `.json`, so `list()` never picks it up.
    */
-  private async writeJsonAtomic(filePath: string, value: unknown): Promise<void> {
+  private async writeJsonAtomic(
+    filePath: string,
+    value: unknown,
+    signal?: AbortSignal
+  ): Promise<void> {
     const tmpPath = `${filePath}.${process.pid}.${Date.now()}.${++tmpCounter}.tmp`;
     await this.writeFileImpl(tmpPath, JSON.stringify(value, null, 2));
     try {
-      await fs.rename(tmpPath, filePath);
+      await this.renameWithRetry(tmpPath, filePath, signal);
     } catch (err) {
       await fs.unlink(tmpPath).catch(() => {});
       throw err;
+    }
+  }
+
+  /** Rename, retrying the transient Windows sharing errors with backoff
+   *  (see {@link RENAME_RETRY_DELAYS_MS}). Any other error throws at once. An
+   *  aborted `signal` stops the retries (the caller shut down); a rename that
+   *  already succeeded is never undone. The backoff timers are unref'd so a
+   *  retry never holds the process open. */
+  private async renameWithRetry(from: string, to: string, signal?: AbortSignal): Promise<void> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await this.renameImpl(from, to);
+        return;
+      } catch (err) {
+        const delay = this.renameRetryDelaysMs[attempt];
+        if (delay === undefined || !isTransientRenameError(err)) throw err;
+        await new Promise((r) => setTimeout(r, delay).unref?.());
+        signal?.throwIfAborted();
+      }
     }
   }
 
@@ -221,11 +270,15 @@ export class InteractionQueue {
    *
    * @returns true when the status changed, false when it already had `status`.
    */
-  async updateStatus(id: string, status: PendingInteraction['status']): Promise<boolean> {
+  async updateStatus(
+    id: string,
+    status: PendingInteraction['status'],
+    options: { signal?: AbortSignal } = {}
+  ): Promise<boolean> {
     const prior = this.statusLocks.get(id) ?? Promise.resolve();
     const run = prior.then(
-      () => this.applyStatus(id, status),
-      () => this.applyStatus(id, status)
+      () => this.applyStatus(id, status, options.signal),
+      () => this.applyStatus(id, status, options.signal)
     );
     this.statusLocks.set(id, run);
     try {
@@ -235,7 +288,12 @@ export class InteractionQueue {
     }
   }
 
-  private async applyStatus(id: string, status: PendingInteraction['status']): Promise<boolean> {
+  private async applyStatus(
+    id: string,
+    status: PendingInteraction['status'],
+    signal?: AbortSignal
+  ): Promise<boolean> {
+    signal?.throwIfAborted();
     const filePath = path.join(this.dir, `${id}.json`);
     let raw: string;
     try {
@@ -249,7 +307,7 @@ export class InteractionQueue {
     const interaction = JSON.parse(raw) as PendingInteraction;
     if (interaction.status === status) return false;
     interaction.status = status;
-    await this.writeJsonAtomic(filePath, interaction);
+    await this.writeJsonAtomic(filePath, interaction, signal);
     // Phase 2 Task 8: emit `interaction.resolved` on resolution so SSE
     // subscribers can clear stale UI without polling.
     if (status === 'resolved') {

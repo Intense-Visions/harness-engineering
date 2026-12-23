@@ -13,7 +13,7 @@ import {
 import { listHooks } from '../../src/commands/hooks/list';
 import { removeHooks } from '../../src/commands/hooks/remove';
 import { addHooks } from '../../src/commands/hooks/add';
-import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
+import { SPAWN_BOUND, commandSucceeds, exitStatusOf } from '../e2e/support/spawn-bound';
 
 describe('createHooksCommand', () => {
   it('creates hooks command with init, list, remove subcommands', () => {
@@ -72,7 +72,7 @@ describe('buildSettingsHooks', () => {
 // The command must resolve against the MAIN checkout and be a silent no-op when
 // `.harness` is unreachable, while still propagating the hook's exit code.
 describe('buildHookCommand (#990)', () => {
-  const hasGit = spawnSync('git', ['--version'], SPAWN_BOUND).status === 0;
+  const hasGit = commandSucceeds('git', ['--version']);
   // POSIX shell semantics; the command uses `sh`-style `$(...)`, `||`, `[ -f ]`.
   const onPosix = process.platform === 'win32' || !hasGit ? describe.skip : describe;
 
@@ -432,7 +432,7 @@ describe('initHooks support files (format-check.js)', () => {
     });
     // A failed `import './format-check.js'` would crash before reading stdin and
     // exit non-zero with ERR_MODULE_NOT_FOUND. Exit 0 proves resolution worked.
-    expect(result.signal ? 0 : (result.status ?? 1)).toBe(0);
+    expect(exitStatusOf(result, 'strict-quality-gate hook')).toBe(0);
     expect(result.stderr ?? '').not.toContain('ERR_MODULE_NOT_FOUND');
   });
 });

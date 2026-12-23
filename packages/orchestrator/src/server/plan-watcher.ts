@@ -22,7 +22,19 @@ export interface PlanWatcherOptions {
    * disables polling so a test can prove the `fs.watch` path on its own.
    */
   pollMs?: number | null;
+  /** Where a failed plan handling is reported. The orchestrator passes its
+   *  StructuredLogger; defaults to `console`. */
+  logger?: PlanWatcherLogger;
 }
+
+/** The slice of StructuredLogger (or `console`) PlanWatcher reports to. */
+export interface PlanWatcherLogger {
+  warn(message: string, context?: Record<string, unknown>): void;
+}
+
+/** A plan whose handling failed is retried on later scans, at most this many
+ *  attempts in all, then reported once and left alone until it changes again. */
+const PLAN_MAX_ATTEMPTS = 5;
 
 export class PlanWatcher {
   private plansDir: string;
@@ -43,11 +55,20 @@ export class PlanWatcher {
    * the interaction pending and both resolved it, emitting twice.
    */
   private handling: Promise<void> = Promise.resolve();
+  private logger: PlanWatcherLogger;
+  /** Failed attempts per plan name, for the mtime they were made against. A
+   *  changed plan (new mtime) starts a fresh budget; the entry is dropped when
+   *  the plan is handled successfully or disappears. One entry per plan name. */
+  private failedAttempts = new Map<string, { mtimeMs: number; attempts: number }>();
+  /** Aborted by stop(): no handling starts, and no rename retry runs, after it.
+   *  A resolution whose rename already landed still emits. */
+  private lifecycle = new AbortController();
 
   constructor(plansDir: string, queue: InteractionQueue, options: PlanWatcherOptions = {}) {
     this.plansDir = plansDir;
     this.queue = queue;
     this.pollMs = options.pollMs === undefined ? PLAN_WATCHER_POLL_MS : options.pollMs;
+    this.logger = options.logger ?? console;
   }
 
   /**
@@ -58,6 +79,7 @@ export class PlanWatcher {
     // Ensure directory exists
     fs.mkdirSync(this.plansDir, { recursive: true });
 
+    this.lifecycle = new AbortController();
     // Plans already on disk are not "new"; only files that appear (or change) afterwards are.
     this.knownPlans = this.scanPlans();
     this.watcher = fs.watch(this.plansDir, (eventType, filename) => {
@@ -80,11 +102,14 @@ export class PlanWatcher {
     const current = this.scanPlans();
     for (const [name, mtimeMs] of current) {
       if (this.knownPlans.get(name) !== mtimeMs) {
-        this.handling = this.handling.then(() => this.handleNewPlan(name));
+        this.handling = this.handling.then(() => this.handleNewPlan(name, mtimeMs));
       }
     }
     // Forget deleted plans so a re-created file is handled again.
     this.knownPlans = current;
+    for (const name of this.failedAttempts.keys()) {
+      if (!current.has(name)) this.failedAttempts.delete(name);
+    }
   }
 
   private scanPlans(): Map<string, number> {
@@ -112,6 +137,7 @@ export class PlanWatcher {
    * Stop watching.
    */
   stop(): void {
+    this.lifecycle.abort();
     if (this.watcher) {
       this.watcher.close();
       this.watcher = null;
@@ -122,20 +148,38 @@ export class PlanWatcher {
     }
   }
 
-  private async handleNewPlan(filename: string): Promise<void> {
+  private async handleNewPlan(filename: string, mtimeMs: number): Promise<void> {
+    const signal = this.lifecycle.signal;
+    if (signal.aborted) return;
     const upperFilename = filename.toUpperCase();
 
     try {
       const pending = await this.queue.listPending();
 
       for (const interaction of pending) {
+        if (signal.aborted) return;
         const upperIssueId = interaction.issueId.toUpperCase();
         if (upperFilename.includes(upperIssueId)) {
-          await this.queue.updateStatus(interaction.id, 'resolved');
+          await this.queue.updateStatus(interaction.id, 'resolved', { signal });
         }
       }
-    } catch {
-      // Silently ignore errors -- watcher is best-effort
+      this.failedAttempts.delete(filename);
+    } catch (err) {
+      // Stopped mid-handling: not a failure, and nothing to retry.
+      if (signal.aborted) return;
+      // Never swallow silently: a lost resolution leaves the interaction pending
+      // forever. Forget the plan so the next scan (poll or fs event) treats it as
+      // new and retries, up to PLAN_MAX_ATTEMPTS per plan version.
+      const prev = this.failedAttempts.get(filename);
+      const attempts = prev && prev.mtimeMs === mtimeMs ? prev.attempts + 1 : 1;
+      const retrying = attempts < PLAN_MAX_ATTEMPTS;
+      this.failedAttempts.set(filename, { mtimeMs, attempts });
+      if (retrying) this.knownPlans.delete(filename);
+      this.logger.warn(
+        `[plan-watcher] handling plan ${filename} failed (attempt ${attempts}/${PLAN_MAX_ATTEMPTS}` +
+          `${retrying ? ', will retry on the next scan' : ', giving up until the plan changes'})`,
+        { error: String(err), ...(err instanceof Error && err.stack ? { stack: err.stack } : {}) }
+      );
     }
   }
 }

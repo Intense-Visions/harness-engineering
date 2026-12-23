@@ -11,7 +11,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
+import { SPAWN_BOUND, exitStatusOf } from '../e2e/support/spawn-bound';
 
 const PROJECT_ROOT = resolve(import.meta.dirname, '../../../..');
 const TEST_ROOT = join(PROJECT_ROOT, '.tmp-sentinel-hook-test');
@@ -22,21 +22,17 @@ function runHook(
   stdinData: object,
   cwd?: string
 ): { exitCode: number; stderr: string } {
-  try {
-    const result = spawnSync('node', [join(HOOKS_DIR, hookScript)], {
-      ...SPAWN_BOUND,
-      cwd: cwd || TEST_ROOT,
-      env: { ...process.env, NODE_PATH: join(PROJECT_ROOT, 'node_modules') },
-      input: JSON.stringify(stdinData),
-      stdio: ['pipe', 'pipe', 'pipe'],
-    });
-    return {
-      exitCode: result.status ?? 0,
-      stderr: result.stderr?.toString() ?? '',
-    };
-  } catch {
-    return { exitCode: 1, stderr: '' };
-  }
+  const result = spawnSync('node', [join(HOOKS_DIR, hookScript)], {
+    ...SPAWN_BOUND,
+    cwd: cwd || TEST_ROOT,
+    env: { ...process.env, NODE_PATH: join(PROJECT_ROOT, 'node_modules') },
+    input: JSON.stringify(stdinData),
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  return {
+    exitCode: exitStatusOf(result, `${hookScript} hook`),
+    stderr: result.stderr?.toString() ?? '',
+  };
 }
 
 beforeEach(() => {
