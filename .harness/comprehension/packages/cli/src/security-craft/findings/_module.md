@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/security-craft/findings'
-sourceHash: '750aad0bd9a2aa551441b3a005c571f34dd41fb96c968ec52b295c186828b67e'
+sourceHash: '3abff71120368c5e4407236bf5e60e0d55f46a044a068def5fa2ac7b18640174'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
