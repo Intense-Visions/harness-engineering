@@ -8,12 +8,13 @@
     "Bounding the keyword component lowered the scores that search_skills' MIN_SCORE (0.25) and suggest()'s 0.7 / 0.4 cutoffs read. Review measured the recall loss on the real index (empty searches 5 -> 11 of 25). The follow-up drops filler words from the query terms (queryTermsOf) and scales each cutoff by the query's term count (scoreCutoff: unchanged up to 2 terms, x 2/n beyond, never below half), restoring recall without reintroducing the keyword-stuffing inflation.",
     "The property test uses a seeded mulberry32 PRNG (2000 cases) instead of adding fast-check, which is not a dependency of the cli package.",
     "The substring keyword-to-term match itself (kw.includes(term) || term.includes(kw)) is left as it is; #1905 covers the unanchored-substring class for domain markers.",
-    "No stopword list is exported anywhere in the repo (graph FusionLayer, graph EntityExtractor and core scan-candidates each keep a private one), so the dispatcher keeps its own QUERY_STOPWORDS, which also covers generic task verbs (add, create, make)."
+    "No stopword list is exported anywhere in the repo (graph FusionLayer, graph EntityExtractor and core scan-candidates each keep a private one), so the dispatcher keeps its own QUERY_STOPWORDS. A word that is a whole catalog keyword (new, get, set, create, and, not, from, where) is excluded from it; a real-index test pins that.",
+    "Keyword-to-term containment is whole-word (containsMarker from #1905/#2758, which also accepts inflections and a trailing digit), not a bare substring test: review5 found the two-letter keywords IN / in / or matching every -ing / -tion term. That is a precision change in the keyword component only; name and description matching are unchanged."
   ],
   "rootCause": "scoreSkill computed keywordScore = matchedKeywords.length / queryTerms.length: the numerator counted matching SKILL keywords while the denominator counted QUERY terms, so N keywords matching one term scored N.",
   "reproduction": {
     "before": "3 of 60 dispatcher tests fail: the issue's 6-keyword case returns 1.7999999999999998; the property run finds 1.14 on its first out-of-range case",
-    "after": "dispatcher + search-skills + search-recall: 90/90 pass; each mechanism (stopwords, term-count scaling, half-base floor, bounded keyword score, search MIN_SCORE wiring) re-reds its own tests when mutated"
+    "after": "tests/skill + tests/mcp/tools: 2089/2089; each mechanism (whole-word keyword match vs substring and vs a kw.length>=3 guard, term dedupe, empty-query list-all, whole-keyword stopword exclusion, plus the earlier stopwords / cutoff scaling / bounded score) re-reds its own tests when mutated"
   },
   "closingKeyword": "Closes #1904",
   "recallTest": "packages/cli/tests/skill/search-recall.test.ts",
@@ -22,8 +23,9 @@
     "emptyResults": {
       "main": "5/25",
       "boundedOnly": "11/25",
-      "thisFix": "6/25"
+      "thisFix": "7/25"
     },
-    "note": "Newly empty against main: 'plan the implementation' and 'execute the plan', whose only results on main were harness-i18n-process and security-identity-verification. 'onboarding a new developer' went from empty to harness-dx and ux-onboarding-copy."
-  }
+    "note": "Newly empty against main: 'brainstorming', 'plan the implementation', 'execute the plan', 'create a new skill'; every result those had on main came from substring or stopword matches (db-query-rewriting via 'in', harness-i18n-process, angular-state-management via 'new'). Newly non-empty: 'onboarding a new developer' (harness-dx), 'initialize a new project' (harness-initialize-project). 'debugging' and 'refactoring' now find harness-debugging and harness-refactoring."
+  },
+  "precision": "review5's probe: 'monitoring logging alerting' no longer ranks db-query-rewriting / svelte-transitions-animations (harness-observability is found); suggest() no longer recommends them for the typescript-project and integration-testing-pipeline tasks; 'data' x8 no longer auto-injects knowledge skills."
 }

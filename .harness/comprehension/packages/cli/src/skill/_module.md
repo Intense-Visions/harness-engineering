@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/skill'
-sourceHash: '598a9195bbbd2a1b5f103d7a4fecb8ad68dc3f0905ddd7b8a070713706006d64'
+sourceHash: 'dc163176d6ca6bcc5cc2c15492669112db84336fd8d708819a70eb3c9a503beb'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -40,6 +40,7 @@ export DOMAIN_SIGNALS
 export FALLBACK_RULES
 export FILESYSTEM_LEVELS
 export HEALTH_SIGNALS
+export QUERY_STOPWORDS
 export REWORK_ATTENTION_THRESHOLD
 export SCORING_WEIGHTS
 export SIGNAL_CATEGORIES

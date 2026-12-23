@@ -189,8 +189,31 @@ describe('scoreSkill', () => {
 
   it('query terms exclude filler words, so they do not dilute real matches (#1904)', () => {
     expect(queryTermsOf('Add an OAuth login to the app')).toEqual(['oauth', 'login', 'app']);
-    expect(queryTermsOf('create a new skill')).toEqual(['skill']);
+    expect(queryTermsOf('make me a skill')).toEqual(['skill']);
     expect(queryTermsOf('debug a failing test')).toEqual(['debug', 'failing', 'test']);
+  });
+
+  it('repeated query terms count once (#1904)', () => {
+    expect(queryTermsOf('data data data data data data data data')).toEqual(['data']);
+    expect(queryTermsOf('Test the test, test')).toEqual(['test', 'test,']);
+  });
+
+  it('a short keyword matches only a whole query word, not a substring of one (#1904)', () => {
+    // `in` / `or` / `id` are real catalog keywords; as substrings they matched
+    // "monitoring", "integration", "vendor", "valid" ...
+    const short = makeEntry({ keywords: ['IN', 'or', 'id'], description: '' });
+    for (const term of ['monitoring', 'integration', 'vendor', 'validate']) {
+      expect(scoreSkill(short, [term], null, [], 'x')).toBe(0);
+    }
+    // Not only a length problem: a three-letter keyword inside a word is no match either.
+    const api = makeEntry({ keywords: ['api', 'log'], description: '' });
+    for (const term of ['capital', 'catalog', 'blogging']) {
+      expect(scoreSkill(api, [term], null, [], 'x')).toBe(0);
+    }
+    const words = makeEntry({ keywords: ['unit testing', 'oauth'], description: '' });
+    expect(scoreSkill(words, ['testing'], null, [], 'x')).toBeCloseTo(0.3);
+    expect(scoreSkill(words, ['oauth2'], null, [], 'x')).toBeCloseTo(0.3);
+    expect(scoreSkill(words, ['tests'], null, [], 'x')).toBe(0);
   });
 
   it('score cutoffs hold for one or two terms and scale down, not below half, after that (#1904)', () => {

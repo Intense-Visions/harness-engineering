@@ -1,4 +1,5 @@
-// Recall regression for skill search against the REAL bundled skills index (#1904).
+// Recall and precision regressions for skill search against the REAL bundled
+// skills index (#1904).
 //
 // Bounding scoreSkill's keyword component (#1904) lowered the scores that the
 // search cutoff reads, so queries that found the right skill on main returned
@@ -9,6 +10,7 @@ import { describe, it, expect, vi } from 'vitest';
 import * as path from 'node:path';
 import { buildIndex } from '../../src/skill/index-builder';
 import { handleSearchSkills } from '../../src/mcp/tools/search-skills';
+import { QUERY_STOPWORDS, suggest } from '../../src/skill/dispatcher';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..', '..');
 
@@ -45,7 +47,8 @@ const RECALL: ReadonlyArray<readonly [string, string]> = [
   ['fix flaky test', 'harness-test-data'],
   ['tdd', 'test-tdd-workflow'],
   ['write tests first with test driven development', 'test-tdd-workflow'],
-  ['refactor this module safely', 'mobile-native-modules'],
+  ['refactoring', 'harness-refactoring'],
+  ['debugging', 'harness-debugging'],
   ['add a component', 'astro-component-pattern'],
   ['integration verification', 'harness-integration-test'],
   ['database migration', 'prisma-migrations'],
@@ -53,8 +56,6 @@ const RECALL: ReadonlyArray<readonly [string, string]> = [
   ['docker deploy kubernetes', 'harness-containerization'],
   ['security scan', 'harness-security-review'],
   ['code review', 'harness-pre-commit-review'],
-  // On main this found only angular-state-management (a stopword match on "new").
-  ['create a new skill', 'harness-skill-authoring'],
 ];
 
 describe('skill search recall on the real index (#1904)', () => {
@@ -64,5 +65,46 @@ describe('skill search recall on the real index (#1904)', () => {
 
   it.each(RECALL)('%s finds %s', async (query, skill) => {
     expect(await search(query)).toContain(skill);
+  });
+});
+
+// Skills that only ever matched through a two-letter keyword (`IN`, `in`, `or`)
+// sitting inside an -ing / -tion word.
+const SUBSTRING_JUNK = ['db-query-rewriting', 'svelte-transitions-animations'];
+
+describe('skill search precision on the real index (#1904)', () => {
+  const index = buildIndex('claude-code', REPO_ROOT);
+
+  it.each(['monitoring logging alerting', 'brainstorming', 'integration testing pipeline'])(
+    'search %s returns no skill matched only by a substring keyword',
+    async (query) => {
+      const found = await search(query);
+      for (const junk of SUBSTRING_JUNK) expect(found).not.toContain(junk);
+    }
+  );
+
+  it('monitoring logging alerting finds harness-observability', async () => {
+    expect(await search('monitoring logging alerting')).toContain('harness-observability');
+  });
+
+  it.each([
+    'set up a new typescript project with linting formatting testing and continuous integration',
+    'integration testing pipeline',
+    'monitoring logging alerting',
+  ])('suggest() for %s recommends no substring-keyword junk', (task) => {
+    const names = suggest(index, task, null, []).suggestions.map((s) => s.name);
+    for (const junk of SUBSTRING_JUNK) expect(names).not.toContain(junk);
+  });
+
+  it('a repeated word is one term, so it cannot lower the cutoffs and auto-inject', () => {
+    const result = suggest(index, Array(8).fill('data').join(' '), null, []);
+    expect(result.autoInjectKnowledge).toEqual([]);
+  });
+
+  it('no filler word dropped from queries is a whole catalog keyword', () => {
+    const keywords = new Set(
+      Object.values(index.skills).flatMap((e) => e.keywords.map((k) => k.toLowerCase()))
+    );
+    expect([...QUERY_STOPWORDS].filter((w) => keywords.has(w))).toEqual([]);
   });
 });

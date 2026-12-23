@@ -2,6 +2,7 @@ import { minimatch } from 'minimatch';
 import type { SkillsIndex, SkillIndexEntry } from './index-builder.js';
 import type { StackProfile } from './stack-profile.js';
 import type { HealthSnapshot } from './health-snapshot.js';
+import { containsMarker } from './signal-extractor.js';
 
 export interface DispatcherConfig {
   alwaysSuggest?: string[];
@@ -79,18 +80,21 @@ export function computeHealthScore(entry: SkillIndexEntry, snapshot: HealthSnaps
 
 /**
  * Words that carry no skill signal in a task or search query: English function
- * words and generic task verbs ("add", "create", "fix"). They are dropped before
+ * words and generic task verbs ("add", "make", "using"). They are dropped before
  * scoring because every component of {@link scoreSkill} divides by the number of
  * query terms — a filler word cannot match a skill, so leaving it in only
  * dilutes every real match ("add oauth login" scores harness-auth on two terms,
  * not three).
+ *
+ * A word that is a whole keyword of some catalog skill is NOT filler, however
+ * generic it looks (`new`, `get`, `set`, `create`, `and`, `not`, `from`,
+ * `where` are each one), so it is kept out of this list; the real-index test in
+ * tests/skill/search-recall.test.ts pins that.
  */
-const QUERY_STOPWORDS: ReadonlySet<string> = new Set([
+export const QUERY_STOPWORDS: ReadonlySet<string> = new Set([
   'the',
-  'and',
   'for',
   'with',
-  'from',
   'into',
   'onto',
   'that',
@@ -116,7 +120,6 @@ const QUERY_STOPWORDS: ReadonlySet<string> = new Set([
   'may',
   'might',
   'must',
-  'not',
   'but',
   'our',
   'your',
@@ -133,7 +136,6 @@ const QUERY_STOPWORDS: ReadonlySet<string> = new Set([
   'how',
   'what',
   'when',
-  'where',
   'which',
   'who',
   'why',
@@ -149,19 +151,15 @@ const QUERY_STOPWORDS: ReadonlySet<string> = new Set([
   'per',
   'add',
   'adding',
-  'create',
   'creating',
   'make',
   'making',
-  'new',
   'use',
   'using',
   'want',
   'need',
   'please',
   'help',
-  'get',
-  'set',
   'let',
   'way',
   'thing',
@@ -174,10 +172,13 @@ const QUERY_STOPWORDS: ReadonlySet<string> = new Set([
  * {@link QUERY_STOPWORDS} filler word.
  */
 export function queryTermsOf(text: string): string[] {
-  return text
+  const terms = text
     .toLowerCase()
     .split(/\s+/)
     .filter((t) => t.length > 2 && !QUERY_STOPWORDS.has(t));
+  // Each distinct term counts once: a repeated word must not inflate the term
+  // count, which would both dilute every match and lower scoreCutoff.
+  return [...new Set(terms)];
 }
 
 /**
@@ -225,7 +226,10 @@ export function scoreSkill(
   const keywordsLower = entry.keywords.map((kw) => kw.toLowerCase());
   const matchedKeywordTerms = queryTerms.filter((term) => {
     const t = term.toLowerCase();
-    return keywordsLower.some((kw) => kw.includes(t) || t.includes(kw));
+    // Whole-word containment, either way round ("unit testing" carries "testing",
+    // "oauth2" carries "oauth"). A bare substring test let the two-letter keyword
+    // `in` match every -ing / -tion term ("monitoring", "integration").
+    return keywordsLower.some((kw) => containsMarker(kw, t) || containsMarker(t, kw));
   });
   const keywordScore = queryTerms.length > 0 ? matchedKeywordTerms.length / queryTerms.length : 0;
 

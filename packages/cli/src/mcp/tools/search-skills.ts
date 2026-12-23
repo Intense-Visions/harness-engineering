@@ -63,6 +63,7 @@ export async function handleSearchSkills(
   // Both scale with the query's term count (scoreCutoff), because scoreSkill's
   // query-match components are fractions of the query terms.
   const MIN_SCORE = scoreCutoff(0.25, queryTerms.length);
+  const listAll = query.trim().length === 0;
 
   const results: Array<{
     name: string;
@@ -77,7 +78,10 @@ export async function handleSearchSkills(
     // Delegate scoring to shared scoreSkill — no recency context in search
     const score = scoreSkill(entry, queryTerms, profile, [], name, freshSnapshot);
 
-    if (score >= MIN_SCORE || queryTerms.length === 0) {
+    // Only an empty query lists everything; a query of nothing but filler words
+    // ("how to use") has no terms either, but asked for something, so it gets
+    // the ordinary cutoff and no results.
+    if (score >= MIN_SCORE || listAll) {
       results.push({
         name,
         description: entry.description,
