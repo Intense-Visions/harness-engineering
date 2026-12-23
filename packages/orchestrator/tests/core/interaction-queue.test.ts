@@ -317,4 +317,95 @@ describe('InteractionQueue', () => {
       expect((await fs.readdir(tmpDir)).filter((f) => f.endsWith('.tmp'))).toEqual([]);
     });
   });
+
+  // Windows: renaming over a file another handle has open (a concurrent list(),
+  // a dashboard poll, an antivirus scan) fails EPERM/EACCES/EBUSY while that
+  // handle lives. One such failure used to lose the resolution for good.
+  describe('rename retry on transient sharing errors', () => {
+    function seed(id: string): PendingInteraction {
+      return {
+        id,
+        issueId: `issue-${id}`,
+        type: 'needs-human',
+        reasons: ['r'],
+        context: {
+          issueTitle: 't',
+          issueDescription: null,
+          specPath: null,
+          planPath: null,
+          relatedFiles: [],
+        },
+        createdAt: '2026-01-01T00:00:00Z',
+        status: 'pending',
+      };
+    }
+    function failingRename(failures: string[]) {
+      const calls: string[] = [];
+      const rename = async (from: string, to: string): Promise<void> => {
+        const code = failures[calls.length];
+        calls.push(code ?? 'ok');
+        if (code) throw Object.assign(new Error(`${code}: rename`), { code });
+        await fs.rename(from, to);
+      };
+      return { rename, calls };
+    }
+    const noTmp = async () =>
+      expect((await fs.readdir(tmpDir)).filter((f) => f.endsWith('.tmp'))).toEqual([]);
+
+    for (const code of ['EPERM', 'EACCES', 'EBUSY']) {
+      it(`updateStatus survives one ${code} on rename`, async () => {
+        await queue.push(seed('int-win'));
+        const r = failingRename([code]);
+        const q = new InteractionQueue(tmpDir, undefined, {
+          rename: r.rename,
+          renameRetryDelaysMs: [1, 1, 1],
+        });
+        expect(await q.updateStatus('int-win', 'resolved')).toBe(true);
+        expect(r.calls).toEqual([code, 'ok']);
+        expect((await q.list())[0]!.status).toBe('resolved');
+        await noTmp();
+      });
+    }
+
+    it('push survives one EPERM on rename', async () => {
+      const r = failingRename(['EPERM']);
+      const q = new InteractionQueue(tmpDir, undefined, {
+        rename: r.rename,
+        renameRetryDelaysMs: [1],
+      });
+      await q.push(seed('int-push'));
+      expect(r.calls).toEqual(['EPERM', 'ok']);
+      expect((await q.list()).map((i) => i.id)).toEqual(['int-push']);
+      await noTmp();
+    });
+
+    it('gives up after the retry budget, throws, and leaves no temp file', async () => {
+      await queue.push(seed('int-stuck'));
+      const r = failingRename(['EPERM', 'EPERM', 'EPERM']);
+      const q = new InteractionQueue(tmpDir, undefined, {
+        rename: r.rename,
+        renameRetryDelaysMs: [1, 1],
+      });
+      await expect(q.updateStatus('int-stuck', 'resolved')).rejects.toMatchObject({
+        code: 'EPERM',
+      });
+      expect(r.calls).toEqual(['EPERM', 'EPERM', 'EPERM']);
+      expect((await q.list())[0]!.status).toBe('pending');
+      await noTmp();
+    });
+
+    it('does not retry a non-transient error', async () => {
+      await queue.push(seed('int-enospc'));
+      const r = failingRename(['ENOSPC']);
+      const q = new InteractionQueue(tmpDir, undefined, {
+        rename: r.rename,
+        renameRetryDelaysMs: [1, 1],
+      });
+      await expect(q.updateStatus('int-enospc', 'resolved')).rejects.toMatchObject({
+        code: 'ENOSPC',
+      });
+      expect(r.calls).toEqual(['ENOSPC']);
+      await noTmp();
+    });
+  });
 });
