@@ -355,6 +355,27 @@ function applyTicketToFeature(
     return;
   }
 
+  // The other direction of `assignee ≠ null ⟺ in-progress` (#1899): an
+  // `in-progress`-labelled issue that nobody is assigned to is the ordinary
+  // state of a GitHub issue, and writing it through would land an in-progress
+  // row with no owner — an RMH005 error on a row nobody touched. The tracker
+  // supplies only half of what the transition needs, so the transition is
+  // withheld (and reported) rather than completed by guessing an assignee.
+  // `feature.assignee` is read after the assignee block, so a ticket that DOES
+  // name an assignee, or a local owner the tracker is silent about, still
+  // moves. This holds under forceSync too: force overrides the direction
+  // guards above, not the invariant.
+  if (newStatus === 'in-progress' && feature.assignee === null) {
+    result.suppressedInbound.push({
+      feature: feature.name,
+      field: 'status',
+      from: feature.status,
+      to: newStatus,
+      reason: 'tracker-in-progress-without-assignee',
+    });
+    return;
+  }
+
   // When inbound sync moves an ASSIGNED row away from in-progress, route
   // through setStatus() so the assignee is released through the lifecycle
   // authority and an `unassigned` history entry is recorded — keeping

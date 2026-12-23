@@ -451,7 +451,9 @@ describe('syncFromExternal()', () => {
             title: 'Test Feature',
             status: 'open',
             labels: ['in-progress'],
-            assignee: null,
+            // An assignee keeps this a direction-guard test: an unassigned in-progress
+            // ticket is withheld by the RMH005 guard (#1899).
+            assignee: '@cwarner',
           },
         ])
       ),
@@ -561,7 +563,9 @@ describe('syncFromExternal()', () => {
             title: 'Test Feature',
             status: 'open',
             labels: ['in-progress'],
-            assignee: null,
+            // An assignee keeps this a direction-guard test: an unassigned in-progress
+            // ticket is withheld by the RMH005 guard (#1899).
+            assignee: '@cwarner',
           },
         ])
       ),

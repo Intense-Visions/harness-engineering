@@ -689,6 +689,106 @@ const CONFIG_DIRECT_OPEN: TrackerSyncConfig = {
   reverseStatusMap: { ...CONFIG.reverseStatusMap, open: 'planned' },
 };
 
+describe('applyTicketToFeature() — RMH005 holds after an inbound move ONTO in-progress (#1899)', () => {
+  /** An `in-progress`-labelled issue nobody is assigned to: the ordinary GitHub state. */
+  function labelledUnassigned() {
+    return ticket({
+      title: 'Row',
+      assignee: null,
+      labels: ['harness-managed', 'in-progress'],
+    });
+  }
+
+  it('does not move an unassigned row to in-progress (no orphaned in-progress row)', async () => {
+    const feature = makeFeature({
+      name: 'Row',
+      status: 'planned',
+      externalId: 'github:owner/repo#1',
+    });
+    const roadmap = makeRoadmap([feature]);
+    const adapter = mockAdapter({ fetchAllTickets: vi.fn(async () => Ok([labelledUnassigned()])) });
+
+    await syncFromExternal(roadmap, adapter, CONFIG);
+
+    expect(feature.status).toBe('planned');
+    expect(feature.assignee).toBeNull();
+    expect(assigneeInvariantHolds(feature)).toBe(true);
+  });
+
+  it('records the withheld transition rather than dropping it', async () => {
+    const feature = makeFeature({
+      name: 'Row',
+      status: 'planned',
+      externalId: 'github:owner/repo#1',
+    });
+    const roadmap = makeRoadmap([feature]);
+    const adapter = mockAdapter({ fetchAllTickets: vi.fn(async () => Ok([labelledUnassigned()])) });
+
+    const result = await syncFromExternal(roadmap, adapter, CONFIG);
+
+    expect(result.suppressedInbound).toEqual([
+      {
+        feature: 'Row',
+        field: 'status',
+        from: 'planned',
+        to: 'in-progress',
+        reason: 'tracker-in-progress-without-assignee',
+      },
+    ]);
+  });
+
+  it('withholds it under forceSync too: force overrides direction guards, not the invariant', async () => {
+    const feature = makeFeature({
+      name: 'Row',
+      status: 'planned',
+      externalId: 'github:owner/repo#1',
+    });
+    const roadmap = makeRoadmap([feature]);
+    const adapter = mockAdapter({ fetchAllTickets: vi.fn(async () => Ok([labelledUnassigned()])) });
+
+    await syncFromExternal(roadmap, adapter, CONFIG, { forceSync: true });
+
+    expect(feature.status).toBe('planned');
+    expect(assigneeInvariantHolds(feature)).toBe(true);
+  });
+
+  it('still moves the row to in-progress when the ticket names an assignee', async () => {
+    const feature = makeFeature({
+      name: 'Row',
+      status: 'planned',
+      externalId: 'github:owner/repo#1',
+    });
+    const roadmap = makeRoadmap([feature]);
+    const adapter = mockAdapter({
+      fetchAllTickets: vi.fn(async () => Ok([{ ...labelledUnassigned(), assignee: '@bob' }])),
+    });
+
+    const result = await syncFromExternal(roadmap, adapter, CONFIG);
+
+    expect(feature.status).toBe('in-progress');
+    expect(feature.assignee).toBe('@bob');
+    expect(assigneeInvariantHolds(feature)).toBe(true);
+    expect(result.suppressedInbound).toEqual([]);
+  });
+
+  it('still moves the row when the local row already names an assignee the tracker is silent on', async () => {
+    const feature = makeFeature({
+      name: 'Row',
+      status: 'planned',
+      assignee: '@alice',
+      externalId: 'github:owner/repo#1',
+    });
+    const roadmap = makeRoadmap([feature]);
+    const adapter = mockAdapter({ fetchAllTickets: vi.fn(async () => Ok([labelledUnassigned()])) });
+
+    await syncFromExternal(roadmap, adapter, CONFIG);
+
+    expect(feature.status).toBe('in-progress');
+    expect(feature.assignee).toBe('@alice');
+    expect(assigneeInvariantHolds(feature)).toBe(true);
+  });
+});
+
 describe('applyTicketToFeature() — bare OPEN is not an opinion about backlog', () => {
   function backlogRow() {
     return makeFeature({
