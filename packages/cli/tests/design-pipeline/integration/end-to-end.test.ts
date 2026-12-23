@@ -56,6 +56,33 @@ describe('runDesignPipeline (integration)', () => {
     expect(out.summary.totalFindings).toBe(0);
   });
 
+  // The skill's "Empty project" example is what an agent reads to interpret
+  // this run. The fresh DESIGN.md stub already carries both sections, so only
+  // designMd and tokensJson are bootstrapped; the example once listed all four.
+  it('empty project: the skill example FILL line matches what FILL bootstraps', async () => {
+    const out = await runDesignPipeline({ path: tmpDir });
+    expect(out.bootstrapped).toEqual({
+      designMd: true,
+      tokensJson: true,
+      componentRegistry: false,
+      brandRules: false,
+    });
+    const listed = Object.entries(out.bootstrapped)
+      .filter(([, v]) => v)
+      .map(([k]) => k)
+      .join(', ');
+    const skill = fs.readFileSync(
+      path.resolve(
+        __dirname,
+        '../../../../../agents/skills/claude-code/harness-design-pipeline/SKILL.md'
+      ),
+      'utf-8'
+    );
+    const example = skill.split('### Example: Empty project')[1] ?? '';
+    const fillLine = example.split('\n').find((l) => l.trimStart().startsWith('FILL'));
+    expect(fillLine?.trim()).toBe(`FILL     bootstrapped: ${listed}, craft suggestions: 0`);
+  });
+
   it('clean project: verdict=pass when all inputs present + no findings', async () => {
     writeFile(
       'design-system/DESIGN.md',

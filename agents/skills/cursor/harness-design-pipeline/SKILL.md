@@ -286,12 +286,12 @@ Phases:
   DETECT   drift findings: 0
   FIX      not run (pass --fix)
   AUDIT    anatomy: 0, brand: 0
-  FILL     bootstrapped: designMd, tokensJson, componentRegistry, brandRules, craft suggestions: 0
+  FILL     bootstrapped: designMd, tokensJson, craft suggestions: 0
 
 Summary: 0 total findings (0 error, 0 warn, 0 info) in 89ms
 ```
 
-(All inputs absent; FILL wrote minimal stubs; verdict `warn` because bootstrap occurred — author the TODO sections to clear it.)
+(All inputs absent; FILL wrote minimal stubs; verdict `warn` because bootstrap occurred — author the TODO sections to clear it. `componentRegistry` and `brandRules` are not listed: the fresh DESIGN.md stub already carries both sections, so they are reported only when FILL appends them to an existing DESIGN.md that lacks them.)
 
 ## Gates
 

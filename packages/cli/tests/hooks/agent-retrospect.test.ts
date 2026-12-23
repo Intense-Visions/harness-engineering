@@ -80,6 +80,20 @@ describe('agent-retrospect writers', () => {
       expect(fs.readFileSync(p, 'utf-8')).toBe(original);
     });
 
+    // A value there is no way to add our entry to is the user's: replacing it
+    // with a fresh list would drop it, so it is a conflict like a parse failure.
+    it.each([
+      ['a SessionEnd that is not a list', { hooks: { SessionEnd: { hooks: [] } } }],
+      ['a hooks value that is not an object', { hooks: ['x'] }],
+    ])('never replaces %s — reports a conflict', (_case, cfg) => {
+      const p = path.join(dir, '.gemini', 'settings.json');
+      fs.mkdirSync(path.dirname(p), { recursive: true });
+      const original = JSON.stringify(cfg);
+      fs.writeFileSync(p, original);
+      expect(writeGeminiSessionEndHook(p, CMD)).toBe('conflict');
+      expect(fs.readFileSync(p, 'utf-8')).toBe(original);
+    });
+
     it('treats an empty file as absent and installs cleanly', () => {
       const p = path.join(dir, '.gemini', 'settings.json');
       fs.mkdirSync(path.dirname(p), { recursive: true });
@@ -132,6 +146,18 @@ describe('agent-retrospect writers', () => {
       const p = path.join(dir, '.cursor', 'hooks.json');
       fs.mkdirSync(path.dirname(p), { recursive: true });
       const original = '{ this is not valid json }';
+      fs.writeFileSync(p, original);
+      expect(writeCursorRetrospectHooks(p, CMD)).toBe('conflict');
+      expect(fs.readFileSync(p, 'utf-8')).toBe(original);
+    });
+
+    it.each([
+      ['a stop event that is not a list', { version: 1, hooks: { stop: 'guard.sh' } }],
+      ['a hooks value that is not an object', { version: 1, hooks: 'guard.sh' }],
+    ])('never replaces %s — reports a conflict', (_case, cfg) => {
+      const p = path.join(dir, '.cursor', 'hooks.json');
+      fs.mkdirSync(path.dirname(p), { recursive: true });
+      const original = JSON.stringify(cfg);
       fs.writeFileSync(p, original);
       expect(writeCursorRetrospectHooks(p, CMD)).toBe('conflict');
       expect(fs.readFileSync(p, 'utf-8')).toBe(original);

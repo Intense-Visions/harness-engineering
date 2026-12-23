@@ -26,8 +26,35 @@ function readJson(p: string): JsonObject {
 function registerHook(s: JsonObject, ev: string, matcher: string, name: string): void {
   if (!s.hooks[ev]) s.hooks[ev] = [];
   const cmd = buildHookCommand(name);
-  if (!s.hooks[ev].some((e: JsonObject) => e.hooks?.some((h: JsonObject) => h.command === cmd))) {
+  // A user's group may have any shape (#1931: harness owns only its own
+  // entries): one without a `hooks` list cannot hold this entry, so skip it.
+  const registered = (s.hooks[ev] as unknown[]).some(
+    (e) =>
+      Array.isArray((e as JsonObject | null)?.hooks) &&
+      (e as JsonObject).hooks.some((h: JsonObject | null) => h?.command === cmd)
+  );
+  if (!registered) {
     s.hooks[ev].push({ matcher, hooks: [{ type: 'command', command: cmd }] });
+  }
+}
+
+/**
+ * Refuse a settings file whose `hooks` value, or the list of an event this
+ * call writes to, has a shape there is no way to add an entry to without
+ * replacing the user's value. Checked before anything is copied or written.
+ */
+function assertMergeable(settings: JsonObject, events: string[]): void {
+  const hooks = settings.hooks;
+  if (hooks === undefined || hooks === null) return;
+  if (typeof hooks !== 'object' || Array.isArray(hooks)) {
+    throw new Error('.claude/settings.json "hooks" is not an object; fix it before adding a hook');
+  }
+  for (const ev of events) {
+    if (hooks[ev] !== undefined && hooks[ev] !== null && !Array.isArray(hooks[ev])) {
+      throw new Error(
+        `.claude/settings.json "hooks.${ev}" is not a list; fix it before adding a hook`
+      );
+    }
   }
 }
 
@@ -36,16 +63,21 @@ export function addHooks(hookName: string, projectDir: string): AddResult {
   const result: AddResult = { added: [], alreadyInstalled: [], notFound: [] };
   const srcDir = resolveHookSourceDir();
   const destDir = path.join(projectDir, '.harness', 'hooks');
+
+  const claudeDir = path.join(projectDir, '.claude');
+  const settingsPath = path.join(claudeDir, 'settings.json');
+  const settings = readJson(settingsPath);
+  assertMergeable(
+    settings,
+    names.flatMap((n) => HOOK_SCRIPTS.filter((h) => h.name === n).map((h) => h.event))
+  );
+  if (!settings.hooks) settings.hooks = {};
+
   fs.mkdirSync(destDir, { recursive: true });
   // Declare the hooks dir as ESM so Node doesn't reparse each copied .js hook
   // and warn (MODULE_TYPELESS_PACKAGE_JSON) in CommonJS-default adopters.
   writeHooksModuleMarker(destDir);
-
-  const claudeDir = path.join(projectDir, '.claude');
   fs.mkdirSync(claudeDir, { recursive: true });
-  const settingsPath = path.join(claudeDir, 'settings.json');
-  const settings = readJson(settingsPath);
-  if (!settings.hooks) settings.hooks = {};
 
   for (const name of names) {
     const def = HOOK_SCRIPTS.find((h) => h.name === name);

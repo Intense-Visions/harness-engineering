@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands/burn'
-sourceHash: '678c67e62101a56de29c7e471bdc0c454f4f63d4c8561ba530de3b080d575264'
+sourceHash: 'fda77740b8c5b34a6811e435f450259f91f08036d1e5198f4540fd41f079b2ba'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -39,7 +39,7 @@ import { parseDecimalValue, parseIntegerValue, parseScaledUnits } from '../../ut
 import { createBudgetCommand, parseBudget, setBudget } from './budget'
 import { calibrate, createCalibrateCommand } from './calibrate'
 import { bar, localTime, pad } from './format'
-import { applySettings, buildPlan, createInstallCommand } from './install'
+import { applySettings, buildPlan, createInstallCommand, install, unmergeableHooks } from './install'
 import { MetabolismResult, createMetabolismCommand, metabolismSection, renderMetabolism } from './metabolism'
 import { createPerPrCommand, printPerPr } from './per-pr'
 import { createReportCommand, printFullReport, printReport, renderReport } from './report'
