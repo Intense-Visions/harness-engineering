@@ -705,6 +705,18 @@ describe('runSecurityAgent()', () => {
     expect(runSecurityAgent(bundle).length).toBe(1);
   });
 
+  it.each([
+    ['a contraction', 'deploy/run.sh', "# Don't commit this: API_KEY='hunter2-real-value'"],
+    ['a regex literal', 'src/a.ts', "const q = /'/; const API_KEY = 'Xy7kQ9pL2mN4vB8z';"],
+    ['a template literal', 'src/a.ts', "log(`it's`); const API_KEY = 'Xy7kQ9pL2mN4vB8z';"],
+    ['an escaped quote', 'src/a.ts', "const m = 'it\\'s'; const API_KEY = 'Xy7kQ9pL2mN4vB8z';"],
+  ])('STILL flags a closed literal after a stray quote in %s', (_label, path, content) => {
+    const bundle = makeBundle({
+      changedFiles: [{ path, content, reason: 'changed', lines: 1 }],
+    });
+    expect(runSecurityAgent(bundle).length).toBe(1);
+  });
+
   // The other direction: widening extraction must not create a blind spot.
 
   it('STILL flags a literal secret in a shell file', () => {

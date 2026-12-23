@@ -122,6 +122,9 @@ export function enclosingQuoteAt(text: string, index: number): '"' | "'" | null 
   return open;
 }
 
+/** What a grep pattern puts between its opening quote and the matched name: `^`, `EXPO_`. */
+const PATTERN_PREFIX = /^[\^\w.-]*$/;
+
 /**
  * True when a secret-assignment match starting at `nameIndex` sits inside an
  * already-open string AND the quote after its `=`/`:` is that string's quote
@@ -129,6 +132,12 @@ export function enclosingQuoteAt(text: string, index: number): '"' | "'" | null 
  * value: `grep '^API_KEY=' .env` is a pattern, not an assignment
  * (capwell#3311). A value quoted with the OTHER character is still a nested
  * literal (`echo "API_KEY='…'"`) and is not excused.
+ *
+ * The enclosing string must open right before the name. `enclosingQuoteAt`
+ * reads shell quoting, so a contraction, regex literal or template literal
+ * earlier on the line looks like an open string, and trusting it alone would
+ * excuse a real literal that follows. Missing a secret is worse than a false
+ * positive, so anything but a name-like prefix keeps the finding.
  */
 export function quoteClosesEnclosingString(
   text: string,
@@ -136,5 +145,7 @@ export function quoteClosesEnclosingString(
   valueQuote: string | undefined
 ): boolean {
   if (valueQuote !== '"' && valueQuote !== "'") return false;
-  return enclosingQuoteAt(text, nameIndex) === valueQuote;
+  if (enclosingQuoteAt(text, nameIndex) !== valueQuote) return false;
+  const opener = text.lastIndexOf(valueQuote, nameIndex - 1);
+  return opener >= 0 && PATTERN_PREFIX.test(text.slice(opener + 1, nameIndex));
 }
