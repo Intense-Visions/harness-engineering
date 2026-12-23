@@ -154,7 +154,7 @@ describe('spec-craft command (cov544)', () => {
     const input = runSpecCraft.mock.calls[0][0];
     expect(input.files).toEqual(['a.md']);
     expect(input.kinds).toEqual(['proposal', 'adr']);
-    expect(input.sections).toEqual(['Goals']);
+    expect(input.sections).toEqual(['goals']); // canonicalized like the extractor
     expect(input.maxFiles).toBe(4);
     expect(input.maxSectionsPerFile).toBe(6);
   });

@@ -5,12 +5,13 @@
  *   (Surface area → CLI).
  */
 
-import { Command } from 'commander';
+import { Command, Option } from 'commander';
 import { OutputFormatter, OutputMode } from '../output/formatter';
 import type { OutputModeType } from '../output/formatter';
 import { resolveOutputMode } from '../utils/output';
 import { logger } from '../output/logger';
 import { ExitCode } from '../utils/errors';
+import { integerFlag, choiceListFlag } from '../utils/flag-parsers';
 import {
   runNamingCraft,
   type NamingCraftInput,
@@ -20,11 +21,28 @@ import {
 import { resolveCraftLlmConfig, type CraftLlmResolution } from '../shared/craft/llm/provider.js';
 import { formatCraftDiagnostic, type CraftScanTally } from '../shared/craft/diagnostics.js';
 
+/** Valid `--kinds` values; mirrors the MCP tool's enum (#1957). */
+const IDENTIFIER_KIND_CHOICES: readonly IdentifierKind[] = ['variable', 'function', 'type', 'file'];
 interface NamingCraftCliOptions {
   files?: string[];
-  kinds?: string[];
-  maxFiles?: string;
-  maxIdentifiersPerFile?: string;
+  kinds?: IdentifierKind[];
+  maxFiles?: number;
+  maxIdentifiersPerFile?: number;
+}
+
+/** Validated options (#1921, #1957), built outside the command chain. */
+function kindsOption(): Option {
+  return new Option(
+    '-k, --kinds <kinds...>',
+    'Restrict to variable / function / type / file (default: all)'
+  ).argParser(choiceListFlag(IDENTIFIER_KIND_CHOICES));
+}
+
+function maxIdentifiersPerFileOption(): Option {
+  return new Option(
+    '--max-identifiers-per-file <n>',
+    'Cap per-file identifier sampling (default: 15)'
+  ).argParser(integerFlag());
 }
 
 export function createNamingCraftCommand(): Command {
@@ -34,12 +52,9 @@ export function createNamingCraftCommand(): Command {
         'First craft-pipeline ceiling skill; uses curated rubric catalog from Martin/Beck/Karlton.'
     )
     .option('-f, --files <files...>', 'Optional file/glob scope')
-    .option(
-      '-k, --kinds <kinds...>',
-      'Restrict to variable / function / type / file (default: all)'
-    )
-    .option('--max-files <n>', 'Cap file count (default: 100)')
-    .option('--max-identifiers-per-file <n>', 'Cap per-file identifier sampling (default: 15)')
+    .addOption(kindsOption())
+    .option('--max-files <n>', 'Cap file count (default: 100)', integerFlag())
+    .addOption(maxIdentifiersPerFileOption())
     .action(async (opts: NamingCraftCliOptions, cmd) => {
       const globalOpts = cmd.optsWithGlobals();
       const outputMode = resolveOutputMode(globalOpts);
@@ -48,10 +63,10 @@ export function createNamingCraftCommand(): Command {
 
       const input: NamingCraftInput = { path: cwd };
       if (opts.files !== undefined) input.files = opts.files;
-      if (opts.kinds !== undefined) input.kinds = opts.kinds as IdentifierKind[];
-      if (opts.maxFiles !== undefined) input.maxFiles = parseInt(opts.maxFiles, 10);
+      if (opts.kinds !== undefined) input.kinds = opts.kinds;
+      if (opts.maxFiles !== undefined) input.maxFiles = opts.maxFiles;
       if (opts.maxIdentifiersPerFile !== undefined)
-        input.maxIdentifiersPerFile = parseInt(opts.maxIdentifiersPerFile, 10);
+        input.maxIdentifiersPerFile = opts.maxIdentifiersPerFile;
 
       let result: NamingCraftOutput;
       try {

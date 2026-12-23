@@ -8,6 +8,8 @@ import type {
   AbandonedSkill,
 } from '@harness-engineering/intelligence';
 import { logger } from '../output/logger';
+import { ExitCode } from '../utils/errors';
+import { integerFlag } from '../utils/flag-parsers';
 
 function formatDuration(ms: number): string {
   if (ms < 1000) return `${ms}ms`;
@@ -27,10 +29,10 @@ function registerSkillsCommand(adoption: Command): void {
   adoption
     .command('skills')
     .description('Show top skills by invocation count')
-    .option('--limit <n>', 'Number of skills to show (default: 20)', '20')
+    .option('--limit <n>', 'Number of skills to show (default: 20)', integerFlag(), 20)
     .action(async (opts, cmd) => {
       const globalOpts = cmd.optsWithGlobals();
-      const limit = Math.max(parseInt(opts.limit, 10) || 20, 1);
+      const limit: number = opts.limit;
       const cwd = process.cwd();
 
       const { readAdoptionRecords, aggregateBySkill } = await import('@harness-engineering/core');
@@ -76,10 +78,10 @@ function registerRecentCommand(adoption: Command): void {
   adoption
     .command('recent')
     .description('Show recent skill invocations')
-    .option('--limit <n>', 'Number of invocations to show (default: 20)', '20')
+    .option('--limit <n>', 'Number of invocations to show (default: 20)', integerFlag(), 20)
     .action(async (opts, cmd) => {
       const globalOpts = cmd.optsWithGlobals();
-      const limit = Math.max(parseInt(opts.limit, 10) || 20, 1);
+      const limit: number = opts.limit;
       const cwd = process.cwd();
 
       const { readAdoptionRecords } = await import('@harness-engineering/core');
@@ -335,10 +337,11 @@ function registerRetrospectiveCommand(adoption: Command): void {
   adoption
     .command('retrospective')
     .description('Generate a catalog retrospective from adoption telemetry')
-    .option('--inactive-days <n>', 'Inactivity threshold in days (default: 90)', '90')
-    .option('--top <n>', 'Rows per ranked section (default: 10)', '10')
+    .option('--inactive-days <n>', 'Inactivity threshold in days (default: 90)', integerFlag(), 90)
+    .option('--top <n>', 'Rows per ranked section (default: 10)', integerFlag(), 10)
     .option('--out <path>', 'Output file path (default: docs/retrospectives/YYYY-MM-DD.md)')
     .option('--no-write', 'Print the report to stdout instead of writing a file')
+    .option('--force', 'Overwrite the output file if it already exists')
     .action(async (opts, cmd) => {
       const globalOpts = cmd.optsWithGlobals();
       const cwd = process.cwd();
@@ -348,9 +351,9 @@ function registerRetrospectiveCommand(adoption: Command): void {
       const records = readAdoptionRecords(cwd);
       const catalogSkills = discoverCatalogSkills(cwd);
 
-      const topN = Math.max(parseInt(opts.top, 10) || 10, 1);
+      const topN: number = opts.top;
       const report = getCatalogRetrospectiveReport(records, {
-        inactiveDays: Math.max(parseInt(opts.inactiveDays, 10) || 90, 1),
+        inactiveDays: opts.inactiveDays as number,
         topN,
         ...(catalogSkills ? { catalogSkills } : {}),
       });
@@ -372,7 +375,7 @@ function registerRetrospectiveCommand(adoption: Command): void {
         return;
       }
 
-      writeRetrospectiveFile(cwd, opts.out, report, markdown);
+      writeRetrospectiveFile(cwd, opts.out, report, markdown, opts.force === true);
     });
 }
 
@@ -383,16 +386,27 @@ function writeRetrospectiveFile(
   report: Awaited<
     ReturnType<typeof import('@harness-engineering/core').getCatalogRetrospectiveReport>
   >,
-  markdown: string
+  markdown: string,
+  force: boolean
 ): void {
   const date = report.generatedAt.slice(0, 10);
   const outPath = outOpt
     ? path.resolve(cwd, outOpt)
     : path.join(cwd, 'docs', 'retrospectives', `${date}.md`);
+  const relPath = path.relative(cwd, outPath).replaceAll('\\', '/');
+  // Writing is the default, so overwriting must not be (#1921): a same-day
+  // re-run or a mistyped --out would otherwise replace an existing file
+  // (possibly hand-annotated) without a word.
+  if (!force && fs.existsSync(outPath)) {
+    logger.error(
+      `${relPath} already exists; refusing to overwrite it. ` +
+        'Re-run with --force to replace it, --out <path> to write elsewhere, or --no-write to print.'
+    );
+    process.exit(ExitCode.VALIDATION_FAILED);
+  }
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
   fs.writeFileSync(outPath, markdown, 'utf-8');
 
-  const relPath = path.relative(cwd, outPath).replaceAll('\\', '/');
   logger.info(`Catalog retrospective written to ${relPath}`);
   logger.info(
     `${report.totalRecords} records · ${report.distinctSkills} skills · window ${report.windowDays}d`
