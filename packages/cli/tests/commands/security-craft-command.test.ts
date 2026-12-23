@@ -264,6 +264,24 @@ describe('security-craft command — scan diagnostic', () => {
     );
   });
 
+  it('does not call a run whose every file was unanalyzable "no source files" (#1925)', async () => {
+    const allUnanalyzable = output({ findings: [] });
+    allUnanalyzable.summary.counts = {
+      ...counts({ filesScanned: 0, filesSkippedNoSignal: 0, signalsDetected: 0 }),
+      filesUnanalyzable: 3,
+    };
+    runSecurityCraft.mockResolvedValue(allUnanalyzable);
+
+    const run = await runCraftCommand(createSecurityCraftCommand(), {
+      globalArgs: ['--cwd', PROJECT],
+    });
+
+    expect(run.stdoutText).not.toContain('no source files for supported languages');
+    expect(run.stdout).toContain(
+      'Diagnostic: provider=mock; 0 analyzable files (3 could not be analyzed)'
+    );
+  });
+
   it('still reports a real scan when every scanned file was skipped for lack of signal', async () => {
     const allSkipped = output({ findings: [] });
     allSkipped.summary.counts = counts({

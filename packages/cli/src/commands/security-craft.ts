@@ -86,7 +86,11 @@ export function createSecurityCraftCommand(): Command {
 
 function securityScanTally(summary: SecurityCraftOutput['summary']): CraftScanTally {
   const { filesScanned, filesSkippedNoSignal } = summary.counts;
-  if (filesScanned === 0 && filesSkippedNoSignal === 0) {
+  // An unanalyzable file is never folded into "skipped, no signal" (#1925).
+  const unanalyzable = summary.counts.filesUnanalyzable ?? 0;
+  // Only "no source files" when there were none: a run whose every file
+  // failed to parse or read DID find source files (#1925).
+  if (filesScanned === 0 && filesSkippedNoSignal === 0 && unanalyzable === 0) {
     return {
       unit: 'files',
       analyzed: 0,
@@ -99,7 +103,10 @@ function securityScanTally(summary: SecurityCraftOutput['summary']): CraftScanTa
     analyzed: filesScanned,
     skipped: filesSkippedNoSignal,
   };
-  if (filesSkippedNoSignal > 0) tally.skipReason = 'no security signal';
+  const reasons: string[] = [];
+  if (filesSkippedNoSignal > 0) reasons.push('no security signal');
+  if (unanalyzable > 0) reasons.push(`${unanalyzable} could not be analyzed`);
+  if (reasons.length > 0) tally.skipReason = reasons.join('; ');
   return tally;
 }
 
@@ -115,6 +122,11 @@ function printResult(
   if (summary.abstention !== undefined) {
     // 0 files examined: an empty findings list here is not a clean result (#2234).
     console.log(`Abstained: ${summary.abstention.message}`);
+  } else if (findings.length === 0 && (summary.unanalyzable?.length ?? 0) > 0) {
+    console.log(
+      `No security findings in the files analyzed — but ${summary.unanalyzable?.length} ` +
+        'file(s) could not be analyzed, so this is not a clean result for them.'
+    );
   } else if (findings.length === 0) {
     console.log('No security findings.');
   } else {
@@ -134,6 +146,10 @@ function printResult(
         if (verbose) console.log(`    source: ${f.cite.source}`);
       }
     }
+  }
+
+  for (const u of summary.unanalyzable ?? []) {
+    console.log(`Could not analyze: ${u.reason}`);
   }
 
   console.log('');

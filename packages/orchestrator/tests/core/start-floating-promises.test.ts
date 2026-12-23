@@ -164,4 +164,43 @@ describe('Orchestrator.start() leaves no floating promise (#1868)', () => {
     await flushMacrotasks();
     expect(unhandled).toEqual([]);
   });
+
+  // Quality round 1 (I1): the test above only proves the INITIAL tick
+  // (`void this.runTickLogged()` in start()) is guarded. The scheduled poll tick
+  // inside `scheduleNextTick` is a separate call site; reverting it to
+  // `void this.tick().finally(...)` left every test green. Here the initial tick
+  // succeeds and a LATER, timer-fired tick rejects.
+  it('logs a throwing SCHEDULED poll tick (not just the initial one) and keeps polling', async () => {
+    const boom = new Error('scheduled tick exploded');
+    let calls = 0;
+    const config = makeConfig(null);
+    (config.polling as { intervalMs: number }).intervalMs = 20;
+    orchestrator = new Orchestrator(config, 'Prompt', {
+      tracker: makeTracker(() => {
+        calls++;
+        return calls === 1 ? Promise.resolve(Ok([])) : Promise.reject(boom);
+      }),
+      backend: new MockBackend(),
+      execFileFn: noopExecFile,
+    });
+    const logger = (orchestrator as unknown as { logger: { error: (...a: unknown[]) => void } })
+      .logger;
+    const errorSpy = vi.spyOn(logger, 'error');
+
+    await orchestrator.start();
+
+    await vi.waitFor(
+      () => {
+        expect(errorSpy).toHaveBeenCalledWith(
+          'Orchestrator poll tick failed',
+          expect.objectContaining({ error: expect.stringContaining('scheduled tick exploded') })
+        );
+        // The loop re-armed after the failed scheduled tick.
+        expect(calls).toBeGreaterThanOrEqual(3);
+      },
+      { timeout: 10_000 }
+    );
+    await flushMacrotasks();
+    expect(unhandled).toEqual([]);
+  });
 });

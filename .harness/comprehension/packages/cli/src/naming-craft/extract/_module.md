@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/naming-craft/extract'
-sourceHash: '4480200925c566ddce2b9bf3af93b0d973f14b6f17d1c9d477a1c8992c24d3cd'
+sourceHash: 'b24c54b9cca6acb48292990e14f4acc9d195f683661ecaa029b1229a5b0290f6'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -20,6 +20,7 @@ export sampleConventions
 ## Dependency Slice
 
 ```
+import { parseCraftSourceFile } from '../../shared/craft/extract/parse-ts.js'
 import { IdentifierKind, NamingConvention, ProjectConvention } from '../findings/schema.js'
 import { ExtractedIdentifier } from './identifiers.js'
 import { detectLanguage } from '@harness-engineering/core'
