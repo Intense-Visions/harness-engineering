@@ -5,6 +5,7 @@ import * as path from 'path';
 import * as os from 'os';
 import { parse as parseYaml } from 'yaml';
 import { handleManageAdr } from '../../../src/mcp/tools/adr';
+import { SPAWN_BOUND } from '../../e2e/support/spawn-bound';
 
 /**
  * Regression tests for #2145: `manage_adr` must honour its `path` argument.
@@ -23,7 +24,7 @@ let originalCwd: string;
 const decisionsRel = path.join('docs', 'knowledge', 'decisions');
 
 function git(cwd: string, ...args: string[]): void {
-  execFileSync('git', args, { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+  execFileSync('git', args, { ...SPAWN_BOUND, cwd, stdio: ['pipe', 'pipe', 'pipe'] });
 }
 
 function decisionFiles(root: string): string[] {

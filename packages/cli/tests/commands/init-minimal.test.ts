@@ -5,11 +5,12 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import { runMinimalInit, buildUpgradePath } from '../../src/commands/init-minimal';
 import { runCheckArch } from '../../src/commands/check-arch';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /** A temp git repo so the pre-commit verification loop can be installed. */
 function makeRepo(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-init-minimal-'));
-  execFileSync('git', ['init', '-q'], { cwd: dir });
+  execFileSync('git', ['init', '-q'], { ...SPAWN_BOUND, cwd: dir });
   return dir;
 }
 
@@ -156,6 +157,7 @@ describe('runMinimalInit (ADR 0101)', () => {
       let code = 0;
       try {
         execFileSync('sh', [path.join(dir, '.git', 'hooks', 'pre-commit')], {
+          ...SPAWN_BOUND,
           cwd: dir,
           env: { PATH: `${bin}:/usr/bin:/bin` },
           stdio: 'ignore',
@@ -251,10 +253,16 @@ describe('runMinimalInit (ADR 0101)', () => {
       await runMinimalInit({ cwd: dir, name: 'demo' });
       expect(fs.existsSync(path.join(dir, '.harness', '.gitignore'))).toBe(true);
       // Exit 0 = ignored. Without the file every `git add -A` staged telemetry.
-      execFileSync('git', ['check-ignore', '-q', '.harness/metrics/adoption.jsonl'], { cwd: dir });
+      execFileSync('git', ['check-ignore', '-q', '.harness/metrics/adoption.jsonl'], {
+        ...SPAWN_BOUND,
+        cwd: dir,
+      });
       // ...while the seeded arch baseline (artifact 3) stays tracked.
       expect(() =>
-        execFileSync('git', ['check-ignore', '-q', '.harness/arch/baselines.json'], { cwd: dir })
+        execFileSync('git', ['check-ignore', '-q', '.harness/arch/baselines.json'], {
+          ...SPAWN_BOUND,
+          cwd: dir,
+        })
       ).toThrow();
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
