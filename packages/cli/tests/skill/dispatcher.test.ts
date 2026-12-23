@@ -5,6 +5,8 @@ import {
   suggest,
   formatSuggestions,
   computeHealthScore,
+  queryTermsOf,
+  scoreCutoff,
 } from '../../src/skill/dispatcher';
 import type { HealthSnapshot } from '../../src/skill/health-snapshot';
 import type { SkillIndexEntry, SkillsIndex } from '../../src/skill/index-builder';
@@ -143,11 +145,15 @@ describe('scoreSkill', () => {
   });
 
   it('property: scoreSkill stays within [0, 1] for arbitrary inputs (#1904)', () => {
-    // Seeded LCG so the property run is deterministic and reproducible.
+    // Seeded mulberry32 so the property run is deterministic and reproducible.
+    // Math.imul keeps every step in exact 32-bit integer arithmetic; a plain
+    // `seed * 1103515245` LCG overflows 2^53, loses low bits and cycles early.
     let seed = 0x1904;
     const rand = (): number => {
-      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-      return seed / 0x7fffffff;
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
     const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]!;
     const vocab = ['test', 'testing', 'unit', 'react', 'api', 'db', 'database', 'lint', 'ts', 'go'];
@@ -178,6 +184,24 @@ describe('scoreSkill', () => {
           `scoreSkill out of [0,1]: ${score} for keywords=${JSON.stringify(entry.keywords)} terms=${JSON.stringify(queryTerms)}`
         );
       }
+    }
+  });
+
+  it('query terms exclude filler words, so they do not dilute real matches (#1904)', () => {
+    expect(queryTermsOf('Add an OAuth login to the app')).toEqual(['oauth', 'login', 'app']);
+    expect(queryTermsOf('create a new skill')).toEqual(['skill']);
+    expect(queryTermsOf('debug a failing test')).toEqual(['debug', 'failing', 'test']);
+  });
+
+  it('score cutoffs hold for one or two terms and scale down, not below half, after that (#1904)', () => {
+    expect(scoreCutoff(0.4, 0)).toBe(0.4);
+    expect(scoreCutoff(0.4, 1)).toBe(0.4);
+    expect(scoreCutoff(0.4, 2)).toBe(0.4);
+    expect(scoreCutoff(0.4, 3)).toBeCloseTo(0.4 * (2 / 3));
+    expect(scoreCutoff(0.4, 4)).toBe(0.2);
+    expect(scoreCutoff(0.4, 50)).toBe(0.2);
+    for (let n = 1; n < 60; n++) {
+      expect(scoreCutoff(0.7, n + 1)).toBeLessThanOrEqual(scoreCutoff(0.7, n));
     }
   });
 
@@ -492,7 +516,8 @@ describe('suggest() — autoInjectKnowledge shape', () => {
       const kr = result.autoInjectKnowledge[0]!;
       expect(kr.name).toBeDefined();
       expect(kr.description).toBeDefined();
-      expect(kr.score).toBeGreaterThanOrEqual(0.7);
+      // Three task terms: the auto-inject cutoff scales from 0.7 (see scoreCutoff).
+      expect(kr.score).toBeGreaterThanOrEqual(scoreCutoff(0.7, 3));
     }
   });
 });

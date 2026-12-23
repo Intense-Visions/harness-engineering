@@ -5,14 +5,25 @@
   "reproducingTest": "packages/cli/tests/skill/dispatcher.test.ts",
   "assumptions": [
     "The fix normalises the keyword component as matched query terms / query terms (the same shape as nameScore and descScore) rather than clamping, so a keyword-stuffed skill no longer outranks a skill that matches more of the query.",
-    "This intentionally re-scores skills whose keyword list matched one query term several times; results can move across suggest()'s 0.7 / 0.4 thresholds. That is the correction the issue describes, not a side effect.",
-    "The property test uses a seeded LCG (2000 cases) instead of adding fast-check, which is not a dependency of the cli package.",
-    "The substring keyword-to-term match itself (kw.includes(term) || term.includes(kw)) is left as it is; #1905 covers the unanchored-substring class for domain markers."
+    "Bounding the keyword component lowered the scores that search_skills' MIN_SCORE (0.25) and suggest()'s 0.7 / 0.4 cutoffs read. Review measured the recall loss on the real index (empty searches 5 -> 11 of 25). The follow-up drops filler words from the query terms (queryTermsOf) and scales each cutoff by the query's term count (scoreCutoff: unchanged up to 2 terms, x 2/n beyond, never below half), restoring recall without reintroducing the keyword-stuffing inflation.",
+    "The property test uses a seeded mulberry32 PRNG (2000 cases) instead of adding fast-check, which is not a dependency of the cli package.",
+    "The substring keyword-to-term match itself (kw.includes(term) || term.includes(kw)) is left as it is; #1905 covers the unanchored-substring class for domain markers.",
+    "No stopword list is exported anywhere in the repo (graph FusionLayer, graph EntityExtractor and core scan-candidates each keep a private one), so the dispatcher keeps its own QUERY_STOPWORDS, which also covers generic task verbs (add, create, make)."
   ],
   "rootCause": "scoreSkill computed keywordScore = matchedKeywords.length / queryTerms.length: the numerator counted matching SKILL keywords while the denominator counted QUERY terms, so N keywords matching one term scored N.",
   "reproduction": {
     "before": "3 of 60 dispatcher tests fail: the issue's 6-keyword case returns 1.7999999999999998; the property run finds 1.14 on its first out-of-range case",
-    "after": "60 of 60 pass; 8 files that exercise the dispatcher / search_skills / recommend_skills: 209/209"
+    "after": "dispatcher + search-skills + search-recall: 90/90 pass; each mechanism (stopwords, term-count scaling, half-base floor, bounded keyword score, search MIN_SCORE wiring) re-reds its own tests when mutated"
   },
-  "closingKeyword": "Closes #1904"
+  "closingKeyword": "Closes #1904",
+  "recallTest": "packages/cli/tests/skill/search-recall.test.ts",
+  "recall": {
+    "querySet": "review4's 25 queries (scratch probe), search_skills cutoff, real claude-code index",
+    "emptyResults": {
+      "main": "5/25",
+      "boundedOnly": "11/25",
+      "thisFix": "6/25"
+    },
+    "note": "Newly empty against main: 'plan the implementation' and 'execute the plan', whose only results on main were harness-i18n-process and security-identity-verification. 'onboarding a new developer' went from empty to harness-dx and ux-onboarding-copy."
+  }
 }

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/mcp/tools'
-sourceHash: '992a88d167dd9fefe716ce7f7ca292e25af6db520eaad2d03d91ab6a51e2356c'
+sourceHash: 'b527e75f272e82bb70c158397a6696c35d2956df0cb59571b240d4c745a40786'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -521,7 +521,7 @@ import { resolveInsightsEntropyGatherer } from '../../shared/insights-entropy.js
 import '../../shared/state-events.js'
 import { Verifier } from '../../shared/verifier.js'
 import { dispatchSkills, dispatchSkillsFromGit, enrichSnapshotForDispatch } from '../../skill/dispatch-engine.js'
-import { formatSuggestions, isTier1Skill, scoreSkill, suggest } from '../../skill/dispatcher.js'
+import { formatSuggestions, isTier1Skill, queryTermsOf, scoreCutoff, scoreSkill, suggest } from '../../skill/dispatcher.js'
 import { HealthSnapshot, captureHealthSnapshot, isSnapshotFresh, loadCachedSnapshot } from '../../skill/health-snapshot.js'
 import { loadOrRebuildIndex } from '../../skill/index-builder.js'
 import { recommend } from '../../skill/recommendation-engine.js'

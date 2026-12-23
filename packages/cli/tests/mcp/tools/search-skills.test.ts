@@ -18,7 +18,9 @@ vi.mock('../../../src/skill/health-snapshot', () => ({
   isSnapshotFresh: vi.fn(),
 }));
 
-vi.mock('../../../src/skill/dispatcher', () => ({
+// Only scoreSkill is stubbed: query-term parsing and the score cutoff stay real.
+vi.mock('../../../src/skill/dispatcher', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../src/skill/dispatcher')>()),
   scoreSkill: vi.fn(),
 }));
 

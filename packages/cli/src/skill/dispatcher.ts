@@ -18,9 +18,9 @@ export interface Suggestion {
 export interface SuggestResult {
   /** Behavioral skills (up to 3) + knowledge recommendations (up to 3), sorted by score */
   suggestions: Suggestion[];
-  /** Knowledge skills with score ≥ 0.7 — to be auto-injected as Instructions context */
+  /** Knowledge skills with score ≥ 0.7 (scaled by scoreCutoff) — auto-injected as Instructions context */
   autoInjectKnowledge: Suggestion[];
-  /** Knowledge skills with score 0.4–0.7, plus related_skills traversal results */
+  /** Knowledge skills with score 0.4–0.7 (scaled by scoreCutoff), plus related_skills traversal results */
   knowledgeRecommendations: Suggestion[];
 }
 
@@ -75,6 +75,124 @@ export function computeHealthScore(entry: SkillIndexEntry, snapshot: HealthSnaps
   // Unweighted mode: count matched / total
   const matched = entry.addresses.filter((a) => activeSignals.has(a.signal)).length;
   return matched / entry.addresses.length;
+}
+
+/**
+ * Words that carry no skill signal in a task or search query: English function
+ * words and generic task verbs ("add", "create", "fix"). They are dropped before
+ * scoring because every component of {@link scoreSkill} divides by the number of
+ * query terms — a filler word cannot match a skill, so leaving it in only
+ * dilutes every real match ("add oauth login" scores harness-auth on two terms,
+ * not three).
+ */
+const QUERY_STOPWORDS: ReadonlySet<string> = new Set([
+  'the',
+  'and',
+  'for',
+  'with',
+  'from',
+  'into',
+  'onto',
+  'that',
+  'this',
+  'these',
+  'those',
+  'are',
+  'was',
+  'were',
+  'been',
+  'being',
+  'have',
+  'has',
+  'had',
+  'does',
+  'did',
+  'can',
+  'could',
+  'should',
+  'would',
+  'will',
+  'shall',
+  'may',
+  'might',
+  'must',
+  'not',
+  'but',
+  'our',
+  'your',
+  'their',
+  'its',
+  'his',
+  'her',
+  'them',
+  'they',
+  'you',
+  'all',
+  'any',
+  'some',
+  'how',
+  'what',
+  'when',
+  'where',
+  'which',
+  'who',
+  'why',
+  'there',
+  'here',
+  'about',
+  'then',
+  'than',
+  'also',
+  'just',
+  'very',
+  'via',
+  'per',
+  'add',
+  'adding',
+  'create',
+  'creating',
+  'make',
+  'making',
+  'new',
+  'use',
+  'using',
+  'want',
+  'need',
+  'please',
+  'help',
+  'get',
+  'set',
+  'let',
+  'way',
+  'thing',
+  'things',
+]);
+
+/**
+ * Split a task description or search query into the terms {@link scoreSkill}
+ * matches: lower-cased, whitespace-separated, at least 3 characters, and not a
+ * {@link QUERY_STOPWORDS} filler word.
+ */
+export function queryTermsOf(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((t) => t.length > 2 && !QUERY_STOPWORDS.has(t));
+}
+
+/**
+ * A score cutoff adjusted for how many terms the query has.
+ *
+ * Every query-match component of {@link scoreSkill} is a fraction of the query
+ * terms, so a skill that matches one term of a three-term query perfectly
+ * scores a third of what it scores for that term alone. A fixed cutoff therefore
+ * rejects multi-term queries that a one-term query would pass ("debug a failing
+ * test" vs "test"). Up to two terms the cutoff is `base`; beyond that it scales
+ * by `2 / termCount`, but never below `base / 2`, so a long task description
+ * cannot pull it toward zero and let every incidental match through.
+ */
+export function scoreCutoff(base: number, termCount: number): number {
+  return base * Math.max(0.5, Math.min(1, 2 / Math.max(termCount, 1)));
 }
 
 /**
@@ -192,6 +310,8 @@ export function scoreSkill(
  *
  * Knowledge skills scored ≥ 0.7 go to autoInjectKnowledge. Scored 0.4–0.7 go to
  * knowledgeRecommendations (top 3 also spliced into suggestions). Below 0.4: discarded.
+ * Both cutoffs are for a one- or two-term task and scale down for longer ones
+ * (see {@link scoreCutoff}); query terms exclude filler words ({@link queryTermsOf}).
  *
  * related_skills traversal runs for both auto-injected knowledge skills and
  * recommended behavioral skills, surfacing related knowledge as secondary recommendations.
@@ -205,10 +325,10 @@ export function suggest(
   recentFiles: string[],
   config?: DispatcherConfig
 ): SuggestResult {
-  const queryTerms = taskDescription
-    .toLowerCase()
-    .split(/\s+/)
-    .filter((t) => t.length > 2);
+  const queryTerms = queryTermsOf(taskDescription);
+  // 0.7 / 0.4 are the cutoffs for a one- or two-term task; see scoreCutoff.
+  const autoInjectCutoff = scoreCutoff(0.7, queryTerms.length);
+  const recommendCutoff = scoreCutoff(0.4, queryTerms.length);
 
   const behavioralScored: Suggestion[] = [];
   let autoInjectKnowledge: Suggestion[] = [];
@@ -222,13 +342,13 @@ export function suggest(
     const effectiveScore = isForced ? Math.max(score, 1.0) : score;
 
     if (entry.type === 'knowledge') {
-      if (effectiveScore >= 0.7) {
+      if (effectiveScore >= autoInjectCutoff) {
         autoInjectKnowledge.push({
           name,
           description: entry.description,
           score: effectiveScore,
         });
-      } else if (effectiveScore >= 0.4) {
+      } else if (effectiveScore >= recommendCutoff) {
         knowledgeRecommendations.push({
           name,
           description: entry.description,
@@ -238,7 +358,7 @@ export function suggest(
       // score < 0.4: discard
     } else {
       // Behavioral skill (rigid / flexible)
-      if (effectiveScore >= 0.4 || isForced) {
+      if (effectiveScore >= recommendCutoff || isForced) {
         behavioralScored.push({ name, description: entry.description, score: effectiveScore });
       }
     }
