@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands/burn'
-sourceHash: 'e821153e36862da658cb1415b00631fa3ed22c3eff6980d4f38896079cc77c72'
+sourceHash: 'fda77740b8c5b34a6811e435f450259f91f08036d1e5198f4540fd41f079b2ba'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -35,6 +35,7 @@ export createBurnCommand
 
 ```
 import { logger } from '../../output/logger'
+import { parseDecimalValue, parseIntegerValue, parseScaledUnits } from '../../utils/flag-parsers'
 import { createBudgetCommand, parseBudget, setBudget } from './budget'
 import { calibrate, createCalibrateCommand } from './calibrate'
 import { bar, localTime, pad } from './format'
