@@ -82,6 +82,31 @@ function makeTracker(): import('@harness-engineering/core').IssueTrackerClient {
   } as unknown as import('@harness-engineering/core').IssueTrackerClient;
 }
 
+function fakeResolver() {
+  const r = {
+    running: false,
+    start: async () => {
+      r.running = true;
+    },
+    stop: () => {
+      r.running = false;
+    },
+    refresh: () => undefined,
+    onStatusChange: () => () => undefined,
+    resolveModel: () => null,
+    getStatus: () => ({
+      available: false,
+      resolved: null,
+      configured: [],
+      detected: [],
+      lastProbeAt: null,
+      lastError: null,
+      warnings: [],
+    }),
+  };
+  return r;
+}
+
 type Priv = {
   interval?: NodeJS.Timeout;
   heartbeatInterval?: NodeJS.Timeout;
@@ -234,9 +259,148 @@ describe('Orchestrator: stop() while start() is still running', () => {
     });
   }, 20_000);
 
-  // review9 #2: start A is abandoning (waiting for the stop in flight) when a
-  // newer start B begins. A must not then re-run stop() and kill B.
-  it('an abandoning start() does not tear down a newer start()', async () => {
+  // review9 #2 + quality round 2 S1: start A is abandoning (waiting for the
+  // stop in flight) when a newer start B begins. Neither A's re-run of stop()
+  // nor the in-flight stop's teardown tail may tear down B: with a server, a
+  // maintenance scheduler and a resolver, all three must still be up at the end.
+  it('an abandoning start() and the in-flight stop() leave a newer start() intact', async () => {
+    await withLoopbackHost(async () => {
+      const config = makeConfig(0);
+      (config as unknown as { maintenance: unknown }).maintenance = { enabled: true };
+      orchestrator = new Orchestrator(config, 'Prompt', {
+        tracker: makeTracker(),
+        backend: new MockBackend(),
+        execFileFn: noopExecFile,
+      });
+      const resolver = fakeResolver();
+      const o = orchestrator as unknown as {
+        ensureClaimManager: () => Promise<void>;
+        drainInFlightTick: (ms: number) => Promise<boolean>;
+        logger: { info: (...a: unknown[]) => void };
+        maintenanceScheduler: unknown;
+        localResolvers: Map<string, unknown>;
+        server: { httpServer: { listening: boolean } };
+      };
+      o.localResolvers.set('fake-local', resolver);
+
+      // Hold start A inside ensureClaimManager (first call only).
+      let releaseA!: () => void;
+      const gateA = new Promise<void>((r) => (releaseA = r));
+      const realEnsure = o.ensureClaimManager.bind(orchestrator);
+      let ensureCalls = 0;
+      vi.spyOn(o, 'ensureClaimManager').mockImplementation(async () => {
+        if (++ensureCalls === 1) await gateA;
+        return realEnsure();
+      });
+      // Hold the first stop() in flight at its tick drain.
+      let releaseStop!: () => void;
+      const gateStop = new Promise<void>((r) => (releaseStop = r));
+      vi.spyOn(o, 'drainInFlightTick').mockImplementationOnce(async () => {
+        await gateStop;
+        return true;
+      });
+      const infoSpy = vi.spyOn(o.logger, 'info');
+
+      const startA = orchestrator.start();
+      await vi.waitFor(() => expect(ensureCalls).toBe(1), { timeout: 10_000 });
+      const stopping = orchestrator.stop();
+      releaseA();
+      // A reaches abandonStart and waits for the stop in flight.
+      await vi.waitFor(() =>
+        expect(infoSpy).toHaveBeenCalledWith(
+          'Orchestrator start() abandoned: stop() was requested during startup'
+        )
+      );
+
+      // B is issued while the stop is still held at its drain.
+      const startB = orchestrator.start();
+      releaseStop();
+      await within(stopping, 10_000, 'stop()');
+      await within(startB, 10_000, 'start B');
+      await within(startA, 10_000, 'start A');
+
+      const priv = orchestrator as unknown as Priv;
+      expect(priv.stopRequested).toBe(false);
+      expect(priv.interval).toBeDefined();
+      expect(priv.heartbeatInterval).toBeDefined();
+      expect(o.server.httpServer.listening).toBe(true);
+      expect(o.maintenanceScheduler).not.toBeNull();
+      expect(resolver.running).toBe(true);
+    });
+  }, 20_000);
+
+  // Quality round 2 S1 (probes P3/P4): a start() issued while a stop() is held
+  // at its tick drain. The stop's tail used to run over the new start: the API
+  // server re-listen threw "Listen method has been called more than once", and
+  // the maintenance scheduler was nulled behind a live poll loop.
+  it('a start() issued during an in-flight stop() keeps its server and scheduler', async () => {
+    await withLoopbackHost(async () => {
+      const config = makeConfig(0);
+      (config as unknown as { maintenance: unknown }).maintenance = { enabled: true };
+      orchestrator = new Orchestrator(config, 'Prompt', {
+        tracker: makeTracker(),
+        backend: new MockBackend(),
+        execFileFn: noopExecFile,
+      });
+      await orchestrator.start();
+      const o = orchestrator as unknown as {
+        drainInFlightTick: (ms: number) => Promise<boolean>;
+        maintenanceScheduler: unknown;
+        server: { httpServer: { listening: boolean } };
+      };
+      let releaseStop!: () => void;
+      const gateStop = new Promise<void>((r) => (releaseStop = r));
+      vi.spyOn(o, 'drainInFlightTick').mockImplementationOnce(async () => {
+        await gateStop;
+        return true;
+      });
+      const stopping = orchestrator.stop();
+      const startB = orchestrator.start();
+      releaseStop();
+      await within(stopping, 10_000, 'stop()');
+      await expect(within(startB, 10_000, 'start B')).resolves.toBeUndefined();
+
+      const priv = orchestrator as unknown as Priv;
+      expect(priv.interval).toBeDefined();
+      expect(priv.heartbeatInterval).toBeDefined();
+      expect(o.server.httpServer.listening).toBe(true);
+      expect(o.maintenanceScheduler).not.toBeNull();
+    });
+  }, 20_000);
+
+  // Quality round 2 S2 (probe P2): A is abandoned only AFTER a stop() and a newer
+  // start() have both completed. With no stop requested, A must not stop B.
+  it('a start() abandoned after a newer start() completed leaves it running', async () => {
+    orchestrator = new Orchestrator(makeConfig(null), 'Prompt', {
+      tracker: makeTracker(),
+      backend: new MockBackend(),
+      execFileFn: noopExecFile,
+    });
+    const o = orchestrator as unknown as { ensureClaimManager: () => Promise<void> };
+    let releaseA!: () => void;
+    const gateA = new Promise<void>((r) => (releaseA = r));
+    const realEnsure = o.ensureClaimManager.bind(orchestrator);
+    let calls = 0;
+    vi.spyOn(o, 'ensureClaimManager').mockImplementation(async () => {
+      if (++calls === 1) await gateA;
+      return realEnsure();
+    });
+    const startA = orchestrator.start();
+    await vi.waitFor(() => expect(calls).toBe(1), { timeout: 10_000 });
+    await orchestrator.stop();
+    await within(orchestrator.start(), 10_000, 'start B');
+    releaseA();
+    await within(startA, 10_000, 'start A');
+
+    const priv = orchestrator as unknown as Priv;
+    expect(priv.stopRequested).toBe(false);
+    expect(priv.interval).toBeDefined();
+    expect(priv.heartbeatInterval).toBeDefined();
+  }, 20_000);
+
+  // Quality round 2 I1 (mutant O5, probe P1): the checkpoint after
+  // reconcileOnStartup, the last await before the loop is armed.
+  it('a stop() during startup reconciliation leaves nothing armed', async () => {
     orchestrator = new Orchestrator(makeConfig(null), 'Prompt', {
       tracker: makeTracker(),
       backend: new MockBackend(),
@@ -244,49 +408,77 @@ describe('Orchestrator: stop() while start() is still running', () => {
     });
     const o = orchestrator as unknown as {
       ensureClaimManager: () => Promise<void>;
-      drainInFlightTick: (ms: number) => Promise<boolean>;
-      logger: { info: (...a: unknown[]) => void };
+      claimManager: { reconcileOnStartup: (s: Set<string>) => Promise<unknown> };
     };
-
-    // Hold start A inside ensureClaimManager (first call only).
-    let releaseA!: () => void;
-    const gateA = new Promise<void>((r) => (releaseA = r));
     const realEnsure = o.ensureClaimManager.bind(orchestrator);
-    let ensureCalls = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let inReconcile = false;
     vi.spyOn(o, 'ensureClaimManager').mockImplementation(async () => {
-      if (++ensureCalls === 1) await gateA;
-      return realEnsure();
+      await realEnsure();
+      const cm = o.claimManager;
+      const real = cm.reconcileOnStartup.bind(cm);
+      cm.reconcileOnStartup = async (ids) => {
+        inReconcile = true;
+        await gate;
+        return real(ids);
+      };
     });
-    // Hold the stop() in flight at its tick drain.
-    let releaseStop!: () => void;
-    const gateStop = new Promise<void>((r) => (releaseStop = r));
-    vi.spyOn(o, 'drainInFlightTick').mockImplementation(async () => {
-      await gateStop;
-      return true;
-    });
-    const infoSpy = vi.spyOn(o.logger, 'info');
-
-    const startA = orchestrator.start();
-    await vi.waitFor(() => expect(ensureCalls).toBe(1));
-    const stopping = orchestrator.stop();
-    releaseA();
-    // A reaches abandonStart and waits for the stop in flight.
-    await vi.waitFor(() =>
-      expect(infoSpy).toHaveBeenCalledWith(
-        'Orchestrator start() abandoned: stop() was requested during startup'
-      )
-    );
-
-    const startB = orchestrator.start();
-    await within(startB, 10_000, 'start B');
-    releaseStop();
-    await within(stopping, 10_000, 'stop()');
-    await within(startA, 10_000, 'start A');
+    const starting = orchestrator.start();
+    await vi.waitFor(() => expect(inReconcile).toBe(true), { timeout: 10_000 });
+    await orchestrator.stop();
+    release();
+    await within(starting, 10_000, 'start()');
 
     const priv = orchestrator as unknown as Priv;
-    expect(priv.stopRequested).toBe(false);
-    expect(priv.interval).toBeDefined();
-    expect(priv.heartbeatInterval).toBeDefined();
+    expect(priv.interval).toBeUndefined();
+    expect(priv.heartbeatInterval).toBeUndefined();
+  }, 20_000);
+
+  // Quality round 2 I1 (mutant O7): the checkpoint after the flight-recorder
+  // await. Without it, a stop() that lands there is followed by startup
+  // reconciliation, which releases tracker claims after stop().
+  it('a stop() during the flight-recorder await skips startup reconciliation', async () => {
+    orchestrator = new Orchestrator(makeConfig(null), 'Prompt', {
+      tracker: makeTracker(),
+      backend: new MockBackend(),
+      execFileFn: noopExecFile,
+    });
+    const o = orchestrator as unknown as {
+      ensureClaimManager: () => Promise<void>;
+      orchestratorIdPromise: Promise<string>;
+      claimManager: { reconcileOnStartup: (s: Set<string>) => Promise<unknown> };
+    };
+    const realEnsure = o.ensureClaimManager.bind(orchestrator);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let reconciled = 0;
+    let atRecorder = false;
+    vi.spyOn(o, 'ensureClaimManager').mockImplementation(async () => {
+      await realEnsure();
+      const cm = o.claimManager;
+      const real = cm.reconcileOnStartup.bind(cm);
+      cm.reconcileOnStartup = async (ids) => {
+        reconciled++;
+        return real(ids);
+      };
+      // The flight-recorder block awaits the orchestrator id next: hold it there.
+      const id = await o.orchestratorIdPromise;
+      o.orchestratorIdPromise = (async () => {
+        atRecorder = true;
+        await gate;
+        return id;
+      })();
+    });
+    const starting = orchestrator.start();
+    await vi.waitFor(() => expect(atRecorder).toBe(true), { timeout: 10_000 });
+    await orchestrator.stop();
+    release();
+    await within(starting, 10_000, 'start()');
+
+    expect(reconciled).toBe(0);
+    const priv = orchestrator as unknown as Priv;
+    expect(priv.interval).toBeUndefined();
   }, 20_000);
 
   // review9 #4: a stop() during initMaintenance runs before the scheduler

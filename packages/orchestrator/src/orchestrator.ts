@@ -5337,17 +5337,31 @@ export class Orchestrator extends EventEmitter {
    * and RESOLVES. It does not reject, because the caller asked for the stop: a
    * shutdown that arrives during startup is not a startup failure, and rejecting
    * would surface it as one (the CLI exits non-zero on a start() rejection). A
-   * genuine startup error (for example a bind failure) still rejects. Overlapping
-   * `start()` calls are not supported; if a newer `start()` superseded this one,
-   * this one returns without touching what the newer one owns.
+   * genuine startup error (for example a bind failure) still rejects. A `start()`
+   * called while a `stop()` is still tearing down waits for that stop to finish
+   * first. Overlapping `start()` calls are not supported; if a newer `start()`
+   * superseded this one, this one returns without touching what the newer one
+   * owns. Restart after stop() is supported for the poll loop, heartbeat, API
+   * server, resolvers and maintenance; the webhook worker, WS listeners and OTLP
+   * exporter are torn down by stop() and are not rebuilt by a later start().
    */
   public async start(): Promise<void> {
     const generation = ++this.lifecycleGeneration;
-    // Lower the shutdown latch at the TOP, before the first await, so a stop()
-    // that lands during startup raises it again and nothing below can lower it
-    // behind that stop.
-    this.stopRequested = false;
     const superseded = (): boolean => generation !== this.lifecycleGeneration;
+    // Serialize behind a stop() still in flight. Its teardown tail runs after
+    // the tick drain and would otherwise tear down what this start() brings up
+    // (the maintenance scheduler, the resolvers, the API server: "Listen method
+    // has been called more than once"). Bumping the generation above, before
+    // this wait, makes an older start() that is abandoning stand down.
+    if (this.stopInFlight) {
+      await this.stopInFlight.catch(() => undefined);
+      // Superseded while waiting: nothing has been brought up, so nothing to unwind.
+      if (superseded()) return;
+    }
+    // Lower the shutdown latch before the first await of the startup proper, so
+    // a stop() that lands during startup raises it again and nothing below can
+    // lower it behind that stop.
+    this.stopRequested = false;
 
     // Point the eval MCP tools (acceptance_eval / outcome_eval) at the local
     // reasoner so their LLM judgment runs fully-locally instead of degrading to
