@@ -510,4 +510,16 @@ describe('Orchestrator: stop() while start() is still running', () => {
     expect(priv.interval).toBeUndefined();
     expect(priv.heartbeatInterval).toBeUndefined();
   }, 20_000);
+
+  // review9 (optional): the orchestrator hands its StructuredLogger to the server,
+  // which passes it on to the plan watcher.
+  it('passes its structured logger to the API server', () => {
+    orchestrator = new Orchestrator(makeConfig(0), 'Prompt', {
+      tracker: makeTracker(),
+      backend: new MockBackend(),
+      execFileFn: noopExecFile,
+    });
+    const o = orchestrator as unknown as { logger: unknown; server: { logger: unknown } };
+    expect(o.server.logger).toBe(o.logger);
+  });
 });
