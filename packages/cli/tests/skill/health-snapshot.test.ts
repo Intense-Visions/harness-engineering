@@ -3,11 +3,12 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { execSync as realExecSync } from 'child_process';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /** Create a temp git repo with an initial commit. Works cross-platform. */
 function createTempGitRepo(): string {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'snapshot-git-test-'));
-  const opts = { cwd: tmpDir, stdio: 'pipe' as const };
+  const opts = { ...SPAWN_BOUND, cwd: tmpDir, stdio: 'pipe' as const };
   realExecSync('git init', opts);
   realExecSync('git config user.email "test@test.com"', opts);
   realExecSync('git config user.name "Test"', opts);
@@ -113,6 +114,7 @@ describe('isSnapshotFresh', () => {
     const tmpDir = createTempGitRepo();
     try {
       const realHead = realExecSync('git rev-parse HEAD', {
+        ...SPAWN_BOUND,
         cwd: tmpDir,
         encoding: 'utf-8',
       }).trim();

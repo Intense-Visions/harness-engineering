@@ -11,6 +11,7 @@ import {
 } from '../../src/commands/check-review-receipt';
 import { runCheckReviewReceipt } from '../../src/review-receipts/gate';
 import type { CwdGit } from '../../src/review-receipts/io';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 const BASE = 'a'.repeat(40);
 const HEAD = 'b'.repeat(40);
@@ -342,7 +343,7 @@ describe('diff file names git would quote (N2)', () => {
           'commit.gpgsign=false',
           ...args,
         ],
-        { cwd: tmp, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
+        { ...SPAWN_BOUND, cwd: tmp, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
       ).trim();
     g('init', '-q');
     fs.writeFileSync(path.join(tmp, 'seed.txt'), 'seed\n');
@@ -430,7 +431,7 @@ function realRepo(): { g: (...args: string[]) => string; seed: string; mid: stri
         'commit.gpgsign=false',
         ...args,
       ],
-      { cwd: tmp, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
+      { ...SPAWN_BOUND, cwd: tmp, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
     ).trim();
   const commit = (file: string) => {
     fs.mkdirSync(path.dirname(path.join(tmp, file)), { recursive: true });
@@ -611,7 +612,7 @@ describe('round 3, fix 3: a findings path that is not a regular file', () => {
     () => {
       write(receipt());
       fs.rmSync(path.join(dir, 'security.json'));
-      execFileSync('mkfifo', [path.join(dir, 'security.json')]);
+      execFileSync('mkfifo', [path.join(dir, 'security.json')], SPAWN_BOUND);
       const r = run();
       expect(r.failures).toEqual([
         expect.objectContaining({ code: 'FINDINGS_FILE_MISSING', reviewerId: 'security' }),

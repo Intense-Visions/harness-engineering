@@ -13,6 +13,7 @@ import {
 import { listHooks } from '../../src/commands/hooks/list';
 import { removeHooks } from '../../src/commands/hooks/remove';
 import { addHooks } from '../../src/commands/hooks/add';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 describe('createHooksCommand', () => {
   it('creates hooks command with init, list, remove subcommands', () => {
@@ -71,7 +72,7 @@ describe('buildSettingsHooks', () => {
 // The command must resolve against the MAIN checkout and be a silent no-op when
 // `.harness` is unreachable, while still propagating the hook's exit code.
 describe('buildHookCommand (#990)', () => {
-  const hasGit = spawnSync('git', ['--version']).status === 0;
+  const hasGit = spawnSync('git', ['--version'], SPAWN_BOUND).status === 0;
   // POSIX shell semantics; the command uses `sh`-style `$(...)`, `||`, `[ -f ]`.
   const onPosix = process.platform === 'win32' || !hasGit ? describe.skip : describe;
 
@@ -90,7 +91,7 @@ describe('buildHookCommand (#990)', () => {
     let mainRepo: string;
 
     function git(cwd: string, ...args: string[]) {
-      const r = spawnSync('git', args, { cwd, encoding: 'utf-8' });
+      const r = spawnSync('git', args, { ...SPAWN_BOUND, cwd, encoding: 'utf-8' });
       if (r.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${r.stderr}`);
       return r.stdout;
     }
@@ -115,7 +116,11 @@ describe('buildHookCommand (#990)', () => {
     });
 
     const run = (cwd: string) =>
-      spawnSync('sh', ['-c', buildHookCommand('probe')], { cwd, encoding: 'utf-8' });
+      spawnSync('sh', ['-c', buildHookCommand('probe')], {
+        ...SPAWN_BOUND,
+        cwd,
+        encoding: 'utf-8',
+      });
 
     it('runs the main-checkout hook and propagates its blocking exit code', () => {
       const r = run(mainRepo);

@@ -13,7 +13,13 @@ import { spawnSync } from 'node:child_process';
 import { closeSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { HARNESS_BIN, scaffoldProject, cleanup, skipUnlessBin } from './support';
+import {
+  HARNESS_BIN,
+  scaffoldProject,
+  cleanup,
+  skipUnlessBin,
+  throwIfSpawnIncomplete,
+} from './support';
 
 // No AGENTS.md => validateKnowledgeMap fails => check-docs warns.
 const PROJECT = {
@@ -36,9 +42,16 @@ function runToFiles(
       cwd,
       stdio: ['ignore', outFd, errFd],
       timeout: 60_000,
+      killSignal: 'SIGKILL',
     });
     closeSync(outFd);
     closeSync(errFd);
+    throwIfSpawnIncomplete(res, {
+      command: `harness ${args.join(' ')}`,
+      cwd,
+      bin: HARNESS_BIN,
+      timeoutMs: 60_000,
+    });
     return {
       status: res.status ?? -1,
       stdout: readFileSync(outPath, 'utf8'),

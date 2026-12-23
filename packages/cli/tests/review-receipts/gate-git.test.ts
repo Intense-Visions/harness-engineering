@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { runCheckFindingsFile, runCheckReviewReceipt } from '../../src/review-receipts/gate';
 import { handleCheckReviewReceipt } from '../../src/mcp/tools/review-receipt';
 import { listDiffFiles, runGitIn } from '../../src/review-receipts/io';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /**
  * The receipt gate and the reviewer self-check against real git, for defects that are about git
@@ -16,7 +17,7 @@ const g = (...args: string[]) =>
   execFileSync(
     'git',
     ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args],
-    { cwd: tmp, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
+    { ...SPAWN_BOUND, cwd: tmp, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
   ).trim();
 const put = (rel: string, body: string) => {
   fs.mkdirSync(path.dirname(path.join(tmp, rel)), { recursive: true });
@@ -286,6 +287,7 @@ describe('round 2: the gate runs git in the worktree that holds the receipt', ()
   let laneHead: string;
   const lg = (...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
+      ...SPAWN_BOUND,
       cwd: lane,
       encoding: 'utf-8',
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -366,7 +368,7 @@ describe('round 2: the gate runs git in the worktree that holds the receipt', ()
 describe('review round 3: a nested repository under the review directory', () => {
   it('fails RECEIPT_OUTSIDE_REPO', () => {
     const dir = writeReview('phase-0', start, ['pkg/sub/b.ts']);
-    execFileSync('git', ['init', '-q'], { cwd: dir, stdio: 'ignore' });
+    execFileSync('git', ['init', '-q'], { ...SPAWN_BOUND, cwd: dir, stdio: 'ignore' });
     const r = runCheckReviewReceipt({ receiptPath: dir, cwd: tmp });
     expect(r.failures.map((f) => f.code)).toEqual(['RECEIPT_OUTSIDE_REPO']);
   });

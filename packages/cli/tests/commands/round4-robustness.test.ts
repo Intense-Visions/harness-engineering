@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { runReviewTier } from '../../src/commands/review-tier';
 import { runReviewProvenanceRender } from '../../src/commands/review-provenance';
 import { runGitIn, type CwdGit } from '../../src/review-receipts/io';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /**
  * Round 4, fix 12. autopilot-state.json is read like a receipt (a regular file of at most 5 MB);
@@ -18,7 +19,7 @@ const g = (...args: string[]) =>
   execFileSync(
     'git',
     ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args],
-    { cwd: tmp, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
+    { ...SPAWN_BOUND, cwd: tmp, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
   ).trim();
 let base: string;
 let head: string;
@@ -57,7 +58,7 @@ describe('autopilot-state.json is read as a bounded regular file', () => {
     expect(notes()[0]).toMatch(/^expected reviews unknown \(autopilot-state.json is absent/);
   });
   it.skipIf(process.platform === 'win32')('a FIFO is refused before it is opened (no hang)', () => {
-    execFileSync('mkfifo', [stateFile()]);
+    execFileSync('mkfifo', [stateFile()], SPAWN_BOUND);
     expect(notes()[0]).toMatch(/^expected reviews unknown \(autopilot-state.json is absent/);
   });
 });

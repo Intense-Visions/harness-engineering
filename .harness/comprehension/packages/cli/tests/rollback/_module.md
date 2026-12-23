@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/rollback'
-sourceHash: 'f7a462ec7499baa01d5152c95a67d9d8e06a6067d007886b76ef2a00004f0873'
+sourceHash: 'f17b28792955f430ae76a664b863717774aec10cf02b5613d8d25d9733a76382'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent

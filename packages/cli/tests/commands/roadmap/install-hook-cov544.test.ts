@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { SPAWN_BOUND } from '../../e2e/support/spawn-bound';
 import {
   buildRegenBlock,
   mergeHookContent,
@@ -337,10 +338,10 @@ describe('regen command trust boundary (#1930)', () => {
     'never executes command text through the failure message',
     async () => {
       const { execFileSync } = await import('node:child_process');
-      execFileSync('git', ['init', '-q'], { cwd });
+      execFileSync('git', ['init', '-q'], { ...SPAWN_BOUND, cwd });
       mkSharded();
       fs.writeFileSync(path.join(cwd, 'docs', 'roadmap.d', 'a.md'), 'x\n');
-      execFileSync('git', ['add', 'docs/roadmap.d/a.md'], { cwd });
+      execFileSync('git', ['add', 'docs/roadmap.d/a.md'], { ...SPAWN_BOUND, cwd });
       // As code, the single-quoted `$(touch pwned)` is an inert argument to
       // `false`. Re-spliced into a double-quoted echo it would execute.
       const r = await runRoadmapInstallHook({
@@ -352,7 +353,7 @@ describe('regen command trust boundary (#1930)', () => {
       if (!r.ok) return;
       let status = 0;
       try {
-        execFileSync('sh', [r.value.hookPath], { cwd, stdio: 'pipe' });
+        execFileSync('sh', [r.value.hookPath], { ...SPAWN_BOUND, cwd, stdio: 'pipe' });
       } catch (e) {
         status = (e as { status: number }).status;
       }
