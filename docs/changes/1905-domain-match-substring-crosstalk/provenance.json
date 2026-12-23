@@ -1,0 +1,19 @@
+{
+  "issues": [1905],
+  "route": "bug",
+  "stages": ["debugging"],
+  "reproducingTest": "packages/cli/tests/skill/content-matcher.test.ts",
+  "assumptions": [
+    "Whole-word matching with a fixed inflection allowance (s, ing, ion, ation, ment, al, ness, ...) is the intended semantics; the issue offered word boundaries or dropping two-letter markers, and anchoring keeps the markers.",
+    "The marker-table sweep covers every consumer of DOMAIN_KEYWORD_MAP (computeDomainMatch, signal-extractor inferDomain) and content-matcher inferCategory's regex table. recommendation-engine classifyPhase and the keyword-to-keyword substring tests in buildMatchReasons and dispatcher.scoreSkill are not marker tables and are left as they are.",
+    "camelCase keywords (useQuery, loadComponent) are also tried with the words split apart, so they keep their domain match; the unsplit form is tried first so GraphQL / OAuth still match.",
+    "'auth' is added as an auth-domain marker: before the fix a skill keyword 'auth' reached the auth domain through the reverse substring test ('authentication'.includes('auth')).",
+    "Measured over the 793 claude-code skill.yaml keyword lists: 289 (skill, domain) pairs stop matching; spot-checked, they are cross-talk such as forms~orm, on~session, or~password, uuid~ui, cdn~cd."
+  ],
+  "rootCause": "computeDomainMatch, inferDomain and inferCategory matched marker strings with unanchored String.includes / regex alternation, so a marker matched inside any word containing its letters (ui in build, ci in decide, orm in performance), and the reverse direction let short keywords (on, or, in) match inside markers.",
+  "reproduction": {
+    "before": "10 of 78 tests in content-matcher.test.ts + signal-extractor.test.ts fail (e.g. computeDomainMatch(['build'], ['design']) returns 1, matchContent surfaces build-tooling)",
+    "after": "78 of 78 pass; tests/skill 671/671"
+  },
+  "closingKeyword": "Closes #1905"
+}
