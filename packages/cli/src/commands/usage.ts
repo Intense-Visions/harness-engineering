@@ -1,6 +1,7 @@
 import { Command, Option } from 'commander';
 import type { UsageRecord } from '@harness-engineering/types';
 import { logger } from '../output/logger';
+import { integerFlag } from '../utils/flag-parsers';
 
 type PricingDataset = Awaited<
   ReturnType<typeof import('@harness-engineering/core').loadPricingData>
@@ -135,10 +136,12 @@ function registerDailyCommand(usage: Command): void {
     .command('daily')
     .description('Show per-day token usage and cost')
     // Canonical flag — spelled the same as `sessions --limit` so the surface is guessable.
-    .option('--limit <n>', 'Number of days to show (default: 7, max: 90)', '7')
+    .option('--limit <n>', 'Number of days to show (default: 7, max: 90)', integerFlag(), 7)
     // Hidden, deprecated alias of `--limit`. Kept working for backward compatibility
     // (`usage` is a published contract); hidden from --help and emits a stderr notice.
-    .addOption(new Option('--days <n>', 'Deprecated alias of --limit').hideHelp())
+    .addOption(
+      new Option('--days <n>', 'Deprecated alias of --limit').argParser(integerFlag()).hideHelp()
+    )
     .action(async (opts, cmd) => {
       const globalOpts = cmd.optsWithGlobals();
       // `--days` is a deprecated alias for `--limit`; both select the first N day rows.
@@ -151,7 +154,7 @@ function registerDailyCommand(usage: Command): void {
       }
       const limitExplicit = cmd.getOptionValueSource('limit') === 'cli';
       const rawLimit = limitExplicit ? opts.limit : daysProvided ? opts.days : opts.limit;
-      const days = Math.min(Math.max(parseInt(rawLimit, 10) || 7, 1), 90);
+      const days = Math.min(rawLimit as number, 90);
       const cwd = process.cwd();
 
       const { records, pricingData } = await loadAndPriceRecords(
@@ -186,10 +189,10 @@ function registerSessionsCommand(usage: Command): void {
   usage
     .command('sessions')
     .description('List recent sessions with token usage and cost')
-    .option('--limit <n>', 'Number of sessions to show (default: 10, max: 100)', '10')
+    .option('--limit <n>', 'Number of sessions to show (default: 10, max: 100)', integerFlag(), 10)
     .action(async (opts, cmd) => {
       const globalOpts = cmd.optsWithGlobals();
-      const limit = Math.min(Math.max(parseInt(opts.limit, 10) || 10, 1), 100);
+      const limit = Math.min(opts.limit as number, 100);
       const cwd = process.cwd();
 
       const { records } = await loadAndPriceRecords(cwd, globalOpts.includeClaudeSessions);

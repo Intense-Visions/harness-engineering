@@ -1,13 +1,14 @@
 ---
 schemaVersion: 1
 module: 'packages/orchestrator/src/gateway/webhooks'
-sourceHash: 'efa570d14ffc99fbccee90c8cea1a9a9e6ff2b37d800f1e586f111cb994e70a6'
+sourceHash: '41296d099bd2b4359b6a98889b70900a029a4cfd16f609c78c8d9ef0cbe3f5b1'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
 members:
   [
     'delivery-cap-release.test.ts',
+    'delivery-tick-rejection.test.ts',
     'delivery.test.ts',
     'delivery.ts',
     'events.test.ts',

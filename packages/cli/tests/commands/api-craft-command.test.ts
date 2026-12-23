@@ -102,9 +102,19 @@ describe('api-craft command', () => {
     });
 
     it('rejects a non-numeric --max-files as a usage error instead of a clean run (#1929)', async () => {
-      const result = await run(['--max-files', 'abc']);
-      expect(result.exitCode).toBe(2);
-      expect(result.stderrText).toContain('--max-files must be a number, got "abc"');
+      // Refused by the option parser (#1921), which reports on process.stderr.
+      const writes: string[] = [];
+      const spy = vi.spyOn(process.stderr, 'write').mockImplementation(((chunk: unknown) => {
+        writes.push(String(chunk));
+        return true;
+      }) as never);
+      try {
+        const result = await run(['--max-files', 'abc']);
+        expect(result.exitCode).toBe(1);
+      } finally {
+        spy.mockRestore();
+      }
+      expect(writes.join('')).toMatch(/--max-files <n>.*'abc' is invalid/);
       expect(runApiCraft).not.toHaveBeenCalled();
     });
 
