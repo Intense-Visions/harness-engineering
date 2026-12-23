@@ -63,6 +63,33 @@ export interface InstallHookReport {
   command: string;
 }
 
+/** POSIX single-quote `value` so the shell reads it back as one literal word. */
+function shellSingleQuote(value: string): string {
+  return `'${value.replaceAll("'", `'\\''`)}'`;
+}
+
+/**
+ * Validate a regen command before it is written into the hook.
+ *
+ * Trust boundary (#1930): the hook outlives this command and runs on every
+ * future commit, so whatever reaches it is durable executable content. The
+ * regen command IS code by design — the adopter chose what the hook runs — but
+ * it must stay exactly that one command. It is embedded once, single-quoted,
+ * and run through `sh -c`, so it can never alter the hook's own grammar; and a
+ * value that could escape its line (a newline or other control character) or
+ * forge a managed-block marker is refused rather than written.
+ */
+export function validateRegenCommand(command: string): string | null {
+  // eslint-disable-next-line no-control-regex -- control characters are exactly what is refused
+  if (/[\u0000-\u001f\u007f]/.test(command)) {
+    return 'Invalid --command: it must be a single line with no control characters.';
+  }
+  if (command.includes(HOOK_BLOCK_BEGIN) || command.includes(HOOK_BLOCK_END)) {
+    return 'Invalid --command: it must not contain the managed-block markers.';
+  }
+  return null;
+}
+
 /** Build the managed hook block (markers + guarded regen) for `regenCommand`. */
 export function buildRegenBlock(regenCommand: string): string {
   return [
@@ -71,9 +98,12 @@ export function buildRegenBlock(regenCommand: string): string {
     '# staged, so the committed aggregate never drifts. Safe no-op when no shard is',
     '# staged. Managed by `harness roadmap install-hook` — edits inside this block',
     '# are overwritten on the next run.',
+    // The command is embedded exactly once, as a single-quoted literal, and only
+    // ever expanded as a quoted variable: never re-spliced into shell text.
     "if git diff --cached --name-only | grep -qE '^docs/roadmap\\.d/'; then",
-    `  if ! ${regenCommand}; then`,
-    `    echo "Commit blocked: '${regenCommand}' failed; refusing to commit a stale docs/roadmap.md" >&2`,
+    `  harness_regen_cmd=${shellSingleQuote(regenCommand)}`,
+    '  if ! sh -c "$harness_regen_cmd"; then',
+    '    echo "Commit blocked: \'$harness_regen_cmd\' failed; refusing to commit a stale docs/roadmap.md" >&2',
     '    exit 1',
     '  fi',
     '  git add docs/roadmap.md',
@@ -152,6 +182,11 @@ export async function runRoadmapInstallHook(
   const command = opts.command?.trim() || DEFAULT_REGEN_COMMAND;
   const requested = opts.mechanism ?? 'auto';
   const force = Boolean(opts.force);
+
+  const invalid = validateRegenCommand(command);
+  if (invalid !== null) {
+    return Err(new CLIError(invalid, ExitCode.VALIDATION_FAILED));
+  }
 
   if (!isGitRepo(cwd)) {
     return Err(
