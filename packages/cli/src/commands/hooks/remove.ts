@@ -2,6 +2,7 @@ import { Command } from 'commander';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { logger } from '../../output/logger';
+import { stripHarnessHooks } from './owned-entries';
 
 export interface RemoveResult {
   removed: boolean;
@@ -24,19 +25,29 @@ export function removeHooks(projectDir: string): RemoveResult {
     removed = true;
   }
 
-  // 2. Clean hooks entries from .claude/settings.json
+  // 2. Remove harness-owned hook entries from .claude/settings.json.
+  //    The user edits this file too (#1931): their own hook entries, their
+  //    other keys and the file itself are not ours to delete.
   if (fs.existsSync(settingsPath)) {
     try {
       const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf-8'));
-      if (settings.hooks !== undefined) {
-        delete settings.hooks;
-        settingsCleaned = true;
-
-        // If settings is now empty (only had hooks), remove the file
-        if (Object.keys(settings).length === 0) {
-          fs.unlinkSync(settingsPath);
-        } else {
+      if (
+        settings !== null &&
+        typeof settings === 'object' &&
+        settings.hooks !== null &&
+        typeof settings.hooks === 'object' &&
+        !Array.isArray(settings.hooks)
+      ) {
+        const before = JSON.stringify(settings.hooks);
+        const userHooks = stripHarnessHooks(settings.hooks);
+        if (JSON.stringify(userHooks) !== before) {
+          if (Object.keys(userHooks).length === 0) {
+            delete settings.hooks;
+          } else {
+            settings.hooks = userHooks;
+          }
           fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + '\n');
+          settingsCleaned = true;
         }
       }
     } catch {
