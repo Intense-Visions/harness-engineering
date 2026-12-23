@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands'
-sourceHash: 'fdbd33b420c0a87197678d7f08af6a10200a15bd2f964b2b11b33969234427d6'
+sourceHash: 'bce1da18e9d80f3c236508767442f576934ce9def3dfdfb712a0ab020f6a2efa'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -546,6 +546,7 @@ import { renderGemini } from '../slash-commands/render-gemini'
 import { applySyncPlan, computeSyncPlan } from '../slash-commands/sync'
 import { computeCodexSync, detectLegacyCodexOrphans } from '../slash-commands/sync-codex'
 import { GenerateOptions, Platform, SlashCommandSpec, VALID_PLATFORMS } from '../slash-commands/types'
+import { canonicalize } from '../spec-craft/extract/sections.js'
 import { SpecCraftInput, SpecCraftOutput, SpecKind, runSpecCraft } from '../spec-craft/index.js'
 import { DetectedFramework, TemplateEngine, isAddOnTemplate, isNamedAddOnTemplate } from '../templates/engine'
 import { resolveNamedTemplateVars } from '../templates/named-template-vars'
@@ -557,6 +558,7 @@ import { envEnabled } from '../utils/env-flag.js'
 import { CLIError, ExitCode, ExitCodeType, handleError } from '../utils/errors'
 import { findFiles } from '../utils/files'
 import { markSetupComplete } from '../utils/first-run'
+import { choiceListFlag, integerFlag, listFlag } from '../utils/flag-parsers'
 import { checkNode } from '../utils/node-version'
 import { resolveOutputMode } from '../utils/output'
 import { resolveCommunitySkillsDir, resolveGlobalCommunityBaseDir, resolveGlobalCommunitySkillsDir, resolveGlobalSkillsDir, resolvePersonasDir, resolveProjectSkillsDir, resolveSkillsDir, resolveTemplatesDir } from '../utils/paths'

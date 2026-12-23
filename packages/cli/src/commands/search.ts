@@ -5,9 +5,10 @@
 import { Command } from 'commander';
 import { INDEXED_FILE_KINDS, type IndexedFileKind } from '@harness-engineering/types';
 import { logger } from '../output/logger';
+import { integerFlag } from '../utils/flag-parsers';
 
 interface SearchOptions {
-  limit?: string;
+  limit?: number;
   archivedOnly?: boolean;
   json?: boolean;
   reindex?: boolean;
@@ -45,7 +46,7 @@ export function createSearchCommand(): Command {
       '<query>',
       'FTS5 query (bare words AND-joined; quotes/AND/OR/NOT/column: for advanced syntax)'
     )
-    .option('-n, --limit <n>', 'Max results', '20')
+    .option('-n, --limit <n>', 'Max results', integerFlag(), 20)
     .option('--archived-only', 'Skip live sessions, only search archived ones')
     .option('--json', 'Emit JSON to stdout instead of pretty text')
     .option(
@@ -55,7 +56,7 @@ export function createSearchCommand(): Command {
     .option('--file-kinds <list>', `Comma-separated subset of {${INDEXED_FILE_KINDS.join(',')}}`)
     .action(async (query: string, opts: SearchOptions) => {
       const cwd = process.cwd();
-      const limit = Math.max(parseInt(opts.limit ?? '20', 10) || 20, 1);
+      const limit = opts.limit ?? 20;
 
       let fileKinds: IndexedFileKind[] | undefined;
       try {

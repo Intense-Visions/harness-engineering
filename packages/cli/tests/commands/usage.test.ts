@@ -4,6 +4,28 @@ import * as path from 'node:path';
 import { createUsageCommand } from '../../src/commands/usage';
 import { Command } from 'commander';
 
+/**
+ * Assert the option parser refuses argv (#1921): Commander reports the bad value
+ * on stderr and exits 1 before the action runs.
+ */
+async function expectFlagRejected(program: Command, argv: string[]): Promise<void> {
+  const writes: string[] = [];
+  const errSpy = vi.spyOn(process.stderr, 'write').mockImplementation(((chunk: unknown) => {
+    writes.push(String(chunk));
+    return true;
+  }) as never);
+  const exitSpy = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
+    throw new Error(`exit:${code}`);
+  }) as never);
+  try {
+    await expect(program.parseAsync(argv)).rejects.toThrow('exit:1');
+  } finally {
+    errSpy.mockRestore();
+    exitSpy.mockRestore();
+  }
+  expect(writes.join('')).toMatch(/is invalid\. Expected an integer >= 1\./);
+}
+
 function makeSampleJSONL(
   entries: Array<{
     timestamp: string;
@@ -355,14 +377,17 @@ describe('harness usage', () => {
       expect(allOutput).toContain('No usage data found');
     });
 
-    it('clamps --days to minimum of 1', async () => {
+    it('rejects --days below 1 instead of clamping it (#1921)', async () => {
       const program = createProgram();
-      await program.parseAsync(['node', 'harness', 'usage', 'daily', '--days', '0', '--json']);
-
-      const output = JSON.parse(logOutput.join(''));
-      // Clamped to 1, so at most 1 day
-      expect(output.length).toBeLessThanOrEqual(3); // We have 3 days of data
-      expect(output.length).toBeGreaterThanOrEqual(1);
+      await expectFlagRejected(program, [
+        'node',
+        'harness',
+        'usage',
+        'daily',
+        '--days',
+        '0',
+        '--json',
+      ]);
     });
 
     it('clamps --days to maximum of 90', async () => {
@@ -374,13 +399,17 @@ describe('harness usage', () => {
       expect(output.length).toBe(3);
     });
 
-    it('defaults --days to 7 for non-numeric input', async () => {
+    it('rejects non-numeric --days instead of defaulting to 7 (#1921)', async () => {
       const program = createProgram();
-      await program.parseAsync(['node', 'harness', 'usage', 'daily', '--days', 'abc', '--json']);
-
-      const output = JSON.parse(logOutput.join(''));
-      // Defaults to 7 which is more than our 3 days of data
-      expect(output.length).toBe(3);
+      await expectFlagRejected(program, [
+        'node',
+        'harness',
+        'usage',
+        'daily',
+        '--days',
+        'abc',
+        '--json',
+      ]);
     });
   });
 
@@ -503,9 +532,9 @@ describe('harness usage', () => {
       expect(output).toHaveLength(1);
     });
 
-    it('defaults --limit to 10 for non-numeric input', async () => {
+    it('rejects non-numeric --limit instead of defaulting to 10 (#1921)', async () => {
       const program = createProgram();
-      await program.parseAsync([
+      await expectFlagRejected(program, [
         'node',
         'harness',
         'usage',
@@ -514,10 +543,6 @@ describe('harness usage', () => {
         'abc',
         '--json',
       ]);
-
-      const output = JSON.parse(logOutput.join(''));
-      // Defaults to 10, but we only have 3 sessions
-      expect(output).toHaveLength(3);
     });
   });
 

@@ -164,10 +164,32 @@ describe('mergeSettings', () => {
     expect(result.hooks).toEqual({ PreToolUse: [] });
   });
 
-  it('replaces existing hooks key', () => {
+  it('drops empty or harness-owned existing hook entries', () => {
     const existing = { hooks: { OldEvent: [] } };
     const result = mergeSettings(existing, { PreToolUse: [] });
     expect(result.hooks).toEqual({ PreToolUse: [] });
+  });
+
+  // #1931: harness owns its OWN entries, not the whole hooks key. A user's
+  // hand-written hook must survive (re)installation.
+  it('preserves user-authored hook entries alongside the harness entries', () => {
+    const userGroup = { matcher: 'Bash', hooks: [{ type: 'command', command: 'echo mine' }] };
+    const staleHarness = {
+      matcher: '*',
+      hooks: [
+        {
+          type: 'command',
+          command: 'node "$(git rev-parse --show-toplevel)/.harness/hooks/old.js"',
+        },
+      ],
+    };
+    const harnessGroup = {
+      matcher: 'Bash',
+      hooks: [{ type: 'command', command: buildHookCommand('block-no-verify') }],
+    };
+    const existing = { hooks: { PreToolUse: [userGroup, staleHarness], Stop: [userGroup] } };
+    const result = mergeSettings(existing, { PreToolUse: [harnessGroup] });
+    expect(result.hooks).toEqual({ PreToolUse: [userGroup, harnessGroup], Stop: [userGroup] });
   });
 });
 
@@ -537,6 +559,74 @@ describe('removeHooks', () => {
     expect(fs.existsSync(path.join(tmpDir, '.harness', 'hooks'))).toBe(false);
   });
 
+  // #1931: remove must undo exactly its own install — the user's hook entries
+  // and the settings file itself are not harness's to delete.
+  it('removes only harness-owned hook entries and keeps the user-authored ones', () => {
+    const claudeDir = path.join(tmpDir, '.claude');
+    fs.mkdirSync(claudeDir, { recursive: true });
+    const userGroup = { matcher: 'Bash', hooks: [{ type: 'command', command: 'echo mine' }] };
+    const mixedGroup = {
+      matcher: 'Edit',
+      hooks: [
+        { type: 'command', command: 'echo also-mine' },
+        { type: 'command', command: buildHookCommand('quality-gate') },
+      ],
+    };
+    fs.writeFileSync(
+      path.join(claudeDir, 'settings.json'),
+      JSON.stringify({ hooks: { PreToolUse: [userGroup], PostToolUse: [mixedGroup] } })
+    );
+    initHooks({ profile: 'standard', projectDir: tmpDir });
+
+    const result = removeHooks(tmpDir);
+    expect(result.settingsCleaned).toBe(true);
+    const settings = JSON.parse(fs.readFileSync(path.join(claudeDir, 'settings.json'), 'utf-8'));
+    expect(settings.hooks).toEqual({
+      PreToolUse: [userGroup],
+      PostToolUse: [{ matcher: 'Edit', hooks: [{ type: 'command', command: 'echo also-mine' }] }],
+    });
+  });
+
+  it('recognises the legacy --show-toplevel command form as harness-owned', () => {
+    const claudeDir = path.join(tmpDir, '.claude');
+    fs.mkdirSync(claudeDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(claudeDir, 'settings.json'),
+      JSON.stringify({
+        model: 'x',
+        hooks: {
+          Stop: [
+            {
+              matcher: '*',
+              hooks: [
+                {
+                  type: 'command',
+                  command: 'node "$(git rev-parse --show-toplevel)/.harness/hooks/cost-tracker.js"',
+                },
+              ],
+            },
+          ],
+        },
+      })
+    );
+    const result = removeHooks(tmpDir);
+    expect(result.settingsCleaned).toBe(true);
+    const settings = JSON.parse(fs.readFileSync(path.join(claudeDir, 'settings.json'), 'utf-8'));
+    expect(settings).toEqual({ model: 'x' });
+  });
+
+  it('leaves a hooks key holding only user entries untouched', () => {
+    const claudeDir = path.join(tmpDir, '.claude');
+    fs.mkdirSync(claudeDir, { recursive: true });
+    const raw = JSON.stringify({
+      hooks: { Stop: [{ matcher: '*', hooks: [{ type: 'command', command: 'echo bye' }] }] },
+    });
+    fs.writeFileSync(path.join(claudeDir, 'settings.json'), raw);
+    const result = removeHooks(tmpDir);
+    expect(result.settingsCleaned).toBe(false);
+    expect(fs.readFileSync(path.join(claudeDir, 'settings.json'), 'utf-8')).toBe(raw);
+  });
+
   it('removes hooks key from settings.json preserving other keys', () => {
     // Set up settings with both hooks and other content
     const claudeDir = path.join(tmpDir, '.claude');
@@ -555,11 +645,29 @@ describe('removeHooks', () => {
     expect(settings.permissions).toEqual({ allow: ['Read'] });
   });
 
-  it('deletes settings.json if hooks was the only key', () => {
+  it('keeps settings.json (emptied) even if hooks was the only key', () => {
     initHooks({ profile: 'minimal', projectDir: tmpDir });
     const result = removeHooks(tmpDir);
     expect(result.settingsCleaned).toBe(true);
-    expect(fs.existsSync(path.join(tmpDir, '.claude', 'settings.json'))).toBe(false);
+    const settingsPath = path.join(tmpDir, '.claude', 'settings.json');
+    expect(fs.existsSync(settingsPath)).toBe(true);
+    expect(JSON.parse(fs.readFileSync(settingsPath, 'utf-8'))).toEqual({});
+  });
+
+  it('round-trips: init over user hooks then remove restores the user hooks exactly', () => {
+    const claudeDir = path.join(tmpDir, '.claude');
+    fs.mkdirSync(claudeDir, { recursive: true });
+    const before = {
+      permissions: { allow: ['Read'] },
+      hooks: {
+        PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'echo mine' }] }],
+      },
+    };
+    fs.writeFileSync(path.join(claudeDir, 'settings.json'), JSON.stringify(before));
+    initHooks({ profile: 'strict', projectDir: tmpDir });
+    removeHooks(tmpDir);
+    const after = JSON.parse(fs.readFileSync(path.join(claudeDir, 'settings.json'), 'utf-8'));
+    expect(after).toEqual(before);
   });
 });
 

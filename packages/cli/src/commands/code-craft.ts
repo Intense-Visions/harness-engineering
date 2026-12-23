@@ -11,6 +11,7 @@ import type { OutputModeType } from '../output/formatter';
 import { resolveOutputMode } from '../utils/output';
 import { logger } from '../output/logger';
 import { ExitCode } from '../utils/errors';
+import { integerFlag } from '../utils/flag-parsers';
 import {
   runCodeCraft,
   type CodeCraftInput,
@@ -21,8 +22,8 @@ import {
 interface CodeCraftCliOptions {
   files?: string[];
   packages?: string[];
-  maxFiles?: string;
-  maxUnitsPerFile?: string;
+  maxFiles?: number;
+  maxUnitsPerFile?: number;
 }
 
 export function createCodeCraftCommand(): Command {
@@ -37,8 +38,8 @@ export function createCodeCraftCommand(): Command {
     )
     .option('-f, --files <files...>', 'Optional file scope (overrides packages/*/src discovery)')
     .option('--packages <names...>', 'Restrict to specific packages under packages/')
-    .option('--max-files <n>', 'Cap source-file count (default: 100)')
-    .option('--max-units-per-file <n>', 'Cap per-file unit critique (default: 20)')
+    .option('--max-files <n>', 'Cap source-file count (default: 100)', integerFlag())
+    .option('--max-units-per-file <n>', 'Cap per-file unit critique (default: 20)', integerFlag())
     .action(runAction);
 }
 
@@ -46,9 +47,9 @@ function buildInput(cwd: string, opts: CodeCraftCliOptions): CodeCraftInput {
   const input: CodeCraftInput = { path: cwd };
   if (opts.files !== undefined) input.files = opts.files;
   if (opts.packages !== undefined) input.packages = opts.packages;
-  if (opts.maxFiles !== undefined) input.maxFiles = parseInt(opts.maxFiles, 10);
+  if (opts.maxFiles !== undefined) input.maxFiles = opts.maxFiles;
   if (opts.maxUnitsPerFile !== undefined) {
-    input.maxUnitsPerFile = parseInt(opts.maxUnitsPerFile, 10);
+    input.maxUnitsPerFile = opts.maxUnitsPerFile;
   }
   return input;
 }
