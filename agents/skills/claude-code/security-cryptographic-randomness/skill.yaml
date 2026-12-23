@@ -24,6 +24,7 @@ related_skills:
 stack_signals: []
 keywords:
   - CSPRNG
+  - cryptographic randomness
   - entropy
   - random number generation
   - nonce

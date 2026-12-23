@@ -377,6 +377,11 @@ mcp:
     path: string
 type: rigid
 tier: 2
+keywords:
+  - perf
+  - performance
+  - performance budget
+  - performance regression
 phases:
   - name: select
     description: Enumerate the perf-budget-violation and runtime-regression backlog by composing check_performance, harness check-perf (structural + coupling), the benchmark regression detector against get_perf_baselines, and a churn pass into remediation targets, cross-check against merged/open PRs, classify safe vs risky, and score by composite tier-severity x critical-path x churn
