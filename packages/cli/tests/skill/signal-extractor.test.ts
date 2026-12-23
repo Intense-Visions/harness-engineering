@@ -109,6 +109,18 @@ describe('inferDomain', () => {
   it('returns empty for unrecognized content', () => {
     expect(inferDomain('Just some random text about nothing specific.')).toEqual([]);
   });
+
+  // #1905: markers counted as unanchored substrings, so 'ui' hit inside 'build'
+  // and 'guide', 'ci' inside 'circuit', 'rest' inside 'restore'.
+  it('does not count a marker found inside another word (#1905)', () => {
+    expect(inferDomain('Build a quick guide.')).toEqual([]);
+    expect(inferDomain('Restore the circuit breaker and decide on capital.')).toEqual([]);
+  });
+
+  it('still counts whole-word and inflected markers', () => {
+    expect(inferDomain('The UI uses reusable components.')).toContain('design');
+    expect(inferDomain('Add tests and mocking for the module.')).toContain('testing');
+  });
 });
 
 describe('extractSignals', () => {
