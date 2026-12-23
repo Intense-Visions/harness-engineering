@@ -833,6 +833,7 @@ export class OrchestratorServer {
       // turns a multi-minute stall into an immediate, attributable error.
       const onError = (err: Error): void => {
         this.httpServer.removeListener('listening', onListening);
+        this.httpServer.removeListener('close', onClose);
         reject(
           new Error(`Orchestrator API failed to bind ${host}:${this.port}: ${err.message}`, {
             cause: err,
@@ -840,8 +841,20 @@ export class OrchestratorServer {
         );
       };
 
+      // A stop() that closes the server after listen() but before 'listening'
+      // cancels the bind: Node emits 'close' and never 'listening' or 'error',
+      // so without this the promise (and Orchestrator.start()) never settled.
+      const onClose = (): void => {
+        this.httpServer.removeListener('listening', onListening);
+        this.httpServer.removeListener('error', onError);
+        reject(
+          new Error(`Orchestrator API server was closed before it bound ${host}:${this.port}`)
+        );
+      };
+
       const onListening = (): void => {
         this.httpServer.removeListener('error', onError);
+        this.httpServer.removeListener('close', onClose);
         // When port 0 was requested the OS assigns an ephemeral port; adopt it
         // so callers reading `this.port` (and the log line below) report where
         // the server is actually listening rather than the sentinel 0.
@@ -855,6 +868,7 @@ export class OrchestratorServer {
 
       this.httpServer.once('error', onError);
       this.httpServer.once('listening', onListening);
+      this.httpServer.once('close', onClose);
       this.httpServer.listen(this.port, host);
     });
   }

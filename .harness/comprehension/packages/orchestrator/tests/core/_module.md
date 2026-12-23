@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/orchestrator/tests/core'
-sourceHash: '34f94879f9c9fbe51484ba4cf682177719ab4586c5d921198d566d042ebd6c01'
+sourceHash: '5748627f7fb38e435dbcfb8486693b0e547e619520b305130bfeb612d1cdad08'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -80,6 +80,7 @@ import { applyEvent } from '../../src/core/state-machine'
 import { StreamRecorder } from '../../src/core/stream-recorder'
 import { extractTitlePrefix, triageIssue } from '../../src/core/triage-router'
 import * as orch from '../../src/index'
+import { MaintenanceReporter } from '../../src/maintenance/reporter'
 import { Orchestrator } from '../../src/orchestrator'
 import { OrchestratorServer } from '../../src/server/http'
 import { ClaimEffect, DispatchEffect, EscalateEffect, OrchestratorEvent, ScheduleRetryEffect, SideEffect } from '../../src/types/events'

@@ -8,6 +8,7 @@ import { WorkflowConfig, Ok } from '@harness-engineering/types';
 import { MockBackend } from '../../src/agent/backends/mock';
 import { WorkspaceManager } from '../../src/workspace/manager';
 import { OrchestratorServer } from '../../src/server/http';
+import { MaintenanceReporter } from '../../src/maintenance/reporter';
 import { noopExecFile } from '../helpers/noop-exec-file';
 
 // Quality round 1 (I3): `start()` awaits several times (API bind, local-model
@@ -48,6 +49,26 @@ function makeConfig(port: number | null): WorkflowConfig {
     },
     server: { port },
   } as unknown as WorkflowConfig;
+}
+
+/** Fails fast instead of hanging the suite when `p` never settles. */
+function within<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
+  let timer: NodeJS.Timeout;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${what} did not settle within ${ms}ms`)), ms);
+  });
+  return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
+}
+
+async function withLoopbackHost<T>(fn: () => Promise<T>): Promise<T> {
+  const prevHost = process.env['HOST'];
+  process.env['HOST'] = '127.0.0.1';
+  try {
+    return await fn();
+  } finally {
+    if (prevHost === undefined) delete process.env['HOST'];
+    else process.env['HOST'] = prevHost;
+  }
 }
 
 function makeTracker(): import('@harness-engineering/core').IssueTrackerClient {
@@ -173,5 +194,128 @@ describe('Orchestrator: stop() while start() is still running', () => {
     expect(priv.stopRequested).toBe(false);
     expect(priv.interval).toBeDefined();
     expect(priv.heartbeatInterval).toBeDefined();
+  }, 20_000);
+
+  // review9 #3: Node cancels a bind when the server is closed between listen()
+  // and 'listening'. It emits 'close' and never 'listening' or 'error', so the
+  // bind promise, and start() with it, never settled. Real server, port 0.
+  it('OrchestratorServer.start() settles when the server is closed mid-bind', async () => {
+    await withLoopbackHost(async () => {
+      orchestrator = new Orchestrator(makeConfig(0), 'Prompt', {
+        tracker: makeTracker(),
+        backend: new MockBackend(),
+        execFileFn: noopExecFile,
+      });
+      const server = (orchestrator as unknown as { server: OrchestratorServer }).server;
+      const binding = server.start();
+      server.stop(); // before the async bind completes
+      await expect(within(binding, 5_000, 'server.start()')).rejects.toThrow(
+        /closed before it bound/
+      );
+    });
+  }, 20_000);
+
+  it('start() resolves when stop() lands during a real bind (no hang)', async () => {
+    await withLoopbackHost(async () => {
+      orchestrator = new Orchestrator(makeConfig(0), 'Prompt', {
+        tracker: makeTracker(),
+        backend: new MockBackend(),
+        execFileFn: noopExecFile,
+      });
+      const starting = orchestrator.start();
+      await orchestrator.stop();
+      await expect(within(starting, 5_000, 'start()')).resolves.toBeUndefined();
+      const priv = orchestrator as unknown as Priv;
+      expect(priv.interval).toBeUndefined();
+      expect(priv.heartbeatInterval).toBeUndefined();
+      const http = (orchestrator as unknown as { server: { httpServer: { listening: boolean } } })
+        .server.httpServer;
+      expect(http.listening).toBe(false);
+    });
+  }, 20_000);
+
+  // review9 #2: start A is abandoning (waiting for the stop in flight) when a
+  // newer start B begins. A must not then re-run stop() and kill B.
+  it('an abandoning start() does not tear down a newer start()', async () => {
+    orchestrator = new Orchestrator(makeConfig(null), 'Prompt', {
+      tracker: makeTracker(),
+      backend: new MockBackend(),
+      execFileFn: noopExecFile,
+    });
+    const o = orchestrator as unknown as {
+      ensureClaimManager: () => Promise<void>;
+      drainInFlightTick: (ms: number) => Promise<boolean>;
+      logger: { info: (...a: unknown[]) => void };
+    };
+
+    // Hold start A inside ensureClaimManager (first call only).
+    let releaseA!: () => void;
+    const gateA = new Promise<void>((r) => (releaseA = r));
+    const realEnsure = o.ensureClaimManager.bind(orchestrator);
+    let ensureCalls = 0;
+    vi.spyOn(o, 'ensureClaimManager').mockImplementation(async () => {
+      if (++ensureCalls === 1) await gateA;
+      return realEnsure();
+    });
+    // Hold the stop() in flight at its tick drain.
+    let releaseStop!: () => void;
+    const gateStop = new Promise<void>((r) => (releaseStop = r));
+    vi.spyOn(o, 'drainInFlightTick').mockImplementation(async () => {
+      await gateStop;
+      return true;
+    });
+    const infoSpy = vi.spyOn(o.logger, 'info');
+
+    const startA = orchestrator.start();
+    await vi.waitFor(() => expect(ensureCalls).toBe(1));
+    const stopping = orchestrator.stop();
+    releaseA();
+    // A reaches abandonStart and waits for the stop in flight.
+    await vi.waitFor(() =>
+      expect(infoSpy).toHaveBeenCalledWith(
+        'Orchestrator start() abandoned: stop() was requested during startup'
+      )
+    );
+
+    const startB = orchestrator.start();
+    await within(startB, 10_000, 'start B');
+    releaseStop();
+    await within(stopping, 10_000, 'stop()');
+    await within(startA, 10_000, 'start A');
+
+    const priv = orchestrator as unknown as Priv;
+    expect(priv.stopRequested).toBe(false);
+    expect(priv.interval).toBeDefined();
+    expect(priv.heartbeatInterval).toBeDefined();
+  }, 20_000);
+
+  // review9 #4: a stop() during initMaintenance runs before the scheduler
+  // exists; start() must tear down the scheduler it creates afterwards.
+  it('a stop() during maintenance init leaves no scheduler running', async () => {
+    const config = makeConfig(null);
+    (config as unknown as { maintenance: unknown }).maintenance = { enabled: true };
+    orchestrator = new Orchestrator(config, 'Prompt', {
+      tracker: makeTracker(),
+      backend: new MockBackend(),
+      execFileFn: noopExecFile,
+    });
+    let releaseLoad!: () => void;
+    const gateLoad = new Promise<void>((r) => (releaseLoad = r));
+    let loadCalled = false;
+    vi.spyOn(MaintenanceReporter.prototype, 'load').mockImplementation(async () => {
+      loadCalled = true;
+      await gateLoad;
+    });
+
+    const starting = orchestrator.start();
+    await vi.waitFor(() => expect(loadCalled).toBe(true), { timeout: 10_000 });
+    await orchestrator.stop();
+    releaseLoad();
+    await within(starting, 10_000, 'start()');
+
+    const priv = orchestrator as unknown as Priv & { maintenanceScheduler: unknown };
+    expect(priv.maintenanceScheduler).toBeNull();
+    expect(priv.interval).toBeUndefined();
+    expect(priv.heartbeatInterval).toBeUndefined();
   }, 20_000);
 });

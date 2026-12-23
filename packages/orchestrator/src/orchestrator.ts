@@ -5434,9 +5434,8 @@ export class Orchestrator extends EventEmitter {
       }, delay);
     };
 
-    // Last checkpoint before arming: everything from here to the end of the
-    // synchronous block runs without yielding, so no stop() can interleave.
-    if (superseded()) return this.abandonStart();
+    // No checkpoint needed here: the one after reconcileOnStartup is the last
+    // await before arming, and everything from there runs without yielding.
     scheduleNextTick();
     void this.runTickLogged(); // Initial tick (no jitter)
 
@@ -5475,7 +5474,12 @@ export class Orchestrator extends EventEmitter {
   private async abandonStart(): Promise<void> {
     if (!this.stopRequested) return; // a newer start() owns the resources
     this.logger.info('Orchestrator start() abandoned: stop() was requested during startup');
+    const generation = this.lifecycleGeneration;
     if (this.stopInFlight) await this.stopInFlight.catch(() => undefined);
+    // While we waited, a newer start() may have begun (it owns the resources
+    // now, and a stop() here would kill it) or a newer stop() may have run (it
+    // already tore down what this start() brought up). Either way, stand down.
+    if (this.lifecycleGeneration !== generation) return;
     await this.stop();
   }
 

@@ -318,16 +318,20 @@ describe('PlanWatcher', () => {
     let active = 0;
     let maxActive = 0;
     const resolved: string[] = [];
+    // Like the real queue, a resolved interaction is no longer pending, so a
+    // repeat trigger for the same plan finds nothing to resolve.
+    const pending = new Map([
+      ['int-a', { id: 'int-a', issueId: 'SER-1', status: 'pending' }],
+      ['int-b', { id: 'int-b', issueId: 'SER-2', status: 'pending' }],
+    ]);
     const stubQueue = {
-      listPending: async () => [
-        { id: 'int-a', issueId: 'SER-1', status: 'pending' },
-        { id: 'int-b', issueId: 'SER-2', status: 'pending' },
-      ],
+      listPending: async () => [...pending.values()],
       updateStatus: async (id: string) => {
         active++;
         maxActive = Math.max(maxActive, active);
         // Hold the call open long enough that a concurrent handler would overlap.
         await new Promise((r) => setTimeout(r, 30));
+        pending.delete(id);
         resolved.push(id);
         active--;
         return true;
@@ -336,6 +340,9 @@ describe('PlanWatcher', () => {
 
     watcher = new PlanWatcher(plansDir, stubQueue, { pollMs: null });
     watcher.start();
+    // Close the real fs.watch so only the scan below triggers handlers: on Linux
+    // inotify delivered extra events for the writes, each a separate trigger.
+    (watcher as unknown as { watcher: { close(): void } | null }).watcher?.close();
     // Two new plans in one scan → two handleNewPlan triggers from one event.
     await fs.writeFile(path.join(plansDir, 'SER-1-plan.md'), '# 1');
     await fs.writeFile(path.join(plansDir, 'SER-2-plan.md'), '# 2');
@@ -344,6 +351,8 @@ describe('PlanWatcher', () => {
       null
     );
     await waitFor(async () => resolved.length === 2);
+    // Settle any straggler handler before asserting.
+    await (watcher as unknown as { handling: Promise<void> }).handling;
 
     expect(resolved.sort()).toEqual(['int-a', 'int-b']);
     expect(maxActive).toBe(1);
