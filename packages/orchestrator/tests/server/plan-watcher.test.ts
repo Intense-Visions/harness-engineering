@@ -357,4 +357,111 @@ describe('PlanWatcher', () => {
     expect(resolved.sort()).toEqual(['int-a', 'int-b']);
     expect(maxActive).toBe(1);
   });
+
+  // Windows CI (#2767 run 51255979321): one failed resolution was swallowed
+  // silently, and the plan was already recorded as seen, so it was never retried
+  // and the interaction stayed pending forever.
+  it('logs a failed resolution and retries the plan on the next scan', async () => {
+    const pending = new Map([['int-r', { id: 'int-r', issueId: 'RETRY-1', status: 'pending' }]]);
+    let calls = 0;
+    const stubQueue = {
+      listPending: async () => [...pending.values()],
+      updateStatus: async (id: string) => {
+        if (++calls === 1) throw Object.assign(new Error('EPERM: rename'), { code: 'EPERM' });
+        pending.delete(id);
+        return true;
+      },
+    } as unknown as InteractionQueue;
+    const warnings: unknown[][] = [];
+    watcher = new PlanWatcher(plansDir, stubQueue, {
+      pollMs: null,
+      logger: { warn: (...a: unknown[]) => void warnings.push(a) },
+    });
+    watcher.start();
+    (watcher as unknown as { watcher: { close(): void } | null }).watcher?.close();
+    const priv = watcher as unknown as {
+      onFsEvent: (e: string, f: string | null) => void;
+      handling: Promise<void>;
+    };
+
+    await fs.writeFile(path.join(plansDir, 'RETRY-1-plan.md'), '# plan');
+    priv.onFsEvent('poll', null);
+    await priv.handling;
+    expect(calls).toBe(1);
+    expect(pending.size).toBe(1);
+    expect(warnings).toHaveLength(1);
+    expect(String(warnings[0]![0])).toContain('RETRY-1-plan.md');
+
+    // The next scan (a poll tick) retries the same, unchanged plan.
+    priv.onFsEvent('poll', null);
+    await priv.handling;
+    expect(calls).toBe(2);
+    expect(pending.size).toBe(0);
+  });
+
+  it('stops retrying an unchanged plan after the attempt budget', async () => {
+    let calls = 0;
+    const stubQueue = {
+      listPending: async () => [{ id: 'int-s', issueId: 'STUCK-1', status: 'pending' }],
+      updateStatus: async () => {
+        calls++;
+        throw Object.assign(new Error('EPERM: rename'), { code: 'EPERM' });
+      },
+    } as unknown as InteractionQueue;
+    const warnings: unknown[][] = [];
+    watcher = new PlanWatcher(plansDir, stubQueue, {
+      pollMs: null,
+      logger: { warn: (...a: unknown[]) => void warnings.push(a) },
+    });
+    watcher.start();
+    (watcher as unknown as { watcher: { close(): void } | null }).watcher?.close();
+    const priv = watcher as unknown as {
+      onFsEvent: (e: string, f: string | null) => void;
+      handling: Promise<void>;
+    };
+    await fs.writeFile(path.join(plansDir, 'STUCK-1-plan.md'), '# plan');
+    for (let i = 0; i < 8; i++) {
+      priv.onFsEvent('poll', null);
+      await priv.handling;
+    }
+    expect(calls).toBe(5);
+    expect(String(warnings.at(-1)![0])).toContain('giving up');
+  });
+
+  it('resolves through a real queue whose first rename fails EPERM (the Windows CI failure)', async () => {
+    let renames = 0;
+    const winQueue = new InteractionQueue(interactionsDir, undefined, {
+      renameRetryDelaysMs: [1, 1],
+      rename: async (from, to) => {
+        if (++renames === 1) throw Object.assign(new Error('EPERM: rename'), { code: 'EPERM' });
+        await fs.rename(from, to);
+      },
+    });
+    await queue.push({
+      id: 'int-core77',
+      issueId: 'CORE-77',
+      type: 'needs-human',
+      reasons: ['test'],
+      context: {
+        issueTitle: 'CORE-77',
+        issueDescription: null,
+        specPath: null,
+        planPath: null,
+        relatedFiles: [],
+      },
+      createdAt: '2026-01-01T00:00:00Z',
+      status: 'pending',
+    });
+    watcher = new PlanWatcher(plansDir, winQueue, { pollMs: null });
+    watcher.start();
+    (watcher as unknown as { watcher: { close(): void } | null }).watcher?.close();
+    await fs.writeFile(path.join(plansDir, 'CORE-77-plan.md'), '# plan');
+    const priv = watcher as unknown as {
+      onFsEvent: (e: string, f: string | null) => void;
+      handling: Promise<void>;
+    };
+    priv.onFsEvent('poll', null);
+    await priv.handling;
+    expect((await queue.list()).find((i) => i.id === 'int-core77')?.status).toBe('resolved');
+  });
 });
