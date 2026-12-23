@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/skill'
-sourceHash: '2fcc38f2ac72146ea71966c55aca1f97e0e87a38dcb948f3c656d8247735abb8'
+sourceHash: 'c621d5a5f75a51f3019e05fa5a0d6887a50c959c0fff329cbdc198194e7eeb9b'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -115,6 +115,7 @@ export scoreByHealth
 export scoreCutoff
 export scoreSkill
 export scoreSkillByContent
+export scoringTermCount
 export sequenceRecommendations
 export sessionStartDispatch
 export simpleStem

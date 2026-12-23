@@ -75,6 +75,15 @@ const RECALL: ReadonlyArray<readonly [string, string]> = [
   ['set up ci', 'security-ci-security-testing'],
   ['ci', 'harness-workflow-audit'],
   ['ui components', 'css-headless-ui'],
+  // A two-letter word adds when a skill matches it and costs nothing when it does
+  // not: counted as a full term, it halved these skills' scores (#2807 review).
+  ['db migration', 'drizzle-migrations'],
+  ['db migration', 'harness-database'],
+  ['ux writing', 'ux-writing-for-scanning'],
+  ['ux copy', 'ux-button-cta-copy'],
+  ['ux copy', 'ux-onboarding-copy'],
+  ['ui testing', 'harness-visual-regression'],
+  ['ui testing', 'test-playwright-setup'],
   // A skill's own name finds it, though a name match alone scores below the cutoff.
   ['harness-brainstorming', 'harness-brainstorming'],
   ['harness-autopilot', 'harness-autopilot'],
@@ -113,6 +122,15 @@ describe('skill search precision on the real index (#1904)', () => {
     for (const junk of ['db-nested-sets', 'db-hierarchical-data', 'zod-array-validation']) {
       expect(found).not.toContain(junk);
     }
+  });
+
+  it('db migration finds no skill matched only by the word db', async () => {
+    const found = await search('db migration');
+    for (const dbOnly of ['drizzle-raw-sql', 'trpc-context-pattern', 'db-time-series']) {
+      expect(found).not.toContain(dbOnly);
+    }
+    // Positive control: those skills are found for "db" alone.
+    expect(await search('db')).toEqual(expect.arrayContaining(['drizzle-raw-sql']));
   });
 
   it('every skill is the first result for its own exact name', async () => {

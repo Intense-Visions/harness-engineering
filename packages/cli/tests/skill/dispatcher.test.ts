@@ -8,6 +8,7 @@ import {
   queryTermsOf,
   scoreCutoff,
   isExactNameQuery,
+  scoringTermCount,
 } from '../../src/skill/dispatcher';
 import type { HealthSnapshot } from '../../src/skill/health-snapshot';
 import type { SkillIndexEntry, SkillsIndex } from '../../src/skill/index-builder';
@@ -213,10 +214,32 @@ describe('scoreSkill', () => {
   });
 
   it('query terms keep two-letter domain words such as ci, db and ui', () => {
-    expect(queryTermsOf('set up ci')).toEqual(['set', 'ci']);
+    // "set up" is filler; `set` alone is a term (it is a catalog keyword).
+    expect(queryTermsOf('set up ci')).toEqual(['ci']);
+    expect(queryTermsOf('Set up a database')).toEqual(['database']);
+    expect(queryTermsOf('set operations')).toEqual(['set', 'operations']);
     expect(queryTermsOf('DB and UI, QA (CD)')).toEqual(['db', 'and', 'ui', 'qa', 'cd']);
     // Other two-letter words are still dropped.
     expect(queryTermsOf('go to it')).toEqual([]);
+  });
+
+  it('a two-letter domain word is a bonus, never a penalty', () => {
+    const migration = makeEntry({ keywords: ['migration'], description: '' });
+    const dbOnly = makeEntry({ keywords: ['db'], description: '' });
+    const both = makeEntry({ keywords: ['db', 'migration'], description: '' });
+    // A skill that never says "db" scores as if the query were "migration" alone.
+    expect(scoreSkill(migration, ['db', 'migration'], null, [], '')).toBeCloseTo(
+      scoreSkill(migration, ['migration'], null, [], '')
+    );
+    // `db` alone does not stand in for "migration".
+    expect(scoreSkill(dbOnly, ['db', 'migration'], null, [], '')).toBe(0);
+    // With a longer term matched, `db` adds, capped at a full match.
+    expect(scoreSkill(both, ['db', 'migration'], null, [], '')).toBeCloseTo(0.3);
+    expect(scoreSkill(both, ['db', 'migration', 'rollback'], null, [], '')).toBeCloseTo(0.3);
+    // A query of short words only scores them like any other term.
+    expect(scoreSkill(dbOnly, ['db'], null, [], '')).toBeCloseTo(0.3);
+    expect(scoringTermCount(['db', 'migration'])).toBe(1);
+    expect(scoringTermCount(['ci', 'db'])).toBe(2);
   });
 
   it('isExactNameQuery accepts a skill name in its usual spellings', () => {
