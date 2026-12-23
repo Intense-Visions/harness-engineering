@@ -142,6 +142,67 @@ describe('computeDomainMatch', () => {
     const entry = makeEntry({ keywords: ['auth'] });
     expect(computeDomainMatch(entry, [])).toBe(0);
   });
+
+  // #1905: markers were matched as unanchored substrings, so the two-letter
+  // design marker 'ui' made 'build' / 'guide' / 'quick-start' a full design match.
+  it.each([
+    [['build'], 'design'],
+    [['guide'], 'design'],
+    [['quick-start'], 'design'],
+    [['circuit'], 'infra'], // 'ci'
+    [['abcd'], 'infra'], // 'cd'
+    [['restore'], 'api'], // 'rest'
+    [['capital'], 'api'], // 'api'
+  ])('does not match %j against %s on a substring inside a word (#1905)', (keywords, domain) => {
+    expect(computeDomainMatch(makeEntry({ keywords }), [domain])).toBe(0);
+  });
+
+  it.each([
+    [['ui'], 'design'],
+    [['UI components'], 'design'],
+    [['dark'], 'design'], // keyword is a word of the multi-word marker 'dark mode'
+    [['testing'], 'testing'], // inflection of 'test'
+    [['input-sanitization'], 'security'], // 'sanitiz' stem marker
+    [['ci/cd'], 'infra'],
+    [['restful apis'], 'api'],
+  ])('still matches %j against %s on a whole word or inflection', (keywords, domain) => {
+    expect(computeDomainMatch(makeEntry({ keywords }), [domain])).toBe(1.0);
+  });
+
+  it('matchContent does not surface an unrelated skill on domain cross-talk alone (#1905)', () => {
+    const index: SkillsIndex = {
+      version: 1,
+      hash: 'x',
+      generatedAt: '2026-01-01T00:00:00.000Z',
+      skills: { 'build-tooling': makeEntry({ keywords: ['build'] }) },
+    };
+    const signals: ContentSignals = {
+      specKeywords: [],
+      stackSignals: [],
+      featureDomain: ['design'],
+      specText: '',
+    };
+    const result = matchContent(index, signals);
+    expect(result.matches.map((m) => m.skillName)).toEqual([]);
+  });
+
+  it('matchContent does not categorise a skill as design because a keyword contains "ui" (#1905)', () => {
+    const index: SkillsIndex = {
+      version: 1,
+      hash: 'x',
+      generatedAt: '2026-01-01T00:00:00.000Z',
+      skills: { 'build-guide': makeEntry({ keywords: ['build', 'guide'] }) },
+    };
+    const signals: ContentSignals = {
+      specKeywords: ['build', 'guide'],
+      stackSignals: [],
+      featureDomain: [],
+      specText: '',
+    };
+    const [match] = matchContent(index, signals).matches;
+    expect(match?.skillName).toBe('build-guide');
+    expect(match?.category).toBe('patterns');
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -480,5 +541,36 @@ Build a responsive dashboard with dark mode support, custom breakpoints, and acc
     for (let i = 0; i < parsed.length; i++) {
       expect(parsed[i]!.when).toBe(result.matches[i]!.when);
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// match reasons: whole-word keyword matching
+// ---------------------------------------------------------------------------
+
+describe('matchContent keyword reasons', () => {
+  // The skill matches on its stack signal, so it is listed; the question is
+  // only which of its keywords the reasons claim the spec matched.
+  const index = makeIndex({
+    'prisma-setup': makeEntry({ keywords: ['orm', '', '  ', 'prisma'], stackSignals: ['prisma'] }),
+  });
+
+  it('does not report a keyword that is only a substring of a spec keyword, or a blank one', () => {
+    const result = matchContent(
+      index,
+      makeSignals({ specKeywords: ['brainstorming'], stackSignals: ['prisma'] })
+    );
+    const match = result.matches.find((m) => m.skillName === 'prisma-setup');
+    expect(match).toBeDefined();
+    expect(match!.matchReasons.filter((r) => r.startsWith('Keywords:'))).toEqual([]);
+  });
+
+  it('reports a keyword the spec matches as a whole word (positive control)', () => {
+    const result = matchContent(
+      index,
+      makeSignals({ specKeywords: ['prisma orm'], stackSignals: ['prisma'] })
+    );
+    const match = result.matches.find((m) => m.skillName === 'prisma-setup');
+    expect(match!.matchReasons).toContain('Keywords: orm, prisma');
   });
 });

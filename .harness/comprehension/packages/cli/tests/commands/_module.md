@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/commands'
-sourceHash: '34c7d6b4ddeac6731eac3483cbf443c4ad8dc733abd4ab82012b13f381add625'
+sourceHash: '7e39721160c5c3420e7b60a54dfcc5ebae44e0d42d2519cd40eae50d9ea27577'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -71,6 +71,8 @@ members:
     'cli-command-harness.ts',
     'cli-ergonomics-craft-command.test.ts',
     'cli-ergonomics-craft-cov544.test.ts',
+    'cli-flag-validation.test.ts',
+    'cli-numeric-flag-sweep.test.ts',
     'code-craft-command.test.ts',
     'code-craft-cov544.test.ts',
     'compound-scan-candidates.test.ts',
@@ -151,6 +153,7 @@ members:
     'models.test.ts',
     'naming-craft-command.test.ts',
     'naming-craft-cov544.test.ts',
+    'orchestrator-run-start-failure.test.ts',
     'outcome-eval-ci-cov544b.test.ts',
     'outcome-eval-ci-maxbuffer.test.ts',
     'outcome-eval-ci.test.ts',
@@ -160,6 +163,8 @@ members:
     'pre-merge-brief-cov544.test.ts',
     'pre-merge-brief-guardian.test.ts',
     'pre-merge-brief-maxbuffer.test.ts',
+    'pre-merge-brief-provenance.test.ts',
+    'pre-merge-brief-sticky.test.ts',
     'pre-merge-brief.test.ts',
     'predict.test.ts',
     'proposals-cov544b.test.ts',
@@ -172,13 +177,22 @@ members:
     'recommend.test.ts',
     'rehearse-cov544.test.ts',
     'resolve-skill-sources.test.ts',
+    'review-attribution-merges.test.ts',
+    'review-attribution.test.ts',
     'review-ci-local-adapter.test.ts',
     'review-ci.test.ts',
+    'review-provenance-guide.test.ts',
+    'review-provenance.test.ts',
     'review-receipt-registration.test.ts',
     'review-round3-suggestions.test.ts',
     'review-tier-base.test.ts',
     'review-tier.test.ts',
     'rollback.test.ts',
+    'round4-archive-round.test.ts',
+    'round4-attribution-dismissed.test.ts',
+    'round4-attribution-helpers.ts',
+    'round4-attribution-identity.test.ts',
+    'round4-attribution-stamp.test.ts',
     'round4-empty-final.test.ts',
     'round4-final-base.test.ts',
     'round4-robustness.test.ts',
@@ -224,8 +238,11 @@ members:
     'test-craft-cov544.test.ts',
     'traceability-cov544b.test.ts',
     'traceability.test.ts',
+    'u5b-attribution-unproven.test.ts',
     'uninstall-constraints.test.ts',
     'uninstall.test.ts',
+    'unit5-round1-record.test.ts',
+    'unit5-round2-record.test.ts',
     'update-cov544.test.ts',
     'update-integrations-sync.test.ts',
     'update-skill-providers.test.ts',
@@ -249,17 +266,26 @@ members:
 ## Interface Contract
 
 ```ts
+export BASE
 export DEFAULT_CWD
+export FULL_IDS
+export HEAD
 export ProcessExitCalled
 export ProcessExitSignal
+export blockingFinding
 export captureConsole
+export fakeGit
 export llmCalls
+export missingRow
 export parseJsonStdout
+export readLog
 export runCommand
 export runCraftCommand
 export runToExit
+export stampAt
 export stripAnsi
 export stubProcessExit
+export writeReview
 ```
 
 ## Dependency Slice
@@ -276,22 +302,29 @@ import { CodeCraftInput, runCodeCraft } from '../../src/code-craft/index.js'
 import { commandCreators } from '../../src/commands/_registry'
 import { createAddCommand, runAdd } from '../../src/commands/add'
 import { createAdoptionCommand } from '../../src/commands/adoption'
+import '../../src/commands/adoption.js'
+import '../../src/commands/advise-skills.js'
 import { createAgentCommand } from '../../src/commands/agent'
 import { createReviewCommand, runAgentReview } from '../../src/commands/agent/review'
 import { createRunCommand, runAgentTask } from '../../src/commands/agent/run'
+import '../../src/commands/agent/run.js'
 import { createAlignDesignSystemCommand } from '../../src/commands/align-design-system'
 import { createApiCraftCommand } from '../../src/commands/api-craft'
+import '../../src/commands/api-craft.js'
 import { createAuditProtectedCommand, runAuditProtected } from '../../src/commands/audit-protected'
 import { createAutonomyCommand } from '../../src/commands/autonomy/index'
 import { createAutonomyLogCommand, formatAutonomyLog, runAutonomyLog } from '../../src/commands/autonomy/log'
 import { createAutonomySetCommand, defaultIsInteractive, runAutonomySet } from '../../src/commands/autonomy/set'
 import { createAutonomyShowCommand, formatAutonomy, runAutonomyShow } from '../../src/commands/autonomy/show'
 import { runBackfillSkillProvenance } from '../../src/commands/backfill-skill-provenance'
+import '../../src/commands/burn/budget.js'
+import '../../src/commands/burn/reset-day.js'
 import { ArchMeasurement, ConfiguredCategories, abstainedMeasurements, abstentionReason, classifyMeasurement, createCheckArchCommand, runCheckArch } from '../../src/commands/check-arch'
 import { createCheckDeploymentCommand, runCheckDeployment } from '../../src/commands/check-deployment'
 import { createCheckDepsCommand, runCheckDeps } from '../../src/commands/check-deps'
 import { createCheckDesignCommand, runCheckDesign } from '../../src/commands/check-design'
 import { createCheckDocsCommand, runCheckDocs } from '../../src/commands/check-docs'
+import '../../src/commands/check-docs.js'
 import { createCheckHarnessStrengthCommand, runCheckHarnessStrength } from '../../src/commands/check-harness-strength'
 import { RunGit, collectChangedFiles, createCheckOperationalDriftCommand, resolveBaseRef, runCheckOperationalDrift } from '../../src/commands/check-operational-drift'
 import { createCheckPerfCommand, runCheckPerf } from '../../src/commands/check-perf'
@@ -300,10 +333,13 @@ import { createCheckReviewReceiptCommand, formatCheckReviewReceipt } from '../..
 import { createCheckSecurityCommand, runCheckSecurity } from '../../src/commands/check-security'
 import { createCheckVocabularyCommand, runCheckVocabulary } from '../../src/commands/check-vocabulary'
 import '../../src/commands/ci/check'
+import '../../src/commands/ci/notify.js'
 import { buildCleanupFindingItems, createCleanupCommand, printCleanupResult, runCleanup } from '../../src/commands/cleanup'
 import { createCleanupSessionsCommand, printCleanupAllResult, printCleanupSessionsResult, runCleanupAll, runCleanupSessions } from '../../src/commands/cleanup-sessions'
 import { createCliErgonomicsCraftCommand } from '../../src/commands/cli-ergonomics-craft'
+import '../../src/commands/cli-ergonomics-craft.js'
 import { createCodeCraftCommand } from '../../src/commands/code-craft'
+import '../../src/commands/code-craft.js'
 import { runCompoundScanCandidatesCommand } from '../../src/commands/compound/scan-candidates'
 import { createComprehendCommand } from '../../src/commands/comprehend'
 import { createCopyCraftCommand } from '../../src/commands/copy-craft'
@@ -311,16 +347,23 @@ import '../../src/commands/copy-craft.js'
 import { createCreateSkillCommand, generateSkillFiles } from '../../src/commands/create-skill'
 import { createCrossCheckCommand } from '../../src/commands/cross-check'
 import { createDashboardCommand } from '../../src/commands/dashboard'
+import '../../src/commands/dashboard.js'
 import { createDesignPipelineCommand } from '../../src/commands/design-pipeline'
 import { createDistortionCommand } from '../../src/commands/distortion'
+import '../../src/commands/distortion.js'
 import { createDocsCraftCommand } from '../../src/commands/docs-craft'
+import '../../src/commands/docs-craft.js'
 import { checkBaselineFreshness, checkCatalogFreshness, checkHookValidity, checkLivePings, checkSessionCorruption, isCatalogStale, runDoctor } from '../../src/commands/doctor'
 import { createFixDriftCommand, runFixDrift } from '../../src/commands/fix-drift'
+import '../../src/commands/fleet/budget-check.js'
+import '../../src/commands/fleet/clump-issues.js'
+import '../../src/commands/gateway/deliveries.js'
 import { createGenerateCommand } from '../../src/commands/generate'
 import { createGenerateAgentDefinitionsCommand, generateAgentDefinitions } from '../../src/commands/generate-agent-definitions'
 import { GenerateResult, createGenerateSlashCommandsCommand, generateSlashCommands, handleOrphanDeletion, resolveSkillSources } from '../../src/commands/generate-slash-commands'
 import { createGoldenBuildCommand, runGoldenDiff, runGoldenPromote, runGoldenVerify } from '../../src/commands/golden-build'
 import { runGoldenDiff, runGoldenPromote, runGoldenVerify } from '../../src/commands/golden-build/runners'
+import '../../src/commands/graph/bench.js'
 import { registerDeprecatedGraphAliases } from '../../src/commands/graph/deprecated-aliases'
 import { runGraphExport } from '../../src/commands/graph/export'
 import { createGraphCommand } from '../../src/commands/graph/index'
@@ -328,9 +371,11 @@ import { createIngestCommand, runIngest } from '../../src/commands/graph/ingest'
 import { loadIngestOptions } from '../../src/commands/graph/ingest-options'
 import { runGraphIntegrity } from '../../src/commands/graph/integrity'
 import { createQueryCommand, runQuery, runShortestPath } from '../../src/commands/graph/query'
+import '../../src/commands/graph/query.js'
 import { createScanCommand, runScan } from '../../src/commands/graph/scan'
 import { runGraphStatus } from '../../src/commands/graph/status'
 import { createHolidayConfidenceCommand } from '../../src/commands/holiday-confidence'
+import '../../src/commands/holiday-confidence.js'
 import { addHooks } from '../../src/commands/hooks/add'
 import { createHooksCommand } from '../../src/commands/hooks/index'
 import { buildHookCommand, buildSettingsHooks, initHooks, mergeSettings } from '../../src/commands/hooks/init'
@@ -348,38 +393,53 @@ import '../../src/commands/integrations/list'
 import '../../src/commands/integrations/remove'
 import { SyncIO, runSyncIntegrations } from '../../src/commands/integrations/sync'
 import { createKnowledgeCraftCommand } from '../../src/commands/knowledge-craft'
+import '../../src/commands/knowledge-craft.js'
 import { createKnowledgePipelineCommand } from '../../src/commands/knowledge-pipeline'
 import { createGenerateCommand } from '../../src/commands/linter/generate'
 import { createMaintenanceCommand } from '../../src/commands/maintenance'
 import { MaintenanceRunDeps, aggregateReport, buildTaskRunner, createCheckRunner, createFixDispatcher, deriveExitCode, loadRunHistory, makeResolveBackend, parseConcurrency, renderTable, resolveHarnessSpawn, resolveSelection, runMaintenanceRun } from '../../src/commands/maintenance-run'
+import '../../src/commands/maintenance-run.js'
+import '../../src/commands/maintenance.js'
 import { createMcpCommand, createMcpContextReportCommand, createMcpListCapabilitiesCommand, createMcpRefinementDemandCommand, formatCapabilitiesByPermission, formatCapabilitiesTable, formatContextReport, formatRefinementDemand } from '../../src/commands/mcp'
 import { createMcpGuardCommand, extractNpmPackages, guardExitCode, parseNpmSpec, runMcpGuardCheck } from '../../src/commands/mcp-guard'
+import '../../src/commands/mcp.js'
 import { createMigrateCommand, detectLegacyArtifacts, runMigrate } from '../../src/commands/migrate'
 import { createBackendsSubcommand, runMigrateBackends } from '../../src/commands/migrate-backends'
 import { createModelsCommand, refreshExitCode, runModelsApprove, runModelsProbe, runModelsProposals, runModelsRefresh, runModelsReject } from '../../src/commands/models'
 import { createNamingCraftCommand } from '../../src/commands/naming-craft'
 import '../../src/commands/naming-craft.js'
+import { createOrchestratorCommand } from '../../src/commands/orchestrator'
 import { GIT_DIFF_MAX_BUFFER, OutcomeEvaluatorLike, buildOutcomeBody, createOutcomeEvalCiCommand, deriveExitCode, emitOutcomeEvalCi, resolveSpecPath, runOutcomeEvalCi } from '../../src/commands/outcome-eval-ci'
 import { createPerfCommand } from '../../src/commands/perf'
 import { createPersonaCommand } from '../../src/commands/persona/index'
 import { createListCommand } from '../../src/commands/persona/list'
-import { BRIEF_MARKER, buildBriefBody, createPreMergeBriefCommand, defaultPostBrief, findOutcomeVerdict, gatherGuardianSafe, gatherSignalsSafe, loadOutcomeStore, readReview, runPreMergeBrief, upsertComment } from '../../src/commands/pre-merge-brief'
+import { BRIEF_LIST_MAX, BRIEF_MARKER, BRIEF_MAX_CHARS, BriefInputs, BriefSection, buildBriefBody, createPreMergeBriefCommand, defaultPostBrief, findOutcomeVerdict, fitComment, gatherGuardianSafe, gatherSignalsSafe, loadOutcomeStore, readReview, runPreMergeBrief, upsertComment } from '../../src/commands/pre-merge-brief'
 import { createPredictCommand, runPredict } from '../../src/commands/predict'
+import '../../src/commands/predict.js'
 import { actStatusCommand, createProposalsCommand, runProposalsList, runProposalsReject, runProposalsShow, runProposalsStatus } from '../../src/commands/proposals'
 import { RunGit, createProvenanceCommand, runProvenanceCommand } from '../../src/commands/provenance'
 import { resolveDiscoveryEnv } from '../../src/commands/public-outposts'
 import { createPublishAnalysesCommand } from '../../src/commands/publish-analyses'
 import { runPulseRunCommand } from '../../src/commands/pulse/run'
 import { createRecommendCommand, runRecommend } from '../../src/commands/recommend'
+import '../../src/commands/recommend.js'
 import { createRehearseCommand } from '../../src/commands/rehearse'
 import '../../src/commands/release-inventory'
+import { createReviewAttributionCommand } from '../../src/commands/review-attribution'
 import { GIT_MAX_BUFFER_BYTES, assertKnownRunner, buildDegradedResult, buildDiffInfo, buildReviewBody, createReviewCiCommand, defaultRunGit, emitReviewCi, resolveDiffRange, runReviewCi } from '../../src/commands/review-ci'
 import { createLocalInvoke } from '../../src/commands/review-ci-local-adapter'
+import { createReviewProvenanceCommand, runReviewProvenanceRender } from '../../src/commands/review-provenance'
 import { ReviewTierOptions, createReviewTierCommand, formatReviewTier, runReviewTier } from '../../src/commands/review-tier'
+import '../../src/commands/rework.js'
 import '../../src/commands/roadmap'
+import '../../src/commands/roadmap/triage.js'
 import { referencesTargetPr, runRollbackEvaluate, runRollbackSweepCommand, summarizeSweepReport } from '../../src/commands/rollback'
+import '../../src/commands/rollback.js'
+import '../../src/commands/routing/decisions.js'
+import '../../src/commands/routing/telemetry.js'
 import { createScanConfigCommand, runScanConfig } from '../../src/commands/scan-config'
 import { createSearchCommand } from '../../src/commands/search'
+import '../../src/commands/search.js'
 import { createSecurityCraftCommand } from '../../src/commands/security-craft'
 import '../../src/commands/security-craft.js'
 import { configureTier0Integrations, createSetupCommand, runSetup } from '../../src/commands/setup'
@@ -397,6 +457,7 @@ import { createSearchCommand, runSearch } from '../../src/commands/skill/search'
 import { createUpdateCommand } from '../../src/commands/skill/update'
 import { createValidateCommand, validateSkillEntry } from '../../src/commands/skill/validate'
 import { createSnapshotCommand, runSnapshotCapture } from '../../src/commands/snapshot'
+import '../../src/commands/snapshot.js'
 import { createSpecCraftCommand } from '../../src/commands/spec-craft'
 import '../../src/commands/spec-craft.js'
 import { createStaleConstraintsCommand } from '../../src/commands/stale-constraints'
@@ -409,6 +470,7 @@ import { createTaintCommand } from '../../src/commands/taint'
 import { createTelemetryCommand } from '../../src/commands/telemetry'
 import { ensureTelemetryConfigured, isTelemetryConfigured, runTelemetryWizard, writeTelemetryConfig } from '../../src/commands/telemetry-wizard'
 import { createTelemetryCommand } from '../../src/commands/telemetry/index'
+import '../../src/commands/telemetry/synthesize.js'
 import { createTestCraftCommand } from '../../src/commands/test-craft'
 import '../../src/commands/test-craft.js'
 import { createTraceabilityCommand } from '../../src/commands/traceability'
@@ -416,10 +478,12 @@ import { createUninstallCommand, runUninstall } from '../../src/commands/uninsta
 import { runUninstallConstraints } from '../../src/commands/uninstall-constraints'
 import { createUpdateCommand, detectPackageManager, detectPackageManagerFromPath, findAllInstalls, getActiveInstallDir, getInstalledPackages, getInstalledVersion, getInstalledVersions, getLatestVersion, getLatestVersionAsync, offerIntegrationsSync, offerSkillProviderUpdates } from '../../src/commands/update'
 import { createUsageCommand } from '../../src/commands/usage'
+import '../../src/commands/usage.js'
 import { createValidateCommand, runValidate } from '../../src/commands/validate'
 import { runCrossCheck } from '../../src/commands/validate-cross-check'
 import { SCOPED_WALKERS, deriveChangedSurface, filterToDesignSurface } from '../../src/commands/validate-scope'
 import { createWaypointCommand } from '../../src/commands/waypoint'
+import '../../src/commands/waypoint.js'
 import { runComprehend, runComprehendCheck, runComprehendStats } from '../../src/comprehension/compile-run'
 import { readComprehensionConfig, resolveComprehensionCiMode } from '../../src/comprehension/config'
 import { shouldRunComprehendHook } from '../../src/comprehension/hook'
@@ -435,6 +499,7 @@ import { DesignPipelineContext, runDesignPipeline } from '../../src/design-pipel
 import { DocsCraftOutput, DocsFinding } from '../../src/docs-craft/findings/schema.js'
 import { DocsCraftInput, runDocsCraft } from '../../src/docs-craft/index.js'
 import { DriftFinding } from '../../src/drift/findings/finding.js'
+import { PrReader, resolvePrNumber } from '../../src/github/pr'
 import { createProgram } from '../../src/index'
 import { readMcpConfig, writeMcpEntry, writeOpencodeMcpEntry } from '../../src/integrations/config'
 import { CATALOG_LAST_REVIEWED, INTEGRATION_REGISTRY } from '../../src/integrations/registry'
@@ -470,6 +535,7 @@ import { downloadTarball, fetchPackageMetadata, searchNpmRegistry } from '../../
 import { findDependentsOf, resolveVersion } from '../../src/registry/resolver'
 import { cleanupTempDir, extractTarball, placeSkillContent, removeSkillContent } from '../../src/registry/tarball'
 import { validateForPublish } from '../../src/registry/validator'
+import { formatRecordOutcome, runReviewAttributionRecord, runReviewAttributionReport } from '../../src/review-receipts/attribution'
 import { runCheckReviewReceipt } from '../../src/review-receipts/gate'
 import { CwdGit, resolveFinalReviewBase, runGitIn } from '../../src/review-receipts/io'
 import { ROLLBACK_EVENTS_FILE } from '../../src/rollback/breadcrumb'
@@ -486,23 +552,26 @@ import { SpecCraftInput, SpecCraftOutput } from '../../src/spec-craft/index.js'
 import { TestCraftInput, TestCraftOutput } from '../../src/test-craft/index.js'
 import { CLIError, ExitCode } from '../../src/utils/errors'
 import { markSetupComplete } from '../../src/utils/first-run'
+import { integerFlag, parseIntegerValue } from '../../src/utils/flag-parsers.js'
 import { CLI_VERSION } from '../../src/version'
 import { VocabularyRule, formatViolations, scanFiles, scanText } from '../../src/vocabulary/scanner'
 import { runHarness } from '../e2e/support/harness-cli'
+import { SPAWN_BOUND, commandSucceeds, exitStatusOf } from '../e2e/support/spawn-bound'
 import { resolveProjectFrom } from '../helpers/resolve-project-mock'
 import { ConsoleCapture, captureConsole, runToExit, stubProcessExit } from './cli-command-harness'
 import { CraftCommandRun, DEFAULT_CWD, runCraftCommand } from './craft-command-harness-cohort-b'
 import { llmCalls, runCraftCommand } from './craft-command-harness.js'
 import { parseJsonStdout, runCommand } from './design-command-harness'
+import { BASE, FULL_IDS, HEAD, blockingFinding, fakeGit, missingRow, readLog, stampAt, writeReview } from './round4-attribution-helpers'
 import * as clack from '@clack/prompts'
-import { ArchConfigSchema, CiReviewResult, Collector, ConstraintError, DEFAULT_REMOTE_URL, DiffInfo, Err, GoldenFileChange, GoldenSnapshot, MetricResult, Ok, RefinementDemandReport, RollbackDecision, RunCiReviewOptions, SECURITY_SCAN_EXTENSIONS, SECURITY_SCAN_GLOB, applyFixes, archiveStream, buildSnapshot, checkTaint, clearTaint, computeRepoKey, createError, createFixes, createModelProposal, createProposal, createStream, detectDeadCode, detectDocDrift, extractBundle, generateSuggestions, listStreams, listTaintedSessions, loadStreamIndex, parseCiReviewVerdict, parseDiff, parseManifest, readAdoptionRecords, requestPeerReview, resetWaypointEmitterForTests, runReviewPipeline, sessionOverridePath, setActiveStream, validateAgentConfigs, validateAgentsMap, validateDecisionNumbers, validateKnowledgeMap, validatePulseConfig, validateRoadmapMode, validateSolutionsDir, validateStrategy, writeConfig, writeSessionOverride } from '@harness-engineering/core'
+import { ArchConfigSchema, CiReviewResult, Collector, ConstraintError, DEFAULT_REMOTE_URL, DiffInfo, Err, GoldenFileChange, GoldenSnapshot, MARKER, MetricResult, Ok, PROVENANCE_MARKER, RefinementDemandReport, RollbackDecision, RunCiReviewOptions, SECURITY_SCAN_EXTENSIONS, SECURITY_SCAN_GLOB, applyFixes, archiveStream, buildProvenanceRow, buildSnapshot, checkTaint, clearTaint, computeRepoKey, createError, createFixes, createModelProposal, createProposal, createStream, detectDeadCode, detectDocDrift, extractBundle, generateSuggestions, listStreams, listTaintedSessions, loadStreamIndex, parseCiReviewVerdict, parseDiff, parseManifest, parseProvenanceStamp, readAdoptionRecords, renderProvenanceBlock, requestPeerReview, resetWaypointEmitterForTests, runReviewPipeline, sessionOverridePath, setActiveStream, validateAgentConfigs, validateAgentsMap, validateDecisionNumbers, validateKnowledgeMap, validatePulseConfig, validateRoadmapMode, validateSolutionsDir, validateStrategy, writeConfig, writeSessionOverride } from '@harness-engineering/core'
 import '@harness-engineering/graph'
 import { GUARDIAN_ANALYSIS_SCHEMA, GUARDIAN_ANALYSIS_VERSION, GuardianAnalysis, OutcomeVerdict, SkillRegressionFixture, SkillRegressionVerdict } from '@harness-engineering/intelligence'
 import { AnalysisRecord, MockBackend, RunMode, RunResult, SyncMainResult, TaskDefinition, renderAnalysisComment } from '@harness-engineering/orchestrator'
 import { SignalResult, SignalsResult } from '@harness-engineering/signals'
 import { SdlcEvent, TrackerComment, parseFindingsContract } from '@harness-engineering/types'
 import { execFileSync, execSync } from 'child_process'
-import { Command } from 'commander'
+import { Command, CommanderError, InvalidArgumentError, Option } from 'commander'
 import * as fs from 'fs'
 import * as fs from 'fs/promises'
 import 'glob'

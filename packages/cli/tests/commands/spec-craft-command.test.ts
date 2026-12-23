@@ -118,7 +118,9 @@ describe('spec-craft command — option parsing', () => {
       args: ['--sections', 'Decisions', 'Alternatives'],
     });
 
-    expect(capturedInput().sections).toEqual(['Decisions', 'Alternatives']);
+    // Canonicalized like the extractor's section names; the raw 'Decisions'
+    // would never equal a canonical 'decisions' and silently matched nothing.
+    expect(capturedInput().sections).toEqual(['decisions', 'alternatives']);
   });
 
   it('omits unsupplied flags from the input entirely rather than setting them undefined', async () => {

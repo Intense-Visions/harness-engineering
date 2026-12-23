@@ -1,7 +1,7 @@
 {
   "packages/core": {
     "lines": 96.16,
-    "branches": 84.58,
+    "branches": 85.26,
     "functions": 97.15,
     "statements": 93.8
   },
@@ -12,16 +12,16 @@
     "statements": 94.59
   },
   "packages/cli": {
-    "lines": 91.72,
-    "branches": 82.61,
-    "functions": 93.5,
-    "statements": 90.47
+    "lines": 91.95,
+    "branches": 82.85,
+    "functions": 93.64,
+    "statements": 90.73
   },
   "packages/orchestrator": {
-    "lines": 89.53,
+    "lines": 90.25,
     "branches": 78.59,
     "functions": 88.99,
-    "statements": 87.87
+    "statements": 88.54
   },
   "packages/eslint-plugin": {
     "lines": 96.81,

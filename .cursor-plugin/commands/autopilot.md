@@ -8,7 +8,7 @@ description: Autonomous phase execution loop — chains planning, execution, ver
 <context>
 Cognitive mode: constructive-architect
 Type: rigid
-State: persistent (files: .harness/sessions/*/autopilot-state.json, .harness/sessions/*/state.json, .harness/sessions/*/handoff.json, .harness/sessions/*/reviews/*/*.json, .harness/learnings.md, .harness/failures.md)
+State: persistent (files: .harness/sessions/*/autopilot-state.json, .harness/sessions/*/state.json, .harness/sessions/*/handoff.json, .harness/sessions/*/reviews/*/*.json, .harness/learnings.md, .harness/failures.md, .harness/metrics/review-attribution.jsonl)
 </context>
 
 <objective>

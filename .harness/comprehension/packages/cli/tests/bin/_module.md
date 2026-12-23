@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/bin'
-sourceHash: 'dd55eb73e73c541a908f14bb913bdf5930de76165ec6c34369a89f800a78b1f0'
+sourceHash: '17bd171f08e45284e6deccc9659100cb9a87cceab0b5f20e53e4925a5af9734f'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -9,6 +9,7 @@ members:
   [
     'blocking-stdio.test.ts',
     'command-telemetry-flush-cwd.test.ts',
+    'command-telemetry-safety.test.ts',
     'command-telemetry.test.ts',
     'first-run-integration.test.ts',
     'freshness-check-hooks.test.ts',

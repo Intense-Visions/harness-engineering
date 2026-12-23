@@ -118,7 +118,7 @@ Check documentation coverage
 
 **Options:**
 
-- `--min-coverage` — Minimum coverage percentage (default: "80")
+- `--min-coverage` — Minimum coverage percentage (default: 80)
 - `--findings-json` — Emit the machine-readable maintenance findings contract ({ findings: N }) as a trailing stdout line (#691)
 
 ### `harness check-harness-strength`
@@ -168,6 +168,7 @@ Gate a review receipt: recompute HEAD, the diff file set, the base and every rev
 **Options:**
 
 - `--findings` — A reviewer's self-check: validate one findings file with the gate's parser (with --base and --head, also that its head is --head, the working tree is at --head and every examined file is in that diff)
+- `--archive-round` — Before a fix round: move the review directory's ended round (its receipt.json and every other file in it) into round-R/ (R = 1 + the rounds already archived) and print R and the next round. An archive an earlier run left interrupted (.round-R.partial) is finished when it holds the receipt and every findings file that names, else undone and redone. Refused without a receipt.json, with a receipt.json that is unreadable or not a regular file or that names a findings file that is not a regular file directly in the directory, outside the review layout, at the head the round reviewed, with archives not numbered round-1..round-n, with a staging directory that is not the next archive, that holds a receipt without its findings files, or whose files (holding no receipt) the directory also holds
 - `--base` — With --findings: base of the reviewed range
 - `--head` — With --findings: head of the reviewed range
 - `--moment` — Which review this is, for a directory that does not say (phase-N, final-all and a directory directly under .harness/reviews each do). Contradicting the directory fails the gate
@@ -317,8 +318,8 @@ Start the Harness local web dashboard
 
 **Options:**
 
-- `--port` — Client dev server port (default: "3700")
-- `--api-port` — API server port (default: "3701")
+- `--port` — Client dev server port (default: 3700)
+- `--api-port` — API server port (default: 3701)
 - `--orchestrator-url` — Orchestrator URL (default: http://localhost:8080)
 - `--no-open` — Do not automatically open browser
 - `--cwd` — Project directory (defaults to cwd)
@@ -405,7 +406,7 @@ Holiday Confidence KPI — % of merged PRs in the window that cleared review, ou
 
 **Options:**
 
-- `--window` — Rolling window in days (default 30)
+- `--window` — Rolling window in days (default: 30)
 - `--path` — Project root (default: cwd)
 - `--json` — Emit JSON to stdout instead of pretty text
 
@@ -538,12 +539,13 @@ Run the post-execution spec-satisfaction gate (outcome-eval) for CI: judge the c
 
 ### `harness pre-merge-brief`
 
-Compose a senior-facing pre-merge PR brief (diff, review, signals, outcome, "worth your eyes")
+Compose a senior-facing pre-merge PR brief in seven sections: diff summary, review verdict, review provenance (as stated in the PR body), Signal status, outcome-eval, Guardian analysis and "worth your eyes"
 
 **Options:**
 
+- `--pr` — PR to read and comment on (default: from GITHUB_REF, else the branch). Not a number: exit 1
 - `--from` — review-ci --json verdict artifact
-- `--comment` — upsert the brief as a sticky comment on the current branch's PR
+- `--comment` — upsert the brief as a sticky comment on the PR --pr names (else GITHUB_REF's, else the branch's)
 - `--diff` — git range (default: origin/<base>...HEAD)
 - `--head` — head commit sha for the outcome lookup (default: git rev-parse HEAD)
 
@@ -555,7 +557,7 @@ Predict which architectural constraints will break and when
 
 - `--category` — Filter to a single metric category
 - `--no-roadmap` — Baseline only — skip roadmap spec impact
-- `--horizon` — Forecast horizon in weeks (default: 12) (default: "12")
+- `--horizon` — Forecast horizon in weeks (default: 12) (default: 12)
 
 ### `harness provenance [commitish]`
 
@@ -594,7 +596,7 @@ Recommend skills based on codebase health analysis
 **Options:**
 
 - `--no-cache` — Force fresh health snapshot
-- `--top` — Max recommendations (default 5) (default: "5")
+- `--top` — Max recommendations (default 5) (default: 5)
 
 ### `harness refinement-demand`
 
@@ -647,7 +649,7 @@ Report per-surface rework rate from git history (planned vs unplanned; report-on
 **Options:**
 
 - `--since` — Lookback window (e.g. 24h, 7d, 4w, 3mo). (default: "30d")
-- `--min-commits` — Exclude surfaces with fewer than n commits in the window. (default: "2")
+- `--min-commits` — Exclude surfaces with fewer than n commits in the window. (default: 2)
 - `--top` — Cap the ranked rows printed (JSON is never truncated).
 - `--json` — Emit the machine-readable ReworkReport as JSON.
 
@@ -670,7 +672,7 @@ Full-text search over archived + live session content.
 
 **Options:**
 
-- `-n, --limit` — Max results (default: "20")
+- `-n, --limit` — Max results (default: 20)
 - `--archived-only` — Skip live sessions, only search archived ones
 - `--json` — Emit JSON to stdout instead of pretty text
 - `--reindex` — Drop and rebuild the index from .harness/archive/sessions before searching
@@ -856,7 +858,7 @@ Show recent skill invocations
 
 **Options:**
 
-- `--limit` — Number of invocations to show (default: 20) (default: "20")
+- `--limit` — Number of invocations to show (default: 20) (default: 20)
 
 ### `harness adoption retrospective`
 
@@ -864,10 +866,11 @@ Generate a catalog retrospective from adoption telemetry
 
 **Options:**
 
-- `--inactive-days` — Inactivity threshold in days (default: 90) (default: "90")
-- `--top` — Rows per ranked section (default: 10) (default: "10")
+- `--inactive-days` — Inactivity threshold in days (default: 90) (default: 90)
+- `--top` — Rows per ranked section (default: 10) (default: 10)
 - `--out` — Output file path (default: docs/retrospectives/YYYY-MM-DD.md)
 - `--no-write` — Print the report to stdout instead of writing a file
+- `--force` — Overwrite the output file if it already exists
 
 ### `harness adoption skill <name>`
 
@@ -879,7 +882,7 @@ Show top skills by invocation count
 
 **Options:**
 
-- `--limit` — Number of skills to show (default: 20) (default: "20")
+- `--limit` — Number of skills to show (default: 20) (default: 20)
 
 ## Agent Commands
 
@@ -908,7 +911,7 @@ Run an agent task
 
 **Options:**
 
-- `--timeout` — Timeout in milliseconds (default: "300000")
+- `--timeout` — Timeout in milliseconds (default: 300000)
 - `--persona` — Run a persona by name
 - `--trigger` — Trigger context (auto, on_pr, on_commit, manual) (default: "auto")
 
@@ -1218,7 +1221,7 @@ Form the intake clump set over the open-issue backlog (issue-fleet's fifth triag
 
 - `--input` — read a `gh issue list --json` dump instead of calling gh (`-` = stdin)
 - `--state` — issue state to enumerate (open | closed | all) (default: "open")
-- `--limit` — max issues to enumerate (default: "1000")
+- `--limit` — max issues to enumerate (default: 1000)
 - `--repo` — repository override passed through to gh
 - `--max-clumps` — cap on emitted work units (default: uncapped at intake)
 - `--max-per-clump` — max members in one clump (default 12)
@@ -1277,7 +1280,7 @@ Measure token + tool-call savings of graph-scoped retrieval vs naive file reads
 
 - `--json` — Emit the full machine-readable result as JSON
 - `--out` — Write the machine-readable result JSON to a file
-- `--top` — Anchors per structural family (default: "5")
+- `--top` — Anchors per structural family (default: 5)
 - `--judge` — Grade the answer-quality axis with an LLM judge (retrieval sufficiency; advisory). Requires ANTHROPIC_API_KEY or HARNESS_ANALYSIS_BASE_URL; degrades to INCONCLUSIVE if neither is set.
 - `--judge-model` — Model override for the answer-quality judge
 
@@ -1331,7 +1334,7 @@ Query the knowledge graph
 
 **Options:**
 
-- `--depth` — Max traversal depth (default: "3")
+- `--depth` — Max traversal depth (default: 3)
 - `--types` — Comma-separated node types to include
 - `--edges` — Comma-separated edge types to include
 - `--bidirectional` — Traverse both directions
@@ -1513,7 +1516,7 @@ Show last N persisted runs for a task (from .harness/maintenance/[id]/outputs/)
 
 **Options:**
 
-- `--limit` — Number of runs to show (default: "5")
+- `--limit` — Number of runs to show (default: 5)
 - `--json` — Emit machine-readable JSON
 - `--path` — Project root path (default: ".")
 
@@ -1782,6 +1785,37 @@ Score a recovery attempt against a fixture (0-100 + pass/partial/fail tier)
 ### `harness rehearse show <fixture-id>`
 
 Print one fixture manifest: what was planted, the expected fix, and the rubric
+
+## Review-attribution Commands
+
+Record and report which pipeline stage each blocking review finding escaped from
+
+### `harness review-attribution record`
+
+Append a review's run and its blocking findings to .harness/metrics/review-attribution.jsonl in the clone's main worktree. Runs the receipt gate first: exits 1 and appends no finding when the receipt fails it (a standalone review is then recorded as not measured)
+
+**Options:**
+
+- `--receipt` — Path to receipt.json or to its review directory
+- `--review` — The review's label, which is always the receipt directory's name: a different value exits 1
+- `--moment` — Which review this is, for a receipt directory that does not say (as check-review-receipt)
+- `--pr` — The PR a standalone review read (digits only). Default: the checked-out branch's PR; on a detached HEAD without it the stamp state is unknown
+
+### `harness review-attribution report`
+
+Print blocking findings by escaped-from stage and class, and per PR for full standalone reviews of stamped PRs, with what the measure leaves out or merged
+
+## Review-provenance Commands
+
+Show which reviews ran for a pipeline session: tier, reviewers run of required, diff range, coverage, gate result
+
+### `harness review-provenance render`
+
+Print the Markdown provenance stamp for a session, for the PR body: one row per review the session calls for and per review directory, MISSING for one that never ran. Re-runs the receipt gate for each review (a reviewed head may be an ancestor of HEAD)
+
+**Options:**
+
+- `--session` — Session whose review receipts to read
 
 ## Roadmap Commands
 
@@ -2078,7 +2112,7 @@ Show architecture metric trends over time
 
 **Options:**
 
-- `--last` — Number of recent snapshots to analyze (default: "10")
+- `--last` — Number of recent snapshots to analyze (default: 10)
 - `--since` — Show trends since ISO date
 
 ## State Commands
@@ -2181,7 +2215,7 @@ Show per-day token usage and cost
 
 **Options:**
 
-- `--limit` — Number of days to show (default: 7, max: 90) (default: "7")
+- `--limit` — Number of days to show (default: 7, max: 90) (default: 7)
 - `--days` — Deprecated alias of --limit
 
 ### `harness usage latest`
@@ -2198,7 +2232,7 @@ List recent sessions with token usage and cost
 
 **Options:**
 
-- `--limit` — Number of sessions to show (default: 10, max: 100) (default: "10")
+- `--limit` — Number of sessions to show (default: 10, max: 100) (default: 10)
 
 ## Waypoint Commands
 

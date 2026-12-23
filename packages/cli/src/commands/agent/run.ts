@@ -13,6 +13,7 @@ import { executeSkill } from '../../persona/skill-executor';
 import { ALLOWED_PERSONA_COMMANDS } from '../../persona/constants';
 import { resolvePersonasDir } from '../../utils/paths';
 import type { TriggerContext } from '../../persona/schema';
+import { integerFlag } from '../../utils/flag-parsers';
 
 interface RunOptions {
   configPath?: string;
@@ -145,7 +146,7 @@ export function createRunCommand(): Command {
   return new Command('run')
     .description('Run an agent task')
     .argument('[task]', 'Task to run (review, doc-review, test-review)')
-    .option('--timeout <ms>', 'Timeout in milliseconds', '300000')
+    .option('--timeout <ms>', 'Timeout in milliseconds', integerFlag(), 300000)
     .option('--persona <name>', 'Run a persona by name')
     .option('--trigger <context>', 'Trigger context (auto, on_pr, on_commit, manual)', 'auto')
     .action(async (task, opts, cmd) => {
@@ -163,7 +164,7 @@ export function createRunCommand(): Command {
 
       const result = await runAgentTask(task, {
         configPath: globalOpts.config,
-        timeout: parseInt(opts.timeout, 10),
+        timeout: opts.timeout as number,
       });
 
       if (!result.ok) {

@@ -25,7 +25,7 @@ import {
   type FinalizeTestCraftInput,
 } from '../../test-craft/index.js';
 import { resolveCraftLlmMode } from '../../shared/craft/llm/provider.js';
-import { craftPathError } from '../../shared/craft/scope.js';
+import { craftInputError } from '../../shared/craft/scope.js';
 
 type TestCraftMode = 'inline' | 'in-session';
 
@@ -59,9 +59,10 @@ export const testCraftDefinition = {
         },
         description: 'Restrict to specific frameworks (default: all five)',
       },
-      maxFiles: { type: 'number', description: 'Cap test file count (default: 100)' },
+      maxFiles: { type: 'integer', minimum: 1, description: 'Cap test file count (default: 100)' },
       maxTestsPerFile: {
-        type: 'number',
+        type: 'integer',
+        minimum: 1,
         description: 'Cap per-file test critique (default: 20)',
       },
       sourcePair: {
@@ -84,7 +85,8 @@ export const testCraftDefinition = {
           "'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).",
       },
       promptBudget: {
-        type: 'number',
+        type: 'integer',
+        minimum: 1,
         description: 'Cap prompt count in in-session mode (default: 100)',
       },
     },
@@ -139,7 +141,7 @@ function effectiveMode(input: TestCraftInput & { mode?: TestCraftMode }): TestCr
 export async function handleTestCraft(
   input: TestCraftInput & { mode?: TestCraftMode; promptBudget?: number }
 ): Promise<ToolResponse> {
-  const pathError = craftPathError('test_craft', input?.path);
+  const pathError = craftInputError('test_craft', input);
   if (pathError !== null) return fail(JSON.stringify({ error: pathError }));
   try {
     if (effectiveMode(input) === 'in-session') {

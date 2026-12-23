@@ -14,6 +14,7 @@ import { chmodSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { HARNESS_BIN, runHarness, cleanup, skipUnlessBinPosix } from './support';
+import { exitStatusOf, spawnSyncOrThrow } from './support/spawn-bound';
 
 /** An over-complex function: 20 nested ifs, well past the seeded cap of 15. */
 const OVER_COMPLEX =
@@ -42,7 +43,7 @@ describe.skipIf(skipUnlessBinPosix)('init --tier minimal → first commit (spawn
       HARNESS_NO_UPDATE_CHECK: '1',
       DO_NOT_TRACK: '1',
     };
-    const git = (args: string[]) => spawnSync('git', args, { cwd: proj, encoding: 'utf8', env });
+    const git = (args: string[]) => spawnSyncOrThrow('git', args, { cwd: proj, env });
     git(['init', '-q']);
     git(['config', 'user.email', 'e2e@test']);
     git(['config', 'user.name', 'e2e']);
@@ -56,13 +57,17 @@ describe.skipIf(skipUnlessBinPosix)('init --tier minimal → first commit (spawn
   });
 
   function commit(message: string) {
-    spawnSync('git', ['add', '-A'], { cwd: proj, env });
-    return spawnSync('git', ['commit', '-q', '-m', message], {
+    spawnSyncOrThrow('git', ['add', '-A'], { cwd: proj, env });
+    const res = spawnSync('git', ['commit', '-q', '-m', message], {
       cwd: proj,
       encoding: 'utf8',
       env,
       timeout: 120_000,
+      killSignal: 'SIGKILL',
     });
+    // The pre-commit hook spawns the CLI: a timeout must fail, not read as an exit status.
+    exitStatusOf(res, `git commit -m ${message}`);
+    return res;
   }
 
   it('the first commit of a fresh scaffold (no source files yet) succeeds', () => {

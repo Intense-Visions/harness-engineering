@@ -14,6 +14,7 @@ import type { RecommendationResult, Recommendation } from '../skill/recommendati
 import { loadOrRebuildIndex } from '../skill/index-builder';
 import type { SkillAddress } from '../skill/schema';
 import chalk from 'chalk';
+import { integerFlag } from '../utils/flag-parsers';
 
 // ---------------------------------------------------------------------------
 // Core logic (exported for testing)
@@ -117,17 +118,13 @@ export function createRecommendCommand(): Command {
   const command = new Command('recommend')
     .description('Recommend skills based on codebase health analysis')
     .option('--no-cache', 'Force fresh health snapshot')
-    .option('--top <n>', 'Max recommendations (default 5)', '5')
+    .option('--top <n>', 'Max recommendations (default 5)', integerFlag(), 5)
     .action(async (opts, cmd) => {
       const globalOpts = cmd.optsWithGlobals();
       const mode: OutputModeType = globalOpts.json ? OutputMode.JSON : OutputMode.TEXT;
 
       try {
-        const top = parseInt(opts.top, 10);
-        if (isNaN(top) || top < 1) {
-          logger.error('--top must be a positive integer');
-          process.exit(1);
-        }
+        const top = opts.top as number;
 
         if (mode === OutputMode.TEXT) {
           console.log('');

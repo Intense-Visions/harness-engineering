@@ -1,4 +1,5 @@
 import {
+  type ArchivedRound,
   CONDITIONAL_REVIEWER_IDS,
   type ReviewBaseSource,
   type ReviewGateFailureCode,
@@ -10,6 +11,7 @@ import {
 import type { ExpectedMoment } from './layout';
 import { normalizeReviewPath, pathEscapes } from '../shared/review-paths';
 import {
+  isBlockingSeverity,
   parseReviewReceipt,
   parseReviewerFindingsFile,
   tallyReviewFindings,
@@ -56,10 +58,17 @@ export interface ReviewGateContext extends FindingsSource {
   /** `git rev-parse HEAD`, resolved by the caller. Empty when git could not resolve it. */
   head: string;
   /**
+   * Whether git confirms the reviewed head is in HEAD's history. Supplied only by a caller that
+   * accepts an earlier commit of the branch (the provenance stamp); a review state leaves it out.
+   */
+  reviewedHeadInHistory?: boolean;
+  /**
    * `git status --porcelain=v1 -z --untracked-files=no` printed nothing: the tracked files equal
    * HEAD. undefined: git could not say. Untracked files (the review directory itself) do not count.
+   * `not-checked`: the caller re-checks a review of a commit already in history (the provenance
+   * stamp), where the tree it runs in is not the tree the review read; no review state passes it.
    */
-  worktreeClean: boolean | undefined;
+  worktreeClean: boolean | 'not-checked' | undefined;
   /** Which review this is expected to be (`expectedReviewMoment`). */
   expectedMoment: ExpectedMoment;
   /** `git merge-base --is-ancestor <base> <head>`: true, false, or undefined (git could not say). */
@@ -82,6 +91,16 @@ export interface ReviewGateContext extends FindingsSource {
   startingCommit?: string;
   /** The base a phase receipt must have (`phaseReviewBase`). Read for a `phase` receipt only. */
   phaseBase: PhaseReviewBase;
+  /**
+   * The rounds archived beside the receipt (`round-R/`), each with what its own receipt says.
+   * Absent: not read, and the round fields are not checked.
+   */
+  archivedRounds?: readonly ArchivedRound[];
+  /**
+   * The `.round-*.partial` staging directories beside the receipt: an archive that was
+   * interrupted. Absent or empty: none.
+   */
+  interruptedArchives?: readonly string[];
 }
 
 /**
@@ -236,6 +255,16 @@ export interface CheckedReceiptResult {
    */
   loaded: string[];
   notLoaded: string[];
+  /** Diff files a required reviewer examined, over the diff's files. Shown, never gated. */
+  coverage?: { examined: number; files: number };
+  /**
+   * The review's round as the gate counts it: 1 + the `round-R/` archives beside the receipt, the
+   * number a decision of this round records. The receipt's own `round` when the archives were not
+   * read.
+   */
+  round: number;
+  /** A phase receipt: the base the gate demanded of it (`phaseReviewBase`). */
+  phaseBase?: PhaseReviewBase;
 }
 
 export type ReviewGateResult = InvalidReceiptResult | CheckedReceiptResult;
@@ -272,7 +301,7 @@ function momentFailures(receipt: ReviewReceipt, expected: ExpectedMoment): Revie
 
 function headFailures(receipt: ReviewReceipt, context: ReviewGateContext): ReviewGateFailure[] {
   const reviewed = receipt.diff.head;
-  if (context.head !== '' && reviewed === context.head) {
+  if (context.head !== '' && (reviewed === context.head || context.reviewedHeadInHistory)) {
     return [];
   }
   const now = context.head === '' ? 'could not be resolved' : `is ${context.head}`;
@@ -288,8 +317,8 @@ function headFailures(receipt: ReviewReceipt, context: ReviewGateContext): Revie
  * A receipt is bound to one commit, but reviewers and the mechanical checks read the working tree:
  * a tree whose tracked files differ from HEAD was not what the receipt says was reviewed.
  */
-function worktreeFailures(worktreeClean: boolean | undefined): ReviewGateFailure[] {
-  if (worktreeClean === true) return [];
+function worktreeFailures(worktreeClean: boolean | 'not-checked' | undefined): ReviewGateFailure[] {
+  if (worktreeClean === true || worktreeClean === 'not-checked') return [];
   const message =
     worktreeClean === false
       ? 'tracked files differ from HEAD, so the review read a tree that is not the reviewed ' +
@@ -372,6 +401,100 @@ function finalBaseFailure(
     'FINAL_BASE_NOT_MERGE_BASE',
     `${starts} ${base} and the default branch could not be resolved, so the base must be the ` +
       `session's starting commit ${demanded.base}`
+  );
+}
+
+/**
+ * The receipt's round against the `round-R/` archives beside it: the archives are numbered
+ * round-1..round-n, the round is n + 1, priorRounds lists exactly the archives, and a fix round is
+ * at another head than the round before it.
+ */
+function roundFailures(receipt: ReviewReceipt, context: ReviewGateContext): ReviewGateFailure[] {
+  const archives = context.archivedRounds;
+  const interrupted = interruptedArchiveFailure(context.interruptedArchives ?? []);
+  if (archives === undefined) return interrupted === undefined ? [] : [interrupted];
+  return [
+    interrupted,
+    roundNumberFailure(receipt.round ?? 1, archives),
+    priorRoundsFailure(receipt, archives),
+    sameHeadFailure(receipt, archives),
+  ].filter((f): f is ReviewGateFailure => f !== undefined);
+}
+
+/**
+ * An archive interrupted before it finished leaves its staging directory: the ended round is in
+ * neither the review directory nor a `round-R/` archive, so no round number can be trusted until
+ * `--archive-round` finishes or undoes it.
+ */
+export function interruptedArchiveFailure(
+  staging: readonly string[]
+): ReviewGateFailure | undefined {
+  if (staging.length === 0) return undefined;
+  return reviewGateFailure(
+    'ROUND_ARCHIVE_INTERRUPTED',
+    `an archive of a round was interrupted and left ${staging.join(', ')} in the review ` +
+      'directory; run `harness check-review-receipt --archive-round <review-dir>` to finish ' +
+      'or undo it, then gate again'
+  );
+}
+
+function roundNumberFailure(
+  round: number,
+  archives: readonly ArchivedRound[]
+): ReviewGateFailure | undefined {
+  const n = archives.length;
+  if (archives.some((a, i) => a.round !== i + 1)) {
+    const found = archives.map((a) => `round-${a.round}`).join(', ');
+    return reviewGateFailure(
+      'ROUND_MISMATCH',
+      `the round archives beside the receipt must be numbered round-1..round-${n}, but are: ${found}`
+    );
+  }
+  if (round === n + 1) return undefined;
+  return reviewGateFailure(
+    'ROUND_MISMATCH',
+    `the receipt is round ${round}, but ${n} earlier round(s) are archived beside it, so it is round ${n + 1}`
+  );
+}
+
+const roundText = (p: { round: number; head: string; blocking: number }) =>
+  `round ${p.round} at ${p.head}: ${p.blocking} blocking`;
+const archivedText = (a: ArchivedRound) =>
+  'unreadable' in a ? `round ${a.round}: no readable receipt and findings files` : roundText(a);
+
+/**
+ * priorRounds against the archives: the same rounds, the heads their archived receipts name and
+ * the blocking counts their archived findings files hold, in any order.
+ */
+function priorRoundsFailure(
+  receipt: ReviewReceipt,
+  archives: readonly ArchivedRound[]
+): ReviewGateFailure | undefined {
+  const want = archives.map(archivedText);
+  const got = (receipt.priorRounds ?? []).map(roundText);
+  const same = [...want].sort().join('\n') === [...got].sort().join('\n');
+  if (same && archives.every((a) => !('unreadable' in a))) return undefined;
+  return reviewGateFailure(
+    'PRIOR_ROUNDS_MISMATCH',
+    'priorRounds must list each archived round with the head its archived receipt names and the ' +
+      `blocking count its archived findings files hold; archived: ${want.join('; ') || 'none'}; listed: ${got.join('; ') || 'none'}`
+  );
+}
+
+/** A fix round re-reviews a fix: a round at the head the round before it reviewed is a re-roll. */
+function sameHeadFailure(
+  receipt: ReviewReceipt,
+  archives: readonly ArchivedRound[]
+): ReviewGateFailure | undefined {
+  const previous = archives.at(-1);
+  if ((receipt.round ?? 1) < 2 || previous === undefined || 'unreadable' in previous)
+    return undefined;
+  if (previous.head !== receipt.diff.head) return undefined;
+  return reviewGateFailure(
+    'ROUND_SAME_HEAD',
+    `the receipt is round ${receipt.round ?? 1} at ${receipt.diff.head}, the head round ` +
+      `${previous.round} already reviewed: a fix round needs a fix commit; a review run again ` +
+      'at the same head stays in its round'
   );
 }
 
@@ -609,7 +732,34 @@ function contentFailures(
       )
     );
   }
+  out.push(...unprovenSecurityFailures(r, file));
   return out;
+}
+
+/**
+ * Unit 5b (ADR 0141): a `critical` or `important` finding of the `security` reviewer is proven by
+ * an exploit (attacker, steps, observed), or it is a `suggestion` at most. The schema checks an
+ * exploit's shape; this checks that every blocking security finding has one.
+ */
+function unprovenSecurityFailures(
+  r: ReviewerRecord,
+  file: ReviewerFindingsFile
+): ReviewGateFailure[] {
+  if (r.id !== 'security') return [];
+  const ids = file.findings
+    .filter((f) => isBlockingSeverity(f.severity) && f.exploit === undefined)
+    .map((f) => f.id);
+  if (ids.length === 0) return [];
+  const more = ids.length > 5 ? ` (+${ids.length - 5} more)` : '';
+  return [
+    reviewGateFailure(
+      'SECURITY_FINDING_UNPROVEN',
+      `reviewer "security" holds blocking findings with no exploit (attacker, steps, observed): ` +
+        `${ids.slice(0, 5).join(', ')}${more}; prove each one against the built artifact or ` +
+        'downgrade it to suggestion',
+      r.id
+    ),
+  ];
 }
 
 function diffFailures(receipt: ReviewReceipt, diffSet: ReadonlySet<string> | undefined) {
@@ -684,6 +834,23 @@ function countFailures(
         '(one per finding: critical and important are blocking, suggestion is advisory)'
     ),
   ];
+}
+
+/** Diff files that a required reviewer whose file loaded lists as examined. */
+function coverageOf(
+  receipt: ReviewReceipt,
+  check: FindingsCheck
+): { examined: number; files: number } | undefined {
+  const { diffSet, files } = check;
+  if (diffSet === undefined) return undefined;
+  const examined = new Set<string>();
+  for (const r of receipt.reviewers.filter((x) => x.required)) {
+    for (const f of files.get(r.id)?.examinedFiles ?? []) {
+      const p = normalizeReviewPath(f);
+      if (diffSet.has(p)) examined.add(p);
+    }
+  }
+  return { examined: examined.size, files: diffSet.size };
 }
 
 /** What a single findings file is checked against: nothing, or a range (`--base`, `--head`). */
@@ -769,7 +936,8 @@ export function checkReviewerFindingsText(
  * is pure and reads no environment, so it passes or fails identically with no model credential.
  *
  * What it cannot prove: that reviewers ran in separate contexts. One context that deliberately
- * writes four files passes.
+ * writes four files passes. The stamp makes the claim visible; the standalone review measures
+ * whether it held.
  */
 export function validateReviewReceipt(
   receipt: unknown,
@@ -777,7 +945,10 @@ export function validateReviewReceipt(
 ): ReviewGateResult {
   const parsed = parseReviewReceipt(receipt);
   if (!parsed.ok) {
+    // An archive interrupted mid-way is reported beside an invalid receipt too.
+    const interrupted = interruptedArchiveFailure(context.interruptedArchives ?? []);
     const failures = [reviewGateFailure('RECEIPT_INVALID', parsed.error.message)];
+    if (interrupted !== undefined) failures.push(interrupted);
     return { checked: false, pass: false, failures };
   }
   const r = parsed.value;
@@ -791,9 +962,11 @@ export function validateReviewReceipt(
     ...rosterFailures(r),
     ...demotionFailures(r, context.expectedMoment),
     ...finalFailures(r),
+    ...roundFailures(r, context),
     ...check.failures,
   ];
   const required = r.reviewers.filter((x) => x.required);
+  const coverage = coverageOf(r, check);
   return {
     checked: true,
     pass: failures.length === 0,
@@ -804,5 +977,9 @@ export function validateReviewReceipt(
     tally: tallyReviewFindings([...check.files.values()]),
     loaded: [...check.files.keys()],
     notLoaded: check.notLoaded,
+    ...(coverage !== undefined && { coverage }),
+    round:
+      context.archivedRounds === undefined ? (r.round ?? 1) : context.archivedRounds.length + 1,
+    ...(r.moment === 'phase' && { phaseBase: context.phaseBase }),
   };
 }

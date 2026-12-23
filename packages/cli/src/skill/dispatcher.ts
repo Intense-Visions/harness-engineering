@@ -2,6 +2,7 @@ import { minimatch } from 'minimatch';
 import type { SkillsIndex, SkillIndexEntry } from './index-builder.js';
 import type { StackProfile } from './stack-profile.js';
 import type { HealthSnapshot } from './health-snapshot.js';
+import { containsMarker, matchesWholeWord } from './signal-extractor.js';
 
 export interface DispatcherConfig {
   alwaysSuggest?: string[];
@@ -18,9 +19,9 @@ export interface Suggestion {
 export interface SuggestResult {
   /** Behavioral skills (up to 3) + knowledge recommendations (up to 3), sorted by score */
   suggestions: Suggestion[];
-  /** Knowledge skills with score ≥ 0.7 — to be auto-injected as Instructions context */
+  /** Knowledge skills with score ≥ 0.7 (scaled by scoreCutoff) — auto-injected as Instructions context */
   autoInjectKnowledge: Suggestion[];
-  /** Knowledge skills with score 0.4–0.7, plus related_skills traversal results */
+  /** Knowledge skills with score 0.4–0.7 (scaled by scoreCutoff), plus related_skills traversal results */
   knowledgeRecommendations: Suggestion[];
 }
 
@@ -78,15 +79,138 @@ export function computeHealthScore(entry: SkillIndexEntry, snapshot: HealthSnaps
 }
 
 /**
+ * Words that carry no skill signal in a task or search query: English function
+ * words and generic task verbs ("add", "make", "using"). They are dropped before
+ * scoring because every component of {@link scoreSkill} divides by the number of
+ * query terms — a filler word cannot match a skill, so leaving it in only
+ * dilutes every real match ("add oauth login" scores harness-auth on two terms,
+ * not three).
+ *
+ * A word that is a whole keyword of some catalog skill is NOT filler, however
+ * generic it looks (`new`, `get`, `set`, `create`, `and`, `not`, `from`,
+ * `where` are each one), so it is kept out of this list; the real-index test in
+ * tests/skill/search-recall.test.ts pins that.
+ */
+export const QUERY_STOPWORDS: ReadonlySet<string> = new Set([
+  'the',
+  'for',
+  'with',
+  'into',
+  'onto',
+  'that',
+  'this',
+  'these',
+  'those',
+  'are',
+  'was',
+  'were',
+  'been',
+  'being',
+  'have',
+  'has',
+  'had',
+  'does',
+  'did',
+  'can',
+  'could',
+  'should',
+  'would',
+  'will',
+  'shall',
+  'may',
+  'might',
+  'must',
+  'but',
+  'our',
+  'your',
+  'their',
+  'its',
+  'his',
+  'her',
+  'them',
+  'they',
+  'you',
+  'all',
+  'any',
+  'some',
+  'how',
+  'what',
+  'when',
+  'which',
+  'who',
+  'why',
+  'there',
+  'here',
+  'about',
+  'then',
+  'than',
+  'also',
+  'just',
+  'very',
+  'via',
+  'per',
+  'add',
+  'adding',
+  'creating',
+  'make',
+  'making',
+  'use',
+  'using',
+  'want',
+  'need',
+  'please',
+  'help',
+  'let',
+  'way',
+  'thing',
+  'things',
+]);
+
+/**
+ * Split a task description or search query into the terms {@link scoreSkill}
+ * matches: lower-cased, whitespace-separated, stripped of leading and trailing
+ * punctuation (`test,` is `test`; `c++` and `c#` keep their suffix), at least 3
+ * characters, and not a {@link QUERY_STOPWORDS} filler word.
+ */
+export function queryTermsOf(text: string): string[] {
+  const terms = text
+    .toLowerCase()
+    .split(/\s+/)
+    .map((t) => t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}+#]+$/gu, ''))
+    .filter((t) => t.length > 2 && !QUERY_STOPWORDS.has(t));
+  // Each distinct term counts once: a repeated word must not inflate the term
+  // count, which would both dilute every match and lower scoreCutoff.
+  return [...new Set(terms)];
+}
+
+/**
+ * A score cutoff adjusted for how many terms the query has.
+ *
+ * Every query-match component of {@link scoreSkill} is a fraction of the query
+ * terms, so a skill that matches one term of a three-term query perfectly
+ * scores a third of what it scores for that term alone. A fixed cutoff therefore
+ * rejects multi-term queries that a one-term query would pass ("debug a failing
+ * test" vs "test"). Up to two terms the cutoff is `base`; beyond that it scales
+ * by `2 / termCount`, but never below `base / 2`, so a long task description
+ * cannot pull it toward zero and let every incidental match through.
+ */
+export function scoreCutoff(base: number, termCount: number): number {
+  return base * Math.max(0.5, Math.min(1, 2 / Math.max(termCount, 1)));
+}
+
+/**
  * Score a single catalog skill against the current task context.
  *
  * Weights:
- *   0.30 — keyword match (skill keywords ∩ query terms)
+ *   0.30 — keyword match (fraction of query terms matched by a skill keyword)
  *   0.15 — name match (skill name segments ∩ query terms)
  *   0.10 — description match (query terms found in description)
  *   0.15 — stack signal match (project signals ∩ skill signals)
  *   0.10 — recency boost (agent recently touched matching files)
  *   0.20 — paths glob match (skill paths ∩ recent files)
+ *
+ * Every component is in [0, 1] and the weights sum to 1, so the result is in
+ * [0, 1]; with a health snapshot it is a 0.7/0.3 blend of two [0, 1] values.
  */
 export function scoreSkill(
   entry: SkillIndexEntry,
@@ -96,15 +220,21 @@ export function scoreSkill(
   skillName: string,
   healthSnapshot?: HealthSnapshot
 ): number {
-  // Keyword match
-  const matchedKeywords = entry.keywords.filter((kw) =>
-    queryTerms.some(
-      (term) =>
-        kw.toLowerCase().includes(term.toLowerCase()) ||
-        term.toLowerCase().includes(kw.toLowerCase())
-    )
-  );
-  const keywordScore = queryTerms.length > 0 ? matchedKeywords.length / queryTerms.length : 0;
+  // Keyword match — the fraction of QUERY TERMS that some skill keyword matches.
+  // Numerator and denominator both count query terms (like name/description
+  // below), so the component stays in [0, 1] however many keywords a skill
+  // lists. Counting matched skill keywords instead let a keyword-stuffed skill
+  // score above 1 (#1904).
+  const keywordsLower = entry.keywords.map((kw) => kw.toLowerCase());
+  const matchedKeywordTerms = queryTerms.filter((term) => {
+    const t = term.toLowerCase();
+    // Whole-word containment, either way round ("unit testing" carries "testing",
+    // "oauth2" carries "oauth"). A bare substring test let the two-letter keyword
+    // `in` match every -ing / -tion term ("monitoring", "integration"). A blank
+    // keyword matches nothing.
+    return keywordsLower.some((kw) => matchesWholeWord(kw, t));
+  });
+  const keywordScore = queryTerms.length > 0 ? matchedKeywordTerms.length / queryTerms.length : 0;
 
   // Name match — skill name segments matched against query terms
   let nameScore = 0;
@@ -113,8 +243,10 @@ export function scoreSkill(
       .toLowerCase()
       .split('-')
       .filter((s) => s.length > 2);
+    // Whole words, as for keywords: a substring test made `brainstorming` match
+    // the segment `storming` (events-event-storming) and `latest` match `test`.
     const matchedNameSegments = queryTerms.filter((term) =>
-      nameSegments.some((seg) => seg.includes(term) || term.includes(seg))
+      nameSegments.some((seg) => matchesWholeWord(seg, term))
     );
     nameScore = matchedNameSegments.length / queryTerms.length;
   }
@@ -122,8 +254,11 @@ export function scoreSkill(
   // Description match — query terms found in description text
   let descScore = 0;
   if (queryTerms.length > 0) {
-    const descLower = entry.description.toLowerCase();
-    const matchedDescTerms = queryTerms.filter((term) => descLower.includes(term));
+    // A whole word of the description, not a substring: `form` must not match
+    // "performance" or "platform". Pass the description as written:
+    // containsMarker lower-cases it itself, and needs the original case to split
+    // camelCase words, so `svelte` still matches "SvelteKit".
+    const matchedDescTerms = queryTerms.filter((term) => containsMarker(entry.description, term));
     descScore = matchedDescTerms.length / queryTerms.length;
   }
 
@@ -187,6 +322,8 @@ export function scoreSkill(
  *
  * Knowledge skills scored ≥ 0.7 go to autoInjectKnowledge. Scored 0.4–0.7 go to
  * knowledgeRecommendations (top 3 also spliced into suggestions). Below 0.4: discarded.
+ * Both cutoffs are for a one- or two-term task and scale down for longer ones
+ * (see {@link scoreCutoff}); query terms exclude filler words ({@link queryTermsOf}).
  *
  * related_skills traversal runs for both auto-injected knowledge skills and
  * recommended behavioral skills, surfacing related knowledge as secondary recommendations.
@@ -200,10 +337,10 @@ export function suggest(
   recentFiles: string[],
   config?: DispatcherConfig
 ): SuggestResult {
-  const queryTerms = taskDescription
-    .toLowerCase()
-    .split(/\s+/)
-    .filter((t) => t.length > 2);
+  const queryTerms = queryTermsOf(taskDescription);
+  // 0.7 / 0.4 are the cutoffs for a one- or two-term task; see scoreCutoff.
+  const autoInjectCutoff = scoreCutoff(0.7, queryTerms.length);
+  const recommendCutoff = scoreCutoff(0.4, queryTerms.length);
 
   const behavioralScored: Suggestion[] = [];
   let autoInjectKnowledge: Suggestion[] = [];
@@ -217,13 +354,13 @@ export function suggest(
     const effectiveScore = isForced ? Math.max(score, 1.0) : score;
 
     if (entry.type === 'knowledge') {
-      if (effectiveScore >= 0.7) {
+      if (effectiveScore >= autoInjectCutoff) {
         autoInjectKnowledge.push({
           name,
           description: entry.description,
           score: effectiveScore,
         });
-      } else if (effectiveScore >= 0.4) {
+      } else if (effectiveScore >= recommendCutoff) {
         knowledgeRecommendations.push({
           name,
           description: entry.description,
@@ -233,7 +370,7 @@ export function suggest(
       // score < 0.4: discard
     } else {
       // Behavioral skill (rigid / flexible)
-      if (effectiveScore >= 0.4 || isForced) {
+      if (effectiveScore >= recommendCutoff || isForced) {
         behavioralScored.push({ name, description: entry.description, score: effectiveScore });
       }
     }

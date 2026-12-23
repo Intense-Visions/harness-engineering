@@ -199,13 +199,17 @@ describe('ci notify — pr-comment target', () => {
     expect(hoisted.notifyPRMock).not.toHaveBeenCalled();
   });
 
-  it('rejects a non-numeric --pr', async () => {
-    const code = await runNotify(['report.json', '--target', 'pr-comment', '--pr', 'abc']);
-    expect(code).toBe(ExitCode.ERROR);
-    expect(errorSpy).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.stringContaining('Invalid PR number: abc')
-    );
+  it('rejects a non-numeric --pr at the option parser (Commander exit 1)', async () => {
+    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation((() => true) as never);
+    try {
+      for (const bad of ['abc', '42abc', '0']) {
+        const code = await runNotify(['report.json', '--target', 'pr-comment', '--pr', bad]);
+        expect(code, bad).toBe(1);
+      }
+    } finally {
+      stderr.mockRestore();
+    }
+    expect(hoisted.notifyPRMock).not.toHaveBeenCalled();
   });
 
   it('posts a PR comment and prints the JSON status shape', async () => {

@@ -26,7 +26,7 @@ import {
   type FinalizeCliErgonomicsCraftInput,
 } from '../../cli-ergonomics-craft/index.js';
 import { resolveCraftLlmMode } from '../../shared/craft/llm/provider.js';
-import { craftPathError } from '../../shared/craft/scope.js';
+import { craftInputError } from '../../shared/craft/scope.js';
 
 interface ToolResponse {
   content: Array<{ type: 'text'; text: string }>;
@@ -66,7 +66,7 @@ export const cliErgonomicsCraftDefinition = {
         items: { type: 'string' },
         description: 'Extra subdir names to skip while walking',
       },
-      maxFiles: { type: 'number', description: 'Cap command count (default: 60)' },
+      maxFiles: { type: 'integer', minimum: 1, description: 'Cap command count (default: 60)' },
       mode: {
         type: 'string',
         enum: ['inline', 'in-session'],
@@ -76,7 +76,8 @@ export const cliErgonomicsCraftDefinition = {
           "'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).",
       },
       promptBudget: {
-        type: 'number',
+        type: 'integer',
+        minimum: 1,
         description: 'Cap prompt count in in-session mode (default: 100)',
       },
     },
@@ -135,7 +136,7 @@ function effectiveMode(input: CliErgonomicsCraftInput): CliErgonomicsCraftMode {
 export async function handleCliErgonomicsCraft(
   input: CliErgonomicsCraftInput & { promptBudget?: number }
 ): Promise<ToolResponse> {
-  const pathError = craftPathError('cli_ergonomics_craft', input?.path);
+  const pathError = craftInputError('cli_ergonomics_craft', input);
   if (pathError !== null) return fail(JSON.stringify({ error: pathError }));
   try {
     if (effectiveMode(input) === 'in-session') {

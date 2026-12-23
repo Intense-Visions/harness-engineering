@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/ci'
-sourceHash: '4c47bd3d43bd819dce53ee88f84f0f47d03d0b791170a04786929ee889e8a5e4'
+sourceHash: '29a71ffbd124733a23284ee221ef8aca30c82c1ed12a1c8d24648080e3e845d8'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -43,6 +43,7 @@ import { createInitCommand, generateCIConfig } from '../../src/commands/ci/init'
 import { createNotifyCommand } from '../../src/commands/ci/notify'
 import { resolveConfig } from '../../src/config/loader'
 import { ExitCode } from '../../src/utils/errors'
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound'
 import { resolveProjectFrom } from '../helpers/resolve-project-mock'
 import { runCIChecks } from '@harness-engineering/core'
 import { spawnSync } from 'node:child_process'

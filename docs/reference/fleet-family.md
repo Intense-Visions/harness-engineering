@@ -117,7 +117,7 @@ Every member classifies a red check as flake-or-real, and the reflexive tool is 
 - **`in-diff`** — the PR changes a failing test or its source. Treat the red as real, even when the test also fails elsewhere.
 - **`inconclusive`** — fewer than two independent failures, a zero denominator, or an unreadable log. GitHub log blobs expire, so an expired log abstains as `BlobNotFound` and is never counted as a failure. This is the only verdict after which a single retry is the right tool. When the command abstains outright (exit code `3`), it examined nothing.
 
-**Why two.** One other failure is an anecdote: two PRs can share a cause by coincidence. The floor is clamped in code (`MIN_INDEPENDENT_FAILURES_FLOOR`), so `--min-failures 1` cannot lower it.
+**Why two.** One other failure is an anecdote: two PRs can share a cause by coincidence. The floor is enforced in code (`MIN_INDEPENDENT_FAILURES_FLOOR`): `harness ci attribute-failure --min-failures 1` is refused with an error, and core still clamps any lower value passed programmatically.
 
 **Mechanically checkable.** The decision is the pure `attributeFailure` (with `parseFailingTests` and `matchDiff`), exported from `@harness-engineering/core` and defined in [`packages/core/src/ci/flake-attribution.ts`](../../packages/core/src/ci/flake-attribution.ts). The `gh` gathering is in [`packages/cli/src/ci/attribute-failure.ts`](../../packages/cli/src/ci/attribute-failure.ts), behind an injectable runner so tests never touch the network. Diff matching is suffix-based (runners print package-relative paths). An ambiguous match leans toward `in-diff`, the direction that never wrongly excuses a failure.
 

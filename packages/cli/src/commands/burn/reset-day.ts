@@ -3,6 +3,7 @@ import chalk from 'chalk';
 import { Command } from 'commander';
 
 import { printReport } from './report';
+import { parseIntegerValue } from '../../utils/flag-parsers';
 
 const WEEKDAYS: Record<string, number> = {
   mon: 0,
@@ -25,8 +26,8 @@ const WEEKDAYS: Record<string, number> = {
 export function parseWeekday(day: string): number | null {
   const key = day.trim().toLowerCase().slice(0, 3);
   if (key in WEEKDAYS) return WEEKDAYS[key]!;
-  const n = Number.parseInt(day, 10);
-  return Number.isFinite(n) ? ((n % 7) + 7) % 7 : null;
+  // Only 0..6: parseInt read `5abc` as 5 and wrapped `9` to Wed and `-1` to Sun.
+  return parseIntegerValue(day, 0, 6);
 }
 
 function weekdayName(weekday: number): string {

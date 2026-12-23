@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/utils'
-sourceHash: 'a7146429f42268029321106138fadf41ea80354d9c3cd277aae49b231a253618'
+sourceHash: '7d1d62e62bee9b8a2f3c9f76a5ad6e61a02856fd016be1fe6dd1d801b6405b8a'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -12,6 +12,7 @@ members:
     'errors.ts',
     'files.ts',
     'first-run.ts',
+    'flag-parsers.ts',
     'git-ignored.ts',
     'global-option-propagation.ts',
     'guardian-context.ts',
@@ -33,6 +34,7 @@ export GUARDED_COMMANDS
 export GUARDED_MCP_TOOLS
 export REQUIRED_NODE_VERSION
 export checkNodeVersion
+export choiceListFlag
 export envEnabled
 export evaluateVersionGuard
 export findFiles
@@ -44,11 +46,17 @@ export handleError
 export installJsonMissingSubcommand
 export installRootOptionPropagation
 export installVersionGuard
+export integerFlag
 export isFirstRun
+export listFlag
 export loadGuardianCoverage
 export mapWithConcurrency
 export markSetupComplete
 export missingSubcommandError
+export numberFlag
+export parseDecimalValue
+export parseIntegerValue
+export parseScaledUnits
 export printFirstRunWelcome
 export propagateRootOptions
 export resolveAllSkillsDirs
@@ -67,6 +75,7 @@ export resolveSkillDir
 export resolveSkillsDir
 export resolveTemplatesDir
 export toKebabCase
+export unitsFlag
 ```
 
 ## Dependency Slice
@@ -79,7 +88,7 @@ import { ExitCode } from './errors'
 import { DEFAULT_FIND_FILES_IGNORE } from '@harness-engineering/core'
 import '@harness-engineering/intelligence'
 import { ZERO_DENOMINATOR_EXIT_CODE } from '@harness-engineering/types'
-import { Command } from 'commander'
+import { Command, InvalidArgumentError } from 'commander'
 import * as fs from 'fs'
 import { glob } from 'glob'
 import { escape } from 'minimatch'

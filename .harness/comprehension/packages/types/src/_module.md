@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/types/src'
-sourceHash: '26c2a5bf4e6cd157fe6c55aa22d356e2852239bf3571ac92aaade13251a2a8b4'
+sourceHash: 'b1c7058b4cc8065417fd7fbd2ed03f32cc91cb7ee2e3956570c42cf7d94ae085'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -67,6 +67,7 @@ export AgentErrorCategory
 export AgentEvent
 export AgentSession
 export AnthropicBackendDef
+export ArchivedRound
 export ArmState
 export AssignmentRecord
 export AuthAuditEntry
@@ -89,6 +90,8 @@ export AutonomySessionOverride
 export AutonomySetting
 export AutonomySource
 export AutonomyUserConfig
+export AutopilotPhaseEntry
+export AutopilotSessionState
 export BackendCapabilities
 export BackendCapabilityRegistry
 export BackendDef
@@ -166,6 +169,7 @@ export FULL_SHA_PATTERN
 export FULL_TIER_REVIEWER_IDS
 export FailureCategory
 export FeatureStatus
+export FindingAttribution
 export FindingClass
 export FleetBudgetStatus
 export FleetClaim
@@ -325,10 +329,15 @@ export RECEIPT_UNREAD_REASONS
 export REQUIRED_STRATEGY_SECTIONS
 export REVIEW_BACKENDS
 export REVIEW_BASE_SOURCES
+export REVIEW_DECIDERS
+export REVIEW_DECISION_KINDS
 export REVIEW_GATE_FAILURE_CODES
 export REVIEW_MOMENTS
+export REVIEW_SKIP_REASONS
+export REVIEW_STAMP_STATES
 export REVIEW_TIERS
 export REVIEW_TIER_DEMOTIONS
+export ReadReviewDecision
 export ReceiptReadProblem
 export ReceiptUnreadReason
 export ReindexStats
@@ -344,11 +353,20 @@ export RetrospectionProposalDraft
 export RetrospectionProposalDraftSchema
 export RetrospectionProposalsResponse
 export RetrospectionProposalsResponseSchema
+export ReviewAttributionContext
+export ReviewAttributionRecord
 export ReviewBackend
 export ReviewBaseSource
+export ReviewDecider
+export ReviewDecisionKind
+export ReviewDecisionRecord
 export ReviewGateFailureCode
 export ReviewMoment
+export ReviewPriorRound
 export ReviewReceipt
+export ReviewRunAttribution
+export ReviewSkipReason
+export ReviewStampState
 export ReviewTier
 export ReviewTierDemotion
 export ReviewerRecord
@@ -379,8 +397,10 @@ export SDLC_CATEGORIES
 export SDLC_EVENT_TYPES_V1
 export SDLC_SPECVERSION
 export SDLC_VERIFICATION_GRADES
+export SECURITY_ATTACKERS
 export SESSIONS_DEFAULTS
 export SESSION_SECTION_NAMES
+export STANDALONE_STAMP_STATES
 export STANDARD_COGNITIVE_MODES
 export SanitizeFn
 export SanitizedResult
@@ -400,6 +420,8 @@ export SecretBackend
 export SecretConfig
 export SecretError
 export SecretErrorCategory
+export SecurityAttacker
+export SecurityExploit
 export ServerConfig
 export ServerlessBackendDef
 export SessionEntry
@@ -446,6 +468,7 @@ export StabilityMetadata
 export StabilityTier
 export StageRun
 export StagedWorkflowDecl
+export StandaloneStampState
 export StepOutcome
 export StrategyDoc
 export StrategyFrontmatter
@@ -476,6 +499,7 @@ export TrajectoryMetadataSchema
 export TurnContext
 export TurnParams
 export TurnResult
+export UnmeasuredReviewAttribution
 export UsageRecord
 export UsageSection
 export VerdictCacheEntry

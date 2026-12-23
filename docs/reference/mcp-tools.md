@@ -143,10 +143,10 @@ LLM-judgment critique of code quality / readability — the ceiling counterpart 
 - `path` (string, required) — Project root path
 - `files` (array, optional) — Optional file scope (overrides packages/\*/src discovery)
 - `packages` (array, optional) — Restrict to specific packages under packages/
-- `maxFiles` (number, optional) — Cap source-file count (default: 100)
-- `maxUnitsPerFile` (number, optional) — Cap per-file unit critique (default: 20)
+- `maxFiles` (integer, optional) — Cap source-file count (default: 100)
+- `maxUnitsPerFile` (integer, optional) — Cap per-file unit critique (default: 20)
 - `mode` (string, optional) — 'in-session' (default): return prompts for the calling agent to answer, then call code_craft_finalize. 'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).
-- `promptBudget` (number, optional) — Cap prompt count in in-session mode (default: 100)
+- `promptBudget` (integer, optional) — Cap prompt count in in-session mode (default: 100)
 
 ### `code_craft_finalize`
 
@@ -467,9 +467,9 @@ LLM-judgment critique of API quality — the ceiling counterpart to rule-based A
 - `routesDir` (string, optional) — Directory of route/handler definitions to critique
 - `specFile` (string, optional) — Explicit OpenAPI/Swagger document to critique
 - `excludeDirs` (array, optional) — Extra subdir names to skip while walking
-- `maxFiles` (number, optional) — Cap surface count (default: 60)
+- `maxFiles` (integer, optional) — Cap surface count (default: 60)
 - `mode` (string, optional) — 'in-session' (default): return prompts for the calling agent to answer, then call api_craft_finalize. 'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).
-- `promptBudget` (number, optional) — Cap prompt count in in-session mode (default: 100)
+- `promptBudget` (integer, optional) — Cap prompt count in in-session mode (default: 100)
 
 ### `api_craft_finalize`
 
@@ -545,9 +545,9 @@ LLM-judgment critique of CLI ergonomics quality — the ceiling counterpart to m
 - `files` (array, optional) — Optional file scope (overrides command discovery)
 - `commandsDir` (string, optional) — Directory of command definitions to critique
 - `excludeDirs` (array, optional) — Extra subdir names to skip while walking
-- `maxFiles` (number, optional) — Cap command count (default: 60)
+- `maxFiles` (integer, optional) — Cap command count (default: 60)
 - `mode` (string, optional) — 'in-session' (default): return prompts for the calling agent to answer, then call cli_ergonomics_craft_finalize. 'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).
-- `promptBudget` (number, optional) — Cap prompt count in in-session mode (default: 100)
+- `promptBudget` (integer, optional) — Cap prompt count in in-session mode (default: 100)
 
 ### `cli_ergonomics_craft_finalize`
 
@@ -595,12 +595,12 @@ LLM-judgment critique of prose-in-code across six surfaces: error messages, log 
 - `path` (string, required) — Project root path
 - `files` (array, optional) — Optional source file/glob scope
 - `surfaces` (array, optional) — Restrict to specific surfaces (default: all 6)
-- `maxFiles` (number, optional) — Cap source file count (default: 100)
-- `maxItemsPerFile` (number, optional) — Cap per-file items (default: 20)
+- `maxFiles` (integer, optional) — Cap source file count (default: 100)
+- `maxItemsPerFile` (integer, optional) — Cap per-file items (default: 20)
 - `commitsSince` (string, optional) — Commit window for git log (default: '1 month ago')
-- `prLimit` (number, optional) — PR count cap (default: 20)
+- `prLimit` (integer, optional) — PR count cap (default: 20)
 - `mode` (string, optional) — 'in-session' (default): return prompts for the calling agent to answer, then call copy_craft_finalize. 'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).
-- `promptBudget` (number, optional) — Cap prompt count in in-session mode (default: 100)
+- `promptBudget` (integer, optional) — Cap prompt count in in-session mode (default: 100)
 
 ### `copy_craft_finalize`
 
@@ -652,9 +652,9 @@ LLM-judgment critique of documentation quality — the ceiling counterpart to th
 - `path` (string, required) — Project root path
 - `files` (array, optional) — Optional file scope (overrides docs/ discovery)
 - `excludeDirs` (array, optional) — Extra subdir names to skip under docs/
-- `maxFiles` (number, optional) — Cap doc count (default: 60)
+- `maxFiles` (integer, optional) — Cap doc count (default: 60)
 - `mode` (string, optional) — 'in-session' (default): return prompts for the calling agent to answer, then call docs_craft_finalize. 'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).
-- `promptBudget` (number, optional) — Cap prompt count in in-session mode (default: 100)
+- `promptBudget` (integer, optional) — Cap prompt count in in-session mode (default: 100)
 
 ### `docs_craft_finalize`
 
@@ -752,9 +752,9 @@ LLM-judgment critique of knowledge-entry quality (docs/knowledge/, excluding dec
 - `path` (string, required) — Project root path
 - `files` (array, optional) — Optional file scope (overrides docs/knowledge/ discovery)
 - `excludeDirs` (array, optional) — Extra subdir names to skip under docs/knowledge/ (decisions is always excluded)
-- `maxFiles` (number, optional) — Cap entry count (default: 50)
+- `maxFiles` (integer, optional) — Cap entry count (default: 50)
 - `mode` (string, optional) — 'in-session' (default): return prompts for the calling agent to answer, then call knowledge_craft_finalize. 'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).
-- `promptBudget` (number, optional) — Cap prompt count in in-session mode (default: 100)
+- `promptBudget` (integer, optional) — Cap prompt count in in-session mode (default: 100)
 
 ### `knowledge_craft_finalize`
 
@@ -775,10 +775,10 @@ LLM-judgment critique of identifier names (variables, functions, types, files). 
 - `path` (string, required) — Project root path
 - `files` (array, optional) — Optional file/glob scope
 - `kinds` (array, optional) — Restrict to specific identifier kinds (default: all)
-- `maxFiles` (number, optional) — Cap file count (default: 100)
-- `maxIdentifiersPerFile` (number, optional) — Cap per-file identifier sampling (default: 15)
+- `maxFiles` (integer, optional) — Cap file count (default: 100)
+- `maxIdentifiersPerFile` (integer, optional) — Cap per-file identifier sampling (default: 15)
 - `mode` (string, optional) — 'in-session' (default): return prompts for the calling agent to answer, then call naming_craft_finalize. 'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).
-- `promptBudget` (number, optional) — Cap prompt count in in-session mode (default: 100)
+- `promptBudget` (integer, optional) — Cap prompt count in in-session mode (default: 100)
 
 ### `naming_craft_finalize`
 
@@ -891,10 +891,10 @@ LLM-judgment critique of security posture (TS/JS source). Sixth non-design craft
 - `path` (string, required) — Project root path
 - `files` (array, optional) — Optional file scope (overrides discovery)
 - `packages` (array, optional) — Restrict to specific packages under packages/
-- `maxFiles` (number, optional) — Cap source-file count (default: 100)
-- `maxSignalsPerFile` (number, optional) — Cap per-file signal critique (default: 10)
+- `maxFiles` (integer, optional) — Cap source-file count (default: 100)
+- `maxSignalsPerFile` (integer, optional) — Cap per-file signal critique (default: 10)
 - `mode` (string, optional) — 'in-session' (default): return prompts for the calling agent to answer, then call security_craft_finalize. 'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).
-- `promptBudget` (number, optional) — Cap prompt count in in-session mode (default: 100)
+- `promptBudget` (integer, optional) — Cap prompt count in in-session mode (default: 100)
 
 ### `security_craft_finalize`
 
@@ -924,10 +924,10 @@ LLM-judgment critique of spec quality (proposals + ADRs). Second craft-pipeline 
 - `files` (array, optional) — Optional spec file/glob scope
 - `kinds` (array, optional) — Restrict to specific spec kinds (default: both)
 - `sections` (array, optional) — Restrict to canonical section names (e.g., decisions, scope)
-- `maxFiles` (number, optional) — Cap doc count (default: 50)
-- `maxSectionsPerFile` (number, optional) — Cap per-doc section critique (default: 10)
+- `maxFiles` (integer, optional) — Cap doc count (default: 50)
+- `maxSectionsPerFile` (integer, optional) — Cap per-doc section critique (default: 10)
 - `mode` (string, optional) — 'in-session' (default): return prompts for the calling agent to answer, then call spec_craft_finalize. 'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).
-- `promptBudget` (number, optional) — Cap prompt count in in-session mode (default: 100)
+- `promptBudget` (integer, optional) — Cap prompt count in in-session mode (default: 100)
 
 ### `spec_craft_finalize`
 
@@ -967,12 +967,12 @@ LLM-judgment critique of test quality across vitest/jest/mocha/playwright/pytest
 - `path` (string, required) — Project root path
 - `files` (array, optional) — Optional test file/glob scope
 - `frameworks` (array, optional) — Restrict to specific frameworks (default: all five)
-- `maxFiles` (number, optional) — Cap test file count (default: 100)
-- `maxTestsPerFile` (number, optional) — Cap per-file test critique (default: 20)
+- `maxFiles` (integer, optional) — Cap test file count (default: 100)
+- `maxTestsPerFile` (integer, optional) — Cap per-file test critique (default: 20)
 - `sourcePair` (boolean, optional) — Resolve source file under test for richer prompt context (default: true)
 - `emitTo` (string, optional) — Write a machine-readable per-test verdict report (JSON) to this path so downstream tooling can consume the findings; relative paths resolve against the project root (inline mode only)
 - `mode` (string, optional) — 'in-session' (default): return prompts for the calling agent to answer, then call test_craft_finalize. 'inline': run end-to-end via the configured provider (HARNESS_CRAFT_LLM).
-- `promptBudget` (number, optional) — Cap prompt count in in-session mode (default: 100)
+- `promptBudget` (integer, optional) — Cap prompt count in in-session mode (default: 100)
 
 ### `test_craft_finalize`
 
@@ -1282,6 +1282,7 @@ Run the built-in security scanner on a project or specific files. Detects secret
 - `path` (string, required) — Path to project root
 - `files` (array, optional) — Optional list of specific files to scan. If omitted, scans all source files.
 - `strict` (boolean, optional) — Override strict mode — promotes all warnings to errors
+- `record` (boolean, optional) — Append this scan to the tracked .harness/security/timeline.json (default true). Pass false for a read-only scan, such as a code review, that must leave the working tree clean.
 
 **CLI equivalent:** [`harness check-security`](cli-commands.md#harness-check-security)
 

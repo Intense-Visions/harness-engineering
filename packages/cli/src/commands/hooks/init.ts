@@ -10,6 +10,7 @@ import {
 import { HOOK_SCRIPTS, PROFILES, type HookProfile } from '../../hooks/profiles';
 import { supportFilesFor } from '../../hooks/support-files';
 import { logger } from '../../output/logger';
+import { stripHarnessHooks } from './owned-entries';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -132,15 +133,23 @@ export function buildSettingsHooks(
 
 /**
  * Merge harness hook entries into existing settings.json content.
- * Preserves non-hooks keys. Replaces the hooks key entirely (harness owns it).
+ * Preserves non-hooks keys and every user-authored hook entry; only the
+ * entries harness itself wrote are replaced (#1931 — harness owns its own
+ * entries, not the whole hooks key).
  */
 export function mergeSettings(
   existing: Record<string, unknown>,
   hooksConfig: Record<string, unknown>
 ): Record<string, unknown> {
+  const hooks = stripHarnessHooks(existing.hooks);
+  for (const [event, groups] of Object.entries(hooksConfig)) {
+    const userGroups = hooks[event];
+    hooks[event] =
+      Array.isArray(userGroups) && Array.isArray(groups) ? [...userGroups, ...groups] : groups;
+  }
   return {
     ...existing,
-    hooks: hooksConfig,
+    hooks,
   };
 }
 

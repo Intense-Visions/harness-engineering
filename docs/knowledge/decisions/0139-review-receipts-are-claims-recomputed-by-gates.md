@@ -100,10 +100,46 @@ recomputed and the gate compares:
   does a required reviewer with `ran: false`.
 - A blocking (`critical` or `important`) finding without `findingClass` and `escapedFrom` makes
   its file invalid.
+- A blocking finding of the `security` reviewer without an `exploit` (attacker, steps, observed)
+  fails (`SECURITY_FINDING_UNPROVEN`), at the gate and at the reviewer's self-check; an
+  `exploit` with an unknown attacker or a blank field makes its file invalid (unit 5b,
+  [ADR 0141](0141-security-findings-are-proven-by-exploit.md)).
 - The receipt's `blocking` and `advisory` counts are recounted from the findings files, one per
   finding (`critical` and `important` are blocking, `suggestion` is advisory, nothing is merged
   by location). A receipt whose counts differ fails (`COUNTS_MISMATCH`), and a finding id used
-  twice in a review fails (`DUPLICATE_FINDING_ID`).
+  twice in a review fails (`DUPLICATE_FINDING_ID`). The stamp counts by the same rule, and so
+  does the attribution log within one run; across runs the log merges: the measured runs of one
+  review at one head are counted as a union by (file, start line, class), and the per-PR
+  measure merges the labels that reviewed one PR head by the same place.
+- The round is counted from the `round-R/` archives beside the receipt (an ended round is
+  archived with `harness check-review-receipt --archive-round <review-dir>`): the archives must
+  be numbered `round-1` to `round-n` and `round` must be 1 + the archives (`ROUND_MISMATCH`),
+  `priorRounds` must list exactly the archived rounds with the head of each archive's own
+  receipt and a blocking count (`PRIOR_ROUNDS_MISMATCH`). The count is recounted from the
+  findings files the archived receipt's ran reviewers name, each file once, inside the archive;
+  when one of them is absent or not a findings file (or a ran reviewer names none), it is the
+  archived receipt's own `blocking`, which is then only that receipt's claim. An archive with no
+  readable `receipt.json` always fails. A round after the first whose
+  `diff.head` is the head the round before it reviewed fails (`ROUND_SAME_HEAD`): only a fix
+  commit starts a new round, so a review run again at the same head cannot re-roll its blocking
+  findings away. The archive command refuses the routes an honest agent could take by mistake:
+  a directory with no `receipt.json` (a round that wrote none is not a round), a path that is
+  not a review directory of the layout, a HEAD still at the ended round's head, and archives
+  numbered out of sequence, a `receipt.json` that is not a regular file, and a receipt naming a
+  findings file that is not a regular file directly in the review directory (the archive moves
+  only those). It moves the files through a staging directory, `receipt.json` last, and moves
+  them back on an error, `receipt.json` first, so an error archives the round whole or not at
+  all. An interruption (the process dies) leaves the staging directory `.round-R.partial`: the
+  gate fails `ROUND_ARCHIVE_INTERRUPTED` while one exists (beside a missing or invalid receipt
+  too). The next `--archive-round` completes the archive when the staging directory holds
+  `receipt.json` and every findings file that receipt names: it is renamed to `round-R/` as that
+  round, even when a newer attempt has since written files into the review directory (they stay
+  there, and that attempt's receipt is rewritten with the new round). When the staging directory
+  holds no `receipt.json`, it moves the staged files back and archives again. It refuses, moving
+  nothing, a staging directory that is not the next archive's, one whose receipt is unreadable or
+  names a findings file it does not hold, and, when moving back, a staged name the review
+  directory also holds (the staged copy is the ended round's, the other a newer attempt's;
+  which to keep is the human's call).
 
 A missing receipt fails (`RECEIPT_MISSING`), and so does an unreadable or invalid one
 (`RECEIPT_INVALID`); the MCP tool alone fails `GATE_ERROR` on a missing or invalid argument. A
@@ -118,6 +154,7 @@ supported: every sha the gate accepts is a 40-character SHA-1 id. The gate reads
 model, so it passes or fails identically everywhere. It is exposed as `harness
 check-review-receipt [path] [--moment phase|final|standalone]` (exit 0 on a pass, exit 1 on any
 failure; `--moment` is for a directory that states no moment), whose
+`--archive-round <review-dir>` mode archives an ended round before a fix round, whose
 `--findings <file> --base <sha> --head <sha>` mode lets a reviewer check its own findings file with the gate's parser and
 diff before it returns, and the `check_review_receipt` MCP tool,
 which confines the receipt path to the project by real path. The failure codes are a literal
@@ -151,25 +188,31 @@ session that sets out to deceive it.
   gate (`TIER_DEMOTED`) unless it declares it. It cannot pass as `full` unless a session writes a
   false receipt on purpose.
 - **What the gate cannot prove:** that reviewers ran in separate contexts. One context that
-  deliberately writes four findings files passes.
+  deliberately writes four findings files passes. The provenance stamp makes the claim visible
+  and the standalone review measures whether it held.
 - These things a receipt says stay claims in Phase 1 because the gate does not recompute them:
   the set of conditional reviewers (only that every id is a known one), whether a phase was
   entitled to `light`, `coldContext` and `priorFindingsSupplied` (checked for consistency on a
   final receipt, never against what the briefs held), whether a reviewer read the files it lists
   in `examinedFiles`, `computedTier` and `tierReasons` (what the session says the tier command
-  printed), and the `backend`. A `light` receipt whose recorded `computedTier` is `full`, and every `light` standalone
+  printed), the `backend`, and a `skipped` decision with its reason and the head it names (the
+  stamp recomputes an `empty` skip's range at that head and says when it is not empty or cannot
+  be checked; a `dropped` reason is not checked). A `light` receipt whose recorded `computedTier` is `full`, and every `light` standalone
   receipt (a standalone review is always computed `full`, recorded or not), fails
   (`TIER_DEMOTED`) unless it carries `demotion: "no-subagent-tool"`, so the one sanctioned
   demotion is visible on the receipt. The moment, the base (a phase's against the previous
   receipt or the starting commit, a final's against the merge base), a clean tracked tree, the
-  `light` roster, the reviewer ids, each findings file's head, and `blocking` and `advisory` are
-  not among the claims: the gate checks each of them.
+  `light` roster, the reviewer ids, each findings file's head, `round` and `priorRounds` against
+  the archives, and `blocking` and `advisory` are not among the claims: the gate checks each of
+  them.
 - **The starting commit and the earlier receipts are the session's own writing.** The final
   base's fallback and the first phase's base are the `startingCommit` of `autopilot-state.json`,
   and a later phase's base is an earlier receipt's `diff.head`; the session being checked writes
   all of them. A session that makes the default branch unresolvable chooses its final base, and
   one that rewrites an earlier receipt chooses the next phase's base. The gate proves the
-  receipts agree with each other, not that the session's own records are honest.
+  receipts agree with each other, not that the session's own records are honest. The `round-R/`
+  archives are the session's own files too: the round check proves the receipt agrees with
+  them, and cannot show a round that was never archived.
 - **The final base is only as trustworthy as the clone's remote-tracking refs.** The gate takes
   the default branch's merge base from local refs (`refs/remotes/origin/HEAD`'s target, then
   `refs/remotes/origin/main`, then `refs/remotes/origin/master`, always by full name so a local
@@ -177,8 +220,70 @@ session that sets out to deceive it.
   rewrite: `git update-ref refs/remotes/origin/main HEAD~1` moves what the gate treats as the
   merge base, and a one-commit final review then passes. Proving the base would need a network
   fetch, which a credential-free gate does not do.
-- A failed gate can be overridden by the human. Autopilot records the override in `decisions[]`,
-  so an override is recorded but is not prevented.
+- The session state the stamp reads (`phases[]`, `decisions[]` and `startingCommit` in
+  `autopilot-state.json`) is the agent's own writing. One reader (`readSessionReviewState`)
+  parses it with the state schema (`AutopilotSessionStateSchema`), field by field, once per
+  render, and the stamp says what it could not read; that is all it can do.
+- The stamp in a PR body is unauthenticated. The receipts are ignored by git, so CI has nothing
+  to recompute a stamp from, and anyone who can edit the body can write any stamp; a stamp read
+  back out of a body is shown as stated, not verified. The reader of a PR body is best effort: it
+  follows the CommonMark blocks that hide text but does not render the page. It takes as a stamp
+  a marker pair on lines of their own, each after an empty line, the heading on the line after
+  the opening marker, none of it inside an HTML comment, a fenced code block or a raw HTML block,
+  and from it only the table's rows and its notes, in forms the renderer can write, none indented
+  four or more columns; a marker in a paragraph, a list item, a quote or a link reference
+  definition is text. It fails closed on the constructs it knows it cannot place, before the
+  body's last marker: `<details` or `</details` anywhere; an HTML comment opener that shares its
+  line with a backtick, leaves a comment open without starting its line, or reopens a comment
+  after a `-->` on its line; a line starting with `<noscript`, `<template`, `<select` or `<rp`; an
+  HTML block of CommonMark type 6 or 7 holding a line that opens a fence, a raw HTML block or a
+  comment; a fence on the line of a list item or a quote, or a line inside a hidden block less
+  indented than its opener. Each makes the body `ambiguous` and nothing is read; an ordinary PR
+  body (comments, fences, lists, headings, tables, images) still reads its stamp. Blank means
+  spaces and tabs, as in CommonMark, and the scan is linear in the body's length. A body that
+  holds two stamps is `conflicting` and neither is read, and a body over 262144 characters is
+  `too-large` and not read. A later reader reports each of the three as a state of its own, never
+  as unstamped and never as a pass (`harness pre-merge-brief` is such a reader: it says the stamp
+  is stated in the PR body and not verified, shows each of the three as its own state, and shows a
+  stamp it found but could read no line of as a fourth). Whether a read stamp covers the PR head is
+  decided by its `final-all` row's reviewed head alone, whatever its Gate cell says, and a row with
+  `+N commits not reviewed` never covers it (`stampCoverage`). A body crafted to show one stamp and hide another is not
+  defended against in every form: that is forging, which this threat model leaves to the stamp
+  being unauthenticated, since whoever can write such a body can write any stamp in plain view.
+- A failed gate can be overridden by the human. Autopilot records the override in `decisions[]`
+  as a typed record (`kind: "gate"`, with the overridden `codes` and a `rationale`;
+  `ReviewDecisionRecord`) and the stamp shows it, so an override is visible on the PR but is not
+  prevented. A blocking finding the session set aside without a fix is recorded the same way
+  (`kind: "dismissed"`), and only after a `judgment` pause: the session that ran the executors
+  does not dismiss a blocking finding on its own word. In trusted mode that pause resolves
+  without the human only when the blind-then-refute self-audit ran and agreed; when the session
+  cannot spawn the auditor, or audit is off, the human answers. Every decision carries the round
+  it was taken in and applies to that round only, and who took it (`decidedBy`: `human`,
+  `audited` or `unaudited`), which the stamp prints beside it; a dismissal that is not the
+  human's or audited is flagged in the Blocking cell, and a record written with no `decidedBy`
+  reads as `decider unknown` with a note. `decidedBy` is a claim: the stamp shows who the session
+  says decided. A decision the stamp cannot parse makes it say so, never `none` (on a row with
+  no receipt too), and one that belongs to no review is named in a note. Only a decision's
+  declared fields are read; anything else written beside it never reaches the stamp.
+- The stamp does not repeat the receipt's word. `review-provenance render` runs the gate again
+  for each review and prints the result, with two rules relaxed: the reviewed head may be an
+  ancestor of HEAD, because a phase review is followed by later commits, and the working tree is
+  not checked, because the tree the stamp is rendered in is not the tree any of those reviews
+  read. A review state still gates with the head required to be HEAD and a clean tracked tree. A
+  row's decisions are those of the round the gate counts from the `round-R/` archives, never the
+  round the receipt states, and a Diff gap is the gate's own phase-base rule. For the final
+  review the stamp also counts the commits made after the reviewed head, and prints the count
+  whether the gate passed, failed or was overridden, and on a final row with no receipt too:
+  from the base the final gate would demand at HEAD (the merge base with the default branch,
+  else the starting commit), or from the head an empty skip names only when the stamp found that
+  range empty. A review directory without a readable receipt is a row that says so, and shows
+  the decisions recorded for it; a review that was not run by a recorded `skipped` decision says
+  `skipped (empty)` or `skipped (dropped)`, and an `empty` skip whose range the stamp finds not
+  empty, or cannot check, says `skipped (empty; range not empty)` or `skipped (empty;
+unverified)`. After a rebase or a squash the reviewed commits are gone from the branch and the
+  rows it rewrote fail `HEAD_MISMATCH` (a phase row usually also `PHASE_BASE_UNKNOWN`); an amend
+  fails only the rows whose head was the amended commit; a new final review restores the final
+  row only.
 - MCP callers decide on the tool result's `pass` field alone. Through the shared
   response-compaction middleware `failures` is absent on a pass, a single object when there is
   exactly one failure, and an array when there are two or more, so its shape is not a contract
@@ -186,6 +291,23 @@ session that sets out to deceive it.
 - A failed mechanical phase (validate, typecheck, tests) is not a gate failure. No reviewer runs
   and no receipt is written, so there is nothing for the gate to recompute; autopilot treats it
   as a red check to fix and records no gate override for it.
+- The attribution log (`harness review-attribution record`) is written only after the receipt
+  gate passes, so a review whose gate failed or was overridden is not a measurement; a
+  standalone one that failed is logged as `not-measured` so the report can count it. The log
+  is machine-local and errs high: a standalone review has no dismissal record. It errs low for
+  security: a `security` finding the reviewer could not prove with an exploit is an `Unproven:`
+  suggestion (ADR 0141) that neither blocks nor is counted, and the report prints how many as a
+  left-out line. A standalone
+  review measures a stamped PR only when the stamp describes the commit it read (core
+  `attributionStampState`); merges of the base branch after the final review keep the stamp
+  current only when each is clean: its tree is exactly the automatic merge of its parents
+  (`git merge-tree --write-tree`). A merge that resolved a conflict by hand is an honest,
+  routine change of the PR's own that no pipeline review read, so it makes the stamp stale; the
+  threat model does not excuse it. The check neutralises repository attributes and pins the
+  rename settings, so every clone answers as GitHub's merge did. The log itself is used only as
+  a regular file of at most 8 MB that git does not track, reached through no symbolic link, like
+  a receipt (a repository can commit such a link, or a log of its own, which is not this
+  machine's measurement).
 - Later phases of the same spec are designed to copy the pattern: the claim-consistency sweep
   and the edge-case contract each write a receipt that a search-only gate recomputes. Neither is
   built yet.

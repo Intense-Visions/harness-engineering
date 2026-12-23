@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands'
-sourceHash: '442dfc0d0eb15f59a40a4853ed8c393e820e786245c0c81fa11761d04836a967'
+sourceHash: 'f2c0cc12a5e594d756b4275a92d392861091ac0879a65525aa5964a06e8ecf71'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -94,8 +94,10 @@ members:
     'rehearse.ts',
     'release-inventory.test.ts',
     'release-inventory.ts',
+    'review-attribution.ts',
     'review-ci-local-adapter.ts',
     'review-ci.ts',
+    'review-provenance.ts',
     'review-tier.ts',
     'rework.test.ts',
     'rework.ts',
@@ -135,7 +137,9 @@ members:
 
 ```ts
 export ALL_MCP_TOOLS
+export BRIEF_LIST_MAX
 export BRIEF_MARKER
+export BRIEF_MAX_CHARS
 export CLEANUP_TARGETS
 export CURSOR_CURATED_TOOLS
 export DEFAULT_FIXTURES_DIR
@@ -144,6 +148,7 @@ export GIT_DIFF_MAX_BUFFER
 export GIT_MAX_BUFFER_BYTES
 export INGEST_TOKEN_ENV
 export OUTCOME_BLOCK_ON_LEVELS
+export ReviewProvenanceReport
 export SCOPED_WALKERS
 export SKILL_REGRESSION_BLOCK_ON
 export ScanConfigFileResult
@@ -253,7 +258,9 @@ export createPublishAnalysesCommand
 export createRecommendCommand
 export createRehearseCommand
 export createReleaseInventoryCommand
+export createReviewAttributionCommand
 export createReviewCiCommand
+export createReviewProvenanceCommand
 export createReviewTierCommand
 export createReworkCommand
 export createRollbackCommand
@@ -297,6 +304,7 @@ export extractNpmPackages
 export filterToDesignSurface
 export findAllInstalls
 export findOutcomeVerdict
+export fitComment
 export formatCapabilitiesByPermission
 export formatCapabilitiesTable
 export formatCheckReviewReceipt
@@ -409,6 +417,7 @@ export runProvenanceCommand
 export runRecommend
 export runReleaseInventory
 export runReviewCi
+export runReviewProvenanceRender
 export runReviewTier
 export runReworkCommand
 export runRollbackEvaluate
@@ -470,6 +479,7 @@ import { DriftFinding } from '../drift/findings/finding'
 import { DriftStrictness } from '../drift/findings/finding.js'
 import { runComprehensionMergeDriver } from '../git/comprehension-merge-driver'
 import { configureComprehensionMergeDriver, configureMergeOursDriver } from '../git/merge-driver-setup'
+import { PrRead, defaultPrReader, listPrComments, resolvePrNumber } from '../github/pr'
 import { HookProfile } from '../hooks/profiles'
 import { readIntegrationsConfig, readMcpConfig, writeMcpEntry, writeOpencodeMcpEntry } from '../integrations/config'
 import { reconcileIntegrations } from '../integrations/reconcile'
@@ -500,8 +510,10 @@ import { LockfileEntry, SkillSource, readLockfile, removeLockfileEntry, updateLo
 import { downloadTarball, extractSkillName, fetchPackageMetadata, readNpmrcToken, resolvePackageName } from '../registry/npm-client'
 import { findDependentsOf, resolveVersion } from '../registry/resolver'
 import { cleanupTempDir, extractTarball, placeSkillContent, removeSkillContent } from '../registry/tarball'
-import { CheckReviewReceiptReport, CwdGit, REVIEW_MOMENTS, ReviewMoment, runCheckFindingsFile, runCheckReviewReceipt } from '../review-receipts/gate'
+import { CwdGit, PrReader, REVIEW_MOMENTS, ReviewMoment, formatRecordOutcome, runReviewAttributionRecord, runReviewAttributionReport } from '../review-receipts/attribution'
+import { CheckReviewReceiptReport, CwdGit, REVIEW_MOMENTS, ReviewMoment, runArchiveReviewRound, runCheckFindingsFile, runCheckReviewReceipt } from '../review-receipts/gate'
 import { CwdGit, FinalBaseOutcome, StandaloneBaseOutcome, listDiffFiles, remoteTrackingRef, resolveCommit, resolveFinalReviewBase, resolveRepoRoots, resolveStandaloneReviewBase, runGitIn, sessionDirFrom, sessionStartingCommit } from '../review-receipts/io'
+import { CwdGit, runReviewProvenanceRender } from '../review-receipts/provenance'
 import { appendRollbackEvent, linkRollbackEventToGraph } from '../rollback/breadcrumb'
 import { ComposeGhSeam, ROLLBACK_LABEL, composeRevertPr } from '../rollback/compose'
 import { createNodeRollbackIO } from '../rollback/io'
@@ -534,6 +546,7 @@ import { renderGemini } from '../slash-commands/render-gemini'
 import { applySyncPlan, computeSyncPlan } from '../slash-commands/sync'
 import { computeCodexSync, detectLegacyCodexOrphans } from '../slash-commands/sync-codex'
 import { GenerateOptions, Platform, SlashCommandSpec, VALID_PLATFORMS } from '../slash-commands/types'
+import { canonicalize } from '../spec-craft/extract/sections.js'
 import { SpecCraftInput, SpecCraftOutput, SpecKind, runSpecCraft } from '../spec-craft/index.js'
 import { DetectedFramework, TemplateEngine, isAddOnTemplate, isNamedAddOnTemplate } from '../templates/engine'
 import { resolveNamedTemplateVars } from '../templates/named-template-vars'
@@ -545,6 +558,7 @@ import { envEnabled } from '../utils/env-flag.js'
 import { CLIError, ExitCode, ExitCodeType, handleError } from '../utils/errors'
 import { findFiles } from '../utils/files'
 import { markSetupComplete } from '../utils/first-run'
+import { choiceListFlag, integerFlag, listFlag, numberFlag, parseDecimalValue, parseIntegerValue } from '../utils/flag-parsers'
 import { checkNode } from '../utils/node-version'
 import { resolveOutputMode } from '../utils/output'
 import { resolveCommunitySkillsDir, resolveGlobalCommunityBaseDir, resolveGlobalCommunitySkillsDir, resolveGlobalSkillsDir, resolvePersonasDir, resolveProjectSkillsDir, resolveSkillsDir, resolveTemplatesDir } from '../utils/paths'
@@ -644,8 +658,10 @@ import { createPulseCommand } from './pulse'
 import { createRecommendCommand } from './recommend'
 import { createRehearseCommand } from './rehearse'
 import { RunGit, createFsPort, createGitPort, createReleaseInventoryCommand, runReleaseInventory } from './release-inventory'
+import { createReviewAttributionCommand } from './review-attribution'
 import { GIT_MAX_BUFFER_BYTES, RunGit, buildDiffInfo, createReviewCiCommand, defaultRunGit, resolveDiffRange } from './review-ci'
 import { createLocalInvoke } from './review-ci-local-adapter'
+import { createReviewProvenanceCommand } from './review-provenance'
 import { createReviewTierCommand } from './review-tier'
 import { createReworkCommand, runReworkCommand } from './rework'
 import { createRoadmapCommand } from './roadmap'
@@ -683,7 +699,7 @@ import { ChangedSurface, SCOPED_WALKERS, deriveChangedSurface, filterToDesignSur
 import { createVerifyCommand, runVerify } from './verify'
 import { createWaypointCommand } from './waypoint'
 import * as clack from '@clack/prompts'
-import { ABSTENTION_PLACEHOLDER, AUTO_DECISIONS_FILE, AdjustedForecast, AgentConfigValidation, AllowanceFilteredDiff, AnnotationIssue, ArchAllowance, ArchAllowanceSchema, ArchBaseline, ArchBaselineManager, ArchConfig, ArchConfigSchema, ArchDiffResult, ArchMetricCategory, AuditResult, BaselineManager, BlueprintGenerator, BranchingConfig, Bundle, BundleSchema, CI_ASSESSMENTS, COMPREHENSION_ROOT, CiBlockOn, CiReviewResult, ComprehensionStore, ConflictReport, ConstraintNodeStore, Contributions, CriticalPathResolver, DEFAULT_RELEASE_INVENTORY_THRESHOLDS, DEFAULT_REMOTE_URL, DeploymentExitCode, DeploymentFsPort, DeploymentGateConfig, DeploymentGateResult, DepsCoverageGap, DetectStaleResult, DiffInfo, DriftConfig, DuplicationConfig, DuplicationReport, EntropyAnalyzer, EntropyConfig, Err, HarnessStrengthAuditor, InjectionFinding, ListProposalsOptions, LocalEndpointInvoke, Lockfile, LockfilePackage, MetricResult, ModelDriftResult, Ok, OsvAdvisory, OsvCheckResult, PHASE_COMPLEXITIES, PROVENANCE_TRAILER_KEYS, PatternConfig, PhaseComplexity, PredictionEngine, PredictionResult, PredictionWarning, ProjectScanner, Proposal, ProposalStatus, ProtectedRegion, ProvenanceShapeResult, REVIEW_RIGORS, RUNNER_PRESETS, RawBackendsMap, RecoveryRecordSchema, RehearsalManifest, RehearsalScore, ReleaseChannel, ReleaseInventoryFsPort, ReleaseInventoryGitPort, ReleaseInventoryResult, ReleaseInventoryThresholds, ReleaseTag, ResolvedReviewBackend, Result, ReviewRigor, ReworkReport, RoadmapMeta, RollbackDecision, RollbackIO, RunCiReviewOptions, RunnerId, SECURITY_SCAN_DEFAULT_IGNORE, SECURITY_SCAN_GLOB, ScanConfigFileResult, ScanConfigFinding, ScanConfigResult, SecurityFinding, SecurityScanner, SecuritySeverity, SecurityTimelineManager, SentinelRecord, Severity, SpecImpactEstimator, StrengthFinding, TimelineManager, TimelineSnapshot, TrendLine, TrendResult, TypeScriptParser, UnparsedFile, UnreleasedCommit, Violation, acknowledgeModelDrift, addProvenance, agentsMapSectionFindings, applyFixes, archAllowanceSlug, archAllowancesDir, assessDepsCoverage, buildCiReviewVerdict, buildSnapshot, checkDocCoverage, checkRoadmapAggregateDrift, checkRoadmapHealth, checkTaint, classifyRevert, clearTaint, collectPackageEntryPoints, computeOverallSeverity, computeReleaseInventory, computeRework, computeScanExitCode, createFixes, createNodeComprehensionIO, createNodeModuleSourceReader, createNodeRoadmapIO, createOsvClient, createTrackerClient, deepMergeConstraints, deriveDeploymentExitCode, detectCircularDepsInFiles, detectDeadCode, detectDeploymentSurface, detectDocDrift, detectRoadmapStorageMode, detectStaleConstraints, diff, evaluateDeploymentGate, evaluateModelSentinel, evaluateReleaseInventory, extractBundle, filterDiffByAllowances, findFixture, generateAgentsMap, generateSuggestions, getProposal, hasUnacknowledgedMaterialDrift, inert, invalidateCheckState, isWholeSnapshotContext, listProposals, listTaintedSessions, loadArchAllowances, loadCatalog, loadProjectRoadmapMode, loadTrackerClientConfigFromProject, loadTrackerSyncConfig, mapInjectionFindings, mapSecurityFindings, needsMergeOursDriverWarning, parseDiff, parseFileRegions, parseManifest, parseRoadmap, parseSecurityConfig, plannedIssuesFromExternalIds, readLockfile, readSentinelHistory, regenerate, removeContributions, removeProvenance, resolveArchBaseline, resolveDepsSettings, resolveReviewBackend, resolveRoadmapStore, roadmapSourceExists, runAll, runCiReview, scanForInjection, scoreRecovery, selectReviewTier, serializeMeta, sortMetricResults, suppressMarkdownStructureFindings, toLayerConfig, toUnavailableCheck, unparsedFileGaps, updateProposal, validateAgentConfigs, validateAgentsMap, validateBranchName, validateDecisionNumbers, validateDependencies, validateKnowledgeMap, validateProvenanceTrailer, validatePulseConfig, validateRoadmapMode, validateSolutionsDir, validateStrategy, writeArchAllowance, writeConfig, writeLockfile } from '@harness-engineering/core'
+import { ABSTENTION_PLACEHOLDER, AUTOPILOT_STATE_FILENAME, AUTO_DECISIONS_FILE, AdjustedForecast, AgentConfigValidation, AllowanceFilteredDiff, AnnotationIssue, ArchAllowance, ArchAllowanceSchema, ArchBaseline, ArchBaselineManager, ArchConfig, ArchConfigSchema, ArchDiffResult, ArchMetricCategory, AuditResult, BaselineManager, BlueprintGenerator, BranchingConfig, Bundle, BundleSchema, CI_ASSESSMENTS, COMPREHENSION_ROOT, CiBlockOn, CiReviewResult, ComprehensionStore, ConflictReport, ConstraintNodeStore, Contributions, CriticalPathResolver, DEFAULT_RELEASE_INVENTORY_THRESHOLDS, DEFAULT_REMOTE_URL, DeploymentExitCode, DeploymentFsPort, DeploymentGateConfig, DeploymentGateResult, DepsCoverageGap, DetectStaleResult, DiffInfo, DriftConfig, DuplicationConfig, DuplicationReport, EntropyAnalyzer, EntropyConfig, Err, HarnessStrengthAuditor, InjectionFinding, ListProposalsOptions, LocalEndpointInvoke, Lockfile, LockfilePackage, MetricResult, ModelDriftResult, NO_PIPELINE_REVIEW, Ok, OsvAdvisory, OsvCheckResult, PHASE_COMPLEXITIES, PROVENANCE_TRAILER_KEYS, ParsedProvenanceStamp, PatternConfig, PhaseComplexity, PredictionEngine, PredictionResult, PredictionWarning, ProjectScanner, Proposal, ProposalStatus, ProtectedRegion, ProvenanceShapeResult, REVIEW_RIGORS, RUNNER_PRESETS, RawBackendsMap, RecoveryRecordSchema, RehearsalManifest, RehearsalScore, ReleaseChannel, ReleaseInventoryFsPort, ReleaseInventoryGitPort, ReleaseInventoryResult, ReleaseInventoryThresholds, ReleaseTag, ResolvedReviewBackend, Result, ReviewRigor, ReworkReport, RoadmapMeta, RollbackDecision, RollbackIO, RunCiReviewOptions, RunnerId, SECURITY_SCAN_DEFAULT_IGNORE, SECURITY_SCAN_GLOB, ScanConfigFileResult, ScanConfigFinding, ScanConfigResult, SecurityFinding, SecurityScanner, SecuritySeverity, SecurityTimelineManager, SentinelRecord, Severity, SpecImpactEstimator, StampCoverage, StrengthFinding, TimelineManager, TimelineSnapshot, TrendLine, TrendResult, TypeScriptParser, UnparsedFile, UnreleasedCommit, Violation, acknowledgeModelDrift, addProvenance, agentsMapSectionFindings, applyFixes, archAllowanceSlug, archAllowancesDir, assessDepsCoverage, buildCiReviewVerdict, buildSnapshot, checkDocCoverage, checkRoadmapAggregateDrift, checkRoadmapHealth, checkTaint, classifyRevert, clearTaint, collectPackageEntryPoints, computeOverallSeverity, computeReleaseInventory, computeRework, computeScanExitCode, createFixes, createNodeComprehensionIO, createNodeModuleSourceReader, createNodeRoadmapIO, createOsvClient, createTrackerClient, deepMergeConstraints, deriveDeploymentExitCode, detectCircularDepsInFiles, detectDeadCode, detectDeploymentSurface, detectDocDrift, detectRoadmapStorageMode, detectStaleConstraints, diff, evaluateDeploymentGate, evaluateModelSentinel, evaluateReleaseInventory, extractBundle, filterDiffByAllowances, findFixture, generateAgentsMap, generateSuggestions, getProposal, hasUnacknowledgedMaterialDrift, inert, invalidateCheckState, isWholeSnapshotContext, listProposals, listTaintedSessions, loadArchAllowances, loadCatalog, loadProjectRoadmapMode, loadTrackerClientConfigFromProject, loadTrackerSyncConfig, mapInjectionFindings, mapSecurityFindings, needsMergeOursDriverWarning, parseDiff, parseFileRegions, parseManifest, parseProvenanceStamp, parseRoadmap, parseSecurityConfig, plannedIssuesFromExternalIds, readLockfile, readSentinelHistory, regenerate, removeContributions, removeProvenance, renderParsedStamp, resolveArchBaseline, resolveDepsSettings, resolveReviewBackend, resolveRoadmapStore, roadmapSourceExists, runAll, runCiReview, scanForInjection, scoreRecovery, selectReviewTier, serializeMeta, sortMetricResults, stampCoverage, suppressMarkdownStructureFindings, toLayerConfig, toUnavailableCheck, unparsedFileGaps, updateProposal, validateAgentConfigs, validateAgentsMap, validateBranchName, validateDecisionNumbers, validateDependencies, validateKnowledgeMap, validateProvenanceTrailer, validatePulseConfig, validateRoadmapMode, validateSolutionsDir, validateStrategy, writeArchAllowance, writeConfig, writeLockfile } from '@harness-engineering/core'
 import { CraftFindingRecord, DEFAULT_SKIP_DIRS, DesignConstraintAdapter, GraphStore, KnowledgePipelineResult, NodeType, skipDirGlobs } from '@harness-engineering/graph'
 import { AbandonedSkill, AnalysisProvider, FailingSkill, GuardianAnalysis, OpenAICompatibleAnalysisProvider, OutcomeVerdict, SkillEffectivenessScore, SkillRegressionFixture, SkillRegressionVerdict, guardianFileLines, guardianFlags, readGuardianAnalyses, summarizeGuardian } from '@harness-engineering/intelligence'
 import { AgentDispatcher, AnalysisRecord, BUILT_IN_TASKS, CheckCommandRunner, CheckScriptRunner, CommandExecutor, FlightRecorder, MAINTENANCE_CHECK_MAX_BUFFER, MAINTENANCE_CHECK_TIMEOUT_MS, MaintenanceReporter, Orchestrator, PersistedOutputEntry, RunMode, RunRecord, RunResult, SyncMainResult, TaskDefinition, TaskOutputStore, TaskRunner, TaskSelectionFilter, UnitVerdict, WorkflowLoader, createAgentDispatcher, defaultFetchModels, defaultSyncMain, discoverCandidates, launchTUI, loadPublishedIndex, makeBackendResolver, migrateAgentConfig, renderAnalysisComment, runHarnessCheck, savePublishedIndex, selectTasks } from '@harness-engineering/orchestrator'
@@ -691,7 +707,7 @@ import { HolidayConfidenceResult, OutcomeQueryStore, SignalResult, SignalsResult
 import { AgentBackend, AgentConfig, BackendDef, CustomTaskDefinition, GitHubTrackerSyncConfig, INDEXED_FILE_KINDS, INSIGHTS_KEYS, IndexedFileKind, InsightsKey, InsightsReport, MaintenanceConfig, REVIEW_BACKENDS, REVIEW_MOMENTS, Result, ReviewBackend, ReviewBaseSource, ReviewMoment, ReviewTier, SkillAdoptionSummary, TrackerComment, UsageRecord, formatFindingsContract } from '@harness-engineering/types'
 import chalk from 'chalk'
 import { execFileSync, execSync } from 'child_process'
-import { Command, CommanderCommand, InvalidArgumentError, Option, OptionValues } from 'commander'
+import { Command, CommanderCommand, Option, OptionValues } from 'commander'
 import * as fs from 'fs'
 import * as fs from 'fs/promises'
 import { glob } from 'glob'

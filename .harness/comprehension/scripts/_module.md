@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'scripts'
-sourceHash: 'be5ba27b7331ed483f14c7df6255a95db2b7065e1c975b99eaacfde3c702389c'
+sourceHash: '80f959ddeb22b75825102dde59470131e776a64ff7ba555df61e6e3bf37c8c23'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -10,6 +10,7 @@ members:
     'assert-baseline-only-diff.mjs',
     'assert-diff-scope.mjs',
     'assert-vitest-ran.mjs',
+    'audit-alarm.mjs',
     'audit-exceptions.mjs',
     'benchmark-check.mjs',
     'check-changesets.mjs',
@@ -48,10 +49,12 @@ export REGISTRY_BASE
 export assessVitestLog
 export baseUrl
 export checkFloors
+export classifyGate
 export classifyLockfiles
 export classifyPublish
 export compareVersions
 export decideAction
+export deliver
 export deliverAlarm
 export evaluateCoverage
 export evaluateHealth
@@ -60,6 +63,7 @@ export extractFailures
 export extractNpmAdvisories
 export fetchRuns
 export findAdvancements
+export findOpenAlarm
 export findOpenAlarmIssue
 export findPinnedVersion
 export findReportPaths
@@ -84,8 +88,11 @@ export ratchetVerdict
 export readCliVersion
 export reconcile
 export registryUrl
+export renderAlarmBody
+export renderAlarmTitle
 export renderIssueBody
 export renderSummary
+export runGate
 export runRelease
 export satisfies
 export selectDecisiveRuns
@@ -101,10 +108,12 @@ export waitForVisibility
 ## Dependency Slice
 
 ```
+import { runGate } from './audit-exceptions.mjs'
 import { assertBaselineOnly } from './lib/baseline-diff-guard.mjs'
 import { computePublicSymbols, diffSymbols, parseManifest, renderManifest } from './lib/core-public-symbols.mjs'
 import { assertDiffScope } from './lib/diff-scope-guard.mjs'
 import { STANDARD_HOOKS, getConfig } from './lib/plugin-config.mjs'
+import { decideAction } from './main-health-check.mjs'
 import { execFileSync, execSync, spawn, spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'

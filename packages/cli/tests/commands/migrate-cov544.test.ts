@@ -4,6 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { runMigrate, createMigrateCommand } from '../../src/commands/migrate';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 let tmp: string;
 
@@ -108,15 +109,23 @@ describe('runMigrate — git repository move path', () => {
   it('uses git mv inside a real git repository', async () => {
     // A real repo exercises the isGitRepo=true branch + gitMv git path.
     try {
-      execFileSync('git', ['init', '-q'], { cwd: tmp, stdio: 'pipe' });
-      execFileSync('git', ['config', 'user.email', 't@t'], { cwd: tmp, stdio: 'pipe' });
-      execFileSync('git', ['config', 'user.name', 't'], { cwd: tmp, stdio: 'pipe' });
+      execFileSync('git', ['init', '-q'], { ...SPAWN_BOUND, cwd: tmp, stdio: 'pipe' });
+      execFileSync('git', ['config', 'user.email', 't@t'], {
+        ...SPAWN_BOUND,
+        cwd: tmp,
+        stdio: 'pipe',
+      });
+      execFileSync('git', ['config', 'user.name', 't'], {
+        ...SPAWN_BOUND,
+        cwd: tmp,
+        stdio: 'pipe',
+      });
     } catch {
       return; // git unavailable — skip silently
     }
     writeFile(tmp, '.harness/architecture/foo/ADR-001.md', '# ADR\n');
-    execFileSync('git', ['add', '-A'], { cwd: tmp, stdio: 'pipe' });
-    execFileSync('git', ['commit', '-qm', 'init'], { cwd: tmp, stdio: 'pipe' });
+    execFileSync('git', ['add', '-A'], { ...SPAWN_BOUND, cwd: tmp, stdio: 'pipe' });
+    execFileSync('git', ['commit', '-qm', 'init'], { ...SPAWN_BOUND, cwd: tmp, stdio: 'pipe' });
     const result = await runMigrate({ cwd: tmp, yes: true, orphanStrategy: 'skip' });
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.value.movesApplied).toBe(1);

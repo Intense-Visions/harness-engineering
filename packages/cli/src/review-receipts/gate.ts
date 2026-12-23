@@ -1,14 +1,20 @@
 import * as path from 'node:path';
 import {
+  archiveReviewRound,
   checkReviewerFindingsText,
+  interruptedArchiveFailure,
   readRegularFile,
   reviewFindingsReaderFor,
   reviewGateFailure,
   readReviewReceiptFile,
   expectedReviewMoment,
+  jsonObjectFields,
   phaseReviewBase,
+  listInterruptedArchives,
+  readArchivedRounds,
   sessionDirOfReviewDir,
   validateReviewReceipt,
+  type ArchiveRoundResult,
   type FindingsFileRange,
   type PhaseReviewBase,
   type ReviewGateContext,
@@ -18,7 +24,6 @@ import {
 import { REVIEW_MOMENTS, type ReviewMoment, type ReviewReceipt } from '@harness-engineering/types';
 import {
   earlierPhaseReceipt,
-  fields,
   isAncestor,
   isSha,
   listDiffFiles,
@@ -48,6 +53,19 @@ export interface CheckReviewReceiptOptions {
   moment?: ReviewMoment;
   /** Refuse a receipt path that leaves `cwd` (the MCP tool, whose arguments are unvalidated). */
   confine?: boolean;
+  /**
+   * `equal` (default): the reviewed head must be HEAD and the tracked files must equal it, as a
+   * review state requires. `ancestor`: HEAD or a commit in its history (git confirms), as the
+   * provenance stamp accepts for a review of an earlier commit of the branch; the working tree is
+   * then not checked (WORKTREE_DIRTY is never raised), because the tree the stamp is rendered in
+   * is not the tree any of those reviews read. `check-review-receipt` keeps both checks.
+   */
+  headRule?: 'equal' | 'ancestor';
+  /**
+   * The session state the caller already read (`readSessionReviewState`). Given, the gate does not
+   * read autopilot-state.json again, so one stamp is built from one read of it.
+   */
+  session?: { startingCommit?: string | undefined };
 }
 
 export interface CheckReviewReceiptReport {
@@ -70,9 +88,10 @@ type Range = { base: string; head: string; final: boolean; target: unknown };
 
 /** The receipt's claimed range, only when both ends are full shas (never pass free text to git). */
 function claimedRange(raw: unknown): Range | undefined {
-  const { base, head, target } = fields(fields(raw).diff);
+  const receipt = jsonObjectFields(raw) ?? {};
+  const { base, head, target } = jsonObjectFields(receipt.diff) ?? {};
   if (!isSha(base) || !isSha(head)) return undefined;
-  return { base, head, final: fields(raw).moment === 'final', target };
+  return { base, head, final: receipt.moment === 'final', target };
 }
 
 /**
@@ -95,9 +114,19 @@ function finalMergeBase(
   return { mergeBase: undefined, targetUnresolved: String(target) };
 }
 
-/** HEAD, resolved by git; empty when it cannot be resolved. */
-function currentHead(git: CwdGit, cwd: string): Pick<ReviewGateContext, 'head'> {
-  return { head: tryGit(git, ['rev-parse', 'HEAD'], cwd) ?? '' };
+/**
+ * HEAD, resolved by git; empty when it cannot be resolved. Under the `ancestor` rule, also whether
+ * the reviewed head is in HEAD's history.
+ */
+function currentHead(
+  git: CwdGit,
+  reviewed: string,
+  cwd: string,
+  rule: 'equal' | 'ancestor'
+): Pick<ReviewGateContext, 'head' | 'reviewedHeadInHistory'> {
+  const head = tryGit(git, ['rev-parse', 'HEAD'], cwd) ?? '';
+  if (rule === 'equal' || head === '') return { head };
+  return { head, reviewedHeadInHistory: isAncestor(git, reviewed, head, cwd) === true };
 }
 
 type Recomputed = Omit<
@@ -110,7 +139,12 @@ type Recomputed = Omit<
  * repository top, so the diff is listed repository-relative whatever the caller's directory and
  * diff config (`diff.relative`), which is how reviewers are told to list it.
  */
-function recompute(git: CwdGit, range: Range | undefined, cwd: string): Recomputed {
+function recompute(
+  git: CwdGit,
+  range: Range | undefined,
+  cwd: string,
+  rule: 'equal' | 'ancestor'
+): Recomputed {
   if (range === undefined) {
     return {
       head: '',
@@ -122,11 +156,11 @@ function recompute(git: CwdGit, range: Range | undefined, cwd: string): Recomput
   }
   const { base, head } = range;
   return {
-    ...currentHead(git, cwd),
+    ...currentHead(git, head, cwd, rule),
     diffFiles: listDiffFiles(git, base, head, cwd),
     baseIsAncestor: isAncestor(git, base, head, cwd),
     ...finalMergeBase(git, range, cwd),
-    worktreeClean: worktreeClean(git, cwd),
+    worktreeClean: rule === 'ancestor' ? 'not-checked' : worktreeClean(git, cwd),
   };
 }
 
@@ -186,9 +220,17 @@ function receiptRepository(
   return { status: 'outside-repo', path: at.path, dir: at.dir, ...tops };
 }
 
-/** A gate result for a receipt it did not check. */
+/**
+ * A gate result for a receipt it did not check. An archive interrupted after it moved the receipt
+ * is why one may be missing, so a staging directory it left beside a missing or unreadable receipt
+ * is reported too.
+ */
 function notGated(unread: UnreadReceipt): GatedReviewReceipt {
-  const failures = [failureFor(unread)];
+  const local = unread.status === 'missing' || unread.status === 'unreadable';
+  const interrupted = local
+    ? interruptedArchiveFailure(listInterruptedArchives(unread.dir))
+    : undefined;
+  const failures = [failureFor(unread), ...(interrupted === undefined ? [] : [interrupted])];
   const report = { pass: false, receiptPath: unread.path, failures, reviewersRun: 0 };
   return { read: false, unread, report: { ...report, reviewersRequired: 0 }, dir: unread.dir };
 }
@@ -206,15 +248,18 @@ export function gateReviewReceipt(opts: CheckReviewReceiptOptions): GatedReviewR
   const repo = receiptRepository(git, cwd, read);
   if ('status' in repo) return notGated(repo);
   const sessionDir = sessionDirOfReviewDir(read.dir);
-  const startingCommit = sessionStartingCommit(sessionDir);
+  const startingCommit =
+    opts.session === undefined ? sessionStartingCommit(sessionDir) : opts.session.startingCommit;
   const range = claimedRange(read.raw);
   const top = repo.top ?? cwd;
   const phaseBase = phaseBaseOf(git, { dir: read.dir, sessionDir, startingCommit, range, top });
-  const recomputed = recompute(git, range, top);
+  const recomputed = recompute(git, range, top, opts.headRule ?? 'equal');
   const result = validateReviewReceipt(read.raw, {
     ...recomputed,
     ...(startingCommit !== undefined && { startingCommit }),
     phaseBase,
+    archivedRounds: readArchivedRounds(read.dir),
+    interruptedArchives: listInterruptedArchives(read.dir),
     readFindings: reviewFindingsReaderFor(read.dir),
     expectedMoment: expectedReviewMoment(read.dir, opts.moment),
   });
@@ -267,6 +312,36 @@ function phaseBaseOf(
     startingCommit,
     startingCommitIsAncestor: startingCommit !== undefined && reachable(startingCommit),
   });
+}
+
+/**
+ * The base the gate would demand of the phase review `reviewDir` (`phase-N`) whose range ended at
+ * `head`: phaseBaseOf for that head. The stamp uses it to recompute an empty skip's range.
+ */
+export function phaseBaseAt(
+  git: CwdGit,
+  at: { reviewDir: string; head: string; startingCommit: string | undefined; top: string }
+): PhaseReviewBase {
+  const { reviewDir, head, startingCommit, top } = at;
+  const range: Range = { base: head, head, final: false, target: undefined };
+  const sessionDir = sessionDirOfReviewDir(reviewDir);
+  return phaseBaseOf(git, { dir: reviewDir, sessionDir, startingCommit, range, top });
+}
+
+/**
+ * `--archive-round`: archive a review's ended round before a fix round re-runs it (core
+ * `archiveReviewRound`). HEAD is read in the review directory's repository; the fix round needs
+ * a fix commit, so a HEAD still at the ended round's head is refused there.
+ */
+export function runArchiveReviewRound(opts: {
+  reviewDir: string;
+  cwd?: string;
+  git?: CwdGit;
+}): ArchiveRoundResult {
+  const { cwd = process.cwd(), git = runGitIn } = opts;
+  const dir = path.resolve(cwd, opts.reviewDir);
+  const head = tryGit(git, ['rev-parse', 'HEAD'], dir);
+  return archiveReviewRound(dir, { head: isSha(head) ? head : undefined });
 }
 
 export function runCheckReviewReceipt(opts: CheckReviewReceiptOptions): CheckReviewReceiptReport {

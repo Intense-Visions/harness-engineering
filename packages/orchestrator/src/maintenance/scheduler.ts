@@ -47,6 +47,13 @@ export class MaintenanceScheduler {
 
   private resolvedTasks: TaskDefinition[];
   private interval: ReturnType<typeof setInterval> | null = null;
+  /**
+   * Shutdown latch. stop() clears the interval, but an evaluate() already in
+   * flight kept walking its due-task queue and dispatched every remaining task
+   * AFTER stop() returned. evaluate() checks this after its leader-claim await
+   * and before each task; start() lowers it so a restart runs again.
+   */
+  private stopped = false;
   private isLeader = false;
   private lastLeaderClaim: string | null = null;
 
@@ -133,6 +140,7 @@ export class MaintenanceScheduler {
    */
   start(): void {
     if (this.interval) return; // Already started
+    this.stopped = false;
 
     const intervalMs = this.config.checkIntervalMs ?? 60_000;
     this.logger.info('MaintenanceScheduler starting', {
@@ -149,6 +157,7 @@ export class MaintenanceScheduler {
 
   /** Stop the scheduler and clear the interval timer. */
   stop(): void {
+    this.stopped = true;
     if (this.interval) {
       clearInterval(this.interval);
       this.interval = null;
@@ -168,7 +177,7 @@ export class MaintenanceScheduler {
     const evalTime = now ?? new Date();
 
     const isLeader = await this.attemptLeaderClaim(evalTime);
-    if (!isLeader) return;
+    if (!isLeader || this.stopped) return;
 
     const epochMinute = Math.floor(evalTime.getTime() / 60_000);
     const queue = this.buildQueue(evalTime, epochMinute);
@@ -228,6 +237,8 @@ export class MaintenanceScheduler {
    */
   private async processQueue(queue: TaskDefinition[], epochMinute: number): Promise<void> {
     for (const task of queue) {
+      // A stop() that landed while an earlier task ran: dispatch nothing more.
+      if (this.stopped) return;
       this.activeRun = { taskId: task.id, startedAt: new Date().toISOString() };
 
       const startedAt = this.activeRun.startedAt;

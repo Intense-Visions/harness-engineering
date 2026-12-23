@@ -225,4 +225,23 @@ describe('envelopeFromOptions', () => {
   it('parses k/M/B suffixes', () => {
     expect(envelopeFromOptions({ envelope: '250M' })?.envelopeTokens).toBe(250_000_000);
   });
+
+  // parseFloat turned `lots` into "no envelope" (an unbounded dispatch exiting 0)
+  // and `250Mx` into 250M.
+  it.each(['lots', '250Mx', '5abc', '1e9', '-250M', ''])(
+    'refuses an unreadable --envelope %j instead of treating it as unconfigured',
+    (bad) => {
+      expect(() => envelopeFromOptions({ envelope: bad })).toThrow(/--envelope must be/);
+    }
+  );
+
+  it('refuses an unreadable --fleet-envelope instead of dropping the sub-allocation', () => {
+    expect(() =>
+      envelopeFromOptions({ envelope: '1B', fleet: 'roadmap-fleet', fleetEnvelope: 'half' })
+    ).toThrow(/--fleet-envelope must be/);
+  });
+
+  it('accepts a numeric envelope from the CLI parser', () => {
+    expect(envelopeFromOptions({ envelope: 250_000_000 })?.envelopeTokens).toBe(250_000_000);
+  });
 });

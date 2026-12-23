@@ -52,7 +52,7 @@ import { handleAuthRoute } from './routes/auth';
 import { handleLocalModelRoute, handleLocalModelsRoute } from './routes/local-model';
 import type { GetLocalModelStatusFn, GetLocalModelStatusesFn } from './routes/local-model';
 import { handleStaticFile } from './static';
-import { PlanWatcher } from './plan-watcher';
+import { PlanWatcher, type PlanWatcherLogger } from './plan-watcher';
 import type { InteractionQueue, PendingInteraction } from '../core/interaction-queue';
 import type { AnalysisArchive } from '../core/analysis-archive';
 import type { StreamRecorder } from '../core/stream-recorder';
@@ -137,6 +137,8 @@ export interface Snapshotable {
 
 export interface ServerDependencies {
   interactionQueue?: InteractionQueue;
+  /** Structured logger for server-owned components (the plan watcher). */
+  logger?: PlanWatcherLogger;
   plansDir?: string;
   dashboardDir?: string;
   /** Claude CLI command name (default: 'claude') */
@@ -246,6 +248,10 @@ export class OrchestratorServer {
   private broadcaster: WebSocketBroadcaster;
   private orchestrator: Snapshotable;
   private interactionQueue: InteractionQueue | undefined;
+  /** Number of close() calls made by stop(), so start() can tell a stale
+   *  'close' event (from an earlier stop) from one that cancels its own bind. */
+  private closeCount = 0;
+  private logger: PlanWatcherLogger | undefined;
   private plansDir!: string;
   private dashboardDir!: string;
   private port: number;
@@ -332,6 +338,7 @@ export class OrchestratorServer {
 
   private initDependencies(deps?: ServerDependencies): void {
     this.interactionQueue = deps?.interactionQueue;
+    this.logger = deps?.logger;
     this.plansDir = deps?.plansDir ?? path.resolve('docs', 'plans');
     this.dashboardDir =
       deps?.dashboardDir ?? path.resolve('packages', 'dashboard', 'dist', 'client');
@@ -818,7 +825,11 @@ export class OrchestratorServer {
 
     // Start plan watcher if interaction queue is available
     if (this.interactionQueue) {
-      this.planWatcher = new PlanWatcher(this.plansDir, this.interactionQueue);
+      this.planWatcher = new PlanWatcher(
+        this.plansDir,
+        this.interactionQueue,
+        this.logger ? { logger: this.logger } : {}
+      );
       this.planWatcher.start();
     }
 
@@ -833,6 +844,7 @@ export class OrchestratorServer {
       // turns a multi-minute stall into an immediate, attributable error.
       const onError = (err: Error): void => {
         this.httpServer.removeListener('listening', onListening);
+        this.httpServer.removeListener('close', onClose);
         reject(
           new Error(`Orchestrator API failed to bind ${host}:${this.port}: ${err.message}`, {
             cause: err,
@@ -840,8 +852,26 @@ export class OrchestratorServer {
         );
       };
 
+      // A stop() that closes the server after listen() but before 'listening'
+      // cancels the bind: Node emits 'close' and never 'listening' or 'error',
+      // so without this the promise (and Orchestrator.start()) never settled.
+      // Node emits 'close' only once every connection has ended, so the event
+      // for an EARLIER stop() can arrive after this listen(); that one is stale
+      // and must not reject this bind (restart after stop()).
+      const closesBefore = this.closeCount;
+      const onClose = (): void => {
+        if (this.closeCount === closesBefore) return; // stale: an earlier stop()'s close
+        this.httpServer.removeListener('close', onClose);
+        this.httpServer.removeListener('listening', onListening);
+        this.httpServer.removeListener('error', onError);
+        reject(
+          new Error(`Orchestrator API server was closed before it bound ${host}:${this.port}`)
+        );
+      };
+
       const onListening = (): void => {
         this.httpServer.removeListener('error', onError);
+        this.httpServer.removeListener('close', onClose);
         // When port 0 was requested the OS assigns an ephemeral port; adopt it
         // so callers reading `this.port` (and the log line below) report where
         // the server is actually listening rather than the sentinel 0.
@@ -855,6 +885,7 @@ export class OrchestratorServer {
 
       this.httpServer.once('error', onError);
       this.httpServer.once('listening', onListening);
+      this.httpServer.on('close', onClose);
       this.httpServer.listen(this.port, host);
     });
   }
@@ -910,6 +941,7 @@ export class OrchestratorServer {
       this.planWatcher = null;
     }
     this.broadcaster.close();
+    this.closeCount++;
     this.httpServer.close();
   }
 }

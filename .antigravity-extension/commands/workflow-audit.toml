@@ -344,6 +344,11 @@ mcp:
     path: string
 type: rigid
 tier: 2
+keywords:
+  - workflow
+  - workflow audit
+  - GitHub Actions
+  - CI workflow
 phases:
   - name: inventory
     description: Enumerate workflow files, triggers, jobs, and repo-documented gates

@@ -172,11 +172,14 @@ describe('fix 4: diff.base is checked as far as git allows', () => {
   });
 });
 
+/** A blocking security finding is proven by an exploit (unit 5b); these rows are about counting. */
+const exploit = { attacker: 'outside-contributor', steps: 'probe', observed: 'impact' };
+
 describe('fix 5: one count per finding, and finding ids are unique across a review', () => {
   it('counts two distinct blocking findings at one file and start line as two', () => {
     const readFindings = files({
       bug: { findings: [finding('b1')] },
-      security: { findings: [finding('s1', { severity: 'critical' })] },
+      security: { findings: [finding('s1', { severity: 'critical', exploit })] },
     });
     const two = validateReviewReceipt(receipt({ blocking: 2 }), ctx({ readFindings }));
     expect(two.failures).toEqual([]);
@@ -194,7 +197,7 @@ describe('fix 5: one count per finding, and finding ids are unique across a revi
   it('fails a finding id used by two reviewers, and names the id', () => {
     const readFindings = files({
       bug: { findings: [finding('f1')] },
-      security: { findings: [finding('f1', { file: 'src/b.ts' })] },
+      security: { findings: [finding('f1', { file: 'src/b.ts', exploit })] },
     });
     const r = validateReviewReceipt(receipt({ blocking: 2 }), ctx({ readFindings }));
     expect(codes(r)).toEqual(['DUPLICATE_FINDING_ID']);
@@ -219,5 +222,40 @@ describe('fix 6: reviewersRun counts reviewers whose findings file loaded', () =
     expect(r.notLoaded).toEqual(['bug']);
     expect(r).not.toHaveProperty('unreadable');
     expect(r.loaded).toEqual(['compliance', 'security', 'architecture']);
+  });
+});
+
+describe('fix 13: a receipt may record its fix round and earlier rounds', () => {
+  it('accepts round and priorRounds and returns them on the parsed receipt', () => {
+    const priorRounds = [{ round: 1, head: OTHER, blocking: 3 }];
+    const r = validateReviewReceipt(receipt({ round: 2, priorRounds }), ctx());
+    expect(r.failures).toEqual([]);
+    expect(r.checked && r.receipt).toMatchObject({ round: 2, priorRounds });
+  });
+  it.each([
+    ['a round of zero', { round: 0 }],
+    ['a fractional round', { round: 1.5 }],
+    ['a prior round with no head', { priorRounds: [{ round: 1, blocking: 0 }] }],
+    ['a prior round with a short head', { priorRounds: [{ round: 1, head: 'abc', blocking: 0 }] }],
+  ])('rejects %s', (_name, over) => {
+    expect(codes(validateReviewReceipt(receipt(over), ctx()))).toEqual(['RECEIPT_INVALID']);
+  });
+});
+
+describe('fix 12: coverage of the diff by required reviewers is reported, not gated', () => {
+  it('reports the diff files any required reviewer examined over the diff files', () => {
+    const r = validateReviewReceipt(receipt(), ctx());
+    expect(r.pass).toBe(true);
+    expect(r.coverage).toEqual({ examined: 1, files: 2 });
+  });
+  it('does not count a file only a non-required reviewer examined', () => {
+    const reviewers = [...FULL.map(record), { ...record('adversarial'), required: false }];
+    const readFindings = files({ adversarial: { examinedFiles: ['src/b.ts'] } });
+    const r = validateReviewReceipt(receipt({ reviewers }), ctx({ readFindings }));
+    expect(r.coverage).toEqual({ examined: 1, files: 2 });
+  });
+  it('has no coverage when the diff could not be recomputed', () => {
+    const r = validateReviewReceipt(receipt(), ctx({ diffFiles: undefined }));
+    expect(r.coverage).toBeUndefined();
   });
 });

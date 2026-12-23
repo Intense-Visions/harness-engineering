@@ -5,12 +5,13 @@
  *   (Surface area → CLI).
  */
 
-import { Command } from 'commander';
+import { Command, Option } from 'commander';
 import { OutputFormatter, OutputMode } from '../output/formatter';
 import type { OutputModeType } from '../output/formatter';
 import { resolveOutputMode } from '../utils/output';
 import { logger } from '../output/logger';
 import { ExitCode } from '../utils/errors';
+import { integerFlag, choiceListFlag } from '../utils/flag-parsers';
 import {
   runTestCraft,
   type TestCraftInput,
@@ -18,11 +19,19 @@ import {
   type TestFramework,
 } from '../test-craft/index.js';
 
+/** Valid `--frameworks` values; mirrors the MCP tool's enum (#1957). */
+const TEST_FRAMEWORK_CHOICES: readonly TestFramework[] = [
+  'vitest',
+  'jest',
+  'mocha',
+  'playwright',
+  'pytest',
+];
 interface TestCraftCliOptions {
   files?: string[];
-  frameworks?: string[];
-  maxFiles?: string;
-  maxTestsPerFile?: string;
+  frameworks?: TestFramework[];
+  maxFiles?: number;
+  maxTestsPerFile?: number;
   /**
    * Backs `--no-source-pair`. Commander stores a negated flag under its
    * POSITIVE camelCase key — `true` by default, `false` when the flag is
@@ -34,6 +43,14 @@ interface TestCraftCliOptions {
   emit?: string;
 }
 
+/** Validated options (#1921, #1957), built outside the command chain. */
+function frameworksOption(): Option {
+  return new Option(
+    '--frameworks <names...>',
+    'Restrict to: vitest / jest / mocha / playwright / pytest'
+  ).argParser(choiceListFlag(TEST_FRAMEWORK_CHOICES));
+}
+
 export function createTestCraftCommand(): Command {
   return new Command('test-craft')
     .description(
@@ -41,9 +58,9 @@ export function createTestCraftCommand(): Command {
         'Fourth craft-pipeline ceiling skill. Per-test critique with best-effort source pairing.'
     )
     .option('-f, --files <files...>', 'Optional test file/glob scope')
-    .option('--frameworks <names...>', 'Restrict to: vitest / jest / mocha / playwright / pytest')
-    .option('--max-files <n>', 'Cap test file count (default: 100)')
-    .option('--max-tests-per-file <n>', 'Cap per-file test critique (default: 20)')
+    .addOption(frameworksOption())
+    .option('--max-files <n>', 'Cap test file count (default: 100)', integerFlag())
+    .option('--max-tests-per-file <n>', 'Cap per-file test critique (default: 20)', integerFlag())
     .option('--no-source-pair', 'Skip source-pairing resolution')
     .option(
       '--emit <path>',
@@ -86,10 +103,9 @@ export function createTestCraftCommand(): Command {
 function buildInput(opts: TestCraftCliOptions, cwd: string): TestCraftInput {
   const input: TestCraftInput = { path: cwd };
   if (opts.files !== undefined) input.files = opts.files;
-  if (opts.frameworks !== undefined) input.frameworks = opts.frameworks as TestFramework[];
-  if (opts.maxFiles !== undefined) input.maxFiles = parseInt(opts.maxFiles, 10);
-  if (opts.maxTestsPerFile !== undefined)
-    input.maxTestsPerFile = parseInt(opts.maxTestsPerFile, 10);
+  if (opts.frameworks !== undefined) input.frameworks = opts.frameworks;
+  if (opts.maxFiles !== undefined) input.maxFiles = opts.maxFiles;
+  if (opts.maxTestsPerFile !== undefined) input.maxTestsPerFile = opts.maxTestsPerFile;
   // `--no-source-pair` arrives as `sourcePair: false`; its absence as `true`.
   // Guard on the explicit `false` so the default path leaves the property off
   // the input entirely rather than sending a redundant `true`.

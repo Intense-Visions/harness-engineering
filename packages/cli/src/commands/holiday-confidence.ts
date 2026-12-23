@@ -16,9 +16,10 @@ import {
   type OutcomeQueryStore,
 } from '@harness-engineering/signals';
 import { logger } from '../output/logger';
+import { integerFlag } from '../utils/flag-parsers';
 
 interface HolidayConfidenceOptions {
-  window?: string;
+  window?: number;
   path?: string;
   json?: boolean;
 }
@@ -33,11 +34,6 @@ async function loadOutcomeStore(projectPath: string): Promise<OutcomeQueryStore 
   } catch {
     return undefined;
   }
-}
-
-function parseWindow(raw: string | undefined): number {
-  const n = raw === undefined ? NaN : Number(raw);
-  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 30;
 }
 
 function renderPretty(r: HolidayConfidenceResult): void {
@@ -71,7 +67,7 @@ export function createHolidayConfidenceCommand(): Command {
     .description(
       'Holiday Confidence KPI — % of merged PRs in the window that cleared review, outcome-eval, and the no-drift window gates.'
     )
-    .option('--window <days>', 'Rolling window in days (default 30)')
+    .option('--window <days>', 'Rolling window in days', integerFlag(), 30)
     .option('--path <dir>', 'Project root (default: cwd)')
     .option('--json', 'Emit JSON to stdout instead of pretty text')
     .action(async (_opts: HolidayConfidenceOptions, cmd: Command) => {
@@ -86,7 +82,7 @@ export function createHolidayConfidenceCommand(): Command {
       // for exactly this (snapshot.ts, usage.ts, scan-config.ts, create-skill.ts).
       const opts = cmd.optsWithGlobals() as HolidayConfidenceOptions;
       const projectPath = opts.path ?? process.cwd();
-      const windowDays = parseWindow(opts.window);
+      const windowDays = opts.window ?? 30;
       const graphStore = await loadOutcomeStore(projectPath);
 
       const result = await computeHolidayConfidence({

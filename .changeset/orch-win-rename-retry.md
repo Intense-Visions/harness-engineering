@@ -1,0 +1,5 @@
+---
+'@harness-engineering/orchestrator': patch
+---
+
+On Windows, resolving an interaction from a plan file could fail once and never succeed. `InteractionQueue` moves its temp file into place with a rename, and Windows refuses a rename over a file another handle has open (a concurrent `list()`, a dashboard poll, an antivirus scan) with EPERM, EACCES or EBUSY. The queue now retries those three errors with backoff, 1270 ms in total, before giving up. The backoff timers are unref'd. `PlanWatcher` no longer swallows a failed plan silently: it logs a warning and retries the same plan on the next scan, up to 5 attempts per plan version, with a fresh budget when the plan changes. After `PlanWatcher.stop()`, no handling starts and no rename retry runs, so a stopped watcher emits nothing; a rename that already landed still emits. The orchestrator now passes its structured logger to the plan watcher. `InteractionQueue` accepts `rename` and `renameRetryDelaysMs` options, and `updateStatus()` accepts `{ signal }`. `PlanWatcher` and `ServerDependencies` accept a `logger`.

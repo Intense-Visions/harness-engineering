@@ -16,6 +16,7 @@ vi.mock('../../../src/mcp/tools/review-pipeline', () => ({
 import { handleReviewChanges } from '../../../src/mcp/tools/review-changes';
 import { handleAnalyzeDiff, handleCreateSelfReview } from '../../../src/mcp/tools/feedback';
 import { handleRunCodeReview } from '../../../src/mcp/tools/review-pipeline';
+import { SPAWN_BOUND } from '../../e2e/support/spawn-bound';
 
 function tool(obj: unknown, isError = false) {
   return {
@@ -138,10 +139,13 @@ describe('review_changes branch coverage (cov544)', () => {
     let repo: string;
     beforeEach(() => {
       repo = fs.mkdtempSync(path.join(os.tmpdir(), 'rc-git-'));
-      execSync('git init -q', { cwd: repo });
-      execSync('git config user.email t@t.co && git config user.name t', { cwd: repo });
+      execSync('git init -q', { ...SPAWN_BOUND, cwd: repo });
+      execSync('git config user.email t@t.co && git config user.name t', {
+        ...SPAWN_BOUND,
+        cwd: repo,
+      });
       fs.writeFileSync(path.join(repo, 'f.ts'), 'export const a = 1;\n');
-      execSync('git add f.ts && git commit -q -m init', { cwd: repo });
+      execSync('git add f.ts && git commit -q -m init', { ...SPAWN_BOUND, cwd: repo });
       vi.mocked(handleAnalyzeDiff).mockResolvedValue(
         tool({ findings: [], summary: { filesChanged: 1 } })
       );
@@ -152,7 +156,7 @@ describe('review_changes branch coverage (cov544)', () => {
 
     it('returns staged diff when present', async () => {
       fs.writeFileSync(path.join(repo, 'f.ts'), 'export const a = 2;\n');
-      execSync('git add f.ts', { cwd: repo });
+      execSync('git add f.ts', { ...SPAWN_BOUND, cwd: repo });
       const r = await handleReviewChanges({ path: repo, depth: 'quick' });
       expect(r.isError).toBeFalsy();
       expect(parse(r).depth).toBe('quick');

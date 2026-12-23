@@ -3,7 +3,8 @@ import { Command } from 'commander';
 import type { CiReviewResult } from '@harness-engineering/core';
 
 // ── child_process stub (deterministic git + gh) ──────────────────────────────
-let ghCommentsJson = '{"comments":[]}';
+// The REST comments reply (`gh api --paginate --slurp`): a list of pages.
+let ghCommentsJson = '[[]]';
 const execFileSyncMock = vi.fn((cmd: string, args: string[]) => {
   if (cmd === 'git') {
     if (args[0] === 'rev-parse' && args[1] === 'HEAD') return 'headsha123';
@@ -21,7 +22,8 @@ const execFileSyncMock = vi.fn((cmd: string, args: string[]) => {
     return '';
   }
   if (cmd === 'gh') {
-    if (args.includes('view')) return ghCommentsJson;
+    if (args.includes('view')) return '{"number":7,"body":""}';
+    if (args[0] === 'api' && !args.includes('PATCH')) return ghCommentsJson;
     return '';
   }
   return '';
@@ -73,7 +75,7 @@ const exitSpy = vi.spyOn(process, 'exit').mockImplementation(((code?: number) =>
 beforeEach(() => {
   vi.clearAllMocks();
   exitCode = undefined;
-  ghCommentsJson = '{"comments":[]}';
+  ghCommentsJson = '[[]]';
   gatherSignals.mockResolvedValue({ signals: [], generatedAt: '2026-01-01' });
   graphLoad.mockResolvedValue(false);
 });
@@ -130,7 +132,7 @@ describe('buildBriefBody residual branches (cov544)', () => {
 
 describe('defaultPostBrief (cov544)', () => {
   it('posts a new sticky comment when none is marked', () => {
-    ghCommentsJson = '{"comments":[{"id":1,"body":"unrelated"}]}';
+    ghCommentsJson = '[[{"id":1,"body":"unrelated"}]]';
     defaultPostBrief('body-text');
     const commentCall = execFileSyncMock.mock.calls.find(
       (c) => c[0] === 'gh' && (c[1] as string[]).includes('comment')
@@ -139,7 +141,7 @@ describe('defaultPostBrief (cov544)', () => {
   });
 
   it('PATCHes the existing sticky comment when one carries the marker', () => {
-    ghCommentsJson = JSON.stringify({ comments: [{ id: 42, body: `${BRIEF_MARKER}\nold` }] });
+    ghCommentsJson = JSON.stringify([[{ id: 42, body: `${BRIEF_MARKER}\nold` }]]);
     defaultPostBrief('new-body');
     const patchCall = execFileSyncMock.mock.calls.find(
       (c) => c[0] === 'gh' && (c[1] as string[]).includes('PATCH')
@@ -149,7 +151,7 @@ describe('defaultPostBrief (cov544)', () => {
   });
 
   it('drops malformed comment records (missing id/body)', () => {
-    ghCommentsJson = JSON.stringify({ comments: [{ id: 'x' }, { body: 5 }, {}] });
+    ghCommentsJson = JSON.stringify([[{ id: 'x' }, { body: 5 }, {}]]);
     defaultPostBrief('body');
     // Falls through to a fresh post since nothing is a valid marked comment.
     const commentCall = execFileSyncMock.mock.calls.find(
@@ -208,10 +210,11 @@ describe('runPreMergeBrief with default seams (cov544)', () => {
   it('comment path with the default poster degrades gracefully when gh errors', async () => {
     const warns: string[] = [];
     const logs: string[] = [];
-    // gh 'view' returns comments, but force the poster to blow up on the post call.
+    // gh lists the PR and its comments, but force the poster to blow up on the post call.
     execFileSyncMock.mockImplementation((cmd: string, args: string[]) => {
       if (cmd === 'git') return args[0] === 'rev-parse' ? 'sha' : '';
-      if (cmd === 'gh' && args.includes('view')) return '{"comments":[]}';
+      if (cmd === 'gh' && args.includes('view')) return '{"number":7,"body":""}';
+      if (cmd === 'gh' && args[0] === 'api') return '[[]]';
       if (cmd === 'gh') throw new Error('no PR for branch');
       return '';
     });
@@ -250,5 +253,32 @@ describe('createPreMergeBriefCommand action (cov544)', () => {
       (c) => c[0] === 'git' && (c[1] as string[]).join(' ') === 'rev-parse HEAD'
     );
     expect(revParse).toBeUndefined();
+  });
+});
+
+describe('defaultPostBrief names the PR when it is known (a pull_request run is on a detached ref)', () => {
+  const post = (pr?: number) => {
+    execFileSyncMock.mockReset();
+    execFileSyncMock.mockImplementation((_cmd: string, args: string[]) =>
+      args.includes('view') ? '{"number":7,"body":""}' : args[0] === 'api' ? '[[]]' : ''
+    );
+    defaultPostBrief('body', pr);
+    return execFileSyncMock.mock.calls.map((c) => c[1] as string[]);
+  };
+  const list = (n: number) => [
+    'api',
+    '--paginate',
+    '--slurp',
+    `repos/{owner}/{repo}/issues/${n}/comments?per_page=100`,
+  ];
+  it("lists the named PR's comments through REST and comments on that PR", () => {
+    expect(post(31)).toEqual([list(31), ['pr', 'comment', '31', '--body-file', '-']]);
+  });
+  it("asks gh for the branch's PR when no number is known, then names it", () => {
+    expect(post()).toEqual([
+      ['pr', 'view', '--json', 'number,body,headRefOid'],
+      list(7),
+      ['pr', 'comment', '7', '--body-file', '-'],
+    ]);
   });
 });

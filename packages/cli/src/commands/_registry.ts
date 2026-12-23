@@ -89,7 +89,9 @@ import { createPulseCommand } from './pulse';
 import { createRecommendCommand } from './recommend';
 import { createRehearseCommand } from './rehearse';
 import { createReleaseInventoryCommand } from './release-inventory';
+import { createReviewAttributionCommand } from './review-attribution';
 import { createReviewCiCommand } from './review-ci';
+import { createReviewProvenanceCommand } from './review-provenance';
 import { createReviewTierCommand } from './review-tier';
 import { createReworkCommand } from './rework';
 import { createRoadmapCommand } from './roadmap';
@@ -214,7 +216,9 @@ export const commandCreators: Array<() => Command> = [
   createRecommendCommand,
   createRehearseCommand,
   createReleaseInventoryCommand,
+  createReviewAttributionCommand,
   createReviewCiCommand,
+  createReviewProvenanceCommand,
   createReviewTierCommand,
   createReworkCommand,
   createRoadmapCommand,

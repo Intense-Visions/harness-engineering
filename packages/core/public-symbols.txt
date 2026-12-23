@@ -23,6 +23,7 @@ AUTONOMY_OVERRIDE_BUSY
 AUTONOMY_RAISE_REJECTED
 AUTONOMY_SESSION_NOT_FOUND
 AUTONOMY_SOURCES
+AUTOPILOT_STATE_FILENAME
 AUTO_DECISIONS_FILE
 AUTO_DECISION_AUDIT_STATUSES
 AUTO_DECISION_INVALID
@@ -101,7 +102,9 @@ ArchMetricCategory
 ArchMetricCategorySchema
 ArchitectureOptions
 ArchiveHooks
+ArchiveRoundResult
 ArchiveSessionOptions
+ArchivedRound
 AriaConfidence
 AriaFinding
 AriaRule
@@ -116,6 +119,7 @@ AttributedSpendEvent
 AttributionInput
 AttributionReport
 AttributionResult
+AttributionSubject
 AuditCommandRunner
 AuditOptions
 AuditResult
@@ -156,6 +160,10 @@ AutonomySetting
 AutonomySettingSchema
 AutonomySource
 AutonomyUserConfig
+AutopilotPhaseEntry
+AutopilotPhaseEntrySchema
+AutopilotSessionState
+AutopilotSessionStateSchema
 BASELINE
 BEHAVIORAL_REQUIRED_SECTIONS
 BUG_DETECTION_DESCRIPTOR
@@ -329,6 +337,7 @@ CommentedCodeBlock
 CommitFormat
 CommitHistoryEntry
 CommitValidation
+CommitsAfter
 CompactionPipeline
 CompactionStrategy
 CompetingClaim
@@ -581,6 +590,7 @@ EvidenceMismatchAction
 ExclusionSet
 ExecFileLike
 ExecutorHealth
+ExpectedUnknown
 Export
 ExportMap
 ExternalSyncOptions
@@ -623,6 +633,8 @@ FileSkipReason
 FileSpool
 FileSpoolOptions
 FinalReviewBase
+FinalRowCoverage
+FindingAttribution
 FindingClass
 FindingIntegrityAction
 FindingIntegrityReport
@@ -891,6 +903,7 @@ ModuleSizeCollector
 ModuleSourceReader
 MonolithStore
 MonolithStoreOptions
+NO_PIPELINE_REVIEW
 NamedLocalModelStatus
 NewFeatureInput
 NoOpExecutor
@@ -926,6 +939,7 @@ OpenAIBackendDef
 OpenAICacheAdapter
 OptionalStrategySection
 OrchestratorResult
+OrphanDecision
 OrphanedDep
 OsvAdvisory
 OsvCheckResult
@@ -948,6 +962,7 @@ PII_FIELD_DENYLIST
 PII_LINE_RE
 PII_TOKENS
 PIPELINE_DOMAINS_OUTSIDE_RECEIPT
+PROVENANCE_MARKER
 PROVENANCE_TRAILER_KEYS
 PROVENANCE_TRAILER_VERSION
 PackedEnvelope
@@ -958,6 +973,7 @@ ParallelizationPlan
 ParallelizationWave
 ParseError
 ParsedFile
+ParsedProvenanceStamp
 ParsedSection
 ParsedStrategyDoc
 ParserLookup
@@ -1054,6 +1070,8 @@ ProtectedRegion
 ProtectedRegionMap
 ProtectionScope
 ProvenanceReport
+ProvenanceRow
+ProvenanceRowInput
 ProvenanceShapeFinding
 ProvenanceShapeIssueCode
 ProvenanceShapeResult
@@ -1096,10 +1114,14 @@ REQUIRED_STRATEGY_SECTIONS
 REVIEWS_DIRNAME
 REVIEW_BACKENDS
 REVIEW_BASE_SOURCES
+REVIEW_DECIDERS
+REVIEW_DECISION_KINDS
 REVIEW_GATE_FAILURE_CODES
 REVIEW_MOMENTS
 REVIEW_RECEIPT_FILENAME
 REVIEW_RIGORS
+REVIEW_SKIP_REASONS
+REVIEW_STAMP_STATES
 REVIEW_TIERS
 REVIEW_TIER_DEMOTIONS
 RIGID_SECTIONS
@@ -1117,6 +1139,7 @@ ReadAutoDecisionsOptions
 ReadCommitsOptions
 ReadOverrideResult
 ReadPnyonServeTokenDeps
+ReadReviewDecision
 ReceiptReadProblem
 ReceiptUnreadReason
 ReconcileResult
@@ -1188,13 +1211,22 @@ RetrospectiveOptions
 RetrospectiveReport
 ReviewAgentDescriptor
 ReviewAssessment
+ReviewAttributionContext
+ReviewAttributionRead
+ReviewAttributionRecord
+ReviewAttributionSummary
 ReviewBackend
 ReviewBaseSource
 ReviewChecklist
 ReviewComment
 ReviewConfidence
 ReviewContext
+ReviewDecider
+ReviewDecisionKind
+ReviewDecisionRecord
+ReviewDecisionRecordSchema
 ReviewDepth
+ReviewDirRead
 ReviewDomain
 ReviewFinding
 ReviewGateContext
@@ -1205,9 +1237,13 @@ ReviewItem
 ReviewMoment
 ReviewOutputOptions
 ReviewPipelineResult
+ReviewPriorRound
 ReviewReceipt
 ReviewRigor
+ReviewRunAttribution
+ReviewSkipReason
 ReviewStage
+ReviewStampState
 ReviewStrength
 ReviewSubagent
 ReviewTier
@@ -1282,6 +1318,7 @@ SDLC_CATEGORIES
 SDLC_EVENT_TYPES_V1
 SDLC_SPECVERSION
 SDLC_VERIFICATION_GRADES
+SECURITY_ATTACKERS
 SECURITY_DESCRIPTOR
 SECURITY_SCAN_DEFAULT_IGNORE
 SECURITY_SCAN_EXTENSIONS
@@ -1300,6 +1337,7 @@ SPILL_LOCATOR_SCHEME
 SPILL_THRESHOLD_ENV
 STALENESS_WARNING_DAYS
 STANDALONE_AGREEMENT
+STANDALONE_STAMP_STATES
 STANDARD_COGNITIVE_MODES
 STATIC_SUPPORTED_EXTENSIONS
 STATUS_RANK
@@ -1341,6 +1379,7 @@ SecretBackend
 SecretConfig
 SecretError
 SecretErrorCategory
+SecurityAttacker
 SecurityCategory
 SecurityCategorySnapshot
 SecurityCategorySnapshotSchema
@@ -1349,6 +1388,7 @@ SecurityConfig
 SecurityConfigSchema
 SecurityDirection
 SecurityDirectionSchema
+SecurityExploit
 SecurityFinding
 SecurityRule
 SecurityScanner
@@ -1380,6 +1420,7 @@ SessionBudgetSignal
 SessionEntry
 SessionEntryStatus
 SessionOverrideFileSchema
+SessionReviewState
 SessionSearchConfig
 SessionSearchMatch
 SessionSearchResult
@@ -1439,6 +1480,7 @@ SkillResult
 SkillRetroStat
 SkillTransitionQualityGate
 SkillUsageStats
+SkipCheck
 SkippedCreate
 SkippedFile
 SkippedRule
@@ -1493,7 +1535,13 @@ StaleConstraint
 StaleReference
 StalenessEntry
 StalenessReport
+StampCoverage
+StampGit
+StampNote
+StampRow
+StampSessionState
 StandaloneReviewBase
+StandaloneStampState
 StaticExtraction
 StepExecutor
 StepOutcome
@@ -1607,8 +1655,12 @@ UNMEASURED_SUPPLY_CHAIN_SCORE_CEILING
 UlidFactoryOptions
 UnexplainedConstraint
 UnfoldResult
+UnmeasuredReviewAttribution
 UnparsedFile
+UnreadReview
+UnreadReviewRow
 UnreleasedCommit
+UnreviewedCommits
 UnusedImport
 UpdateCheckState
 UsageRecord
@@ -1694,6 +1746,7 @@ analyzeSkillInstructionDensity
 appendFailure
 appendLearning
 appendProvenanceTrailer
+appendReviewAttribution
 appendSentinelRecord
 appendSessionEntry
 applyAblation
@@ -1712,6 +1765,7 @@ architecture
 archiveDoneShardsForProject
 archiveFailures
 archiveLearnings
+archiveReviewRound
 archiveSession
 archiveShardDir
 archiveShards
@@ -1721,6 +1775,7 @@ asStrategyDoc
 assembleCandidateReport
 assembleReport
 assembleRoadmap
+assembleStamp
 assertLeafWithinBudget
 assertPortUsable
 assertRegeneratedRoundTrip
@@ -1734,11 +1789,13 @@ assignTiers
 assigneeInvariantHolds
 attachGuardianCoverage
 attributeFailure
+attributionStampState
 auditStaleReferences
 autoDecisionLogPath
 autonomyAuditLogPath
 bestEffortScrub
 boundItems
+buildAttributionRecords
 buildAttributionReport
 buildCiReviewVerdict
 buildClaimBody
@@ -1756,9 +1813,11 @@ buildMdlReport
 buildMetabolismReport
 buildProjectContext
 buildProvenanceReport
+buildProvenanceRow
 buildSnapshot
 buildSpendLedgerFromTelemetry
 buildTaskGraph
+buildUnmeasuredRecord
 calculateCacheSavings
 calculateCost
 calibrateDepth
@@ -1907,6 +1966,7 @@ diagnoseTrackerShape
 diagnoseTrackerSyncConfig
 diff
 diffInWholeDays
+dismissedFindingIds
 emitFleetHandoffWritten
 emitFleetProvenanceWritten
 emitRoadmapClaim
@@ -2025,6 +2085,7 @@ ingestUrl
 initWaypointEmitter
 injectionRules
 insecureDefaultsRules
+interruptedArchiveFailure
 invalidateCheckState
 isAbandonedMidWorkflow
 isBadPort
@@ -2054,8 +2115,10 @@ isUpdateCheckEnabled
 isValidUlid
 isWholeSnapshotContext
 isoWeek
+jsonObjectFields
 latestSnapshot
 listActiveSessions
+listInterruptedArchives
 listProposals
 listPulseAdapters
 listRegisteredTrackerKinds
@@ -2106,6 +2169,7 @@ normalizeSince
 normalizeSpanText
 normalizeTokens
 normalizeViolationPattern
+noteText
 overlayClumpPolicy
 paginate
 pairedSourceCandidates
@@ -2135,6 +2199,7 @@ parseManifest
 parseMeta
 parseOwnerRepoFromRemoteUrl
 parseProtectedRegions
+parseProvenanceStamp
 parseProvenanceTrailer
 parseReferencedIssues
 parseReviewReceipt
@@ -2168,6 +2233,7 @@ pruneLearnings
 pushAssigneeToExternal
 reactRules
 readAdoptionRecords
+readArchivedRounds
 readArchivedShards
 readAutoDecisions
 readCheckState
@@ -2181,9 +2247,11 @@ readPendingChangesets
 readPnyonServeToken
 readRawCommits
 readRegularFile
+readReviewAttribution
 readReviewReceiptFile
 readSentinelHistory
 readSessionOverride
+readSessionReviewState
 readSessionSection
 readSessionSections
 readShardDir
@@ -2208,7 +2276,10 @@ removeProvenance
 renderAutoDecisionSummary
 renderDependencySlice
 renderInterfaceContract
+renderParsedStamp
+renderProvenanceBlock
 renderRetrospectiveMarkdown
+renderReviewAttributionReport
 renderServedUnit
 renderSynthesisMarkdown
 reportIgnoredClumpingBlock
@@ -2254,8 +2325,10 @@ resolveStreamPath
 resolveThresholds
 resolveTokenCounter
 restoreShards
+reviewAttributionPath
 reviewFindingsReaderFor
 reviewGateFailure
+reviewLabelOfDir
 roadmapAggregatePath
 roadmapSourceExists
 roadmapToShards
@@ -2332,10 +2405,12 @@ spearmanRankCorrelation
 spillIfNeeded
 splitBundlesByStage
 stageDomains
+stampCoverage
 standaloneReviewBase
 suggestCategory
 summarizeAutoDecisions
 summarizeLeafSpend
+summarizeReviewAttribution
 summarizeSemanticCoverage
 suppressMarkdownStructureFindings
 syncConstraintNodes

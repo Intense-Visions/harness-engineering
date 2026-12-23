@@ -11,6 +11,7 @@ import type { OutputModeType } from '../output/formatter';
 import { resolveOutputMode } from '../utils/output';
 import { logger } from '../output/logger';
 import { CLIError, ExitCode } from '../utils/errors';
+import { integerFlag } from '../utils/flag-parsers';
 
 interface CheckDocsOptions {
   cwd?: string;
@@ -170,7 +171,7 @@ function printCheckDocsResult(
 export function createCheckDocsCommand(): Command {
   const command = new Command('check-docs')
     .description('Check documentation coverage')
-    .option('--min-coverage <percent>', 'Minimum coverage percentage', '80')
+    .option('--min-coverage <percent>', 'Minimum coverage percentage', integerFlag(0, 100), 80)
     .option(
       '--findings-json',
       'Emit the machine-readable maintenance findings contract ({ findings: N }) as a trailing stdout line (#691)'
@@ -182,7 +183,7 @@ export function createCheckDocsCommand(): Command {
 
       const result = await runCheckDocs({
         configPath: globalOpts.config,
-        minCoverage: parseInt(opts.minCoverage, 10),
+        minCoverage: opts.minCoverage as number,
         json: globalOpts.json,
         verbose: globalOpts.verbose,
         quiet: globalOpts.quiet,

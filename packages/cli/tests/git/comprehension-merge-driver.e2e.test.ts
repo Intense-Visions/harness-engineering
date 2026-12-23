@@ -4,6 +4,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { compileModule, serializeUnit, type GenerateSemantic } from '@harness-engineering/core';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /**
  * ADR 0109 slice 5 — REAL git-merge exercise of the comprehension merge driver.
@@ -34,7 +35,12 @@ async function freshShard(summary: string): Promise<string> {
 }
 
 function git(cwd: string, ...args: string[]): string {
-  return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  return execFileSync('git', args, {
+    ...SPAWN_BOUND,
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
 }
 
 describe.skipIf(process.platform === 'win32' || !distBuilt)(

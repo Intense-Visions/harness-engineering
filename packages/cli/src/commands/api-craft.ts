@@ -9,6 +9,7 @@ import type { OutputModeType } from '../output/formatter';
 import { resolveOutputMode } from '../utils/output';
 import { logger } from '../output/logger';
 import { ExitCode } from '../utils/errors';
+import { integerFlag } from '../utils/flag-parsers';
 import { runApiCraft, type ApiCraftInput, type ApiCraftOutput } from '../api-craft/index.js';
 
 interface ApiCraftCliOptions {
@@ -16,7 +17,7 @@ interface ApiCraftCliOptions {
   routesDir?: string;
   specFile?: string;
   excludeDirs?: string[];
-  maxFiles?: string;
+  maxFiles?: number;
 }
 
 export function createApiCraftCommand(): Command {
@@ -33,7 +34,7 @@ export function createApiCraftCommand(): Command {
     .option('--routes-dir <dir>', 'Directory of route/handler definitions to critique')
     .option('--spec-file <file>', 'Explicit OpenAPI/Swagger document to critique')
     .option('--exclude-dirs <dirs...>', 'Additional subdir names to skip while walking')
-    .option('--max-files <n>', 'Cap surface count (default: 60)')
+    .option('--max-files <n>', 'Cap surface count (default: 60)', integerFlag())
     .action(runAction);
 }
 
@@ -43,14 +44,9 @@ function buildInput(cwd: string, opts: ApiCraftCliOptions): ApiCraftInput {
   if (opts.routesDir !== undefined) input.routesDir = opts.routesDir;
   if (opts.specFile !== undefined) input.specFile = opts.specFile;
   if (opts.excludeDirs !== undefined) input.excludeDirs = opts.excludeDirs;
-  if (opts.maxFiles !== undefined) {
-    const maxFiles = parseInt(opts.maxFiles, 10);
-    // A NaN cap scopes the sweep to nothing and reads as a clean run (#1929).
-    if (Number.isNaN(maxFiles)) {
-      throw new Error(`--max-files must be a number, got "${opts.maxFiles}"`);
-    }
-    input.maxFiles = maxFiles;
-  }
+  // `integerFlag` rejects a non-integer at parse time: a NaN cap would scope the
+  // sweep to nothing and read as a clean run (#1929, #1921).
+  if (opts.maxFiles !== undefined) input.maxFiles = opts.maxFiles;
   return input;
 }
 

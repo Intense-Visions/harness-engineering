@@ -7,6 +7,7 @@ import { runCheckReviewReceipt } from '../../src/review-receipts/gate';
 import { runReviewTier } from '../../src/commands/review-tier';
 import { isOwnBranchRef, runGitIn } from '../../src/review-receipts/io';
 import { formatCheckReviewReceipt } from '../../src/commands/check-review-receipt';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /**
  * Review round 4, fix 1, against real git: the branch under review is exactly
@@ -21,7 +22,7 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync(
     'git',
     ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args],
-    { cwd, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
+    { ...SPAWN_BOUND, cwd, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
   ).trim();
 const g = (...args: string[]) => git(tmp, ...args);
 const commit = (name: string) => {

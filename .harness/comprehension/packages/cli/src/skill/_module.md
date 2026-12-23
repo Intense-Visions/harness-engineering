@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/skill'
-sourceHash: '24cf1ec8a1ad370010ff35312496bfff220de73c9044e57272e70987ab3feda8'
+sourceHash: '6004199a6fa05bb7d3a50f13fecd125bb2885883ac6844e07b67012bb62a6186'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -40,6 +40,7 @@ export DOMAIN_SIGNALS
 export FALLBACK_RULES
 export FILESYSTEM_LEVELS
 export HEALTH_SIGNALS
+export QUERY_STOPWORDS
 export REWORK_ATTENTION_THRESHOLD
 export SCORING_WEIGHTS
 export SIGNAL_CATEGORIES
@@ -65,6 +66,7 @@ export computeParallelSafe
 export computeSkillsDirHash
 export computeStackMatch
 export computeTermOverlap
+export containsMarker
 export deriveCapabilities
 export derivePackageJson
 export deriveSignals
@@ -95,9 +97,11 @@ export loadOrGenerateProfile
 export loadOrRebuildIndex
 export matchContent
 export matchHardRules
+export matchesWholeWord
 export parseNewFilesOutput
 export parseNumstatOutput
 export parseSkillsMd
+export queryTermsOf
 export readLastHead
 export recommend
 export resolveMetricValue
@@ -106,6 +110,7 @@ export runHealthChecks
 export runReworkMetrics
 export saveCachedSnapshot
 export scoreByHealth
+export scoreCutoff
 export scoreSkill
 export scoreSkillByContent
 export sequenceRecommendations
@@ -135,7 +140,7 @@ import { buildSkillAddressIndex, recommend } from './recommendation-engine.js'
 import { FALLBACK_RULES } from './recommendation-rules.js'
 import { Recommendation, RecommendationResult, RecommendationUrgency } from './recommendation-types.js'
 import { SkillAddress, SkillMetadataSchema } from './schema.js'
-import { simpleStem } from './signal-extractor.js'
+import { containsMarker, matchesWholeWord, simpleStem } from './signal-extractor.js'
 import { StackProfile, detectDomainsFromFiles } from './stack-profile.js'
 import { ChangeType, DiffInfo, HEALTH_SIGNAL_NAMES, SIGNAL_CATEGORY_MAP, SignalName, detectChangeType, reconcilePassed } from '@harness-engineering/core'
 import '@harness-engineering/graph'

@@ -8,6 +8,7 @@ import { matchContent } from '../skill/content-matcher';
 import { generateSkillsMd } from '../skill/skills-md-writer';
 import { resolveConfig } from '../config/loader';
 import { logger } from '../output/logger';
+import { integerFlag } from '../utils/flag-parsers';
 
 export interface AdviseSkillsOptions {
   specPath: string;
@@ -176,7 +177,7 @@ export function createAdviseSkillsCommand(): Command {
     )
     .requiredOption('--spec-path <path>', 'Path to the spec (proposal.md)')
     .option('--thorough', 'Include Consider tier in output')
-    .option('--top <n>', 'Max skills per tier (default 5)', parseInt)
+    .option('--top <n>', 'Max skills per tier (default 5)', integerFlag())
     .option(
       '--dry-run',
       'Print the recommendations without writing SKILLS.md. Default: write.',

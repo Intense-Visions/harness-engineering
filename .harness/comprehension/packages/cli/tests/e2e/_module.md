@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/e2e'
-sourceHash: 'b3428f6be66b62b0005fba3cc7fd6c7a4af3fa06fadaf4029def070c1b509b83'
+sourceHash: 'd2a1720bed4040f0ca03ffe105587d095ad155ebe2eb9c193774139e23169b55'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -26,7 +26,8 @@ members:
 ## Dependency Slice
 
 ```
-import { HARNESS_BIN, cleanup, fakeProviderEnv, initGitRepo, loadClaudeEnvelope, removeFakeClaude, runHarness, scaffoldProject, skipTierB, skipUnlessBin, skipUnlessBinPosix, withFakeClaude } from './support'
+import { HARNESS_BIN, cleanup, fakeProviderEnv, initGitRepo, loadClaudeEnvelope, removeFakeClaude, runHarness, scaffoldProject, skipTierB, skipUnlessBin, skipUnlessBinPosix, throwIfSpawnIncomplete, withFakeClaude } from './support'
+import { SPAWN_BOUND, exitStatusOf, spawnSyncOrThrow } from './support/spawn-bound'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { chmodSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import * as fs from 'node:fs'

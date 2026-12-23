@@ -5,7 +5,9 @@ import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { runCheckReviewReceipt } from '../../src/review-receipts/gate';
 import { resolveFinalReviewBase } from '../../src/review-receipts/io';
+import { runReviewProvenanceRender } from '../../src/commands/review-provenance';
 import { formatReviewTier, runReviewTier } from '../../src/commands/review-tier';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /**
  * Round 4, fixes 1 and 2, against real git. The reviewer's reproduction: five commits, no
@@ -17,7 +19,7 @@ const g = (...args: string[]) =>
   execFileSync(
     'git',
     ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args],
-    { cwd: tmp, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
+    { ...SPAWN_BOUND, cwd: tmp, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
   ).trim();
 let commits: string[];
 const sessionDir = () => path.join(tmp, '.harness', 'sessions', 's1');
@@ -121,6 +123,14 @@ describe('fix 1: a starting-commit base must be the session starting commit', ()
     const elsewhere = path.join(tmp, 'copy');
     writeReview(elsewhere, commits[START]!, commits[HEAD]!, ['f2.txt']);
     expect(codes(elsewhere, 'final')).toEqual(['STARTING_COMMIT_UNKNOWN']);
+  });
+  it('the stamp applies the same check to the final row', () => {
+    writeState({ startingCommit: commits[START], phases: [] });
+    writeReview(finalDir(), commits[MID]!, commits[HEAD]!, ['f5.txt']);
+    const out = runReviewProvenanceRender({ session: 's1', cwd: tmp });
+    expect(out.ok && out.value.block).toMatch(
+      /\| final-all \| final \|.*FAIL: FINAL_BASE_NOT_MERGE_BASE/
+    );
   });
 });
 

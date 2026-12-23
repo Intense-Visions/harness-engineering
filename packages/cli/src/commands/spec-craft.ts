@@ -5,12 +5,14 @@
  *   (Surface area → CLI).
  */
 
-import { Command } from 'commander';
+import { Command, Option } from 'commander';
 import { OutputFormatter, OutputMode } from '../output/formatter';
 import type { OutputModeType } from '../output/formatter';
 import { resolveOutputMode } from '../utils/output';
 import { logger } from '../output/logger';
 import { ExitCode } from '../utils/errors';
+import { integerFlag, choiceListFlag, listFlag } from '../utils/flag-parsers';
+import { canonicalize } from '../spec-craft/extract/sections.js';
 import {
   runSpecCraft,
   type SpecCraftInput,
@@ -20,12 +22,38 @@ import {
 import { resolveCraftLlmConfig, type CraftLlmResolution } from '../shared/craft/llm/provider.js';
 import { formatCraftDiagnostic, type CraftScanTally } from '../shared/craft/diagnostics.js';
 
+/** Valid `--kinds` values; mirrors the MCP tool's enum (#1957). */
+const SPEC_KIND_CHOICES: readonly SpecKind[] = ['proposal', 'adr'];
 interface SpecCraftCliOptions {
   files?: string[];
-  kinds?: string[];
+  kinds?: SpecKind[];
   sections?: string[];
-  maxFiles?: string;
-  maxSectionsPerFile?: string;
+  maxFiles?: number;
+  maxSectionsPerFile?: number;
+}
+
+/** Validated options (#1921, #1957), built outside the command chain. */
+function sectionsOption(): Option {
+  // Canonical names come from whatever headings a doc has, so there is no closed
+  // set to validate against; normalize the way the extractor does instead.
+  return new Option(
+    '-s, --sections <names...>',
+    'Restrict to specific canonical section names'
+  ).argParser(listFlag(canonicalize));
+}
+
+function kindsOption(): Option {
+  return new Option(
+    '-k, --kinds <kinds...>',
+    'Restrict to proposal / adr (default: both)'
+  ).argParser(choiceListFlag(SPEC_KIND_CHOICES));
+}
+
+function maxSectionsPerFileOption(): Option {
+  return new Option(
+    '--max-sections-per-file <n>',
+    'Cap per-doc section critique (default: 10)'
+  ).argParser(integerFlag());
 }
 
 export function createSpecCraftCommand(): Command {
@@ -35,10 +63,10 @@ export function createSpecCraftCommand(): Command {
         'ceiling skill; 7 seed rubrics from the spec-quality canon. Per-section critique.'
     )
     .option('-f, --files <files...>', 'Optional spec file/glob scope')
-    .option('-k, --kinds <kinds...>', 'Restrict to proposal / adr (default: both)')
-    .option('-s, --sections <names...>', 'Restrict to specific canonical section names')
-    .option('--max-files <n>', 'Cap doc count (default: 50)')
-    .option('--max-sections-per-file <n>', 'Cap per-doc section critique (default: 10)')
+    .addOption(kindsOption())
+    .addOption(sectionsOption())
+    .option('--max-files <n>', 'Cap doc count (default: 50)', integerFlag())
+    .addOption(maxSectionsPerFileOption())
     .action(async (opts: SpecCraftCliOptions, cmd) => {
       const globalOpts = cmd.optsWithGlobals();
       const outputMode = resolveOutputMode(globalOpts);
@@ -47,11 +75,10 @@ export function createSpecCraftCommand(): Command {
 
       const input: SpecCraftInput = { path: cwd };
       if (opts.files !== undefined) input.files = opts.files;
-      if (opts.kinds !== undefined) input.kinds = opts.kinds as SpecKind[];
+      if (opts.kinds !== undefined) input.kinds = opts.kinds;
       if (opts.sections !== undefined) input.sections = opts.sections;
-      if (opts.maxFiles !== undefined) input.maxFiles = parseInt(opts.maxFiles, 10);
-      if (opts.maxSectionsPerFile !== undefined)
-        input.maxSectionsPerFile = parseInt(opts.maxSectionsPerFile, 10);
+      if (opts.maxFiles !== undefined) input.maxFiles = opts.maxFiles;
+      if (opts.maxSectionsPerFile !== undefined) input.maxSectionsPerFile = opts.maxSectionsPerFile;
 
       let result: SpecCraftOutput;
       try {

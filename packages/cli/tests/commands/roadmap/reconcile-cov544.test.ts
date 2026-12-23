@@ -159,6 +159,17 @@ describe('createRoadmapReconcileCommand', () => {
     expect(errSpy).toHaveBeenCalled();
   });
 
+  it.each(['12,abc', '12x', '12,0', '12,'])(
+    'exits on --from-issues %s instead of reconciling the valid part alone',
+    async (bad) => {
+      const cmd = createRoadmapReconcileCommand();
+      await expect(
+        cmd.parseAsync(['--cwd', cwd, '--from-issues', bad], { from: 'user' })
+      ).rejects.toThrow('process.exit called');
+      expect(errSpy.mock.calls.flat().join(' ')).toContain('is not an issue number');
+    }
+  );
+
   it('reconciles via --from-refs and completes without exiting on the error path', async () => {
     const cmd = createRoadmapReconcileCommand();
     // A valid ref for the linked row flips Alpha to done and returns ok (no exit).

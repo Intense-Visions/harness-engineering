@@ -10,6 +10,7 @@ import {
 } from '../../src/commands/review-tier';
 import { runCheckReviewReceipt } from '../../src/review-receipts/gate';
 import { formatCheckReviewReceipt } from '../../src/commands/check-review-receipt';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /**
  * Fixes 7 and 8, against real git. History: c0 is origin/main; c1 and c2 are a parent unit's
@@ -22,7 +23,7 @@ const g = (...args: string[]) =>
   execFileSync(
     'git',
     ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args],
-    { cwd: tmp, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
+    { ...SPAWN_BOUND, cwd: tmp, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
   ).trim();
 let c: string[];
 const FULL = ['compliance', 'bug', 'security', 'architecture'];

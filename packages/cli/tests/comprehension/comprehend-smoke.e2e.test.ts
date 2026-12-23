@@ -8,12 +8,13 @@
 // and is CI-safe. A gated live variant (HARNESS_E2E_LIVE=1) exercises the
 // provider path; it is skipped by default.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 // eslint-disable-next-line import/no-relative-packages -- shared repo-root test helper (#2089)
 import { removeTempDirSafely } from '../../../../tests/helpers/remove-temp-dir';
+import { spawnSyncOrThrow } from '../e2e/support/spawn-bound';
+import { runHarness } from '../e2e/support/harness-cli';
 
 // The built CLI entrypoint (turbo builds it before `test:coverage`). When absent
 // (someone ran the test without building), skip rather than fail — this is a
@@ -31,13 +32,12 @@ function comprehend(
   // update/freshness probes at startup. This smoke test is not about them, and
   // a probe that outlives the CLI must never be able to hold `cwd` (the scratch
   // project) open on Windows and red the teardown with EBUSY (#2652).
-  const res = spawnSync(process.execPath, [BIN, 'comprehend', ...args], {
+  // runHarness bounds the spawn and throws with the captured output on a hang (#2555).
+  return runHarness(['comprehend', ...args], {
     cwd,
-    encoding: 'utf8',
-    timeout: 60_000,
+    bin: BIN,
     env: { ...(env ?? process.env), HARNESS_NO_UPDATE_CHECK: '1' },
   });
-  return { status: res.status ?? -1, stdout: res.stdout ?? '', stderr: res.stderr ?? '' };
 }
 
 const UNIT = '.harness/comprehension/math/_module.md';
@@ -54,7 +54,7 @@ describe.skipIf(!HAS_BIN)('harness comprehend — E2E smoke (static, no LLM)', (
     );
     writeFileSync(path.join(proj, 'math', 'index.ts'), `export { add } from './add';\n`);
     // A real git repo (realistic; also lets --changed derive a surface if extended).
-    const git = (a: string[]) => spawnSync('git', a, { cwd: proj, encoding: 'utf8' });
+    const git = (a: string[]) => spawnSyncOrThrow('git', a, { cwd: proj });
     git(['init', '-q']);
     git(['config', 'user.email', 'e2e@test']);
     git(['config', 'user.name', 'e2e']);

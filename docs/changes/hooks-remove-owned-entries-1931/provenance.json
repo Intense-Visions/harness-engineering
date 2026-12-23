@@ -1,0 +1,14 @@
+{
+  "issues": [1931],
+  "route": "bug",
+  "stages": ["debugging"],
+  "closingKeyword": "Closes #1931",
+  "reproducingTest": "packages/cli/tests/commands/hooks.test.ts",
+  "assumptions": [
+    "Ownership mark: a hook entry is harness-owned iff its command runs a script under `.harness/hooks/<name>.js` -- true of the current buildHookCommand form and the legacy `--show-toplevel` form; nothing else is touched.",
+    "`hooks remove` never deletes .claude/settings.json; when nothing of the user's is left it writes `{}` (the file may predate harness).",
+    "Sibling in the same class swept: `hooks init` (mergeSettings) replaced the whole `hooks` key and so dropped user-authored hook entries on install; it now replaces only harness-owned entries.",
+    "A `hooks` value whose shape is not a plain object, or an entry whose shape is not understood, is left as-is: an entry we cannot read is not one we can prove we own.",
+    "Not changed: `hooks remove` still does not unwire session-retrospect from Gemini/Codex/Cursor configs (an under-removal, not the over-removal this issue is about)."
+  ]
+}

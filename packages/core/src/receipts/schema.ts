@@ -8,6 +8,7 @@ import {
   REVIEW_MOMENTS,
   REVIEW_TIER_DEMOTIONS,
   REVIEW_TIERS,
+  SECURITY_ATTACKERS,
   Ok,
   Err,
   type EscapedFrom,
@@ -61,6 +62,7 @@ export const REVIEWER_ID_PATTERN = /^[a-z][a-z0-9-]*$/;
 const reviewerId = z.string().regex(REVIEWER_ID_PATTERN, 'must match ^[a-z][a-z0-9-]*$');
 const sha = z.string().regex(FULL_SHA_PATTERN, 'must be a resolved 40-character sha');
 const count = z.number().int().nonnegative();
+const round = z.number().int().positive();
 
 export const ReviewerRecordSchema = z.object({
   id: reviewerId,
@@ -94,6 +96,8 @@ export const ReviewReceiptSchema = z
     reviewers: z.array(ReviewerRecordSchema).min(1),
     blocking: count,
     advisory: count,
+    round: round.exactOptional(),
+    priorRounds: z.array(z.object({ round, head: sha, blocking: count })).exactOptional(),
   })
   .superRefine((r, ctx) => {
     // A demotion says a review ran below its computed tier, so it is valid only on one. A final
@@ -109,11 +113,22 @@ export const ReviewReceiptSchema = z
           'full, or a final or standalone review)',
       });
     }
-    if (r.diff.target !== undefined && r.moment !== 'final') {
-      const message = 'target is set only on a final receipt';
+    if (r.diff.target !== undefined && r.moment === 'phase') {
+      const message = 'target is set only on a final or standalone receipt';
       ctx.addIssue({ code: 'custom', path: ['diff', 'target'], message });
     }
   });
+
+/** A required text of an exploit: present and not blank. */
+const exploitText = z.string().regex(/\S/, 'must not be blank');
+
+/** The exploit that proves a blocking security finding (unit 5b; the gate requires it there). */
+const SecurityExploitSchema = z.object({
+  attacker: z.enum(SECURITY_ATTACKERS),
+  steps: exploitText,
+  observed: exploitText,
+  reproduction: exploitText.exactOptional(),
+});
 
 export const ReceiptFindingSchema = z
   .looseObject({
@@ -124,6 +139,7 @@ export const ReceiptFindingSchema = z
     title: z.string().min(1),
     findingClass: z.enum(FINDING_CLASSES).exactOptional(),
     escapedFrom: z.enum(ESCAPED_FROM_STAGES).exactOptional(),
+    exploit: SecurityExploitSchema.exactOptional(),
   })
   .superRefine((f, ctx) => {
     if (!isBlockingSeverity(f.severity)) return;
@@ -170,7 +186,16 @@ export interface ReviewFindingTally {
   blocking: BlockingReceiptFinding[];
   /** How many `suggestion` findings the files hold. */
   advisory: number;
+  /**
+   * How many of those suggestions are the `security` reviewer's and have a title that begins
+   * `Unproven:`: security findings it could not prove with an exploit (unit 5b). They are in
+   * `advisory`, never in `blocking`. Always set by tallyReviewFindings; absent reads as 0.
+   */
+  unprovenSecurity?: number;
 }
+
+/** The title prefix of a security finding downgraded to a suggestion for want of an exploit. */
+const UNPROVEN_SECURITY_TITLE_PREFIX = 'Unproven:';
 
 /**
  * The one counting rule the receipt and the gate share: every
@@ -181,5 +206,17 @@ export interface ReviewFindingTally {
 export function tallyReviewFindings(files: readonly ReviewerFindingsFile[]): ReviewFindingTally {
   const all = files.flatMap((file) => file.findings);
   const blocking = all.filter(isBlockingFinding);
-  return { blocking, advisory: all.filter((f) => !isBlockingSeverity(f.severity)).length };
+  const unprovenSecurity = files
+    .filter((file) => file.reviewerId === 'security')
+    .flatMap((file) => file.findings)
+    .filter(
+      (f) =>
+        !isBlockingSeverity(f.severity) &&
+        f.title.trimStart().startsWith(UNPROVEN_SECURITY_TITLE_PREFIX)
+    ).length;
+  return {
+    blocking,
+    advisory: all.filter((f) => !isBlockingSeverity(f.severity)).length,
+    unprovenSecurity,
+  };
 }

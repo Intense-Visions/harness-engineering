@@ -255,12 +255,19 @@ export function reconcile({ activeAdvisoryIds, register, now = new Date() }) {
  * stdout from the thrown error too. Throws only when the output cannot be
  * parsed as JSON (so the caller fails closed rather than passing silently).
  *
+ * Runs in `repoRoot` so the root lockfile is audited whatever the caller's cwd.
+ *
+ * @param {string} repoRoot
  * @returns {unknown}
  */
-function runAudit() {
+function runAudit(repoRoot) {
   let stdout;
   try {
-    stdout = execSync('pnpm audit --json', { encoding: 'utf-8', maxBuffer: 64 * 1024 * 1024 });
+    stdout = execSync('pnpm audit --json', {
+      cwd: repoRoot,
+      encoding: 'utf-8',
+      maxBuffer: 64 * 1024 * 1024,
+    });
   } catch (err) {
     // Non-zero exit (vulnerabilities present) still delivers JSON on stdout.
     stdout = err && typeof err.stdout === 'string' ? err.stdout : '';
@@ -330,32 +337,61 @@ function loadRegister(repoRoot) {
   return pkg.auditExceptions || {};
 }
 
-function main() {
-  const here = dirname(fileURLToPath(import.meta.url));
-  const repoRoot = resolve(here, '..');
-
+/**
+ * Run the audits and reconcile them against the register, without printing or
+ * exiting. Shared by the PR gate (`main`) and the nightly alarm
+ * (`scripts/audit-alarm.mjs`, issue #2203), so both judge by the same rules.
+ *
+ * `error` is set when the audit itself could not run: callers must treat that
+ * as "could not tell", never as a pass.
+ *
+ * @param {string} repoRoot
+ * @returns {{
+ *   error?: string,
+ *   ok: boolean,
+ *   advisories: Array<{id: string, severity: string, module: string, lockfile: string}>,
+ *   auditedLockfiles: string[],
+ *   register: Record<string, unknown>,
+ *   failures: Array<{type: string, id: string, detail: string}>,
+ *   warnings: Array<{type: string, id: string, detail: string}>,
+ *   covered: string[],
+ * }}
+ */
+export function runGate(repoRoot) {
   let advisories;
   let lockfiles;
+  let register;
   try {
-    advisories = extractAdvisories(runAudit()).map((a) => ({ ...a, lockfile: 'pnpm-lock.yaml' }));
+    // Inside the try: a malformed package.json means we cannot judge, so it
+    // reports as `error` (indeterminate), never as a crash or a pass.
+    register = loadRegister(repoRoot);
+    advisories = extractAdvisories(runAudit(repoRoot)).map((a) => ({
+      ...a,
+      lockfile: 'pnpm-lock.yaml',
+    }));
     lockfiles = classifyLockfiles(listTrackedFiles(repoRoot));
     for (const lf of lockfiles.npm) {
       const found = extractNpmAdvisories(runNpmAudit(resolve(repoRoot, lf)));
       advisories.push(...found.map((a) => ({ ...a, lockfile: lf })));
     }
   } catch (err) {
-    console.error(`\naudit-exceptions: ${err.message}\n`);
-    process.exit(1);
+    return {
+      error: err instanceof Error ? err.message : String(err),
+      ok: false,
+      advisories: [],
+      auditedLockfiles: [],
+      register: {},
+      failures: [],
+      warnings: [],
+      covered: [],
+    };
   }
 
-  const register = loadRegister(repoRoot);
-  const activeAdvisoryIds = advisories.map((a) => a.id);
   const result = reconcile({
-    activeAdvisoryIds,
+    activeAdvisoryIds: advisories.map((a) => a.id),
     register,
     now: new Date(),
   });
-  const { warnings, covered } = result;
   const failures = [
     ...lockfiles.unaudited.map((lf) => ({
       type: 'unaudited-lockfile',
@@ -364,9 +400,29 @@ function main() {
     })),
     ...result.failures,
   ];
-  const ok = failures.length === 0;
+  return {
+    ok: failures.length === 0,
+    advisories,
+    auditedLockfiles: ['pnpm-lock.yaml', ...lockfiles.npm],
+    register,
+    failures,
+    warnings: result.warnings,
+    covered: result.covered,
+  };
+}
 
-  const auditedLockfiles = ['pnpm-lock.yaml', ...lockfiles.npm];
+function main() {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const repoRoot = resolve(here, '..');
+
+  const gate = runGate(repoRoot);
+  if (gate.error) {
+    console.error(`\naudit-exceptions: ${gate.error}\n`);
+    process.exit(1);
+  }
+  const { advisories, register, warnings, covered, failures, ok, auditedLockfiles } = gate;
+  const activeAdvisoryIds = advisories.map((a) => a.id);
+
   console.log(
     `audit-exceptions: audited ${auditedLockfiles.length} ${auditedLockfiles.length === 1 ? 'lockfile' : 'lockfiles'} (${auditedLockfiles.join(', ')}); ` +
       `${new Set(activeAdvisoryIds).size} active ${new Set(activeAdvisoryIds).size === 1 ? 'advisory' : 'advisories'}, ` +

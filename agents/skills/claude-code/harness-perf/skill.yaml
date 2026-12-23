@@ -34,6 +34,11 @@ mcp:
     path: string
 type: rigid
 tier: 2
+keywords:
+  - perf
+  - performance
+  - benchmark
+  - performance budget
 phases:
   - name: analyze
     description: Run structural complexity and coupling checks

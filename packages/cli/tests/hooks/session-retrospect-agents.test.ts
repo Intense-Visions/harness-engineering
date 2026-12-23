@@ -11,6 +11,7 @@ import {
   copyFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { SPAWN_BOUND, exitStatusOf } from '../e2e/support/spawn-bound';
 
 /**
  * Per-agent session-retrospect entry points (Gemini CLI, Codex CLI, Cursor).
@@ -171,7 +172,7 @@ function runAgent(
     timeout: 60000,
     env: { ...process.env, ...env },
   });
-  return { exitCode: result.status ?? (result.signal ? 0 : 1), stderr: result.stderr ?? '' };
+  return { exitCode: exitStatusOf(result, `${spec.script} hook`), stderr: result.stderr ?? '' };
 }
 
 const ON = { HARNESS_SESSION_RETROSPECTION: '1' };
@@ -215,6 +216,7 @@ function assertFailSoftOnMalformed(dir: string, spec: AgentSpec): void {
   const args =
     spec.delivery === 'argv' ? [join(dir, spec.script), 'not json'] : [join(dir, spec.script)];
   const result = spawnSync('node', args, {
+    ...SPAWN_BOUND,
     input: spec.delivery === 'stdin' ? 'not json' : undefined,
     encoding: 'utf-8',
     cwd: dir,

@@ -60,6 +60,7 @@ All phases read from and write to a shared `DesignPipelineContext`:
 interface DesignPipelineContext {
   /** Deprecated (removed in the next major): whether graph.json exists in resolveGraphDir(path) — the project's own .harness/graph, or the main checkout's in a linked worktree with none. No verifier reads it. */
   graphAvailable: boolean;
+  /** FRESHEN's measurement only (FILL records its scaffolds in `bootstrapped`, never here). Unmeasured defaults when phasesSkipped includes 'freshen'. */
   inputs: {
     designMdExists: boolean;
     tokensJsonExists: boolean;
@@ -76,6 +77,8 @@ interface DesignPipelineContext {
   exclusions: Set<string>;
   /** false when detect-drift threw or abstained — then an empty `exclusions` means "not measured", not "none applied". */
   exclusionsMeasured: boolean;
+  /** Phases this run skipped: 'freshen' (--no-freshen), 'fix' (no --fix), 'fill' (--no-fill). Their fields hold zero-value defaults — read this before treating them as measured. */
+  phasesSkipped: Array<'freshen' | 'fix' | 'fill'>;
   /** Non-fatal notices, e.g. a deprecated option that changed nothing. */
   warnings: string[];
   verifiersRun: string[];
@@ -103,7 +106,7 @@ The context is passed to sub-skills via `.harness/handoff.json` with a `pipeline
 
 ### Phase 1: FRESHEN — Input Freshness Check
 
-**Skip this phase if `--no-freshen` flag is set.**
+**Skip this phase if `--no-freshen` flag is set.** A skipped FRESHEN is recorded in `context.phasesSkipped` (`'freshen'`), and the human report prints `FRESHEN  skipped (--no-freshen): inputs not measured` rather than the default `no` values. The same marker covers FIX without `--fix` (`'fix'`) and FILL under `--no-fill` (`'fill'`).
 
 1. **Check input file presence:**
    - `design-system/DESIGN.md` exists?
@@ -243,7 +246,7 @@ Verdict: ✓ pass
 Phases:
   FRESHEN  inputs: DESIGN.md=yes tokens.json=yes registry=yes brand=yes
   DETECT   drift findings: 0
-  FIX      iterations: 0, fixes applied: 0
+  FIX      not run (pass --fix)
   AUDIT    anatomy: 0, brand: 0
   FILL     bootstrapped: none, craft suggestions: 0
 
@@ -281,7 +284,7 @@ Verdict: ⚠ warn
 Phases:
   FRESHEN  inputs: DESIGN.md=no tokens.json=no registry=no brand=no
   DETECT   drift findings: 0
-  FIX      iterations: 0, fixes applied: 0
+  FIX      not run (pass --fix)
   AUDIT    anatomy: 0, brand: 0
   FILL     bootstrapped: designMd, tokensJson, componentRegistry, brandRules, craft suggestions: 0
 

@@ -15,7 +15,13 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { closeSync, openSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { HARNESS_BIN, scaffoldProject, cleanup, skipUnlessBin } from './support';
+import {
+  HARNESS_BIN,
+  scaffoldProject,
+  cleanup,
+  skipUnlessBin,
+  throwIfSpawnIncomplete,
+} from './support';
 
 // Enough undocumented files that the JSON is well past one pipe buffer
 // (~87 KB > 64 KiB / 68 KiB) so the pre-fix truncation is deterministic.
@@ -50,10 +56,17 @@ describe.skipIf(skipUnlessBin)('harness --json output through a pipe (#2254)', (
     const outPath = path.join(proj, 'out.json');
     const fd = openSync(outPath, 'w');
     try {
-      spawnSync(process.execPath, [HARNESS_BIN, '--json', 'check-docs'], {
+      const control = spawnSync(process.execPath, [HARNESS_BIN, '--json', 'check-docs'], {
         cwd: proj,
         stdio: ['ignore', fd, 'pipe'],
         timeout: 120_000,
+        killSignal: 'SIGKILL',
+      });
+      throwIfSpawnIncomplete(control, {
+        command: 'harness --json check-docs',
+        cwd: proj,
+        bin: HARNESS_BIN,
+        timeoutMs: 120_000,
       });
     } finally {
       closeSync(fd);
@@ -76,6 +89,13 @@ describe.skipIf(skipUnlessBin)('harness --json output through a pipe (#2254)', (
       stdio: ['ignore', 'pipe', 'pipe'],
       maxBuffer: 16 * 1024 * 1024,
       timeout: 120_000,
+      killSignal: 'SIGKILL',
+    });
+    throwIfSpawnIncomplete(res, {
+      command: 'harness --json check-docs',
+      cwd: proj,
+      bin: HARNESS_BIN,
+      timeoutMs: 120_000,
     });
     // Coverage is 0% over 1500 files: verified and failed, not an error/abstain.
     expect(res.status).toBe(1);

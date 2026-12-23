@@ -11,6 +11,7 @@ import type {
 import { TELEMETRY_SYNTHESIS_SECTIONS } from '@harness-engineering/types';
 import { logger } from '../../output/logger';
 import { resolveInsightsEntropyGatherer } from '../../shared/insights-entropy';
+import { integerFlag } from '../../utils/flag-parsers';
 
 /** The section names a caller may `--skip`. */
 const SKIPPABLE = new Set<string>(TELEMETRY_SYNTHESIS_SECTIONS);
@@ -112,17 +113,11 @@ async function loadInsights(cwd: string, skip: boolean): Promise<InsightsReport 
   }
 }
 
-function parseWindow(raw: string | undefined): number | null {
-  if (raw == null) return null;
-  const n = parseInt(raw, 10);
-  return Number.isFinite(n) && n > 0 ? n : null;
-}
-
 interface SynthesizeOptions {
   json?: boolean;
   out?: string;
   skip: string[];
-  window?: string;
+  window?: number;
 }
 
 /** Writes the report to `outPath` (creating parent dirs) and logs a one-line confirmation. */
@@ -152,7 +147,7 @@ async function runSynthesize(opts: SynthesizeOptions): Promise<void> {
       buildEffectiveness: makeEffectivenessBuilder(intelligence),
       outcomeNodes: skipSet.has('outcomes') ? null : await loadOutcomeNodes(cwd),
     },
-    { windowDays: parseWindow(opts.window), skip }
+    { windowDays: opts.window ?? null, skip }
   );
 
   const output = opts.json
@@ -176,6 +171,10 @@ export function createSynthesizeCommand(): Command {
       (value: string, previous: string[]) => [...previous, value],
       [] as string[]
     )
-    .option('--window <days>', 'Bound adoption/usage/outcome sources to the trailing N days')
+    .option(
+      '--window <days>',
+      'Bound adoption/usage/outcome sources to the trailing N days',
+      integerFlag()
+    )
     .action((opts: SynthesizeOptions) => runSynthesize(opts));
 }

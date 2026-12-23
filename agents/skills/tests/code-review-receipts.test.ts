@@ -435,6 +435,10 @@ describe('review round 3: moment, base, phases and the mechanical exit (A1, A2, 
     );
   });
   it('A2: the N of a review directory is the 0-based phase position a decision record carries', () => {
+    expect(md()).toMatch(
+      /`\{N\}` is the phase's 0-based position in the session's `phases\[\]` list, the same number a review decision record carries as `phase`: the first phase's review is in `phase-0`/
+    );
+    expect(md()).toMatch(/The provenance stamp prints the earlier totals\./);
     expect(section(md(), '## Argument Resolution')).toMatch(
       /where `\{N\}` is the phase's 0-based position, so `phase-0` for the first phase/
     );
@@ -550,7 +554,12 @@ describe('review round 3: craft, dispatched mode and the reviewer self-check (A6
       ),
       'utf-8'
     );
-    for (const flag of ['--findings <file>', '--base <sha>', '--head <sha>']) {
+    for (const flag of [
+      '--findings <file>',
+      '--base <sha>',
+      '--head <sha>',
+      '--archive-round <review-dir>',
+    ]) {
       expect(cli, flag).toContain(`'${flag}'`);
     }
   });
@@ -598,8 +607,18 @@ describe('review round 3: craft, dispatched mode and the reviewer self-check (A6
     add(example, { ...range, base: '3'.repeat(40) });
     add(JSON.stringify({ ...file, reviewerId: 'not-a-reviewer' }), { ranged: false });
     add(example, { ...range, diffFiles: ['other.ts'] });
+    // Unit 5b: a blocking finding of the security reviewer with no exploit.
+    const unproven = {
+      ...finding,
+      severity: 'critical',
+      findingClass: 'other',
+      escapedFrom: 'none',
+    };
+    add(JSON.stringify({ ...file, reviewerId: 'security', findings: [unproven] }), {
+      ranged: false,
+    });
     expect([...raised].sort()).toEqual([...named].sort());
-    expect(named).toHaveLength(12);
+    expect(named).toHaveLength(13);
   });
 });
 
@@ -837,12 +856,14 @@ describe('unit 1 fix round 1: a demotion to light is visible (fix 3)', () => {
 
 describe('unit 1 fix round 1: no later-unit promise, the pipeline files, cold honesty (fixes 4, 13)', () => {
   const tiers = () => section(md(), '#### Review tier and dispatch');
-  it('fix 13: dispatched mode and the single-context run promise no attribution step', () => {
-    expect(tiers()).toMatch(/writes no receipt, runs no gate and skips Review Acceptance;/);
+  // Unit 5: the attribution step exists, so both modes now say who records it.
+  it('fix 13 (unit 5): dispatched mode records no attribution; the single-context run records its own', () => {
     expect(tiers()).toMatch(
-      /then its own receipt \(`tier: "light"`, that single reviewer\) and gate\./
+      /writes no receipt, runs no gate, records no attribution and skips Review Acceptance;/
     );
-    expect(md()).not.toMatch(/records no attribution|gate and attribution/);
+    expect(tiers()).toMatch(
+      /then its own receipt \(`tier: "light"`, that single reviewer\), gate and attribution\./
+    );
   });
   it('fix 13: the pipeline backend writes a findings file for every required reviewer', () => {
     expect(tiers()).toMatch(
@@ -933,7 +954,7 @@ describe('unit 1 review round 4, fix 4: the self-check loop stops on a range or 
   it('the self-check paragraph separates file codes from range and tree codes', () => {
     const receipt = section(md(), '### Review Receipt');
     expect(receipt).toMatch(
-      /Correct the file and run it again only for a code about the file's content \(`FINDINGS_FILE_MISSING`, `FINDINGS_FILE_INVALID`, `UNKNOWN_REVIEWER`, `EXAMINED_FILES_EMPTY`, `DUPLICATE_FINDING_ID`, `FINDINGS_HEAD_MISMATCH`, `FINDINGS_BASE_MISMATCH`, `EXAMINED_OUTSIDE_DIFF`\), until it passes\. For `HEAD_MISMATCH`, `WORKTREE_DIRTY`, `EMPTY_DIFF`, `DIFF_UNRESOLVED` or any other code that is not about the file's content, do not edit the file: stop and report the code to the session that dispatched you, which owns the range and the tree\./
+      /Correct the file and run it again only for a code about the file's content \(`FINDINGS_FILE_MISSING`, `FINDINGS_FILE_INVALID`, `UNKNOWN_REVIEWER`, `EXAMINED_FILES_EMPTY`, `DUPLICATE_FINDING_ID`, `SECURITY_FINDING_UNPROVEN`, `FINDINGS_HEAD_MISMATCH`, `FINDINGS_BASE_MISMATCH`, `EXAMINED_OUTSIDE_DIFF`\), until it passes\. For `HEAD_MISMATCH`, `WORKTREE_DIRTY`, `EMPTY_DIFF`, `DIFF_UNRESOLVED` or any other code that is not about the file's content, do not edit the file: stop and report the code to the session that dispatched you, which owns the range and the tree\./
     );
     expect(receipt).not.toMatch(/Correct the file and run it again until it passes/);
   });
@@ -1025,5 +1046,78 @@ describe('unit 1 review round 4, fixes 6-8: the spec, changeset and docs match t
   it('the SHA-256 object format is stated as unsupported', () => {
     for (const doc of ['AGENTS.md', 'docs/knowledge/core/review-receipts.md'])
       expect(read(doc), doc).toMatch(/SHA-256 object format (?:are|is) not\s+supported/);
+  });
+});
+
+describe('unit 4: pre-merge-brief reads the stamp back from the PR body', () => {
+  const SKILLS = resolve(SKILL_DIR, '..', '..');
+  const brief = (platform = 'claude-code') =>
+    readFileSync(resolve(SKILLS, platform, 'pre-merge-brief', 'SKILL.md'), 'utf-8');
+  const yamlOf = (platform: string) =>
+    readFileSync(resolve(SKILLS, platform, 'pre-merge-brief', 'skill.yaml'), 'utf-8');
+  type Yaml = { cli: { args: Array<{ name: string; description: string }> } };
+  it('names seven sections in the order the command prints them', () => {
+    expect(brief()).toContain(
+      'the seven-section brief (marker + header, then Diff summary → Review verdict → **Review provenance** → **Signal status** → Outcome evaluation → Guardian diff-coverage → **👀 Worth your eyes**)'
+    );
+    expect(brief()).not.toMatch(/six-section/);
+  });
+  it('says the section is the PR body unverified, and what unavailable means', () => {
+    const text = brief();
+    expect(text).toContain(
+      'always opens the section with the line `_As stated in the PR body by its author; not verified by CI (review receipts are machine-local)._`'
+    );
+    expect(text).toMatch(
+      /A body with no stamp, or with the renderer's own no-review stamp, reads `no pipeline review recorded`/
+    );
+    expect(text).toContain(
+      'A stamp that was found but none of whose lines could be read (a stamp from another harness version, say) reads `A stamp was found but none of its lines could be read (N dropped); it may come from another harness version.`'
+    );
+    expect(text).toMatch(
+      /A body that could not be read \(`gh` failed, or replied with something that is not a pull request\) reads `unavailable \/ not configured`, which is a different statement: it does not say no review ran/
+    );
+    expect(text).toContain('[--pr <number>]');
+    expect(text).toMatch(/`--pr <number>` \(the PR to read and comment on/);
+  });
+  it('states the strict --pr rule, how a stamp is recognised and the three unread states', () => {
+    const text = brief();
+    expect(text).toMatch(
+      /digits only, so `#12`, `0` or `007` exits 1 with `--pr must be a pull request number \(digits only\)` and nothing is read or posted/
+    );
+    expect(text).toContain(
+      'opens with the heading `### Review provenance` outside HTML comments, code blocks and raw HTML blocks'
+    );
+    for (const state of ['`conflicting`', '`too-large`', '`ambiguous` with its reason'])
+      expect(text, state).toContain(state);
+    expect(text).toContain('never `no pipeline review recorded` and never a pass');
+    expect(text).toContain('`N line(s) of the stamp are over its size bounds and are not shown.`');
+    expect(text).toContain(
+      "it compares the PR head with the head the `final-all` row reviewed (its Diff cell), whatever that row's Gate cell says"
+    );
+    expect(text).toContain(
+      "`The PR head is <sha>; this stamp's final review is at <sha> (gate: <gate>). Commits after <sha> are not covered.`"
+    );
+    expect(text).toContain('A stamp with no `final-all` row states no final review of the PR');
+    expect(text).not.toMatch(/no row of this stamp passed at it/);
+    expect(text).toMatch(
+      /a brief still longer than 60,000 characters is cut at a line end, section by section/
+    );
+    expect(text).toContain('the Review provenance section is never cut');
+    expect(text).toMatch(/show 50 items and then `\+N more`/);
+    expect(text).not.toMatch(/the last such pair is read|Only the last complete marker pair/);
+  });
+  it('declares pr in all four platform copies, which are identical', () => {
+    const canonical = yamlOf('claude-code');
+    const pr = (parseYaml(canonical) as Yaml).cli.args.find((a) => a.name === 'pr');
+    expect(pr?.description).toMatch(/digits only/);
+    expect(pr?.description).toMatch(/Any other value exits 1/);
+    for (const platform of ['cursor', 'gemini-cli', 'codex']) {
+      expect(yamlOf(platform), platform).toBe(canonical);
+      expect(brief(platform), platform).toBe(brief());
+    }
+  });
+  it('no description in skill.yaml holds an angle bracket (it would reach generated docs)', () => {
+    for (const a of (parseYaml(yamlOf('claude-code')) as Yaml).cli.args)
+      expect(a.description, a.name).not.toMatch(/[<>]/);
   });
 });

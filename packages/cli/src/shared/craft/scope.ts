@@ -76,3 +76,63 @@ export function withCraftAbstention(
     },
   };
 }
+
+/**
+ * The smallest value each numeric craft MCP input accepts, the same bound the
+ * matching CLI flag enforces through `integerFlag` (#1921). Every cap must be
+ * a whole number `>= 1`; `prLimit` alone may be `0` (skip the PR surface).
+ *
+ * Before this guard the MCP side took whatever JSON arrived: `maxFiles: -1`
+ * became `slice(0, -1)` and silently dropped the last file, `1.5` truncated,
+ * `0` critiqued nothing, and a string was coerced by `slice`. Each reported a
+ * normal-looking critique over a scope the caller never asked for.
+ */
+export const CRAFT_INTEGER_INPUT_MINIMUMS: Readonly<Record<string, number>> = {
+  maxFiles: 1,
+  maxUnitsPerFile: 1,
+  maxItemsPerFile: 1,
+  maxIdentifiersPerFile: 1,
+  maxSignalsPerFile: 1,
+  maxSectionsPerFile: 1,
+  maxTestsPerFile: 1,
+  promptBudget: 1,
+  prLimit: 0,
+};
+
+/**
+ * Render a rejected input value for an error message. `JSON.stringify` prints
+ * `NaN` and `Infinity` as `null`, which names a value the caller never sent.
+ */
+function describeValue(value: unknown): string {
+  return typeof value === 'number' ? String(value) : JSON.stringify(value);
+}
+
+/**
+ * Validate every numeric craft input present on `input`. Returns an error
+ * message naming the first offending input and its value, or `null` when each
+ * present one is a safe integer at or above its minimum. An absent input
+ * (`undefined` or `null`) takes the tool's default and is not checked.
+ */
+export function craftIntegerInputError(tool: string, input: unknown): string | null {
+  if (typeof input !== 'object' || input === null) return null;
+  const record = input as Record<string, unknown>;
+  for (const [name, min] of Object.entries(CRAFT_INTEGER_INPUT_MINIMUMS)) {
+    const value = record[name];
+    if (value === undefined || value === null) continue;
+    if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < min) {
+      return (
+        `${tool}: \`${name}\` must be an integer >= ${min}, got ${describeValue(value)}. ` +
+        'Nothing was critiqued.'
+      );
+    }
+  }
+  return null;
+}
+
+/** `craftPathError`, then `craftIntegerInputError`: the full input check a craft tool runs first. */
+export function craftInputError(
+  tool: string,
+  input: { path?: unknown } | null | undefined
+): string | null {
+  return craftPathError(tool, input?.path) ?? craftIntegerInputError(tool, input);
+}

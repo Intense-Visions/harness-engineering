@@ -2,6 +2,7 @@ import { Command } from 'commander';
 import { getJson } from './http-client';
 import { failRoutingCall, routingFailureMessage } from './failure';
 import type { RoutingDecision, RoutingUseCase } from '@harness-engineering/types';
+import { integerFlag } from '../../utils/flag-parsers';
 
 /**
  * Spec B Phase 6: `harness routing decisions` — GET /api/v1/routing/decisions.
@@ -60,13 +61,13 @@ function buildQuery(opts: {
   skill?: string;
   mode?: string;
   backend?: string;
-  last?: string;
+  last?: number;
 }): string {
   const p = new URLSearchParams();
   if (opts.skill) p.set('skill', opts.skill);
   if (opts.mode) p.set('mode', opts.mode);
   if (opts.backend) p.set('backend', opts.backend);
-  if (opts.last) p.set('limit', opts.last);
+  if (opts.last !== undefined) p.set('limit', String(opts.last));
   const q = p.toString();
   return q ? `?${q}` : '';
 }
@@ -77,14 +78,14 @@ export function createDecisionsCommand(): Command {
     .option('--skill <name>', 'Filter by useCase.skillName')
     .option('--mode <m>', 'Filter by useCase.cognitiveMode')
     .option('--backend <name>', 'Filter by chosen backendName')
-    .option('--last <N>', 'Limit to the N most recent decisions')
+    .option('--last <N>', 'Limit to the N most recent decisions', integerFlag())
     .option('--json', 'Emit JSON to stdout instead of human-readable text')
     .action(
       async (opts: {
         skill?: string;
         mode?: string;
         backend?: string;
-        last?: string;
+        last?: number;
         json?: boolean;
       }) => {
         const query = buildQuery(opts);

@@ -316,6 +316,68 @@ phases:
       fs.rmSync(projectDir, { recursive: true, force: true });
     });
 
+    /**
+     * Round 4, fix 14: an append-only log listed in state.files (the review attribution log is)
+     * is never loaded as prior state. Partition: only the log exists; the log and a state file
+     * exist with the log listed first; only the state file exists.
+     */
+    it.each([
+      ['only the .jsonl log exists', ['log'], undefined],
+      ['the log is listed first and learnings.md exists', ['log', 'md'], 'LEARNED'],
+      ['only learnings.md exists', ['md'], 'LEARNED'],
+    ])('never loads a .jsonl log as prior state: %s', async (_name, present, expected) => {
+      const skillDir = path.join(tempDir, 'log-skill');
+      fs.mkdirSync(skillDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(skillDir, 'skill.yaml'),
+        `name: log-skill
+version: "1.0.0"
+description: A stateful skill
+triggers: [manual]
+platforms: [claude-code]
+tools: [Read]
+type: flexible
+state:
+  persistent: true
+  files:
+    - .harness/metrics/review-attribution.jsonl
+    - .harness/learnings.md
+phases:
+  - name: plan
+    description: Planning
+    required: true
+`
+      );
+      fs.writeFileSync(path.join(skillDir, 'SKILL.md'), '# Log Skill\nContent.');
+      const projectDir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-log-state-'));
+      fs.mkdirSync(path.join(projectDir, '.harness', 'metrics'), { recursive: true });
+      if (present.includes('log')) {
+        fs.writeFileSync(
+          path.join(projectDir, '.harness', 'metrics', 'review-attribution.jsonl'),
+          '{"kind":"review","SECRET_LOG_LINE":1}\n'
+        );
+      }
+      if (present.includes('md')) {
+        fs.writeFileSync(path.join(projectDir, '.harness', 'learnings.md'), 'LEARNED\n');
+      }
+      const program = makeProgram();
+      await program.parseAsync([
+        'node',
+        'test',
+        'run',
+        'log-skill',
+        '--phase',
+        'plan',
+        '--path',
+        projectDir,
+      ]);
+      const output = mockStdoutWrite.mock.calls.map((c) => c[0]).join('');
+      expect(output).not.toContain('SECRET_LOG_LINE');
+      if (expected === undefined) expect(output).toContain('No prior phase data found');
+      else expect(output).toContain(expected);
+      fs.rmSync(projectDir, { recursive: true, force: true });
+    });
+
     it('loads prior state from directory (most recent file)', async () => {
       const skillDir = path.join(tempDir, 'state-dir-skill');
       fs.mkdirSync(skillDir, { recursive: true });

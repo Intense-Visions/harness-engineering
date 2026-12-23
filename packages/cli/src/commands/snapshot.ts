@@ -21,6 +21,7 @@ import { logger } from '../output/logger';
 import { CLIError } from '../utils/errors';
 import { execSync } from 'node:child_process';
 import chalk from 'chalk';
+import { integerFlag } from '../utils/flag-parsers';
 
 // --- Helpers ---
 
@@ -275,13 +276,13 @@ function registerTrendsCommand(parent: Command): void {
   parent
     .command('trends')
     .description('Show architecture metric trends over time')
-    .option('--last <n>', 'Number of recent snapshots to analyze', '10')
+    .option('--last <n>', 'Number of recent snapshots to analyze', integerFlag(), 10)
     .option('--since <date>', 'Show trends since ISO date')
     .action(async (opts, cmd) => {
       const globalOpts = cmd.optsWithGlobals();
       const mode: OutputModeType = globalOpts.json ? OutputMode.JSON : OutputMode.TEXT;
       const manager = new TimelineManager(timelineRoot(globalOpts.config));
-      const trends = manager.trends({ last: parseInt(opts.last, 10), since: opts.since });
+      const trends = manager.trends({ last: opts.last as number, since: opts.since });
       if (mode === OutputMode.JSON) {
         console.log(JSON.stringify(trends, null, 2));
       } else {

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/commands/roadmap'
-sourceHash: 'bd66b42a1ef46332aa40fc2d206527ed139f99b3c2c4eea0bd1b1460f4bd1d3c'
+sourceHash: '6043cc5d087a72bce57407074c1551ba4189506a09d0803e61c63358bcd7d08a'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -40,7 +40,7 @@ members:
 
 ```
 import { createRoadmapCommand } from '../../../src/commands/roadmap/index'
-import { DEFAULT_REGEN_COMMAND, HOOK_BLOCK_BEGIN, HOOK_BLOCK_END, buildRegenBlock, mergeHookContent, runInstallHookAction, runRoadmapInstallHook } from '../../../src/commands/roadmap/install-hook'
+import { DEFAULT_REGEN_COMMAND, HOOK_BLOCK_BEGIN, HOOK_BLOCK_END, buildRegenBlock, mergeHookContent, runInstallHookAction, runRoadmapInstallHook, validateRegenCommand } from '../../../src/commands/roadmap/install-hook'
 import { MigrateExitCode, createRoadmapMigrateCommand, featuresToRoadmap, reportToExitCode, runReverseMigrate, runRoadmapMigrate } from '../../../src/commands/roadmap/migrate'
 import { acquireMigrateLock, isPidAlive, isRefusal } from '../../../src/commands/roadmap/migrate-lock'
 import { createRoadmapReconcileCommand, runRoadmapReconcile } from '../../../src/commands/roadmap/reconcile'
@@ -55,10 +55,12 @@ import { BrainstormReportRow, TriageReportRow, buildPrecedentLookup, buildShapeH
 import { runRoadmapUnshard } from '../../../src/commands/roadmap/unshard'
 import { logger } from '../../../src/output/logger'
 import { ExitCode } from '../../../src/utils/errors'
+import { SPAWN_BOUND } from '../../e2e/support/spawn-bound'
 import { Err, ExternalTicket, ExternalTicketState, GitHubIssuesSyncAdapter, NewFeatureInput, Ok, PnyonSyncAdapter, Result, RoadmapFeature, RoadmapMeta, RoadmapTrackerClient, Shard, ShardStore, SyncResult, TrackedFeature, TrackerSyncAdapter, TrackerSyncConfig, parseRoadmap, regenerate, resolveRoadmapStore, serializeMeta, serializeShard } from '@harness-engineering/core'
 import { TriageVerdict } from '@harness-engineering/orchestrator'
 import { Roadmap, RoadmapFeature } from '@harness-engineering/types'
 import { Command } from 'commander'
+import 'node:child_process'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'

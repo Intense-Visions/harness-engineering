@@ -4,6 +4,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /**
  * End-to-end regression proof for #1421: the `.husky/pre-commit` gate must DIAGNOSE an
@@ -66,7 +67,12 @@ let repoRoot: string;
 let cwd: string;
 
 function git(args: string[], env?: NodeJS.ProcessEnv): string {
-  return execFileSync('git', args, { cwd, encoding: 'utf-8', env: { ...process.env, ...env } });
+  return execFileSync('git', args, {
+    ...SPAWN_BOUND,
+    cwd,
+    encoding: 'utf-8',
+    env: { ...process.env, ...env },
+  });
 }
 
 function provisionBuiltCli(): void {

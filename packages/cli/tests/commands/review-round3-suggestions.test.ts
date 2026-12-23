@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { Command } from 'commander';
 import { createReviewTierCommand, runReviewTier } from '../../src/commands/review-tier';
 import { resolveFinalReviewBase } from '../../src/review-receipts/io';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /** Unit 1 review round 3, the suggestions taken: against real git. */
 let tmp: string;
@@ -13,7 +14,7 @@ const g = (...args: string[]) =>
   execFileSync(
     'git',
     ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args],
-    { cwd: tmp, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
+    { ...SPAWN_BOUND, cwd: tmp, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }
   ).trim();
 let c: string[];
 beforeEach(() => {

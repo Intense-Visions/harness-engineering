@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/orchestrator/tests/core'
-sourceHash: 'de40e0294477ea94b3321323daf0a86e1c0d0233d6bf437a0d18256b16e41eb7'
+sourceHash: 'c54f7be2d4854163dc369c272f52afa838c8ab8d7cfbaca1d45d645af656eeb4'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -35,10 +35,13 @@ members:
     'retry.test.ts',
     'stale-claim.test.ts',
     'stall-detector.test.ts',
+    'start-floating-promises.test.ts',
     'startup-reconciliation.test.ts',
     'state-machine.diagnostic-stall-budget.test.ts',
     'state-machine.prune-completed.test.ts',
     'state-machine.test.ts',
+    'stop-drains-in-flight-tick.test.ts',
+    'stop-during-start.test.ts',
     'stream-recorder.test.ts',
     'tick-jitter.test.ts',
     'triage-router.test.ts',
@@ -77,7 +80,9 @@ import { applyEvent } from '../../src/core/state-machine'
 import { StreamRecorder } from '../../src/core/stream-recorder'
 import { extractTitlePrefix, triageIssue } from '../../src/core/triage-router'
 import * as orch from '../../src/index'
+import { MaintenanceReporter } from '../../src/maintenance/reporter'
 import { Orchestrator } from '../../src/orchestrator'
+import { OrchestratorServer } from '../../src/server/http'
 import { ClaimEffect, DispatchEffect, EscalateEffect, OrchestratorEvent, ScheduleRetryEffect, SideEffect } from '../../src/types/events'
 import { LiveSession, OrchestratorState, RunningEntry } from '../../src/types/internal'
 import { WorkspaceManager } from '../../src/workspace/manager'
@@ -86,8 +91,11 @@ import { eventSourcing, loadTrackerSyncConfig } from '@harness-engineering/core'
 import { ComplexityScore, EnrichedSpec, SimulationResult } from '@harness-engineering/intelligence'
 import { AgentBudgetConfig, ConcernSignal, Err, EscalationConfig, Issue, IssueTrackerClient, Ok, WorkflowConfig } from '@harness-engineering/types'
 import { execSync } from 'node:child_process'
+import { EventEmitter } from 'node:events'
 import fs, * as fs from 'node:fs'
 import * as fs from 'node:fs/promises'
+import { AddressInfo } from 'node:net'
+import * as net from 'node:net'
 import os, * as os from 'node:os'
 import path, * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

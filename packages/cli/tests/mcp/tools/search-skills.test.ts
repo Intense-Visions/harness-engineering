@@ -18,7 +18,9 @@ vi.mock('../../../src/skill/health-snapshot', () => ({
   isSnapshotFresh: vi.fn(),
 }));
 
-vi.mock('../../../src/skill/dispatcher', () => ({
+// Only scoreSkill is stubbed: query-term parsing and the score cutoff stay real.
+vi.mock('../../../src/skill/dispatcher', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../src/skill/dispatcher')>()),
   scoreSkill: vi.fn(),
 }));
 
@@ -165,19 +167,23 @@ describe('handleSearchSkills — empty query', () => {
     expect(parsed.results).toHaveLength(2);
   });
 
-  it('returns all skills when query has only short tokens', async () => {
-    const index = makeIndex({
-      'skill-x': makeSkillEntry({ description: 'X' }),
-    });
-    (loadOrRebuildIndex as ReturnType<typeof vi.fn>).mockReturnValue(index);
-    (scoreSkill as ReturnType<typeof vi.fn>).mockReturnValue(0.01);
+  it.each(['ab cd', 'make', 'add new', 'how to use'])(
+    'a non-empty query with no scoring terms (%s) lists nothing, not the whole catalog',
+    async (query) => {
+      const index = makeIndex({
+        'skill-x': makeSkillEntry({ description: 'X' }),
+      });
+      (loadOrRebuildIndex as ReturnType<typeof vi.fn>).mockReturnValue(index);
+      (scoreSkill as ReturnType<typeof vi.fn>).mockReturnValue(0.01);
 
-    // "ab cd" — both tokens are <= 2 chars, so queryTerms is empty
-    const result = await handleSearchSkills({ query: 'ab cd', path: '/tmp/test' });
-    const parsed = JSON.parse(result.content[0].text);
+      // Short tokens and filler words leave no query terms, but the caller still
+      // asked for something: only an empty query lists everything.
+      const result = await handleSearchSkills({ query, path: '/tmp/test' });
+      const parsed = JSON.parse(result.content[0].text);
 
-    expect(parsed.results).toHaveLength(1);
-  });
+      expect(parsed.results).toHaveLength(0);
+    }
+  );
 });
 
 // ── Sorting tests ─────────────────────────────────────────────────

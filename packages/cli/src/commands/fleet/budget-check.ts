@@ -7,6 +7,7 @@ import type {
 import { human, readSummary, refresh, resolvePaths, type Summary } from '@harness-engineering/burn';
 import chalk from 'chalk';
 import { Command } from 'commander';
+import { parseScaledUnits, unitsFlag } from '../../utils/flag-parsers';
 
 /**
  * Exit code for an EXHAUSTED verdict. Distinct from the generic 1/2 error codes
@@ -16,26 +17,30 @@ import { Command } from 'commander';
 export const BUDGET_EXHAUSTED_EXIT_CODE = 10;
 
 export interface BudgetCheckOptions {
-  /** Global spend envelope for the period, in burn units. Omit ⇒ unconfigured no-op. */
-  envelope?: string;
+  /** Global spend envelope for the period, in burn units (`250M` or a number). Omit ⇒ unconfigured no-op. */
+  envelope?: string | number;
   /** Fleet key (matches burn's invoking-skill attribution, e.g. `roadmap-fleet`). */
   fleet?: string;
   /** Per-fleet sub-allocation for `--fleet`, in burn units. */
-  fleetEnvelope?: string;
+  fleetEnvelope?: string | number;
   /** Emit the verdict as JSON instead of a human line. */
   json?: boolean;
   /** Skip the burn rescan (use the cached summary as-is). */
   noRefresh?: boolean;
 }
 
-function parseUnits(arg: string | undefined): number | undefined {
+/**
+ * Read an envelope. An unreadable value is an error, never "unconfigured":
+ * `parseFloat` used to turn `lots` into no envelope (an unbounded dispatch that
+ * exits 0) and `250Mx` into 250M. The CLI flags validate with `unitsFlag`
+ * first; this guards programmatic callers that pass strings.
+ */
+function parseUnits(arg: string | number | undefined, flag: string): number | undefined {
   if (arg === undefined) return undefined;
-  const a = arg.trim().toLowerCase();
-  const value = Number.parseFloat(a);
-  if (!Number.isFinite(value)) return undefined;
-  if (a.endsWith('b')) return value * 1e9;
-  if (a.endsWith('m')) return value * 1e6;
-  if (a.endsWith('k')) return value * 1e3;
+  const value = typeof arg === 'number' ? arg : parseScaledUnits(arg);
+  if (value === null || !Number.isFinite(value) || value < 0) {
+    throw new Error(`${flag} must be a non-negative amount such as 250M, got '${String(arg)}'`);
+  }
   return value;
 }
 
@@ -61,10 +66,10 @@ export function observedSpendFromSummary(
 
 /** Resolve the spend envelope from flags. Absent global cap ⇒ unconfigured (no-op). */
 export function envelopeFromOptions(opts: BudgetCheckOptions): SpendEnvelope | undefined {
-  const envelopeTokens = parseUnits(opts.envelope);
+  const envelopeTokens = parseUnits(opts.envelope, '--envelope');
   if (envelopeTokens === undefined) return undefined;
   const envelope: SpendEnvelope = { envelopeTokens };
-  const fleetEnvelope = parseUnits(opts.fleetEnvelope);
+  const fleetEnvelope = parseUnits(opts.fleetEnvelope, '--fleet-envelope');
   if (opts.fleet && fleetEnvelope !== undefined) {
     envelope.perFleet = { [opts.fleet]: fleetEnvelope };
   }
@@ -202,10 +207,15 @@ export function createBudgetCheckCommand(): Command {
     )
     .option(
       '--envelope <units>',
-      'global spend envelope for the period, in burn units (250M, 1.2B)'
+      'global spend envelope for the period, in burn units (250M, 1.2B)',
+      unitsFlag()
     )
     .option('--fleet <name>', "fleet key (matches burn's invoking-skill, e.g. roadmap-fleet)")
-    .option('--fleet-envelope <units>', 'per-fleet sub-allocation for --fleet, in burn units')
+    .option(
+      '--fleet-envelope <units>',
+      'per-fleet sub-allocation for --fleet, in burn units',
+      unitsFlag()
+    )
     .option('--json', 'emit the verdict as JSON')
     .option('--no-refresh', 'use the cached burn summary without rescanning')
     .action((opts: BudgetCheckOptions & { refresh?: boolean }, cmd: Command) => {

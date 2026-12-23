@@ -11,6 +11,7 @@ import type { OutputModeType } from '../output/formatter';
 import { resolveOutputMode } from '../utils/output';
 import { logger } from '../output/logger';
 import { ExitCode } from '../utils/errors';
+import { integerFlag } from '../utils/flag-parsers';
 import {
   runKnowledgeCraft,
   type KnowledgeCraftInput,
@@ -20,7 +21,7 @@ import {
 interface KnowledgeCraftCliOptions {
   files?: string[];
   excludeDirs?: string[];
-  maxFiles?: string;
+  maxFiles?: number;
 }
 
 export function createKnowledgeCraftCommand(): Command {
@@ -35,7 +36,7 @@ export function createKnowledgeCraftCommand(): Command {
       '--exclude-dirs <dirs...>',
       'Additional subdir names to skip (decisions is always excluded)'
     )
-    .option('--max-files <n>', 'Cap entry count (default: 50)')
+    .option('--max-files <n>', 'Cap entry count (default: 50)', integerFlag())
     .action(async (opts: KnowledgeCraftCliOptions, cmd) => {
       const globalOpts = cmd.optsWithGlobals();
       const outputMode = resolveOutputMode(globalOpts);
@@ -45,7 +46,7 @@ export function createKnowledgeCraftCommand(): Command {
       const input: KnowledgeCraftInput = { path: cwd };
       if (opts.files !== undefined) input.files = opts.files;
       if (opts.excludeDirs !== undefined) input.excludeDirs = opts.excludeDirs;
-      if (opts.maxFiles !== undefined) input.maxFiles = parseInt(opts.maxFiles, 10);
+      if (opts.maxFiles !== undefined) input.maxFiles = opts.maxFiles;
 
       let result: KnowledgeCraftOutput;
       try {
