@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import http from 'node:http';
+import net from 'node:net';
 import type { Duplex } from 'node:stream';
 import { Hono } from 'hono';
 import { serve } from '@hono/node-server';
@@ -18,6 +19,7 @@ import {
 // call the shutdown function directly (no signals), so they run on every OS.
 
 const FORCE_EXIT_MS = 3_000;
+const DISPATCH_DELAY_MS = 400;
 
 function listen(server: http.Server): Promise<number> {
   return new Promise((resolve) => {
@@ -29,55 +31,94 @@ function listen(server: http.Server): Promise<number> {
 
 type UpgradeMode = 'accept' | 'hold' | 'refuse';
 
-/**
- * A fake orchestrator. /ws upgrades are accepted, held unanswered, or refused
- * with 403; /api/chat streams forever; /api/chat/dies streams, then the
- * orchestrator drops the connection mid-stream.
- */
+type UpstreamStats = {
+  dispatchesReceived: number;
+  dispatchesAnswered: number;
+  slowStarted: number;
+  lateStarted: number;
+};
+type Route = (req: http.IncomingMessage, res: http.ServerResponse, stats: UpstreamStats) => void;
+
+function streamForever(res: http.ServerResponse, first: string): void {
+  res.writeHead(200, { 'content-type': 'text/event-stream' });
+  res.write(first); // and never end
+}
+
+/** The fake orchestrator's routes, keyed by "METHOD path". */
+const UPSTREAM_ROUTES: Record<string, Route> = {
+  // A slow write: the orchestrator acts on it, then answers.
+  'POST /api/dispatch': (req, res, stats) => {
+    stats.dispatchesReceived++;
+    req.resume();
+    setTimeout(() => {
+      stats.dispatchesAnswered++;
+      res.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}');
+    }, DISPATCH_DELAY_MS);
+  },
+  // A finite response whose body is still on its way when shutdown starts.
+  'GET /api/state/slow': (_req, res, stats) => {
+    stats.slowStarted++;
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.write('{"part":');
+    setTimeout(() => res.end('"two"}'), DISPATCH_DELAY_MS);
+  },
+  // An event stream whose headers come only after a delay.
+  'GET /api/chat/late': (_req, res, stats) => {
+    stats.lateStarted++;
+    setTimeout(() => streamForever(res, 'data: late\n\n'), DISPATCH_DELAY_MS);
+  },
+  'GET /api/state': (_req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}');
+  },
+  // Streams, then the orchestrator drops the connection mid-stream.
+  'GET /api/chat/dies': (_req, res) => {
+    streamForever(res, 'data: first\n\n');
+    setTimeout(() => res.socket?.destroy(), 50);
+  },
+  'GET /api/chat': (_req, res) => streamForever(res, 'data: first\n\n'),
+};
+
+/** Answer a /ws upgrade: accept it, hold it unanswered, or refuse it with 403. */
+function answerUpgrade(mode: UpgradeMode, socket: Duplex, upgraded: Set<Duplex>): void {
+  socket.on('error', () => undefined);
+  // Like a real WebSocket server: read the socket, and end our side when the
+  // peer ends its (an http.Server socket otherwise stays half-open).
+  socket.resume();
+  socket.on('end', () => socket.end());
+  if (mode === 'hold') return; // hold the handshake open
+  if (mode === 'refuse') {
+    socket.end('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n');
+    return;
+  }
+  upgraded.add(socket);
+  socket.on('close', () => upgraded.delete(socket));
+  socket.write(
+    'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n'
+  );
+}
+
+/** A fake orchestrator serving {@link UPSTREAM_ROUTES} and answering /ws per `mode`. */
 function startUpstream(mode: UpgradeMode) {
   const sockets = new Set<Duplex>();
   const upgraded = new Set<Duplex>();
+  const stats: UpstreamStats = {
+    dispatchesReceived: 0,
+    dispatchesAnswered: 0,
+    slowStarted: 0,
+    lateStarted: 0,
+  };
   const server = http.createServer((req, res) => {
-    if (req.url === '/api/state') {
-      res.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}');
-      return;
-    }
-    if (req.url === '/api/chat/dies') {
-      res.writeHead(200, { 'content-type': 'text/event-stream' });
-      res.write('data: first\n\n');
-      setTimeout(() => res.socket?.destroy(), 50);
-      return;
-    }
-    if (req.url?.startsWith('/api/chat')) {
-      res.writeHead(200, { 'content-type': 'text/event-stream' });
-      res.write('data: first\n\n'); // and never end
-      return;
-    }
-    res.writeHead(404).end();
+    const route = UPSTREAM_ROUTES[`${req.method} ${req.url}`];
+    if (route) route(req, res, stats);
+    else res.writeHead(404).end();
   });
   server.on('connection', (s) => {
     sockets.add(s);
     s.on('close', () => sockets.delete(s));
   });
-  server.on('upgrade', (_req, socket) => {
-    socket.on('error', () => undefined);
-    // Like a real WebSocket server: read the socket, and end our side when the
-    // peer ends its (an http.Server socket otherwise stays half-open).
-    socket.resume();
-    socket.on('end', () => socket.end());
-    if (mode === 'hold') return; // hold the handshake open
-    if (mode === 'refuse') {
-      socket.end('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n');
-      return;
-    }
-    upgraded.add(socket);
-    socket.on('close', () => upgraded.delete(socket));
-    socket.write(
-      'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n'
-    );
-  });
+  server.on('upgrade', (_req, socket: Duplex) => answerUpgrade(mode, socket, upgraded));
   server.listen(0, '127.0.0.1');
-  return { server, sockets, upgraded };
+  return { server, sockets, upgraded, stats };
 }
 
 async function startDashboard(): Promise<{ server: http.Server; port: number }> {
@@ -330,5 +371,113 @@ describe('dashboard shutdown with orchestrator-proxied connections open', () => 
     });
     expect(body).toBe('{"ok":true}');
     await vi.waitFor(() => expect(openProxyConnectionCount()).toBe(0));
+  }, 15_000);
+
+  // Quality round 6 S1 on #2834: shutdown aborted a request still waiting for
+  // its response, so a write the orchestrator had already acted on came back as
+  // a 502, and that 502's keep-alive socket then held server.close() open.
+  it('lets a request still awaiting its response finish, then closes its socket and exits 0', async () => {
+    const { upstream, server, port } = await setUp('accept');
+    const agent = new http.Agent({ keepAlive: true });
+    cleanup.push(() => agent.destroy());
+    const reply = new Promise<{ status: number; body: string; connection: string | undefined }>(
+      (resolve, reject) => {
+        const req = http.request(
+          { host: '127.0.0.1', port, path: '/api/dispatch', method: 'POST', agent },
+          (res) => {
+            let body = '';
+            res.on('data', (d) => (body += d));
+            res.on('end', () =>
+              resolve({ status: res.statusCode ?? 0, body, connection: res.headers.connection })
+            );
+          }
+        );
+        req.on('error', reject);
+        req.end('{"issue":"x"}');
+      }
+    );
+    await vi.waitFor(() => expect(upstream.stats.dispatchesReceived).toBe(1));
+    expect(upstream.stats.dispatchesAnswered).toBe(0);
+
+    const { exit, startedAt } = shutdownAndTime(server);
+
+    // The orchestrator's real answer reaches the client, not a 502.
+    expect(await reply).toEqual({ status: 200, body: '{"ok":true}', connection: 'close' });
+    await vi.waitFor(() => expect(exit).toHaveBeenCalled(), { timeout: FORCE_EXIT_MS + 2_000 });
+    // Exit 0 once the response is sent, although the client keeps its sockets.
+    expect(exit.mock.calls[0]).toEqual([0]);
+    expect(Date.now() - startedAt).toBeLessThan(FORCE_EXIT_MS / 2);
+    expect(openProxyConnectionCount()).toBe(0);
+  }, 15_000);
+
+  // Quality round 6 S2: a client that abandons a proxied stream must release
+  // the orchestrator connection behind it, not leak it untracked.
+  it('closes the upstream connection when a client abandons a proxied stream', async () => {
+    const { upstream, port } = await setUp('accept');
+    let clientReq: http.ClientRequest | undefined;
+    await new Promise<void>((resolve, reject) => {
+      clientReq = http.get({ host: '127.0.0.1', port, path: '/api/chat', agent: false }, (res) => {
+        res.once('data', () => resolve());
+        res.on('error', () => undefined);
+      });
+      clientReq.on('error', () => undefined);
+      clientReq.on('error', reject);
+    });
+    await vi.waitFor(() => expect(upstream.sockets.size).toBe(1));
+    expect(openProxyConnectionCount()).toBe(1);
+
+    clientReq!.destroy();
+
+    await vi.waitFor(() => expect(upstream.sockets.size).toBe(0), { timeout: 5_000 });
+    await vi.waitFor(() => expect(openProxyConnectionCount()).toBe(0));
+  }, 15_000);
+
+  it('lets a finite response already under way finish, then closes its socket and exits 0', async () => {
+    const { upstream, server, port } = await setUp('accept');
+    // A raw client that never closes its side (allowHalfOpen): the strictest
+    // keep-alive client. Shutdown must close the socket itself.
+    const client = net.connect({ host: '127.0.0.1', port, allowHalfOpen: true });
+    cleanup.push(() => client.destroy());
+    let received = '';
+    let firstChunk!: () => void;
+    const started = new Promise<void>((r) => (firstChunk = r));
+    client.on('data', (d) => {
+      received += String(d);
+      if (received.includes('{"part":')) firstChunk();
+    });
+    client.on('error', () => undefined);
+    let clientSawEnd = false;
+    client.on('end', () => (clientSawEnd = true));
+    client.write(
+      'GET /api/state/slow HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: keep-alive\r\n\r\n'
+    );
+    await started;
+    expect(upstream.stats.slowStarted).toBe(1);
+
+    const { exit, startedAt } = shutdownAndTime(server);
+
+    await vi.waitFor(() => expect(exit).toHaveBeenCalled(), { timeout: FORCE_EXIT_MS + 2_000 });
+    expect(exit.mock.calls[0]).toEqual([0]);
+    expect(Date.now() - startedAt).toBeLessThan(FORCE_EXIT_MS / 2);
+    // The whole response arrived before the socket was closed.
+    expect(received).toMatch(/^HTTP\/1\.1 200/);
+    expect(received).toContain('"two"}');
+    expect(clientSawEnd).toBe(true);
+  }, 15_000);
+
+  it('ends an event stream whose headers arrive after shutdown began, and exits 0', async () => {
+    const { upstream, server, port } = await setUp('accept');
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { seen } = getStream(port, '/api/chat/late');
+    await vi.waitFor(() => expect(upstream.stats.lateStarted).toBe(1));
+
+    const { exit, startedAt } = shutdownAndTime(server);
+
+    await vi.waitFor(() => expect(exit).toHaveBeenCalled(), { timeout: FORCE_EXIT_MS + 2_000 });
+    expect(exit.mock.calls[0]).toEqual([0]);
+    expect(Date.now() - startedAt).toBeLessThan(FORCE_EXIT_MS / 2);
+    await vi.waitFor(() => expect(seen.closed).toBe(true));
+    expect(seen.complete).toBe(true);
+    errors.mockRestore();
   }, 15_000);
 });

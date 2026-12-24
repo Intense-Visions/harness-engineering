@@ -86,10 +86,11 @@ function warnIfBadProxyPort(target: URL): void {
 
 /**
  * Everything the proxy holds open on a client's behalf: an upgraded `/ws`
- * socket pair, or a proxied HTTP request whose upstream response is still
- * streaming (`/api/chat`, `/api/analyze`). Each entry is a function that ends
- * that connection. `server.close()` waits for every one of them, and none ends
- * on its own, so shutdown ends them through {@link closeProxyConnections}.
+ * socket pair, or a proxied HTTP request (until its response has gone out).
+ * Each entry is a function that winds that connection down. `server.close()`
+ * waits for every one of them, and a `/ws` pipe or a streaming response
+ * (`/api/chat`, `/api/analyze`, `/api/v1/events`) never ends on its own, so
+ * shutdown winds them down through {@link closeProxyConnections}.
  */
 const openConnections = new Set<() => void>();
 
@@ -106,11 +107,14 @@ export function openProxyConnectionCount(): number {
 }
 
 /**
- * End every connection the proxy holds open: destroy both sockets of each
- * upgraded `/ws` pipe (and an upgrade still in its handshake), and abort each
- * proxied request whose response is still streaming. Safe to call when the
+ * Wind down every connection the proxy holds open: destroy both sockets of each
+ * upgraded `/ws` pipe (and an upgrade still in its handshake); abort each
+ * proxied response already streaming; and let a proxied request still waiting
+ * for its response headers finish, marking its response to close its socket
+ * once sent (the orchestrator may already have acted on it, so it is never
+ * reported as failed). Safe to call when the
  * orchestrator has already gone or a connection has already closed: each close
- * is attempted on its own and a throw is ignored. Returns how many it ended.
+ * is attempted on its own and a throw is ignored. Returns how many it wound down.
  */
 export function closeProxyConnections(): number {
   const closers = [...openConnections];
@@ -177,39 +181,119 @@ export function orchestratorProxyMiddleware() {
     // Rewrite Host to match the orchestrator
     headers.set('host', `${target.hostname}:${target.port}`);
 
-    // Track the request until its response has gone out, so shutdown can abort
-    // one still streaming. Under @hono/node-server the Node response is on
-    // c.env.outgoing; without it (app.request() in tests) nothing streams to a
-    // socket, so the entry is dropped as soon as the response is built.
-    const controller = new AbortController();
-    const untrack = trackConnection(() => controller.abort());
     const outgoing = (c.env as { outgoing?: http.ServerResponse } | undefined)?.outgoing;
+    const tracked = trackProxiedRequest(outgoing);
     try {
       const resp = await fetch(proxyUrl.toString(), {
         method: c.req.method,
         headers,
         body: ['GET', 'HEAD'].includes(c.req.method) ? undefined : c.req.raw.body,
-        signal: controller.signal,
+        signal: tracked.signal,
         // @ts-expect-error — Node fetch supports duplex
         duplex: 'half',
       });
-      if (outgoing && !outgoing.writableFinished && !outgoing.destroyed) {
-        outgoing.once('close', untrack);
-      } else {
-        untrack();
-      }
-
-      // Forward the response as-is
-      return new Response(endCleanlyOnAbort(resp.body, controller.signal), {
+      tracked.headersArrived(isEventStream(resp.headers));
+      // Forward the response, minus the upstream's hop-by-hop headers
+      // (RFC 9110 7.6.1): this server decides its own connection handling.
+      return new Response(endCleanlyOnAbort(resp.body, tracked.signal), {
         status: resp.status,
         statusText: resp.statusText,
-        headers: resp.headers,
+        headers: withoutHopByHop(resp.headers),
       });
     } catch (err) {
-      untrack();
+      tracked.done();
       return c.json({ error: `Orchestrator proxy error: ${formatProxyErrorMessage(err)}` }, 502);
     }
   };
+}
+
+/**
+ * The orchestrator's open-ended responses (chat, analysis, the v1 event bus) are
+ * all `text/event-stream`; every other response it sends ends on its own. This
+ * is the one kind shutdown must cut short.
+ */
+function isEventStream(headers: Headers): boolean {
+  return (headers.get('content-type') ?? '').toLowerCase().startsWith('text/event-stream');
+}
+
+/** Upstream headers that describe the orchestrator's connection, not the client's. */
+const HOP_BY_HOP_RESPONSE_HEADERS = ['connection', 'keep-alive'];
+
+function withoutHopByHop(upstream: Headers): Headers {
+  const headers = new Headers(upstream);
+  for (const name of HOP_BY_HOP_RESPONSE_HEADERS) headers.delete(name);
+  return headers;
+}
+
+/**
+ * Register a proxied request with the shutdown registry. How shutdown winds it
+ * down depends on what it is waiting for:
+ * - Until its response headers arrive, the request may already have reached
+ *   the orchestrator, which may have acted on it (a POST that dispatches work).
+ *   Aborting it would report a failure that may be a success, so it is left to
+ *   finish and its socket is closed once the response has gone out, so that it
+ *   cannot hold server.close() open. The same holds for any response that is
+ *   not an event stream: it ends on its own. The force exit still bounds an
+ *   orchestrator that never answers.
+ * - An event stream (/api/chat, /api/analyze, /api/v1/events) may stream
+ *   indefinitely, so it is aborted and ends cleanly (endCleanlyOnAbort). One
+ *   whose headers arrive after shutdown began is aborted at once.
+ * `outgoing` is the Node response (@hono/node-server's c.env.outgoing); without
+ * it (app.request() in tests) nothing streams to a socket, so nothing is
+ * tracked past the headers.
+ */
+function trackProxiedRequest(outgoing: http.ServerResponse | undefined): {
+  signal: AbortSignal;
+  headersArrived(eventStream: boolean): void;
+  done(): void;
+} {
+  const controller = new AbortController();
+  const abort = (): void => controller.abort();
+  let shuttingDown = false;
+  const finishThenClose = (): void => {
+    shuttingDown = true;
+    if (outgoing) closeSocketOnceSent(outgoing);
+  };
+  let untrack = trackConnection(finishThenClose);
+  const stillSending = (res: http.ServerResponse | undefined): res is http.ServerResponse =>
+    !!res && !res.writableFinished && !res.destroyed;
+  return {
+    signal: controller.signal,
+    headersArrived(eventStream) {
+      untrack();
+      if (eventStream && shuttingDown) {
+        abort();
+      } else if (stillSending(outgoing)) {
+        untrack = trackConnection(eventStream ? abort : finishThenClose);
+        outgoing.once('close', untrack);
+      }
+    },
+    done: () => untrack(),
+  };
+}
+
+/**
+ * Close a response's socket once the response has gone out. Before its headers
+ * are sent this is `Connection: close`, which Node honours itself; after, the
+ * socket is closed once the response has finished.
+ */
+function closeSocketOnceSent(outgoing: http.ServerResponse): void {
+  if (!outgoing.headersSent) {
+    outgoing.shouldKeepAlive = false;
+    return;
+  }
+  // Capture the socket now: Node detaches it from the response on 'finish'.
+  // Then end our side and destroy it once that has flushed: a keep-alive client
+  // may never close its side, and a half-open socket still holds server.close()
+  // open.
+  const socket = outgoing.socket;
+  if (!socket) return;
+  const end = (): void => {
+    socket.once('finish', () => socket.destroy());
+    socket.end();
+  };
+  if (outgoing.writableFinished) end();
+  else outgoing.once('finish', end);
 }
 
 /**

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/dashboard/tests/server'
-sourceHash: '4c78fe06c6cb1c2bc4155f2fda97c3853f6a9c2073810becf5ceda4973132895'
+sourceHash: 'c673e7884c6f7d86cd0a30d8b1c0fa7fc1b16b840586c3c6cbd06006557b6868'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -51,6 +51,7 @@ import { serve } from '@hono/node-server'
 import { Hono } from 'hono'
 import { execFile } from 'node:child_process'
 import http from 'node:http'
+import net from 'node:net'
 import { Duplex } from 'node:stream'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 ```

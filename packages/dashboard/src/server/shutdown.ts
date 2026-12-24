@@ -22,9 +22,10 @@ export interface DashboardShutdownDeps {
     closeConnections(): Promise<void>;
   };
   /**
-   * Ends every connection the orchestrator proxy holds open (upgraded `/ws`
-   * sockets, proxied responses still streaming). Each keeps `server.close()`
-   * waiting and none ends on its own.
+   * Winds down every connection the orchestrator proxy holds open: ends
+   * upgraded `/ws` sockets and proxied responses already streaming, and lets a
+   * proxied request still awaiting its headers finish, closing its socket once
+   * the response is sent. Each keeps `server.close()` waiting.
    */
   closeProxyConnections?: () => void;
   exit: (code: number) => void;
@@ -46,7 +47,9 @@ export interface DashboardShutdownDeps {
  * and exited 1. It then closes the sockets left idle (a browser keeps its socket
  * open after the stream ends). With the orchestrator up, every page also holds
  * a `/ws` socket through the proxy, which `server.close()` waits for as well;
- * `closeProxyConnections` ends those and any proxied response still streaming.
+ * `closeProxyConnections` ends those and any proxied response already
+ * streaming, and lets a proxied request still awaiting its response finish
+ * (closing its socket once sent) rather than reporting it as failed.
  * Exit 0 waits for the server to have closed, not only for the
  * drain. Repeat calls are no-ops: the first shutdown, and its force exit, own
  * the process.
