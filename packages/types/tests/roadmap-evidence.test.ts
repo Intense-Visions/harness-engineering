@@ -22,3 +22,21 @@ describe('RoadmapEvidenceConfigSchema source', () => {
     }
   });
 });
+
+describe('RoadmapEvidenceConfigSchema url', () => {
+  it('accepts an https URL', () => {
+    const url = 'https://work-api.example.com';
+    expect(RoadmapEvidenceConfigSchema.safeParse({ ...base, url }).success).toBe(true);
+  });
+
+  it('refuses a URL that is not https', () => {
+    for (const url of ['http://work-api.example.com', 'ftp://example.com/x']) {
+      const result = RoadmapEvidenceConfigSchema.safeParse({ ...base, url });
+      expect(result.success).toBe(false);
+    }
+  });
+
+  it('refuses an unknown key, a credential included', () => {
+    expect(RoadmapEvidenceConfigSchema.safeParse({ ...base, token: 'x' }).success).toBe(false);
+  });
+});
