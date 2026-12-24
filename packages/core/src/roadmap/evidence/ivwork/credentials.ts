@@ -13,7 +13,10 @@
  * token. IV Work answers `invalid_grant` for a revoked or expired grant and for
  * a reused refresh token (it revokes the whole grant then); every one of those
  * ends the sign-in here: the entry is deleted and the person is told to log in
- * again. No token is ever logged or put in an error message.
+ * again. A refresh that IV Work accepted but whose new token can't be saved or
+ * read also ends it: the stored token is spent, and IV Work revokes the grant
+ * when an old refresh token comes back more than 60 s after rotation, so it is
+ * never kept as a fallback. No token is ever logged or put in an error message.
  */
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -345,6 +348,9 @@ export class IvWorkAuth {
       try {
         outcome = await this.client.refresh(login.refreshToken);
       } catch (err) {
+        // IV Work accepted the refresh (200) but its answer can't be used: the
+        // stored token is spent, and presenting it again would end the grant.
+        if (err instanceof IvWorkHttpError && err.status === 200) this.endSpentLogin();
         const why = err instanceof Error ? err.message : String(err);
         throw new IvWorkAuthError('unavailable', `Couldn't refresh the IV Work sign-in: ${why}`);
       }
@@ -356,7 +362,13 @@ export class IvWorkAuth {
           this.now(),
           login.email
         );
-        this.store.write(next);
+        try {
+          this.store.write(next);
+        } catch {
+          // The rotated token couldn't be saved. The stored one is spent, so it
+          // must not be left for a later run to present.
+          this.endSpentLogin();
+        }
         return next;
       }
       if (outcome.error === 'invalid_grant') {
@@ -368,6 +380,28 @@ export class IvWorkAuth {
         `IV Work refused to refresh the sign-in (${outcome.error}); try again, or run \`harness login ivwork\``
       );
     });
+  }
+
+  /**
+   * The stored refresh token was spent (IV Work rotated it) but the new one
+   * isn't on disk. IV Work revokes the whole grant when an old refresh token is
+   * presented more than 60 s after rotation, so the entry is deleted rather than
+   * kept as a fallback, and the person is told to sign in again.
+   */
+  private endSpentLogin(): never {
+    let removed = true;
+    try {
+      this.store.remove(this.url, this.workspace);
+    } catch {
+      removed = false;
+    }
+    const next = removed
+      ? 'Run `harness login ivwork` again.'
+      : `Delete ${this.store.path}, then run \`harness login ivwork\` again.`;
+    throw new IvWorkAuthError(
+      'signed_out',
+      `Your IV Work sign-in couldn't be saved after a refresh, so it has ended. ${next}`
+    );
   }
 
   /**

@@ -266,6 +266,128 @@ describe('IvWorkAuth', () => {
     expect(s.read(FAKE_URL, 'acme')?.refreshToken).toBe(TEST_REFRESH);
   });
 
+  // IV Work revokes the whole grant when any refresh token is presented more
+  // than 60 s after it was rotated, so a refresh failure must never fall back to
+  // a copy of the token that IV Work may already have rotated.
+  describe('never re-presents a spent refresh token', () => {
+    function refreshBodies(fake: FakeIvWork): (string | null)[] {
+      return fake
+        .callsTo('POST /v1/device/token')
+        .map((c) => new URLSearchParams(c.body ?? '').get('refresh_token'));
+    }
+
+    it('ends the sign-in when the rotated token cannot be saved, instead of keeping the old one', async () => {
+      const s = store();
+      saveLogin(s, clock - 1);
+      const fake = new FakeIvWork().on('POST /v1/device/token', { status: 200, body: tokens2 });
+      const auth = new IvWorkAuth({
+        client: client(fake),
+        store: s,
+        url: FAKE_URL,
+        workspace: 'acme',
+        key: null,
+        now,
+      });
+      const write = vi.spyOn(s, 'write').mockImplementationOnce(() => {
+        throw new Error('ENOSPC: no space left on device');
+      });
+      const err = (await auth.accessToken().catch((e: unknown) => e)) as IvWorkAuthError;
+      expect(err).toBeInstanceOf(IvWorkAuthError);
+      expect(err.code).toBe('signed_out');
+      expect(err.message).toMatch(/harness login ivwork/);
+      expect(err.message).not.toContain(TEST_REFRESH);
+      expect(err.message).not.toContain(TEST_REFRESH_2);
+      write.mockRestore();
+      expect(s.read(FAKE_URL, 'acme')).toBeNull();
+      await expect(auth.accessToken()).rejects.toMatchObject({ code: 'not_signed_in' });
+      expect(refreshBodies(fake)).toEqual([TEST_REFRESH]);
+    });
+
+    it('ends the sign-in when IV Work accepted the refresh but its answer is unusable', async () => {
+      const s = store();
+      saveLogin(s, clock - 1);
+      const fake = new FakeIvWork().on('POST /v1/device/token', {
+        status: 200,
+        body: { access_token: 'nope' },
+      });
+      const auth = new IvWorkAuth({
+        client: client(fake),
+        store: s,
+        url: FAKE_URL,
+        workspace: 'acme',
+        key: null,
+        now,
+      });
+      await expect(auth.accessToken()).rejects.toMatchObject({ code: 'signed_out' });
+      expect(s.read(FAKE_URL, 'acme')).toBeNull();
+      await expect(auth.accessToken()).rejects.toMatchObject({ code: 'not_signed_in' });
+      expect(refreshBodies(fake)).toEqual([TEST_REFRESH]);
+    });
+
+    it('after a rotation, failed refreshes only ever present the newest token', async () => {
+      const s = store();
+      saveLogin(s, clock - 1);
+      const fake = new FakeIvWork().on(
+        'POST /v1/device/token',
+        { status: 200, body: tokens2 },
+        apiError(503, 'unavailable', 'Try later.'),
+        apiError(503, 'unavailable', 'Try later.')
+      );
+      const c = client(fake);
+      const auth = new IvWorkAuth({
+        client: c,
+        store: s,
+        url: FAKE_URL,
+        workspace: 'acme',
+        key: null,
+        now,
+      });
+      expect(await auth.accessToken()).toBe(TEST_ACCESS_2);
+      clock += 2 * 3_600_000;
+      await expect(auth.accessToken()).rejects.toMatchObject({ code: 'unavailable' });
+      const { IvWorkHttpError } = await import('../../../src/roadmap/evidence/ivwork/http');
+      await expect(
+        auth.withToken(async () => {
+          throw new IvWorkHttpError('No.', { status: 401, code: 'unauthenticated' });
+        })
+      ).rejects.toMatchObject({ code: 'unavailable' });
+      expect(refreshBodies(fake)).toEqual([TEST_REFRESH, TEST_REFRESH_2, TEST_REFRESH_2]);
+      expect(s.read(FAKE_URL, 'acme')?.refreshToken).toBe(TEST_REFRESH_2);
+    });
+
+    it('a second process holding an older copy uses the stored rotation and sends nothing', async () => {
+      const s = store();
+      saveLogin(s, clock - 1);
+      const fake = new FakeIvWork().on('POST /v1/device/token', { status: 200, body: tokens2 });
+      const first = new IvWorkAuth({
+        client: client(fake),
+        store: s,
+        url: FAKE_URL,
+        workspace: 'acme',
+        key: null,
+        now,
+      });
+      // The second process read the file (TEST_REFRESH) before the first rotated it.
+      const secondStore = store();
+      const stale = s.read(FAKE_URL, 'acme')!;
+      const original = secondStore.read.bind(secondStore);
+      vi.spyOn(secondStore, 'read')
+        .mockImplementationOnce(() => stale)
+        .mockImplementation(original);
+      const second = new IvWorkAuth({
+        client: client(fake),
+        store: secondStore,
+        url: FAKE_URL,
+        workspace: 'acme',
+        key: null,
+        now,
+      });
+      expect(await first.accessToken()).toBe(TEST_ACCESS_2);
+      expect(await second.accessToken()).toBe(TEST_ACCESS_2);
+      expect(refreshBodies(fake)).toEqual([TEST_REFRESH]);
+    });
+  });
+
   it('refreshes once and retries when a live-looking access token is refused (401)', async () => {
     const s = store();
     saveLogin(s, clock + 3_600_000);
