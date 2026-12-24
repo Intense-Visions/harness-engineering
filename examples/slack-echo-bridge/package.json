@@ -19,8 +19,8 @@
     "@slack/web-api": "^7.0.0"
   },
   "overrides": {
-    "axios": ">=1.21.0",
-    "postcss": ">=8.5.23"
+    "axios": ">=1.21.0 <2",
+    "postcss": ">=8.5.23 <9"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
