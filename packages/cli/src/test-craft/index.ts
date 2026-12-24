@@ -41,7 +41,13 @@ import type {
   ExtractedTest,
 } from './findings/schema.js';
 import { craftClumpView } from '../shared/craft/findings/clumpable.js';
-import { withCraftAbstention, type CraftAbstention } from '../shared/craft/scope.js';
+import {
+  extractCraftFileSync,
+  readCraftFile,
+  withCraftAbstention,
+  type CraftAbstention,
+  type CraftUnanalyzableFile,
+} from '../shared/craft/scope.js';
 
 export interface TestCraftInput {
   path: string;
@@ -80,6 +86,8 @@ export interface CollectPromptsOutput {
   runFile?: string;
   /** Present only when the collect step examined zero candidates: `promptCount: 0` is then NOT a clean result (#2625). */
   abstention?: CraftAbstention;
+  /** Candidate test files that could not be read or parsed (#2765); present when any. */
+  unanalyzable?: CraftUnanalyzableFile[];
 }
 
 export interface FinalizeTestCraftInput {
@@ -99,6 +107,10 @@ interface TestRunMeta {
   sourcePaired: number;
   testsTruncated: number;
   frameworksDetected: Record<TestFramework, number>;
+  /** Candidate test files, examined or not: the abstention denominator. Absent before #2765. */
+  candidateFiles?: number;
+  /** Candidate test files that could not be read or parsed. Absent before #2765. */
+  unanalyzable?: CraftUnanalyzableFile[];
   /** Pairs every queued prompt to the data needed to build a finding. */
   prompts: Array<{
     promptId: string;
@@ -238,6 +250,7 @@ export async function collectTestCraftPrompts(
       hint:
         `Projected at least ${pending.length} LLM prompts (budget: ${budget}). ` +
         'Re-invoke with smaller maxFiles / maxTestsPerFile, or pass promptBudget to raise the ceiling.',
+      ...withCraftAbstention('test-craft', files.length, 'test files', extraction.unanalyzable),
     };
   }
 
@@ -245,7 +258,9 @@ export async function collectTestCraftPrompts(
     projectRoot,
     startedAt: Date.now(),
     rubricsApplied: rubrics.map((r) => r.id),
-    filesScanned: files.length,
+    filesScanned: files.length - extraction.unanalyzable.length,
+    candidateFiles: files.length,
+    unanalyzable: extraction.unanalyzable,
     testsExtracted: extraction.allTests.length,
     testsSkippedOrTodo: extraction.testsSkippedOrTodo,
     sourcePaired: extraction.sourcePairedCount,
@@ -268,7 +283,7 @@ export async function collectTestCraftPrompts(
     pendingPrompts: pending,
     projection: { promptCount: pending.length, budget },
     runFile,
-    ...withCraftAbstention('test-craft', files.length, 'test files'),
+    ...withCraftAbstention('test-craft', files.length, 'test files', extraction.unanalyzable),
   };
 }
 
@@ -346,7 +361,12 @@ function buildFinalizeSummary(
     },
     frameworksDetected: meta.frameworksDetected,
     runId,
-    ...withCraftAbstention('test-craft', meta.filesScanned, 'test files'),
+    ...withCraftAbstention(
+      'test-craft',
+      meta.candidateFiles ?? meta.filesScanned,
+      'test files',
+      meta.unanalyzable
+    ),
   };
 }
 
@@ -373,7 +393,9 @@ function buildSummary(args: {
     },
     catalog: { rubricsApplied: rubrics.map((r) => r.id) },
     counts: {
-      filesScanned: files.length,
+      // Files actually examined: an unreadable or unparseable one is listed in
+      // `unanalyzable`, never counted here as a file with nothing to report (#2765).
+      filesScanned: files.length - extraction.unanalyzable.length,
       testsExtracted: extraction.allTests.length,
       testsSkippedOrTodo: extraction.testsSkippedOrTodo,
       sourcePaired: extraction.sourcePairedCount,
@@ -382,7 +404,7 @@ function buildSummary(args: {
     },
     frameworksDetected: extraction.frameworksDetected,
     runId: randomUUID(),
-    ...withCraftAbstention('test-craft', files.length, 'test files'),
+    ...withCraftAbstention('test-craft', files.length, 'test files', extraction.unanalyzable),
   };
 }
 
@@ -404,15 +426,8 @@ interface ExtractionResult {
   sourcePairedCount: number;
   testsTruncated: number;
   sourcePairCache: Map<string, ReturnType<typeof resolveSourceFile>>;
-}
-
-/** Read a file, returning null when it cannot be read. */
-function readFileOrNull(file: string): string | null {
-  try {
-    return fs.readFileSync(file, 'utf-8');
-  } catch {
-    return null;
-  }
+  /** Candidate files that could not be read or parsed (#2765). */
+  unanalyzable: CraftUnanalyzableFile[];
 }
 
 /** Push non-todo tests onto `out`, returning the count of skipped/todo tests. */
@@ -447,17 +462,29 @@ function extractTestsFromFiles(
   let sourcePairedCount = 0;
   let testsTruncated = 0;
   const sourcePairCache = new Map<string, ReturnType<typeof resolveSourceFile>>();
+  const unanalyzable: CraftUnanalyzableFile[] = [];
 
   for (const file of files) {
-    const source = readFileOrNull(file);
-    if (source === null) continue;
+    // An unreadable file used to be skipped while still counted in
+    // filesScanned, and an unparseable one aborted the run (#2765).
+    const read = readCraftFile(file);
+    if (!read.ok) {
+      unanalyzable.push(read.unanalyzable);
+      continue;
+    }
+    const source = read.value;
     const framework = detectFramework(source, file);
     if (opts.frameworksFilter !== null && !opts.frameworksFilter.has(framework)) continue;
+    const parsed = extractCraftFileSync(file, () => extractTestsForFile(file, source, framework));
+    if (!parsed.ok) {
+      unanalyzable.push(parsed.unanalyzable);
+      continue;
+    }
     frameworksDetected[framework]++;
 
     // Cap per-file at maxTestsPerFile, recording what the cap discarded so the
     // summary cannot present a truncated count as the population (issue #1347).
-    const extracted = extractTestsForFile(file, source, framework);
+    const extracted = parsed.value;
     const capped = extracted.slice(0, opts.maxTestsPerFile);
     testsTruncated += extracted.length - capped.length;
     testsSkippedOrTodo += collectNonTodoTests(capped, allTests);
@@ -476,6 +503,7 @@ function extractTestsFromFiles(
     sourcePairedCount,
     testsTruncated,
     sourcePairCache,
+    unanalyzable,
   };
 }
 

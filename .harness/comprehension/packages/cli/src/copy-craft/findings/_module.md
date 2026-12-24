@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/copy-craft/findings'
-sourceHash: 'eada4e52bdb06f5e7f9f7fc4ad46e8a00b618938cf0546877b84863597ca0da3'
+sourceHash: '6a0b0a516396dbb65322b1a36e24ab44779a7cace9fd990d4ab233bd7174bf76'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -20,6 +20,6 @@ export Tier
 
 ```
 import { Confidence, Impact, Tier } from '../../shared/craft/findings/axes.js'
-import { CraftAbstention } from '../../shared/craft/scope.js'
+import { CraftAbstention, CraftUnanalyzableFile } from '../../shared/craft/scope.js'
 import { ClumpView } from '@harness-engineering/core'
 ```

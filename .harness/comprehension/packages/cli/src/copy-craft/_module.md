@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/copy-craft'
-sourceHash: '58f02fc5e501300186ae4bfb06785cf4ea7854afc599a0c693a92e1f7b7ecbe1'
+sourceHash: 'c30cd9968e40297086bd354aab1117b9c6987035537b08c45e5d0c2bbffa1bd3'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -27,7 +27,7 @@ import { sanitizePath } from '../mcp/utils/sanitize-path.js'
 import { craftClumpView } from '../shared/craft/findings/clumpable.js'
 import { InSessionLlmProvider, LlmProvider, getProvider } from '../shared/craft/llm/provider.js'
 import { deleteRunState, loadRunStateOrThrow, pruneOldRuns, saveRunState } from '../shared/craft/runs/store.js'
-import { CraftAbstention, withCraftAbstention } from '../shared/craft/scope.js'
+import { CraftAbstention, CraftUnanalyzableFile, extractCraftFileSync, readCraftFile, withCraftAbstention } from '../shared/craft/scope.js'
 import { CopyRubric, SEED_RUBRICS, rubricApplies } from './catalog/rubrics/index.js'
 import { extractCommits } from './extract/commits.js'
 import { extractPRDescriptions } from './extract/pr-descriptions.js'

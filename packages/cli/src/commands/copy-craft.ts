@@ -20,6 +20,7 @@ import {
 } from '../copy-craft/index.js';
 import { resolveCraftLlmConfig, type CraftLlmResolution } from '../shared/craft/llm/provider.js';
 import { formatCraftDiagnostic, type CraftScanTally } from '../shared/craft/diagnostics.js';
+import { craftEmptyResultLine, formatCraftUnanalyzable } from '../shared/craft/scope.js';
 
 /** Valid `--surfaces` values; mirrors the MCP tool's enum (#1957). */
 const COPY_SURFACE_CHOICES: readonly CopySurface[] = [
@@ -122,8 +123,9 @@ function printResult(
   const verbose = mode === OutputMode.VERBOSE;
   const { findings, summary } = result;
 
+  for (const line of formatCraftUnanalyzable(summary.unanalyzable)) console.log(line);
   if (findings.length === 0) {
-    console.log('No copy findings.');
+    console.log(craftEmptyResultLine('copy', summary));
   } else {
     const bySurface = new Map<CopySurface, typeof findings>();
     for (const f of findings) {

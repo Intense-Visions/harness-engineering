@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/test-craft'
-sourceHash: '782754b13308c880aeebe67114073f4b7f3a6681aabc5e1fe9bf6d01fb1150f5'
+sourceHash: 'fb2792762302e1af82dd9e65008790c880f0055aa8628f0c5c65c964a58c081c'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -36,7 +36,7 @@ import { Tier } from '../shared/craft/findings/axes.js'
 import { craftClumpView } from '../shared/craft/findings/clumpable.js'
 import { InSessionLlmProvider, LlmProvider, getProvider } from '../shared/craft/llm/provider.js'
 import { deleteRunState, loadRunState, pruneOldRuns, saveRunState } from '../shared/craft/runs/store.js'
-import { CraftAbstention, withCraftAbstention } from '../shared/craft/scope.js'
+import { CraftAbstention, CraftUnanalyzableFile, extractCraftFileSync, readCraftFile, withCraftAbstention } from '../shared/craft/scope.js'
 import { SEED_RUBRICS, TestRubric } from './catalog/rubrics/index.js'
 import { emitTestCraftReport } from './emit.js'
 import { detectFramework } from './extract/framework.js'

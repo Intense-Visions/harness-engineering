@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/skill'
-sourceHash: '7344ac3377dfd51ccd2d7253db95dc283f12a312e0d0db0f3e4880d0c6580507'
+sourceHash: 'cb0525a5a84c7549839dcb9f531cee83476283e6532d9643df687d1dcec306c9'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -56,7 +56,7 @@ import { SIGNAL_CATEGORIES, buildDiffInfoFromGit, computeEstimatedImpact, comput
 import { dispatchSkillsFromGit } from '../../src/skill/dispatch-engine.js'
 import { detectHeadDelta, formatDispatchBanner, getCurrentHead, readLastHead, sessionStartDispatch, writeLastHead } from '../../src/skill/dispatch-session.js'
 import { DispatchContext, DispatchResult, DispatchedSkill } from '../../src/skill/dispatch-types'
-import { QUERY_STOPWORDS, computeHealthScore, formatSuggestions, isTier1Skill, queryTermsOf, scoreCutoff, scoreSkill, suggest } from '../../src/skill/dispatcher'
+import { QUERY_STOPWORDS, computeHealthScore, formatSuggestions, isExactNameQuery, isTier1Skill, queryTermsOf, scoreCutoff, scoreSkill, scoringTermCount, suggest } from '../../src/skill/dispatcher'
 import { HealthChecks, HealthMetrics, HealthSnapshot, deriveSignals, isSnapshotFresh, loadCachedSnapshot, mockCaptureHealthSnapshot, mockIsSnapshotFresh, mockLoadCachedSnapshot, saveCachedSnapshot } from '../../src/skill/health-snapshot'
 import { SkillIndexEntry, SkillsIndex, buildIndex, computeSkillsDirHash, loadOrRebuildIndex } from '../../src/skill/index-builder'
 import { SkillIndexEntry, SkillsIndex } from '../../src/skill/index-builder.js'

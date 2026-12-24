@@ -1,6 +1,7 @@
 import type { ContextBundle, ReviewFinding, ReviewAgentDescriptor } from '../types';
 import { makeFindingId } from '../constants';
 import { isReferenceOnlySecretValue } from '../../security/secret-reference';
+import { secretRules } from '../../security/rules/secrets';
 
 export const SECURITY_DESCRIPTOR: ReviewAgentDescriptor = {
   domain: 'security',
@@ -251,7 +252,46 @@ function makeEvalFinding(file: string, lineNum: number, line: string): ReviewFin
   };
 }
 
-function makeSecretFinding(file: string, lineNum: number): ReviewFinding {
+/**
+ * The SecurityScanner rules a hardcoded-secret line corresponds to, so VALIDATE
+ * honors the same `// harness-ignore <RULE>: <reason>` annotations the scanner
+ * does (#1302). The detector is a generic assignment matcher; the rules come
+ * from the scanner's own `secretRules`, judged against the raw line as the
+ * scanner judges it.
+ *
+ * - `ruleIds` is every rule whose pattern matches the line. The scanner reports
+ *   each of them separately, so VALIDATE silences the floor finding only when
+ *   every one carries a justified annotation: exactly when the scanner goes
+ *   quiet on the line. An annotation for the generic rule can therefore never
+ *   silence a provider key: an api-key assignment whose value is an Anthropic
+ *   key matches both SEC-SEC-002 and SEC-SEC-006, and the scanner still
+ *   reports 006.
+ * - `primary` is the one shown on the finding: the most specific match, i.e. any
+ *   provider/format rule before the generic assignment rules SEC-SEC-002 and
+ *   SEC-SEC-004.
+ * - When no scanner rule matches (the detector's vocabulary is wider, e.g. a bare
+ *   `secret = "…"`), the line is treated as SEC-SEC-002, the generic API
+ *   key/secret assignment rule.
+ *
+ * The id used to be hardcoded to SEC-SEC-001 (the AWS access key rule), so an
+ * annotation naming the rule the scanner actually reports could never match.
+ */
+const GENERIC_SECRET_RULE_ID = 'SEC-SEC-002';
+const GENERIC_SECRET_RULE_IDS: ReadonlySet<string> = new Set(['SEC-SEC-002', 'SEC-SEC-004']);
+
+function secretRulesFor(line: string): { primary: string; ruleIds: string[] } {
+  const ruleIds = secretRules.filter((r) => r.patterns.some((p) => p.test(line))).map((r) => r.id);
+  if (ruleIds.length === 0)
+    return { primary: GENERIC_SECRET_RULE_ID, ruleIds: [GENERIC_SECRET_RULE_ID] };
+  const primary = ruleIds.find((id) => !GENERIC_SECRET_RULE_IDS.has(id)) ?? ruleIds[0]!;
+  return { primary, ruleIds };
+}
+
+function makeSecretFinding(
+  file: string,
+  lineNum: number,
+  rules: { primary: string; ruleIds: string[] }
+): ReviewFinding {
   return {
     id: makeFindingId('security', file, lineNum, 'hardcoded secret CWE-798'),
     file,
@@ -264,7 +304,8 @@ function makeSecretFinding(file: string, lineNum: number): ReviewFinding {
     suggestion: 'Move the secret to an environment variable and access it via process.env.',
     evidence: [`Line ${lineNum}: [secret detected — value redacted]`],
     validatedBy: 'heuristic',
-    securityRuleId: 'SEC-SEC-001',
+    securityRuleId: rules.primary,
+    securityRuleIds: rules.ruleIds,
     cweId: 'CWE-798',
     owaspCategory: 'A07:2021 Identification and Authentication Failures',
     confidence: 'high',
@@ -387,7 +428,7 @@ function detectHardcodedSecrets(bundle: ContextBundle): ReviewFinding[] {
       // embedded in source — flagging it as a hardcoded literal mis-fires on
       // essentially every CI workflow line that wires a secret into an env var.
       if (isReferenceOnlySecretValue(value)) continue;
-      findings.push(makeSecretFinding(cf.path, i + 1));
+      findings.push(makeSecretFinding(cf.path, i + 1, secretRulesFor(line)));
     }
   }
   return findings;

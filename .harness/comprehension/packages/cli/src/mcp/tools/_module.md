@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/mcp/tools'
-sourceHash: '45bf7937174ecc984f662b821513cb5f12566560be24870795ae15973d96b8e0'
+sourceHash: '76d43b65586cc3d440f0a1e8846b931d40661ee8f83dfade01fa9dc7bde7f293'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -154,6 +154,7 @@ export InteractionOptionSchema
 export InteractionQuestionWithOptionsSchema
 export InteractionTransitionSchema
 export InteractionTypeSchema
+export KNOWLEDGE_NEEDS_TASK
 export KnowledgeCraftInput
 export KnowledgeCraftOutput
 export MAX_INVARIANTS
@@ -511,7 +512,7 @@ import { CwdGit, REVIEW_MOMENTS, ReviewGateFailure, runCheckReviewReceipt } from
 import { CollectPromptsOutput, FinalizeSecurityCraftInput, SecurityCraftInput, SecurityCraftMode, SecurityCraftOutput, collectSecurityCraftPrompts, finalizeSecurityCraft, runSecurityCraft } from '../../security-craft/index.js'
 import { craftClumpView } from '../../shared/craft/findings/clumpable.js'
 import { resolveCraftLlmMode } from '../../shared/craft/llm/provider.js'
-import { craftInputError, withCraftAbstention } from '../../shared/craft/scope.js'
+import { CraftUnanalyzableFile, craftInputError, readCraftFile, withCraftAbstention } from '../../shared/craft/scope.js'
 import { collectDesignScanFiles, designScanAbstention, noFilesScannedError, resolveDesignExcludePatterns } from '../../shared/design-scan-targets.js'
 import { baselineDeltaForReport } from '../../shared/duplication-baseline.js'
 import { ENTROPY_ISSUE_TYPES, describeDuplicationNotRun, describeUnknownIssueType, isEntropyIssueType, resolveDuplicationRequest } from '../../shared/duplication-request.js'
@@ -521,7 +522,7 @@ import { resolveInsightsEntropyGatherer } from '../../shared/insights-entropy.js
 import '../../shared/state-events.js'
 import { Verifier } from '../../shared/verifier.js'
 import { dispatchSkills, dispatchSkillsFromGit, enrichSnapshotForDispatch } from '../../skill/dispatch-engine.js'
-import { formatSuggestions, isTier1Skill, queryTermsOf, scoreCutoff, scoreSkill, suggest } from '../../skill/dispatcher.js'
+import { formatSuggestions, isExactNameQuery, isTier1Skill, queryTermsOf, scoreCutoff, scoreSkill, scoringTermCount, suggest } from '../../skill/dispatcher.js'
 import { HealthSnapshot, captureHealthSnapshot, isSnapshotFresh, loadCachedSnapshot } from '../../skill/health-snapshot.js'
 import { loadOrRebuildIndex } from '../../skill/index-builder.js'
 import { recommend } from '../../skill/recommendation-engine.js'

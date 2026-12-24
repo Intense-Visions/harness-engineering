@@ -80,6 +80,11 @@ Emit `CliErgonomicsCraftOutput`:
     llmCalls: { provider, model, count, costUsd };
     catalog: { rubricsApplied: string[]; exemplarsAvailable: number };
     counts: { filesScanned, filesSkipped };
+    // Set when the run examined nothing: report it as abstained, never as clean.
+    abstention?: { reason: 'no-candidate-files' | 'no-analyzable-files'; message: string };
+    // Candidates that could not be read or parsed, with the reason (#2765). They
+    // were not critiqued, so the run is not a clean result for them.
+    unanalyzable?: Array<{ file: string; reason: string }>;
     runId: string;
   }
 }

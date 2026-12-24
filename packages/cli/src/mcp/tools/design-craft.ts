@@ -42,7 +42,12 @@ import { runCritique, runVisionCritique } from '../../design-craft/phases/critiq
 import type { CritiqueTarget, VisionCritiqueTarget } from '../../design-craft/phases/critique.js';
 import { runPolish } from '../../design-craft/phases/polish.js';
 import { craftClumpView } from '../../shared/craft/findings/clumpable.js';
-import { craftInputError, withCraftAbstention } from '../../shared/craft/scope.js';
+import {
+  craftInputError,
+  readCraftFile,
+  withCraftAbstention,
+  type CraftUnanalyzableFile,
+} from '../../shared/craft/scope.js';
 import type { PolishTarget } from '../../design-craft/phases/polish.js';
 import { runBenchmark, runVisionBenchmark } from '../../design-craft/phases/benchmark.js';
 import type {
@@ -287,14 +292,49 @@ function selectPhases(requested?: Phase[]): Phase[] {
   return unique.filter((p): p is Phase => (DEFAULT_PHASES as readonly string[]).includes(p));
 }
 
-function buildTargetsFromFiles(files: string[] | undefined): CritiqueTarget[] {
-  if (!files || files.length === 0) return [];
-  return files.map((file) => ({ file }));
+/**
+ * Read each source file once, before any phase runs, the way the phases would
+ * (a relative path resolves against the working directory). A file that cannot
+ * be read is listed as unanalyzable and left out of every phase (#2765): the
+ * phases read inside the run loop, so one unreadable file used to throw out of
+ * the whole run and lose the advisory for every other file.
+ */
+function readDesignSources(files: readonly string[]): {
+  sources: Map<string, string>;
+  unanalyzable: CraftUnanalyzableFile[];
+} {
+  const sources = new Map<string, string>();
+  const unanalyzable: CraftUnanalyzableFile[] = [];
+  for (const file of files) {
+    if (sources.has(file) || unanalyzable.some((u) => u.file === file)) continue;
+    const resolved = path.isAbsolute(file) ? file : path.resolve(process.cwd(), file);
+    const read = readCraftFile(resolved);
+    if (read.ok) sources.set(file, read.value);
+    else unanalyzable.push({ file, reason: read.unanalyzable.reason });
+  }
+  return { sources, unanalyzable };
 }
 
-function buildPolishTargets(files: string[] | undefined): PolishTarget[] {
+function buildTargetsFromFiles(
+  files: string[] | undefined,
+  sources: ReadonlyMap<string, string>
+): CritiqueTarget[] {
   if (!files || files.length === 0) return [];
-  return files.map((file) => ({ file }));
+  return files.flatMap((file) => {
+    const source = sources.get(file);
+    return source === undefined ? [] : [{ file, source }];
+  });
+}
+
+function buildPolishTargets(
+  files: string[] | undefined,
+  sources: ReadonlyMap<string, string>
+): PolishTarget[] {
+  if (!files || files.length === 0) return [];
+  return files.flatMap((file) => {
+    const source = sources.get(file);
+    return source === undefined ? [] : [{ file, source }];
+  });
 }
 
 /**
@@ -432,14 +472,24 @@ function resolveResponsiveArgs(
 }
 
 function buildBenchmarkTargets(
-  descriptors: DesignCraftInput['benchmarkTargets']
+  descriptors: DesignCraftInput['benchmarkTargets'],
+  sources: ReadonlyMap<string, string> | null
 ): BenchmarkTarget[] {
   if (!descriptors || descriptors.length === 0) return [];
-  return descriptors.map((d) => ({
-    file: d.file,
-    component: d.component,
-    ...(d.componentType !== undefined ? { componentType: d.componentType } : {}),
-  }));
+  // `sources` is null in deep mode, where the benchmark scores the captures and
+  // never reads the source file.
+  return descriptors.flatMap((d) => {
+    const source = sources === null ? undefined : sources.get(d.file);
+    if (sources !== null && source === undefined) return [];
+    return [
+      {
+        file: d.file,
+        component: d.component,
+        ...(d.componentType !== undefined ? { componentType: d.componentType } : {}),
+        ...(source !== undefined ? { source } : {}),
+      },
+    ];
+  });
 }
 
 /**
@@ -599,9 +649,27 @@ async function runPipeline(
   }
 
   const provider = input.__testProvider ?? getProvider();
-  const critiqueTargets = buildTargetsFromFiles(input.files);
-  const polishTargets = buildPolishTargets(input.files);
-  const benchmarkTargets = buildBenchmarkTargets(input.benchmarkTargets);
+  // Read every source file a phase will read up front, so an unreadable one is
+  // listed, not fatal (#2765). Deep-mode critique and benchmark judge captures,
+  // so only the phases that read source pull their files in.
+  const readsFiles = (phases.includes('critique') && mode !== 'deep') || phases.includes('polish');
+  const readsBenchmarkSource = phases.includes('benchmark') && mode !== 'deep';
+  const { sources, unanalyzable } = readDesignSources([
+    ...(readsFiles ? (input.files ?? []) : []),
+    ...(readsBenchmarkSource ? (input.benchmarkTargets ?? []).map((t) => t.file) : []),
+  ]);
+  const critiqueTargets = buildTargetsFromFiles(input.files, sources);
+  const polishTargets = buildPolishTargets(input.files, sources);
+  const benchmarkTargets = buildBenchmarkTargets(
+    input.benchmarkTargets,
+    readsBenchmarkSource ? sources : null
+  );
+  // The abstention denominator: every distinct source file the run was given,
+  // examined or not, plus the captures (which are not source files). A file
+  // named in both `files` and `benchmarkTargets` is one candidate.
+  const candidateCount =
+    new Set([...(input.files ?? []), ...(input.benchmarkTargets ?? []).map((t) => t.file)]).size +
+    captures.length;
   const recordMeasurement = input.__recordMeasurement ?? true;
   const measurementRoot = input.path;
 
@@ -717,11 +785,7 @@ async function runPipeline(
       deferralsToHarnessDesign: 0,
       runId: crypto.randomUUID(),
       // Nothing to critique, polish or benchmark: an abstention, not a clean run (#2625).
-      ...withCraftAbstention(
-        'design_craft',
-        critiqueTargets.length + benchmarkTargets.length + captures.length,
-        'targets'
-      ),
+      ...withCraftAbstention('design_craft', candidateCount, 'targets', unanalyzable),
     },
   };
 

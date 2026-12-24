@@ -37,7 +37,13 @@ import type {
   IdentifierKind,
 } from './findings/schema.js';
 import { craftClumpView } from '../shared/craft/findings/clumpable.js';
-import { withCraftAbstention, type CraftAbstention } from '../shared/craft/scope.js';
+import {
+  extractCraftFileSync,
+  readCraftFile,
+  withCraftAbstention,
+  type CraftAbstention,
+  type CraftUnanalyzableFile,
+} from '../shared/craft/scope.js';
 
 export type NamingCraftMode = 'inline' | 'in-session';
 
@@ -71,6 +77,8 @@ export interface CollectPromptsOutput {
   runFile?: string;
   /** Present only when the collect step examined zero candidates: `promptCount: 0` is then NOT a clean result (#2625). */
   abstention?: CraftAbstention;
+  /** Candidate files that could not be read or parsed (#2765); present when any. */
+  unanalyzable?: CraftUnanalyzableFile[];
   /**
    * Requested files in a language naming-craft cannot parse (non-TS/JS).
    * They were skipped — never extracted, never critiqued (issue #1967).
@@ -107,6 +115,10 @@ interface NamingRunMeta {
   rubricsApplied: string[];
   /** Count of source files walked at collect time (see NamingCraftSummary). */
   filesScanned: number;
+  /** Supported-language candidates, the abstention denominator. Absent before #2765. */
+  candidateFiles?: number;
+  /** Candidates that could not be read or parsed. Absent before #2765. */
+  unanalyzable?: CraftUnanalyzableFile[];
   /** Requested files skipped as unsupported-language at collect time. */
   unsupportedFiles?: string[];
   /** Pairs every queued prompt to the data needed to build a finding. */
@@ -121,6 +133,10 @@ interface ProjectContext {
   projectRoot: string;
   /** Supported-language files actually read and extracted. */
   files: string[];
+  /** Supported-language candidates, examined or not: the abstention denominator. */
+  candidateFiles: number;
+  /** Supported-language candidates that could not be read or parsed (#2765). */
+  unanalyzable: CraftUnanalyzableFile[];
   /** Requested files skipped because the extractor cannot parse their language. */
   unsupportedFiles: string[];
   perFile: Map<string, ExtractedIdentifier[]>;
@@ -135,23 +151,38 @@ function gatherProjectContext(input: NamingCraftInput): ProjectContext {
   // file the extractor cannot parse is reported as skipped rather than
   // best-effort parsed into phantom identifiers, and so it never contributes
   // to — or is judged against — the convention sampled from TS/JS (#1967).
-  const files = requested.filter((f) => isSupportedSourceFile(f));
+  const candidates = requested.filter((f) => isSupportedSourceFile(f));
   const unsupportedFiles = requested.filter((f) => !isSupportedSourceFile(f));
   const allIdentifiers: ExtractedIdentifier[] = [];
   const perFile: Map<string, ExtractedIdentifier[]> = new Map();
-  for (const file of files) {
-    let source: string;
-    try {
-      source = fs.readFileSync(file, 'utf-8');
-    } catch {
+  const files: string[] = [];
+  const unanalyzable: CraftUnanalyzableFile[] = [];
+  for (const file of candidates) {
+    // A file that cannot be read or parsed is listed as unanalyzable (#2765):
+    // it used to be skipped while still counted in filesScanned, and an
+    // unparseable one aborted the whole run.
+    const read = readCraftFile(file);
+    const ids = read.ok
+      ? extractCraftFileSync(file, () => extractIdentifiers(file, read.value))
+      : read;
+    if (!ids.ok) {
+      unanalyzable.push(ids.unanalyzable);
       continue;
     }
-    const ids = extractIdentifiers(file, source);
-    perFile.set(file, ids);
-    allIdentifiers.push(...ids);
+    files.push(file);
+    perFile.set(file, ids.value);
+    allIdentifiers.push(...ids.value);
   }
   const convention = sampleConventions(allIdentifiers, files);
-  return { projectRoot, files, unsupportedFiles, perFile, convention };
+  return {
+    projectRoot,
+    files,
+    candidateFiles: candidates.length,
+    unanalyzable,
+    unsupportedFiles,
+    perFile,
+    convention,
+  };
 }
 
 /** Spread into an output/summary: present only when something was skipped. */
@@ -176,7 +207,15 @@ export async function runNamingCraft(input: NamingCraftInput): Promise<NamingCra
     );
   }
 
-  const { projectRoot, files, unsupportedFiles, perFile, convention } = gatherProjectContext(input);
+  const {
+    projectRoot,
+    files,
+    candidateFiles,
+    unanalyzable,
+    unsupportedFiles,
+    perFile,
+    convention,
+  } = gatherProjectContext(input);
   const rubrics = SEED_RUBRICS;
   const findings: NamingFinding[] = [];
 
@@ -215,7 +254,7 @@ export async function runNamingCraft(input: NamingCraftInput): Promise<NamingCra
       filesScanned: files.length,
       ...unsupportedField(unsupportedFiles),
       runId: randomUUID(),
-      ...withCraftAbstention('naming-craft', files.length),
+      ...withCraftAbstention('naming-craft', candidateFiles, 'files', unanalyzable),
     },
   };
 }
@@ -230,7 +269,15 @@ export async function collectNamingCraftPrompts(
 ): Promise<CollectPromptsOutput> {
   const maxIdentifiersPerFile = input.maxIdentifiersPerFile ?? DEFAULT_MAX_IDENTIFIERS_PER_FILE;
   const budget = input.promptBudget ?? DEFAULT_PROMPT_BUDGET;
-  const { projectRoot, files, unsupportedFiles, perFile, convention } = gatherProjectContext(input);
+  const {
+    projectRoot,
+    files,
+    candidateFiles,
+    unanalyzable,
+    unsupportedFiles,
+    perFile,
+    convention,
+  } = gatherProjectContext(input);
   const rubrics = SEED_RUBRICS;
   const runId = randomUUID();
 
@@ -259,6 +306,7 @@ export async function collectNamingCraftPrompts(
       pendingPrompts: [],
       projection: { promptCount: pending.length, budget },
       ...unsupportedField(unsupportedFiles),
+      ...withCraftAbstention('naming-craft', candidateFiles, 'files', unanalyzable),
       hint:
         `Projected at least ${pending.length} LLM prompts (budget: ${budget}). ` +
         'Re-invoke with smaller maxFiles / maxIdentifiersPerFile, or pass promptBudget to raise the ceiling.',
@@ -271,6 +319,8 @@ export async function collectNamingCraftPrompts(
     convention,
     rubricsApplied: rubrics.map((r) => r.id),
     filesScanned: files.length,
+    candidateFiles,
+    unanalyzable,
     ...unsupportedField(unsupportedFiles),
     prompts: promptRecords,
   };
@@ -290,7 +340,7 @@ export async function collectNamingCraftPrompts(
     projection: { promptCount: pending.length, budget },
     runFile,
     ...unsupportedField(unsupportedFiles),
-    ...withCraftAbstention('naming-craft', files.length),
+    ...withCraftAbstention('naming-craft', candidateFiles, 'files', unanalyzable),
   };
 }
 
@@ -385,7 +435,12 @@ export async function finalizeNamingCraft(
       filesScanned,
       ...unsupportedField(state.meta.unsupportedFiles),
       coverage: { promptsAnswered, promptsTotal },
-      ...withCraftAbstention('naming-craft', state.meta.filesScanned),
+      ...withCraftAbstention(
+        'naming-craft',
+        state.meta.candidateFiles ?? state.meta.filesScanned,
+        'files',
+        state.meta.unanalyzable
+      ),
       runId: input.runId,
     },
   };
