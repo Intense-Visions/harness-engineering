@@ -12,8 +12,8 @@
     "statements": 94.59
   },
   "packages/cli": {
-    "lines": 92.06,
-    "branches": 83.02,
+    "lines": 92.18,
+    "branches": 83.12,
     "functions": 93.76,
     "statements": 90.84
   },
