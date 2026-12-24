@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/skill'
-sourceHash: '83c29cf9adb8b44dbaac5295f3eab08ea77d0f0f499e860da53066c4ad9275c6'
+sourceHash: 'c9d454236407fe004df21ddb6dce00296d8fd5f4e3aa51ff53b3ff66dfd726fe'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -33,6 +33,7 @@ members:
     'schema.test.ts',
     'search-recall.test.ts',
     'signal-extractor.test.ts',
+    'skill-matching-residuals.test.ts',
     'stack-profile.test.ts',
   ]
 ---
@@ -65,6 +66,7 @@ import { buildSkillAddressIndex, matchHardRules, recommend, resolveMetricValue, 
 import { FALLBACK_RULES } from '../../src/skill/recommendation-rules'
 import { CHANGE_SIGNALS, DOMAIN_SIGNALS, HEALTH_SIGNALS, HealthSignal, KnowledgeRecommendation, Recommendation, RecommendationResult } from '../../src/skill/recommendation-types'
 import { FILESYSTEM_LEVELS, SkillAddress, SkillCapabilitiesSchema, SkillMetadataSchema, capabilityDriftErrors, capabilityRoleErrors, deriveCapabilities } from '../../src/skill/schema'
+import { containsMarker, matchesWholeWord } from '../../src/skill/signal-extractor'
 import { containsMarker, detectStackFromDeps, extractSignals, extractSpecKeywords, inferDomain, matchesWholeWord, simpleStem } from '../../src/skill/signal-extractor.js'
 import { generateSkillsMd, parseSkillsMd } from '../../src/skill/skills-md-writer.js'
 import { StackProfile, detectDomainsFromFiles, generateStackProfile, loadOrGenerateProfile } from '../../src/skill/stack-profile'

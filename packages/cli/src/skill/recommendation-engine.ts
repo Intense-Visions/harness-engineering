@@ -12,6 +12,7 @@ import type { SkillAddress } from './schema.js';
 import type { HealthSnapshot, HealthMetrics } from './health-snapshot.js';
 import type { Recommendation, RecommendationResult } from './recommendation-types.js';
 import { FALLBACK_RULES } from './recommendation-rules.js';
+import { containsMarker } from './signal-extractor.js';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -220,10 +221,15 @@ const VALIDATION_KEYWORDS = ['verify', 'test', 'tdd', 'review', 'soundness', 'in
  * 0 = diagnostic, 1 = fix, 2 = validation, 3 = unclassified
  */
 function classifyPhase(skillName: string): number {
-  const lower = skillName.toLowerCase();
-  if (DIAGNOSTIC_KEYWORDS.some((kw) => lower.includes(kw))) return 0;
-  if (FIX_KEYWORDS.some((kw) => lower.includes(kw))) return 1;
-  if (VALIDATION_KEYWORDS.some((kw) => lower.includes(kw))) return 2;
+  // Whole words of the name (or inflections: `testing`, `refactoring`,
+  // `auditing`), not substrings: `latest-…` is not a test skill, nor `prefix-…`
+  // a fix skill.
+  const words = skillName.replace(/[-_]+/g, ' ');
+  const has = (keywords: readonly string[]): boolean =>
+    keywords.some((kw) => containsMarker(words, kw));
+  if (has(DIAGNOSTIC_KEYWORDS)) return 0;
+  if (has(FIX_KEYWORDS)) return 1;
+  if (has(VALIDATION_KEYWORDS)) return 2;
   return 3;
 }
 

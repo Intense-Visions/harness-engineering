@@ -21,7 +21,7 @@ export interface SuggestResult {
   suggestions: Suggestion[];
   /** Knowledge skills with score ≥ 0.7 (scaled by scoreCutoff) — auto-injected as Instructions context */
   autoInjectKnowledge: Suggestion[];
-  /** Knowledge skills with score 0.4–0.7 (scaled by scoreCutoff), plus related_skills traversal results */
+  /** Knowledge skills with score 0.34–0.7 (scaled by scoreCutoff), plus related_skills traversal results */
   knowledgeRecommendations: Suggestion[];
 }
 
@@ -198,10 +198,11 @@ function isMatchableWord(word: string): boolean {
 export function queryTermsOf(text: string): string[] {
   const terms = text
     .toLowerCase()
-    // The phrasal verb "set up" is filler like "add" or "make"; alone, `set`
-    // found db-nested-sets for "set up ci". `set` by itself is a catalog keyword,
-    // so it stays a term.
-    .replace(/\bset\s+up\b/g, ' ')
+    // The phrasal verb "set up" (or "set-up") is filler like "add" or "make";
+    // alone, `set` found db-nested-sets for "set up ci", and the hyphenated
+    // `set-up` survived as one term that matched the keyword `set`. `set` by
+    // itself is a catalog keyword, so it stays a term.
+    .replace(/\bset[\s-]+up\b/g, ' ')
     .split(/\s+/)
     .map((t) => t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}+#]+$/gu, ''))
     .filter((t) => isMatchableWord(t) && !QUERY_STOPWORDS.has(t));
@@ -239,6 +240,21 @@ export function scoreCutoff(base: number, termCount: number): number {
 }
 
 /**
+ * The base cutoff for a knowledge recommendation from {@link suggest}, for a one-
+ * or two-term task (scaled by {@link scoreCutoff} beyond that).
+ *
+ * A skill whose keywords match every term of the task scores 0.3 from keywords,
+ * plus 0.1 times the share of terms its description also carries. At 0.4 that
+ * was not enough: "oauth2 login" scored harness-auth 0.35 and recommended
+ * nothing. 0.34 admits a full keyword match with some description support,
+ * with a margin below 0.35, but not a keyword match alone (0.3) or a partial one.
+ * On a 30-query labelled sample it raised the queries with a relevant
+ * recommendation from 13 to 19, with precision within one result of 0.4's (31/35
+ * at 0.4, 46/52 at 0.34); 0.32 and 0.30 lowered it (47/54, 50/61).
+ */
+export const RECOMMEND_CUTOFF = 0.34;
+
+/**
  * True when a search query is a skill's own name: `harness-brainstorming`,
  * `harness brainstorming`, the slash-command form `/harness:brainstorming`, or
  * the bare `brainstorming` for a `harness-` skill. {@link scoreSkill} caps a
@@ -257,28 +273,22 @@ export function isExactNameQuery(query: string, skillName: string): boolean {
   return q === name || `harness-${q}` === name;
 }
 
+/** The query terms a skill's keywords, name segments and description each match. */
+interface MatchedTerms {
+  keyword: string[];
+  name: string[];
+  description: string[];
+}
+
 /**
- * Score a single catalog skill against the current task context.
- *
- * Weights:
- *   0.30 — keyword match (fraction of query terms matched by a skill keyword)
- *   0.15 — name match (skill name segments ∩ query terms)
- *   0.10 — description match (query terms found in description)
- *   0.15 — stack signal match (project signals ∩ skill signals)
- *   0.10 — recency boost (agent recently touched matching files)
- *   0.20 — paths glob match (skill paths ∩ recent files)
- *
- * Every component is in [0, 1] and the weights sum to 1, so the result is in
- * [0, 1]; with a health snapshot it is a 0.7/0.3 blend of two [0, 1] values.
+ * Which query terms a skill matches, per component of {@link scoreSkill}. Every
+ * match is a whole word (or an inflection of one), never a substring.
  */
-export function scoreSkill(
+function matchedQueryTerms(
   entry: SkillIndexEntry,
-  queryTerms: string[],
-  profile: StackProfile | null,
-  recentFiles: string[],
-  skillName: string,
-  healthSnapshot?: HealthSnapshot
-): number {
+  queryTerms: readonly string[],
+  skillName: string
+): MatchedTerms {
   // Keyword match — the fraction of QUERY TERMS that some skill keyword matches.
   // Numerator and denominator both count query terms (like name/description
   // below), so the component stays in [0, 1] however many keywords a skill
@@ -308,6 +318,106 @@ export function scoreSkill(
   // itself, and needs the original case to split camelCase words, so `svelte`
   // still matches "SvelteKit".
   const matchedDescTerms = queryTerms.filter((term) => containsMarker(entry.description, term));
+  return { keyword: matchedKeywordTerms, name: matchedNameTerms, description: matchedDescTerms };
+}
+
+/**
+ * Longer query words that say what is wrong rather than what the task is
+ * about. Next to a domain word ("fix ci", "ci failing", "debug ui") they name
+ * no topic of their own, so the domain word is the topic.
+ */
+const PROBLEM_TERMS: ReadonlySet<string> = new Set([
+  'fix',
+  'fixes',
+  'fixed',
+  'fixing',
+  'fail',
+  'fails',
+  'failed',
+  'failing',
+  'failure',
+  'failures',
+  'broken',
+  'error',
+  'errors',
+  'debug',
+  'debugging',
+]);
+
+/**
+ * The query terms each skill is scored on.
+ *
+ * A two-letter domain word ({@link SHORT_QUERY_TERMS}) is normally a bonus that
+ * counts only with a longer term (see {@link scoreSkill}), so "db migration"
+ * does not surface every skill that merely says "db". That leaves no way to
+ * find the domain when every longer word only says what is wrong
+ * ({@link PROBLEM_TERMS}): "fix ci" and "ci failing" found no CI skill, because
+ * no CI skill is about "fix" or "failing". For such a query, when no skill
+ * matches a domain word together with a longer word in its keywords or name, a
+ * skill whose keywords and name match no longer word is scored on the domain
+ * words alone, as if the query were "ci"; every other skill is scored on the
+ * whole query as before.
+ *
+ * A query with any longer word that names a topic ("ui accessibility audit",
+ * "ci caching dependencies") never falls back: that word is the topic, and a
+ * skill matching only "ui" or "ci" must not outrank the skills about it.
+ */
+export function skillQueryTerms(
+  index: SkillsIndex,
+  queryTerms: string[]
+): (entry: SkillIndexEntry, skillName: string) => string[] {
+  const shortTerms = queryTerms.filter((t) => SHORT_QUERY_TERMS.has(t));
+  const longTerms = queryTerms.filter((t) => !SHORT_QUERY_TERMS.has(t));
+  if (shortTerms.length === 0 || longTerms.length === 0) return () => queryTerms;
+  if (!longTerms.every((t) => PROBLEM_TERMS.has(t))) return () => queryTerms;
+
+  // Keyword and name matches only: a long description mentions many words in
+  // passing (several fleet skills say both "fix" and "CI"), which is no
+  // evidence that the skill is about both.
+  const matchedSet = (entry: SkillIndexEntry, name: string): Set<string> => {
+    const m = matchedQueryTerms(entry, queryTerms, name);
+    return new Set([...m.keyword, ...m.name]);
+  };
+  const isShort = (t: string): boolean => SHORT_QUERY_TERMS.has(t);
+  const domainCoveredByLongTerm = Object.entries(index.skills).some(([name, entry]) => {
+    const matched = [...matchedSet(entry, name)];
+    return matched.some(isShort) && matched.some((t) => !isShort(t));
+  });
+  if (domainCoveredByLongTerm) return () => queryTerms;
+
+  return (entry, name) => {
+    const matched = [...matchedSet(entry, name)];
+    return matched.some((t) => !isShort(t)) ? queryTerms : shortTerms;
+  };
+}
+
+/**
+ * Score a single catalog skill against the current task context.
+ *
+ * Weights:
+ *   0.30 — keyword match (fraction of query terms matched by a skill keyword)
+ *   0.15 — name match (skill name segments ∩ query terms)
+ *   0.10 — description match (query terms found in description)
+ *   0.15 — stack signal match (project signals ∩ skill signals)
+ *   0.10 — recency boost (agent recently touched matching files)
+ *   0.20 — paths glob match (skill paths ∩ recent files)
+ *
+ * Every component is in [0, 1] and the weights sum to 1, so the result is in
+ * [0, 1]; with a health snapshot it is a 0.7/0.3 blend of two [0, 1] values.
+ */
+export function scoreSkill(
+  entry: SkillIndexEntry,
+  queryTerms: string[],
+  profile: StackProfile | null,
+  recentFiles: string[],
+  skillName: string,
+  healthSnapshot?: HealthSnapshot
+): number {
+  const {
+    keyword: matchedKeywordTerms,
+    name: matchedNameTerms,
+    description: matchedDescTerms,
+  } = matchedQueryTerms(entry, queryTerms, skillName);
 
   // A two-letter domain word (SHORT_QUERY_TERMS) in a query that also has longer
   // terms is a bonus: the fractions divide by the longer terms only
@@ -388,10 +498,11 @@ export function scoreSkill(
  * Returns:
  * - suggestions: behavioral skills (up to 3) + knowledge recommendations (up to 3)
  * - autoInjectKnowledge: knowledge skills with score ≥ 0.7 (for Instructions auto-inject)
- * - knowledgeRecommendations: knowledge skills 0.4–0.7, plus related_skills traversal results
+ * - knowledgeRecommendations: knowledge skills 0.34–0.7, plus related_skills traversal results
  *
- * Knowledge skills scored ≥ 0.7 go to autoInjectKnowledge. Scored 0.4–0.7 go to
- * knowledgeRecommendations (top 3 also spliced into suggestions). Below 0.4: discarded.
+ * Knowledge skills scored ≥ 0.7 go to autoInjectKnowledge. Scored 0.34–0.7 go to
+ * knowledgeRecommendations (top 3 also spliced into suggestions). Below 0.34: discarded
+ * (see {@link RECOMMEND_CUTOFF}).
  * Both cutoffs are for a one- or two-term task and scale down for longer ones
  * (see {@link scoreCutoff}); query terms exclude filler words ({@link queryTermsOf}).
  *
@@ -408,9 +519,10 @@ export function suggest(
   config?: DispatcherConfig
 ): SuggestResult {
   const queryTerms = queryTermsOf(taskDescription);
-  // 0.7 / 0.4 are the cutoffs for a one- or two-term task; see scoreCutoff.
+  const termsFor = skillQueryTerms(index, queryTerms);
+  // 0.7 / 0.34 are the cutoffs for a one- or two-term task; see scoreCutoff.
   const autoInjectCutoff = scoreCutoff(0.7, scoringTermCount(queryTerms));
-  const recommendCutoff = scoreCutoff(0.4, scoringTermCount(queryTerms));
+  const recommendCutoff = scoreCutoff(RECOMMEND_CUTOFF, scoringTermCount(queryTerms));
 
   const behavioralScored: Suggestion[] = [];
   let autoInjectKnowledge: Suggestion[] = [];
@@ -420,7 +532,7 @@ export function suggest(
   for (const [name, entry] of Object.entries(index.skills)) {
     if (banned.has(name)) continue;
 
-    const score = scoreSkill(entry, queryTerms, profile, recentFiles, name);
+    const score = scoreSkill(entry, termsFor(entry, name), profile, recentFiles, name);
     const isForced = config?.alwaysSuggest?.includes(name);
     const effectiveScore = isForced ? Math.max(score, 1.0) : score;
 
@@ -438,7 +550,7 @@ export function suggest(
           score: effectiveScore,
         });
       }
-      // score < 0.4: discard
+      // score below recommendCutoff: discard
     } else {
       // Behavioral skill (rigid / flexible)
       if (effectiveScore >= recommendCutoff || isForced) {
