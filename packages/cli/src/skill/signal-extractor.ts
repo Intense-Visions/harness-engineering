@@ -60,13 +60,30 @@ const MARKER_INFLECTIONS =
   '(?:s|es|e|ed|d|er|ers|r|rs|ing|ings|ion|ions|ation|ations|ment|ments|ful|ity|al|ness|ability)?';
 const SHORT_MARKER_INFLECTIONS = 's?';
 
+/**
+ * A small allowlist, chosen from a scan of the catalog, of stems that take
+ * `-ize` (`container` -> `containerized`, `memo` -> `memoize`, `normal` ->
+ * `normalize`, `visual` -> `visualize`). Most stems drift under `-ize`
+ * (`author` -> `authorized`, `local` -> `localize`, `organ` -> `organize`,
+ * `special` -> `specialized`), and no stem length separates the two groups
+ * (`author` and `normal` are both six letters).
+ * The `-ization` nouns are left out for the same reason.
+ */
+const IZE_STEMS: ReadonlySet<string> = new Set(['container', 'memo', 'normal', 'visual']);
+const IZE_INFLECTIONS = '(?:ize|izes|ized|izing)';
+
 const markerPatternCache = new Map<string, RegExp>();
 
 function markerPattern(marker: string): RegExp {
   const cached = markerPatternCache.get(marker);
   if (cached) return cached;
   const escaped = marker.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
-  const inflections = marker.length <= 3 ? SHORT_MARKER_INFLECTIONS : MARKER_INFLECTIONS;
+  const inflections =
+    marker.length <= 3
+      ? SHORT_MARKER_INFLECTIONS
+      : IZE_STEMS.has(marker)
+        ? `(?:${IZE_INFLECTIONS}|${MARKER_INFLECTIONS})`
+        : MARKER_INFLECTIONS;
   // Left edge: not preceded by a letter or digit. Right edge: not followed by a
   // letter (a trailing digit is allowed, so `oauth` still matches `oauth2`).
   const re = new RegExp(`(?<![a-z0-9])${escaped}${inflections}(?![a-z])`);

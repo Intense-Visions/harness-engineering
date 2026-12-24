@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/orchestrator/src/core'
-sourceHash: '78184f0cc3d2af3604fbc4c6defcc973c0d879410ccd93f13edb1c0ce39faef5'
+sourceHash: 'cdb219f4672cbd174f5e7f4595482f91fc8ccb8eb3ffcdcacce29d58db36e3ef'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -15,6 +15,8 @@ members:
     'concurrency.ts',
     'context-budget-governor.test.ts',
     'context-budget-governor.ts',
+    'failure-streak.test.ts',
+    'failure-streak.ts',
     'flight-recorder.test.ts',
     'flight-recorder.ts',
     'highlight-extractor.ts',
@@ -129,6 +131,7 @@ import { canAffordDispatch, cloneBudgetState, createBudgetState, fleetKeyForIssu
 import { selectCandidates } from './candidate-selection'
 import { DispatchBudgetOptions, canDispatch } from './concurrency'
 import { assertIssueWithinContextBudget, buildLeafContextEstimate, estimateIssueContextTokens } from './context-budget-governor'
+import { FailureStreak } from './failure-streak'
 import { FlightRecorder, RunRecord, gatherProvenance } from './flight-recorder'
 import { HandoffFs, readHumanDecisionBlockers } from './human-decision-blockers'
 import { InteractionQueue, PendingInteraction } from './interaction-queue'

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/spec-craft'
-sourceHash: 'c965f5d6c0cd426a34cbc4904d1a074aa7d1720d8136eff34f3592c006efcaf1'
+sourceHash: '0358c1358cb34d18bc67d654fe681dae36209c27dec69e157d13fd027358a5e0'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -29,7 +29,7 @@ import { resolveScopedFiles } from '../shared/craft/extract/scoped-files.js'
 import { craftClumpView } from '../shared/craft/findings/clumpable.js'
 import { InSessionLlmProvider, LlmProvider, getProvider } from '../shared/craft/llm/provider.js'
 import { deleteRunState, loadRunStateOrThrow, pruneOldRuns, saveRunState } from '../shared/craft/runs/store.js'
-import { CraftAbstention, withCraftAbstention } from '../shared/craft/scope.js'
+import { CraftAbstention, CraftUnanalyzableFile, readCraftFile, withCraftAbstention } from '../shared/craft/scope.js'
 import { SEED_RUBRICS, SpecRubric, rubricApplies } from './catalog/rubrics/index.js'
 import { DiscoveredSpec, SpecKind, discoverSpecs } from './extract/discover.js'
 import { parseSections } from './extract/sections.js'

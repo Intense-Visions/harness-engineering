@@ -44,11 +44,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ orchestrator }) => {
     };
   }, [orchestrator]);
 
-  useInput((input, key) => {
-    if (input === 'q' || (key.ctrl && input === 'c')) {
-      orchestrator.stop();
-      exit();
-    }
+  // 'q' unmounts the TUI. Ctrl+C is Ink's (exitOnCtrlC, the default): it
+  // unmounts the TUI before any handler here would see it. The CLI that
+  // launched the TUI stops the orchestrator once it unmounts, exactly once,
+  // and exits at once on a second Ctrl+C, which then arrives as SIGINT.
+  useInput((input) => {
+    if (input === 'q') exit();
   });
 
   const runningAgents = state.running.map(([_, entry]: [string, RunningEntry]) => entry);

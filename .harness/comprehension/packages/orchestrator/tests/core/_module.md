@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/orchestrator/tests/core'
-sourceHash: 'c54f7be2d4854163dc369c272f52afa838c8ab8d7cfbaca1d45d645af656eeb4'
+sourceHash: '09a4e5f464e17343d49ec5d61c2aa2fc961f5e819e5d41685a95b13a610e14de'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -28,6 +28,7 @@ members:
     'model-router.test.ts',
     'naming-aliases.test.ts',
     'orchestrator-identity.test.ts',
+    'orchestrator-teardown.test.ts',
     'published-index.test.ts',
     'rate-limit.test.ts',
     'rate-limiter.test.ts',
@@ -66,7 +67,7 @@ import { ClaimManager } from '../../src/core/claim-manager'
 import { canDispatch, getAvailableSlots, getPerStateCount } from '../../src/core/concurrency'
 import { extractHighlights, renderPRComment } from '../../src/core/highlight-extractor'
 import { loadPublishedIndex, renderAnalysisComment, savePublishedIndex } from '../../src/core/index'
-import { InteractionQueue, PendingInteraction } from '../../src/core/interaction-queue'
+import { InteractionQueue, PendingInteraction, isTransientRenameError } from '../../src/core/interaction-queue'
 import { OrchestratorLaneSignal, mapOrchestratorLane, persistLane } from '../../src/core/lane-persistence'
 import { detectScopeTier, routeIssue } from '../../src/core/model-router'
 import '../../src/core/orchestrator-identity'
@@ -81,6 +82,7 @@ import { StreamRecorder } from '../../src/core/stream-recorder'
 import { extractTitlePrefix, triageIssue } from '../../src/core/triage-router'
 import * as orch from '../../src/index'
 import { MaintenanceReporter } from '../../src/maintenance/reporter'
+import { MaintenanceScheduler } from '../../src/maintenance/scheduler'
 import { Orchestrator } from '../../src/orchestrator'
 import { OrchestratorServer } from '../../src/server/http'
 import { ClaimEffect, DispatchEffect, EscalateEffect, OrchestratorEvent, ScheduleRetryEffect, SideEffect } from '../../src/types/events'

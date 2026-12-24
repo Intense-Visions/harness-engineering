@@ -14,7 +14,9 @@ const PLAN_WATCHER_POLL_MS = 2_000;
  * matching pending interactions in the InteractionQueue.
  *
  * A plan file "matches" an interaction if the filename contains the
- * interaction's issueId (case-insensitive comparison).
+ * interaction's issueId as a whole token: case-insensitive, and with no letter
+ * or digit directly before or after it (see {@link planNameMatchesIssue}). So
+ * `2026-04-14-CORE-42-plan.md` matches `CORE-42` but not `CORE-4` or `ORE-42`.
  */
 export interface PlanWatcherOptions {
   /**
@@ -30,6 +32,23 @@ export interface PlanWatcherOptions {
 /** The slice of StructuredLogger (or `console`) PlanWatcher reports to. */
 export interface PlanWatcherLogger {
   warn(message: string, context?: Record<string, unknown>): void;
+}
+
+/**
+ * Whether plan file `filename` names issue `issueId`: the id occurs in the name
+ * (case-insensitively) with no letter or digit immediately before or after it.
+ * A plain substring test resolved the interaction for `CORE-4` when the plan for
+ * `CORE-42` was written. An empty id never matches.
+ */
+export function planNameMatchesIssue(filename: string, issueId: string): boolean {
+  if (issueId.length === 0) return false;
+  const name = filename.toUpperCase();
+  const id = issueId.toUpperCase();
+  const isAlnum = (ch: string | undefined): boolean => ch !== undefined && /[A-Z0-9]/.test(ch);
+  for (let at = name.indexOf(id); at !== -1; at = name.indexOf(id, at + 1)) {
+    if (!isAlnum(name[at - 1]) && !isAlnum(name[at + id.length])) return true;
+  }
+  return false;
 }
 
 /** A plan whose handling failed is retried on later scans, at most this many
@@ -76,6 +95,10 @@ export class PlanWatcher {
    * Creates the directory if it does not exist.
    */
   start(): void {
+    // Idempotent: a second start() while running would otherwise replace the
+    // watcher and the poll timer and leak the first ones (a live fs.watch handle
+    // keeps the process alive). stop() clears both, so a restart still works.
+    if (this.watcher !== null || this.pollTimer !== null) return;
     // Ensure directory exists
     fs.mkdirSync(this.plansDir, { recursive: true });
 
@@ -151,15 +174,13 @@ export class PlanWatcher {
   private async handleNewPlan(filename: string, mtimeMs: number): Promise<void> {
     const signal = this.lifecycle.signal;
     if (signal.aborted) return;
-    const upperFilename = filename.toUpperCase();
 
     try {
       const pending = await this.queue.listPending();
 
       for (const interaction of pending) {
         if (signal.aborted) return;
-        const upperIssueId = interaction.issueId.toUpperCase();
-        if (upperFilename.includes(upperIssueId)) {
+        if (planNameMatchesIssue(filename, interaction.issueId)) {
           await this.queue.updateStatus(interaction.id, 'resolved', { signal });
         }
       }

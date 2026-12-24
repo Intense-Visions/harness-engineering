@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/skill'
-sourceHash: 'c621d5a5f75a51f3019e05fa5a0d6887a50c959c0fff329cbdc198194e7eeb9b'
+sourceHash: 'a2a34874acc86a5a47aebaa472aac72dea592ada333b1e3d4cf90c259e266dce'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -23,6 +23,7 @@ members:
     'recommendation-types.ts',
     'schema.ts',
     'signal-extractor.ts',
+    'skills-config.ts',
     'skills-md-writer.ts',
     'stack-profile.ts',
   ]
@@ -41,6 +42,7 @@ export FALLBACK_RULES
 export FILESYSTEM_LEVELS
 export HEALTH_SIGNALS
 export QUERY_STOPWORDS
+export RECOMMEND_CUTOFF
 export REWORK_ATTENTION_THRESHOLD
 export SCORING_WEIGHTS
 export SHORT_QUERY_TERMS
@@ -97,6 +99,7 @@ export isTier1Skill
 export loadCachedSnapshot
 export loadOrGenerateProfile
 export loadOrRebuildIndex
+export loadSkillsConfig
 export matchContent
 export matchHardRules
 export matchesWholeWord
@@ -119,6 +122,7 @@ export scoringTermCount
 export sequenceRecommendations
 export sessionStartDispatch
 export simpleStem
+export skillQueryTerms
 export suggest
 export writeLastHead
 ```
@@ -126,6 +130,8 @@ export writeLastHead
 ## Dependency Slice
 
 ```
+import { findConfigFile, loadConfig } from '../config/loader.js'
+import { HarnessConfig } from '../config/schema.js'
 import '../mcp/tools/architecture.js'
 import '../mcp/tools/assess-project.js'
 import '../mcp/tools/entropy.js'

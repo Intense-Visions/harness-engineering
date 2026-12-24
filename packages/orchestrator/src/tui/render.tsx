@@ -11,6 +11,10 @@ import { Dashboard } from './app';
 export function renderDashboard(orchestrator: Orchestrator): {
   waitUntilExit: () => Promise<void>;
 } {
-  const { waitUntilExit } = render(<Dashboard orchestrator={orchestrator} />);
+  // Ink owns Ctrl+C: it unmounts the TUI and restores the terminal, so a
+  // second Ctrl+C reaches the CLI as SIGINT (which then exits at once).
+  const { waitUntilExit } = render(<Dashboard orchestrator={orchestrator} />, {
+    exitOnCtrlC: true,
+  });
   return { waitUntilExit };
 }

@@ -3,7 +3,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as os from 'node:os';
 import { EventEmitter } from 'node:events';
-import { InteractionQueue } from '../../src/core/interaction-queue';
+import { InteractionQueue, isTransientRenameError } from '../../src/core/interaction-queue';
 import type { PendingInteraction } from '../../src/core/interaction-queue';
 
 describe('InteractionQueue', () => {
@@ -359,6 +359,7 @@ describe('InteractionQueue', () => {
         const q = new InteractionQueue(tmpDir, undefined, {
           rename: r.rename,
           renameRetryDelaysMs: [1, 1, 1],
+          platform: 'win32',
         });
         expect(await q.updateStatus('int-win', 'resolved')).toBe(true);
         expect(r.calls).toEqual([code, 'ok']);
@@ -372,6 +373,7 @@ describe('InteractionQueue', () => {
       const q = new InteractionQueue(tmpDir, undefined, {
         rename: r.rename,
         renameRetryDelaysMs: [1],
+        platform: 'win32',
       });
       await q.push(seed('int-push'));
       expect(r.calls).toEqual(['EPERM', 'ok']);
@@ -385,6 +387,7 @@ describe('InteractionQueue', () => {
       const q = new InteractionQueue(tmpDir, undefined, {
         rename: r.rename,
         renameRetryDelaysMs: [1, 1],
+        platform: 'win32',
       });
       await expect(q.updateStatus('int-stuck', 'resolved')).rejects.toMatchObject({
         code: 'EPERM',
@@ -400,12 +403,80 @@ describe('InteractionQueue', () => {
       const q = new InteractionQueue(tmpDir, undefined, {
         rename: r.rename,
         renameRetryDelaysMs: [1, 1],
+        platform: 'win32',
       });
       await expect(q.updateStatus('int-enospc', 'resolved')).rejects.toMatchObject({
         code: 'ENOSPC',
       });
       expect(r.calls).toEqual(['ENOSPC']);
       await noTmp();
+    });
+
+    // Quality round 3 S-E: EPERM and EACCES are sharing errors only on Windows.
+    // On Linux and macOS they are real permission errors, and retrying them cost
+    // about 1.27 s per write before failing anyway.
+    for (const platform of ['linux', 'darwin'] as const) {
+      for (const code of ['EPERM', 'EACCES']) {
+        it(`on ${platform}, ${code} fails at once without a retry`, async () => {
+          await queue.push(seed('int-posix'));
+          const r = failingRename([code]);
+          const q = new InteractionQueue(tmpDir, undefined, {
+            rename: r.rename,
+            renameRetryDelaysMs: [1, 1],
+            platform,
+          });
+          await expect(q.updateStatus('int-posix', 'resolved')).rejects.toMatchObject({ code });
+          expect(r.calls).toEqual([code]);
+          await noTmp();
+        });
+      }
+      it(`on ${platform}, EBUSY is still retried`, async () => {
+        await queue.push(seed('int-busy'));
+        const r = failingRename(['EBUSY']);
+        const q = new InteractionQueue(tmpDir, undefined, {
+          rename: r.rename,
+          renameRetryDelaysMs: [1, 1],
+          platform,
+        });
+        expect(await q.updateStatus('int-busy', 'resolved')).toBe(true);
+        expect(r.calls).toEqual(['EBUSY', 'ok']);
+      });
+    }
+
+    it('isTransientRenameError: EPERM/EACCES only on win32, EBUSY everywhere', () => {
+      const err = (code: string) => Object.assign(new Error(code), { code });
+      expect(isTransientRenameError(err('EPERM'), 'win32')).toBe(true);
+      expect(isTransientRenameError(err('EACCES'), 'win32')).toBe(true);
+      expect(isTransientRenameError(err('EBUSY'), 'win32')).toBe(true);
+      expect(isTransientRenameError(err('EPERM'), 'linux')).toBe(false);
+      expect(isTransientRenameError(err('EACCES'), 'darwin')).toBe(false);
+      expect(isTransientRenameError(err('EBUSY'), 'linux')).toBe(true);
+      expect(isTransientRenameError(err('ENOSPC'), 'win32')).toBe(false);
+    });
+  });
+
+  // A process killed between writing its temp file and renaming it leaves the
+  // temp file behind for good: list() ignores it and nothing else removed it.
+  describe('sweepOrphanedTempFiles', () => {
+    it('removes old queue temp files and leaves fresh ones and other files', async () => {
+      const old = path.join(tmpDir, 'int-a.json.4242.1700000000000.1.tmp');
+      const fresh = path.join(tmpDir, 'int-b.json.4242.1700000000001.2.tmp');
+      const foreign = path.join(tmpDir, 'notes.tmp');
+      const real = path.join(tmpDir, 'int-c.json');
+      for (const f of [old, fresh, foreign, real]) await fs.writeFile(f, '{');
+      const longAgo = new Date(Date.now() - 10 * 60_000);
+      await fs.utimes(old, longAgo, longAgo);
+      await fs.utimes(foreign, longAgo, longAgo);
+
+      expect(await queue.sweepOrphanedTempFiles()).toBe(1);
+      expect((await fs.readdir(tmpDir)).sort()).toEqual(
+        ['int-b.json.4242.1700000000001.2.tmp', 'int-c.json', 'notes.tmp'].sort()
+      );
+    });
+
+    it('returns 0 for a missing directory', async () => {
+      const q = new InteractionQueue(path.join(tmpDir, 'absent'));
+      expect(await q.sweepOrphanedTempFiles()).toBe(0);
     });
   });
 });

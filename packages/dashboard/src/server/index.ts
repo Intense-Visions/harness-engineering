@@ -44,7 +44,7 @@ export function buildApp(ctx: ServerContext): Hono {
   }
 
   // API routes
-  app.route('/api', buildHealthCheckRouter());
+  app.route('/api', buildHealthCheckRouter(ctx.sseManager));
   app.route('/api', buildOverviewRouter(ctx));
   app.route('/api', buildRoadmapRouter(ctx));
   app.route('/api', buildHealthRouter(ctx));
@@ -78,6 +78,9 @@ export function buildApp(ctx: ServerContext): Hono {
 
 // Explicit annotation so the exported type is nameable via the direct `hono`
 // dependency rather than a hoisted `.pnpm` path (avoids TS2742). Behavior-preserving.
-const app: Hono = buildApp(buildContext({ sseManager: new SSEManager() }));
+// The process-wide SSE manager, exported so serve.ts can stop it (and drain a
+// poll tick already running) on shutdown.
+const sseManager = new SSEManager();
+const app: Hono = buildApp(buildContext({ sseManager }));
 
-export { app };
+export { app, sseManager };

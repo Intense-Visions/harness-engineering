@@ -34,7 +34,12 @@ import {
 } from './phases/critique.js';
 import type { DocsCraftOutput, DocsFinding } from './findings/schema.js';
 import { craftClumpView } from '../shared/craft/findings/clumpable.js';
-import { withCraftAbstention, type CraftAbstention } from '../shared/craft/scope.js';
+import {
+  readCraftFile,
+  withCraftAbstention,
+  type CraftAbstention,
+  type CraftUnanalyzableFile,
+} from '../shared/craft/scope.js';
 import { resolveScopedFiles } from '../shared/craft/extract/scoped-files.js';
 
 export type DocsCraftMode = 'inline' | 'in-session';
@@ -69,6 +74,8 @@ export interface CollectPromptsOutput {
   runFile?: string;
   /** Present only when the collect step examined zero candidates: `promptCount: 0` is then NOT a clean result (#2625). */
   abstention?: CraftAbstention;
+  /** Candidate files that could not be read (#2765); present when any. */
+  unanalyzable?: CraftUnanalyzableFile[];
 }
 
 export interface FinalizeDocsCraftInput {
@@ -84,6 +91,8 @@ interface DocsRunMeta {
   rubricsApplied: string[];
   filesScanned: number;
   filesSkipped: number;
+  /** Candidate files that could not be read, with the reason. Absent before #2765. */
+  unanalyzable?: CraftUnanalyzableFile[];
   /** Pairs every queued prompt to the data needed to build a finding. */
   prompts: Array<{
     promptId: string;
@@ -99,6 +108,7 @@ interface RunAccumulator {
   rubricsApplied: Set<string>;
   filesScanned: number;
   filesSkipped: number;
+  unanalyzable: CraftUnanalyzableFile[];
 }
 
 /**
@@ -131,6 +141,7 @@ export async function runDocsCraft(input: DocsCraftInput): Promise<DocsCraftOutp
     rubricsApplied: new Set<string>(),
     filesScanned: 0,
     filesSkipped: 0,
+    unanalyzable: [],
   };
 
   for (const doc of docs) {
@@ -163,15 +174,16 @@ export async function collectDocsCraftPrompts(
   const rubricsApplied = new Set<string>();
   let filesScanned = 0;
   let filesSkipped = 0;
+  const unanalyzable: CraftUnanalyzableFile[] = [];
 
   outer: for (const doc of docs) {
-    let content: string;
-    try {
-      content = fs.readFileSync(doc.file, 'utf-8');
-    } catch {
+    const read = readCraftFile(doc.file);
+    if (!read.ok) {
       filesSkipped++;
+      unanalyzable.push(read.unanalyzable);
       continue;
     }
+    const content = read.value;
     filesScanned++;
     for (const rubric of rubricsForKind(doc.kind)) {
       rubricsApplied.add(rubric.id);
@@ -204,6 +216,7 @@ export async function collectDocsCraftPrompts(
       hint:
         `Projected at least ${pending.length} LLM prompts (budget: ${budget}). ` +
         'Re-invoke with smaller maxFiles, or pass promptBudget to raise the ceiling.',
+      ...withCraftAbstention('docs-craft', filesScanned + filesSkipped, 'files', unanalyzable),
     };
   }
 
@@ -213,6 +226,7 @@ export async function collectDocsCraftPrompts(
     rubricsApplied: [...rubricsApplied].sort(),
     filesScanned,
     filesSkipped,
+    unanalyzable,
     prompts: promptRecords,
   };
   pruneOldRuns(projectRoot);
@@ -230,7 +244,7 @@ export async function collectDocsCraftPrompts(
     pendingPrompts: pending,
     projection: { promptCount: pending.length, budget },
     runFile,
-    ...withCraftAbstention('docs-craft', filesScanned + filesSkipped),
+    ...withCraftAbstention('docs-craft', filesScanned + filesSkipped, 'files', unanalyzable),
   };
 }
 
@@ -282,7 +296,12 @@ export async function finalizeDocsCraft(input: FinalizeDocsCraftInput): Promise<
         exemplarsAvailable: SEED_EXEMPLARS.length,
       },
       counts: { filesScanned: state.meta.filesScanned, filesSkipped: state.meta.filesSkipped },
-      ...withCraftAbstention('docs-craft', state.meta.filesScanned + state.meta.filesSkipped),
+      ...withCraftAbstention(
+        'docs-craft',
+        state.meta.filesScanned + state.meta.filesSkipped,
+        'files',
+        state.meta.unanalyzable
+      ),
       runId: input.runId,
     },
   };
@@ -294,13 +313,13 @@ async function critiqueDoc(
   provider: LlmProvider,
   acc: RunAccumulator
 ): Promise<void> {
-  let content: string;
-  try {
-    content = fs.readFileSync(doc.file, 'utf-8');
-  } catch {
+  const read = readCraftFile(doc.file);
+  if (!read.ok) {
     acc.filesSkipped++;
+    acc.unanalyzable.push(read.unanalyzable);
     return;
   }
+  const content = read.value;
   acc.filesScanned++;
   for (const rubric of rubricsForKind(doc.kind)) {
     acc.rubricsApplied.add(rubric.id);
@@ -341,7 +360,12 @@ function buildSummary(
       exemplarsAvailable: SEED_EXEMPLARS.length,
     },
     counts: { filesScanned: acc.filesScanned, filesSkipped: acc.filesSkipped },
-    ...withCraftAbstention('docs-craft', acc.filesScanned + acc.filesSkipped),
+    ...withCraftAbstention(
+      'docs-craft',
+      acc.filesScanned + acc.filesSkipped,
+      'files',
+      acc.unanalyzable
+    ),
     runId: randomUUID(),
   };
 }

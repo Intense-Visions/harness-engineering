@@ -206,6 +206,7 @@ import type {
 import { resolveOrchestratorId } from './core/orchestrator-identity';
 import { StreamRecorder } from './core/stream-recorder';
 import { FlightRecorder, gatherProvenance, type Verdict } from './core/flight-recorder';
+import { FailureStreak } from './core/failure-streak';
 
 /**
  * Resolve a `harnessFit.taskIds` override into the concrete probe task suite (D5
@@ -1027,6 +1028,8 @@ export class Orchestrator extends EventEmitter {
    * it, bounded by {@link STOP_TICK_DRAIN_MS}.
    */
   private inFlightTick: Promise<void> | null = null;
+  /** Consecutive failed scheduled poll ticks (rate-limits their error log; health signal). */
+  private pollTickFailures = new FailureStreak();
   /** Phase 4 (DLane-5): lanes read back from the durable log on first tick, for
    *  observability only — NOT fed into reconciliation. Empty until the first tick. */
   private persistedLanes: PersistedLanes = { tasks: {} };
@@ -2186,11 +2189,20 @@ export class Orchestrator extends EventEmitter {
   private async runTickLogged(): Promise<void> {
     try {
       await this.tick();
+      const ended = this.pollTickFailures.succeed();
+      if (ended > 0) {
+        this.logger.info(`Orchestrator poll tick recovered after ${ended} consecutive failure(s)`);
+      }
     } catch (err) {
-      this.logger.error('Orchestrator poll tick failed', {
-        error: String(err),
-        ...(err instanceof Error && err.stack ? { stack: err.stack } : {}),
-      });
+      // Rate-limited: the first failure of a streak, then the 2nd, 4th, 8th, ...
+      // The streak is in getSnapshot().tickFailures.
+      if (this.pollTickFailures.fail()) {
+        this.logger.error('Orchestrator poll tick failed', {
+          error: String(err),
+          consecutiveFailures: this.pollTickFailures.consecutiveFailures,
+          ...(err instanceof Error && err.stack ? { stack: err.stack } : {}),
+        });
+      }
     }
   }
 
@@ -5372,6 +5384,15 @@ export class Orchestrator extends EventEmitter {
     // lower it behind that stop.
     this.stopRequested = false;
 
+    // Remove interaction-queue temp files a crashed process left between its
+    // write and its rename. Fire-and-forget: it never throws and only touches
+    // files old enough that no write can still own them.
+    void this.interactionQueue.sweepOrphanedTempFiles().then((removed) => {
+      if (removed > 0) {
+        this.logger.info(`Removed ${removed} orphaned interaction-queue temp file(s)`);
+      }
+    });
+
     // Point the eval MCP tools (acceptance_eval / outcome_eval) at the local
     // reasoner so their LLM judgment runs fully-locally instead of degrading to
     // an advisory stub without an ANTHROPIC_API_KEY. Applied before any dispatch
@@ -5570,8 +5591,11 @@ export class Orchestrator extends EventEmitter {
     this.refreshScheduler?.stop();
     this.refreshScheduler = null;
     if (this.maintenanceScheduler) {
-      this.maintenanceScheduler.stop();
+      // Drains (bounded) an evaluation already running, so its task does not
+      // keep reporting through what is torn down below.
+      const scheduler = this.maintenanceScheduler;
       this.maintenanceScheduler = null;
+      await scheduler.stop();
     }
     if (this.webhookFanoutOff) {
       this.webhookFanoutOff();
@@ -5658,6 +5682,12 @@ export class Orchestrator extends EventEmitter {
       maxOutputTokensPerMinute: this.state.maxOutputTokensPerMinute,
       claimRejections: this.state.claimRejections,
       tickActivity: this.tickActivity,
+      // Consecutive failures of the recurring ticks; 0 when healthy. Their error
+      // logs are rate-limited, so this is where a persistent failure shows.
+      tickFailures: {
+        poll: this.pollTickFailures.consecutiveFailures,
+        webhookDelivery: this.webhookDeliveryWorker?.consecutiveTickFailures ?? 0,
+      },
       // #1525: operator-visible remaining-budget signal. `null` when the
       // unattended-dispatch governor is off (no `agent.budget` configured).
       budget:

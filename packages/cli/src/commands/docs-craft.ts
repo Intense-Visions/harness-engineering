@@ -13,6 +13,7 @@ import { logger } from '../output/logger';
 import { ExitCode } from '../utils/errors';
 import { integerFlag } from '../utils/flag-parsers';
 import { runDocsCraft, type DocsCraftInput, type DocsCraftOutput } from '../docs-craft/index.js';
+import { craftEmptyResultLine, formatCraftUnanalyzable } from '../shared/craft/scope.js';
 
 interface DocsCraftCliOptions {
   files?: string[];
@@ -81,8 +82,9 @@ function printResult(
   const verbose = mode === OutputMode.VERBOSE;
   const { findings, summary } = result;
 
+  for (const line of formatCraftUnanalyzable(summary.unanalyzable)) console.log(line);
   if (findings.length === 0) {
-    console.log('No documentation-craft findings.');
+    console.log(craftEmptyResultLine('documentation-craft', summary));
   } else {
     const byFile = new Map<string, typeof findings>();
     for (const f of findings) {

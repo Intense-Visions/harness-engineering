@@ -7,9 +7,10 @@ import {
   scoreCutoff,
   scoreSkill,
   scoringTermCount,
+  skillQueryTerms,
 } from '../../skill/dispatcher.js';
 import { loadCachedSnapshot, isSnapshotFresh } from '../../skill/health-snapshot.js';
-import { resolveConfig } from '../../config/loader.js';
+import { loadSkillsConfig } from '../../skill/skills-config.js';
 
 export const searchSkillsDefinition = {
   name: 'search_skills',
@@ -52,8 +53,7 @@ export async function handleSearchSkills(
   const platform = (input.platform as string) || 'claude-code';
 
   // Load config for tier overrides
-  const configResult = resolveConfig();
-  const tierOverrides = configResult.ok ? configResult.value.skills?.tierOverrides : undefined;
+  const tierOverrides = loadSkillsConfig(projectRoot)?.tierOverrides;
 
   const index = loadOrRebuildIndex(platform, projectRoot, tierOverrides);
   const profile = loadOrGenerateProfile(projectRoot);
@@ -65,10 +65,14 @@ export async function handleSearchSkills(
   const queryTerms = queryTermsOf(query);
 
   // Minimum score to surface a result — filters noise from incidental substring matches.
-  // The suggest() dispatcher uses 0.4; search uses a lower base since it's exploratory.
+  // The suggest() dispatcher uses RECOMMEND_CUTOFF (0.34); search uses a lower base since
+  // it's exploratory.
   // Both scale with the query's term count (scoreCutoff), because scoreSkill's
   // query-match components are fractions of the query terms.
   const MIN_SCORE = scoreCutoff(0.25, scoringTermCount(queryTerms));
+  // The terms each skill is scored on: the whole query, or its domain words alone
+  // when no skill matches them together with a longer term ("fix ci").
+  const termsFor = skillQueryTerms(index, queryTerms);
   const listAll = query.trim().length === 0;
 
   const results: Array<{
@@ -85,7 +89,9 @@ export async function handleSearchSkills(
     // scores. Everything else is scored by the shared scoreSkill, with no
     // recency context in search.
     const exactName = isExactNameQuery(query, name);
-    const score = exactName ? 1 : scoreSkill(entry, queryTerms, profile, [], name, freshSnapshot);
+    const score = exactName
+      ? 1
+      : scoreSkill(entry, termsFor(entry, name), profile, [], name, freshSnapshot);
 
     // Only an empty query lists everything; a query of nothing but filler words
     // ("how to use") has no terms either, but asked for something, so it gets

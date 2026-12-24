@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/orchestrator/src'
-sourceHash: '150611a74389c74615add148e919b5e54601f495767ebf5239da3d2d243dd508'
+sourceHash: '0c476f834c3cd2d7bcf88e46474731c792f4350232e18430688d535bd6c233e6'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -228,6 +228,7 @@ import { CompletionHandler } from './completion/handler'
 import { AnalysisArchive } from './core/analysis-archive'
 import { getBudgetStatus } from './core/budget-governor'
 import { ClaimManager } from './core/claim-manager'
+import { FailureStreak } from './core/failure-streak'
 import { FlightRecorder, Verdict, gatherProvenance } from './core/flight-recorder'
 import { readHumanDecisionBlockers } from './core/human-decision-blockers'
 import { applyEvent, isEligible, selectCandidates } from './core/index.js'

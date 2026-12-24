@@ -7,6 +7,7 @@ describe('GET /api/health-check', () => {
     expect(res.status).toBe(200);
 
     const body = await res.json();
-    expect(body).toEqual({ status: 'ok' });
+    // sseTickFailures: the SSE poll's consecutive failures, 0 when healthy.
+    expect(body).toEqual({ status: 'ok', sseTickFailures: 0 });
   });
 });

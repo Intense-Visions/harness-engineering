@@ -5,7 +5,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertPortUsable } from '@harness-engineering/core';
 import { API_PORT, getBindHost } from '../shared/constants';
-import { attachWsProxy, getOrchestratorTarget } from './orchestrator-proxy';
+import { attachWsProxy, closeProxyConnections, getOrchestratorTarget } from './orchestrator-proxy';
+import { createDashboardShutdown } from './shutdown';
 
 // Resolve built client directory relative to this script.
 // In dev mode (__dirname = src/server/), ../client has no built assets — skip.
@@ -18,7 +19,7 @@ if (existsSync(join(clientDir, 'index.html')) && existsSync(join(clientDir, 'ass
 }
 
 // Import app after setting env so buildApp() picks it up
-const { app } = await import('./index');
+const { app, sseManager } = await import('./index');
 
 const port = Number(process.env['DASHBOARD_API_PORT'] ?? API_PORT);
 
@@ -43,14 +44,13 @@ if (getOrchestratorTarget()) {
   attachWsProxy(server);
 }
 
-// Graceful shutdown — close server and exit cleanly on termination signals
-function shutdown() {
-  console.log('Dashboard shutting down...');
-  server.close(() => {
-    process.exit(0);
-  });
-  // Force exit if server doesn't close within 5 seconds
-  setTimeout(() => process.exit(1), 5000).unref();
-}
+// Graceful shutdown: stop the SSE loop (draining a tick already running) and
+// close the server, then exit; force exit if that takes too long.
+const shutdown = createDashboardShutdown({
+  server,
+  sseManager,
+  closeProxyConnections,
+  exit: (code) => process.exit(code),
+});
 process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);

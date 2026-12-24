@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/src/review/agents'
-sourceHash: '2e1362b298b111081d6a2e414aabb7d8188981bbf000abb536cba9d8f257b7bb'
+sourceHash: '620974bc3cb624942f76bae7f44222d386cc17f582d9909953331d7ef1f18c23'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -45,6 +45,7 @@ export runTypescriptStrictAgent
 ## Dependency Slice
 
 ```
+import { secretRules } from '../../security/rules/secrets'
 import { isReferenceOnlySecretValue, quoteClosesEnclosingString } from '../../security/secret-reference'
 import { scoreRelevance } from '../../state/learnings-content'
 import { makeFindingId } from '../constants'

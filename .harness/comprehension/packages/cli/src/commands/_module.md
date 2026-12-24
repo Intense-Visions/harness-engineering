@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands'
-sourceHash: 'f2c0cc12a5e594d756b4275a92d392861091ac0879a65525aa5964a06e8ecf71'
+sourceHash: '6ab99dad95cf939aaf5c1078e8937ad06226d9b3fe0b6956e62903e995f1dbb4'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -147,6 +147,7 @@ export DEFAULT_OPERATIONAL_DRIFT_POLICY
 export GIT_DIFF_MAX_BUFFER
 export GIT_MAX_BUFFER_BYTES
 export INGEST_TOKEN_ENV
+export ORCHESTRATOR_SHUTDOWN_TIMEOUT_MS
 export OUTCOME_BLOCK_ON_LEVELS
 export ReviewProvenanceReport
 export SCOPED_WALKERS
@@ -434,6 +435,7 @@ export runValidate
 export runVerify
 export setupMcp
 export stageCompiledUnits
+export stopWithin
 export summarizeSweepReport
 export upsertComment
 export writeTelemetryConfig
@@ -523,6 +525,7 @@ import { SETUP_CLIENTS } from '../setup/clients'
 import { CraftScanTally, formatCraftDiagnostic } from '../shared/craft/diagnostics.js'
 import { findOrchestratorMd, readBackendsFromOrchestratorMd } from '../shared/craft/llm/orchestrator-md'
 import { CraftLlmResolution, resolveCraftLlmConfig } from '../shared/craft/llm/provider.js'
+import { craftEmptyResultLine, formatCraftUnanalyzable } from '../shared/craft/scope.js'
 import { isDesignScanPath, isExcluded, resolveDesignExcludePatterns } from '../shared/design-scan-targets.js'
 import { DuplicationBaselineDelta, UPDATE_BASELINE_WITHOUT_SCAN, formatDuplicationBaselineLine, recordOrCompareBaseline } from '../shared/duplication-baseline'
 import { ENTROPY_ISSUE_TYPES, EntropyIssueType, describeDuplicationNotRun, describeUnknownIssueType, isEntropyIssueType, resolveDuplicationRequest } from '../shared/duplication-request'

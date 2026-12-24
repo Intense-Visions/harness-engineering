@@ -35,7 +35,12 @@ import {
 } from './phases/critique.js';
 import type { KnowledgeCraftOutput, KnowledgeFinding } from './findings/schema.js';
 import { craftClumpView } from '../shared/craft/findings/clumpable.js';
-import { withCraftAbstention, type CraftAbstention } from '../shared/craft/scope.js';
+import {
+  readCraftFile,
+  withCraftAbstention,
+  type CraftAbstention,
+  type CraftUnanalyzableFile,
+} from '../shared/craft/scope.js';
 import { resolveScopedFiles } from '../shared/craft/extract/scoped-files.js';
 
 export type KnowledgeCraftMode = 'inline' | 'in-session';
@@ -70,6 +75,8 @@ export interface CollectPromptsOutput {
   runFile?: string;
   /** Present only when the collect step examined zero candidates: `promptCount: 0` is then NOT a clean result (#2625). */
   abstention?: CraftAbstention;
+  /** Candidate files that could not be read (#2765); present when any. */
+  unanalyzable?: CraftUnanalyzableFile[];
 }
 
 export interface FinalizeKnowledgeCraftInput {
@@ -85,6 +92,8 @@ interface KnowledgeRunMeta {
   rubricsApplied: string[];
   filesScanned: number;
   filesSkipped: number;
+  /** Candidate files that could not be read, with the reason. Absent before #2765. */
+  unanalyzable?: CraftUnanalyzableFile[];
   /** Pairs every queued prompt to the data needed to build a finding. */
   prompts: Array<{
     promptId: string;
@@ -137,15 +146,16 @@ export async function runKnowledgeCraft(input: KnowledgeCraftInput): Promise<Kno
   const findings: KnowledgeFinding[] = [];
   let filesScanned = 0;
   let filesSkipped = 0;
+  const unanalyzable: CraftUnanalyzableFile[] = [];
 
   for (const entry of entries) {
-    let content: string;
-    try {
-      content = fs.readFileSync(entry.file, 'utf-8');
-    } catch {
+    const read = readCraftFile(entry.file);
+    if (!read.ok) {
       filesSkipped++;
+      unanalyzable.push(read.unanalyzable);
       continue;
     }
+    const content = read.value;
     filesScanned++;
     for (const rubric of rubrics) {
       try {
@@ -179,7 +189,7 @@ export async function runKnowledgeCraft(input: KnowledgeCraftInput): Promise<Kno
       },
       catalog: { rubricsApplied: rubrics.map((r) => r.id) },
       counts: { filesScanned, filesSkipped },
-      ...withCraftAbstention('knowledge-craft', filesScanned + filesSkipped),
+      ...withCraftAbstention('knowledge-craft', filesScanned + filesSkipped, 'files', unanalyzable),
       runId: randomUUID(),
     },
   };
@@ -204,15 +214,16 @@ export async function collectKnowledgeCraftPrompts(
   const rubricsApplied = new Set<string>();
   let filesScanned = 0;
   let filesSkipped = 0;
+  const unanalyzable: CraftUnanalyzableFile[] = [];
 
   outer: for (const entry of entries) {
-    let content: string;
-    try {
-      content = fs.readFileSync(entry.file, 'utf-8');
-    } catch {
+    const read = readCraftFile(entry.file);
+    if (!read.ok) {
       filesSkipped++;
+      unanalyzable.push(read.unanalyzable);
       continue;
     }
+    const content = read.value;
     filesScanned++;
     for (const rubric of SEED_RUBRICS) {
       rubricsApplied.add(rubric.id);
@@ -243,6 +254,7 @@ export async function collectKnowledgeCraftPrompts(
       hint:
         `Projected at least ${pending.length} LLM prompts (budget: ${budget}). ` +
         'Re-invoke with smaller maxFiles, or pass promptBudget to raise the ceiling.',
+      ...withCraftAbstention('knowledge-craft', filesScanned + filesSkipped, 'files', unanalyzable),
     };
   }
 
@@ -252,6 +264,7 @@ export async function collectKnowledgeCraftPrompts(
     rubricsApplied: [...rubricsApplied].sort(),
     filesScanned,
     filesSkipped,
+    unanalyzable,
     prompts: promptRecords,
   };
   pruneOldRuns(projectRoot);
@@ -269,7 +282,7 @@ export async function collectKnowledgeCraftPrompts(
     pendingPrompts: pending,
     projection: { promptCount: pending.length, budget },
     runFile,
-    ...withCraftAbstention('knowledge-craft', filesScanned + filesSkipped),
+    ...withCraftAbstention('knowledge-craft', filesScanned + filesSkipped, 'files', unanalyzable),
   };
 }
 
@@ -319,7 +332,12 @@ export async function finalizeKnowledgeCraft(
       },
       catalog: { rubricsApplied: state.meta.rubricsApplied },
       counts: { filesScanned: state.meta.filesScanned, filesSkipped: state.meta.filesSkipped },
-      ...withCraftAbstention('knowledge-craft', state.meta.filesScanned + state.meta.filesSkipped),
+      ...withCraftAbstention(
+        'knowledge-craft',
+        state.meta.filesScanned + state.meta.filesSkipped,
+        'files',
+        state.meta.unanalyzable
+      ),
       runId: input.runId,
     },
   };

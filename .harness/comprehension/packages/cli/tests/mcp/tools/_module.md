@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/mcp/tools'
-sourceHash: '0f0a9fa64c59cd7c5ee2af8a7e5e937551e0589fc417d105c535e7fe28a3a826'
+sourceHash: '1b4b8798e40f4daad224128539f590f18f8c289927f95ebf44de4bc06ecbca32'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -78,6 +78,7 @@ members:
     'phase-gate.test.ts',
     'predict-failures.test.ts',
     'put-comprehension.test.ts',
+    'recommend-skills-config.test.ts',
     'recommend-skills.test.ts',
     'refinement-telemetry.test.ts',
     'review-changes-cov544.test.ts',
@@ -86,6 +87,7 @@ members:
     'review-pipeline.test.ts',
     'review-receipt.test.ts',
     'roadmap-add-external-id.test.ts',
+    'roadmap-auto-sync-withheld.test.ts',
     'roadmap-auto-sync.test.ts',
     'roadmap-cov544.test.ts',
     'roadmap-field-injection.test.ts',
@@ -108,6 +110,7 @@ members:
     'skill-progressive-loading.test.ts',
     'skill-proposal.test.ts',
     'skill-telemetry.test.ts',
+    'skill-tools-config-root.test.ts',
     'skill.security.test.ts',
     'skill.test.ts',
     'spec-craft.test.ts',
@@ -201,7 +204,7 @@ import { handleRunCodeReview, runCodeReviewDefinition } from '../../../src/mcp/t
 import { runCodeReviewDefinition } from '../../../src/mcp/tools/review-pipeline.js'
 import { checkReviewReceiptDefinition, handleCheckReviewReceipt } from '../../../src/mcp/tools/review-receipt'
 import { handleManageRoadmap, manageRoadmapDefinition } from '../../../src/mcp/tools/roadmap'
-import { autoSyncRoadmap, triggerScopedExternalSync } from '../../../src/mcp/tools/roadmap-auto-sync'
+import { autoSyncRoadmap, triggerExternalSync, triggerScopedExternalSync } from '../../../src/mcp/tools/roadmap-auto-sync'
 import * as autoSync from '../../../src/mcp/tools/roadmap-auto-sync'
 import { handleManageRoadmapFileLess } from '../../../src/mcp/tools/roadmap-file-less'
 import { handleSearchSkills, searchSkillsDefinition } from '../../../src/mcp/tools/search-skills.js'
@@ -210,6 +213,7 @@ import { handleSecurityCraft, handleSecurityCraftFinalize, securityCraftDefiniti
 import { createSkillDefinition, handleCreateSkill, handleRunSkill, runSkillDefinition } from '../../../src/mcp/tools/skill'
 import { emitSkillProposalDefinition, handleEmitSkillProposal } from '../../../src/mcp/tools/skill-proposal'
 import { SKILL_EVENTS_FILE, emitSkillEvent } from '../../../src/mcp/tools/skill-telemetry'
+import { handleRunSkill } from '../../../src/mcp/tools/skill.js'
 import { handleSpecCraft, handleSpecCraftFinalize, specCraftDefinition, specCraftFinalizeDefinition } from '../../../src/mcp/tools/spec-craft'
 import { detectStaleConstraintsDefinition, handleDetectStaleConstraints } from '../../../src/mcp/tools/stale-constraints'
 import { handleListStreams, handleManageState, listStreamsDefinition, manageStateDefinition } from '../../../src/mcp/tools/state'
@@ -231,6 +235,7 @@ import { scoreSkill, suggest } from '../../../src/skill/dispatcher'
 import { formatSuggestions, isTier1Skill, suggest } from '../../../src/skill/dispatcher.js'
 import { HealthSnapshot, captureHealthSnapshot, isSnapshotFresh, loadCachedSnapshot } from '../../../src/skill/health-snapshot'
 import { loadOrRebuildIndex } from '../../../src/skill/index-builder'
+import { loadOrRebuildIndex } from '../../../src/skill/index-builder.js'
 import { recommend } from '../../../src/skill/recommendation-engine'
 import { loadOrGenerateProfile } from '../../../src/skill/stack-profile'
 import { TemplateEngine } from '../../../src/templates/engine'
@@ -240,7 +245,7 @@ import { SPAWN_BOUND } from '../../e2e/support/spawn-bound'
 import { COMPILER_VERSION, ComprehensionSourceFile, ComprehensionStore, ComprehensionUnit, ConflictError, Err, ExtractStatic, FeaturePatch, HistoryEvent, NewFeatureInput, Ok, PnyonTrackerAdapter, REVIEW_GATE_FAILURE_CODES, Result, RoadmapTrackerClient, SCHEMA_VERSION, TrackedFeature, compileModule, computeSourceHash, createNodeComprehensionIO, createNodeModuleSourceReader, detectStaleConstraints, loadTrackerConfig, parseDiff, parseRoadmap, resolveAutonomyForSession, roadmapToShards, serializeMeta, serializeShard, sessionOverridePath, writeSessionOverride } from '@harness-engineering/core'
 import { queryTraceability } from '@harness-engineering/graph'
 import { deriveAcceptanceAuthority } from '@harness-engineering/intelligence'
-import { Err, Ok, Result } from '@harness-engineering/types'
+import { Err, Ok, Result, SyncResult } from '@harness-engineering/types'
 import { execFileSync } from 'child_process'
 import { loadDotenv } from 'dotenv'
 import * as fs from 'fs'

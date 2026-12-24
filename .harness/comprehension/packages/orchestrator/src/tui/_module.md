@@ -1,11 +1,11 @@
 ---
 schemaVersion: 1
 module: 'packages/orchestrator/src/tui'
-sourceHash: 'e3e54df9fd51bea59cece1cad3c2e9de1e3ae1ab35319d96df3c964718768a4e'
+sourceHash: '3b32cd0c76725c8e93c119f359e109e12fe1e6dd1869072bb5a6876e4a1aff89'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
-members: ['app.tsx', 'launcher.test.ts', 'launcher.ts', 'render.tsx']
+members: ['app.test.ts', 'app.tsx', 'launcher.test.ts', 'launcher.ts', 'render.tsx']
 ---
 
 ## Interface Contract
@@ -28,6 +28,8 @@ import { Stats } from './components/Stats'
 import { launchTUI } from './launcher'
 import './render'
 import { Box, Text, render, useApp, useInput } from 'ink'
+import { EventEmitter } from 'node:events'
+import { PassThrough } from 'node:stream'
 import React, { useEffect, useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 ```

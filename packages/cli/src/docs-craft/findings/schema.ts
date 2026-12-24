@@ -8,7 +8,7 @@
 
 import type { ClumpView } from '@harness-engineering/core';
 import type { Tier, Impact, Confidence } from '../../shared/craft/findings/axes.js';
-import type { CraftAbstention } from '../../shared/craft/scope.js';
+import type { CraftAbstention, CraftUnanalyzableFile } from '../../shared/craft/scope.js';
 import type { DocKind } from '../catalog/rubrics/types.js';
 
 export type { Tier, Impact, Confidence };
@@ -47,6 +47,12 @@ export interface DocsCraftSummary {
    * says nothing about the code (#2625). Absent on every run that looked.
    */
   abstention?: CraftAbstention;
+  /**
+   * Candidate files that could not be read or parsed, each with the reason
+   * (#2765). They were not critiqued, so the run is not a clean result for
+   * them. Present only when there is at least one.
+   */
+  unanalyzable?: CraftUnanalyzableFile[];
   runId: string;
 }
 

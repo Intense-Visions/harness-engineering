@@ -4,6 +4,7 @@ import { sign } from './signer.js';
 import { type WebhookQueue, type QueueRow, RETRY_DELAYS_MS, MAX_ATTEMPTS } from './queue.js';
 import type { WebhookStore } from './store.js';
 import { guardOutboundHost, type HostLookup } from '../../server/utils/url-guard.js';
+import { FailureStreak } from '../../core/failure-streak.js';
 
 interface DeliveryWorkerOptions {
   queue: WebhookQueue;
@@ -46,6 +47,12 @@ export class WebhookDelivery {
   private readonly inFlightAborts = new Map<string, AbortController>();
   private tickTimer: ReturnType<typeof setInterval> | null = null;
   private draining = false;
+  private readonly tickFailures = new FailureStreak();
+
+  /** Consecutive failed delivery ticks; 0 when healthy (a health signal). */
+  get consecutiveTickFailures(): number {
+    return this.tickFailures.consecutiveFailures;
+  }
 
   constructor(opts: DeliveryWorkerOptions) {
     this.queue = opts.queue;
@@ -80,9 +87,26 @@ export class WebhookDelivery {
     // process-level unhandled rejection every interval with no owner. Log it
     // with attribution; the next interval retries.
     this.tickTimer = setInterval(() => {
-      this.tick().catch((err: unknown) => {
-        console.error('[webhooks] delivery tick failed:', err);
-      });
+      this.tick().then(
+        () => {
+          const ended = this.tickFailures.succeed();
+          if (ended > 0) {
+            console.warn(
+              `[webhooks] delivery tick recovered after ${ended} consecutive failure(s)`
+            );
+          }
+        },
+        (err: unknown) => {
+          // Rate-limited: a 500 ms tick failing persistently logged twice a
+          // second. Log the 1st, 2nd, 4th, 8th, ... failure of a streak.
+          if (this.tickFailures.fail()) {
+            console.error(
+              `[webhooks] delivery tick failed (${this.tickFailures.consecutiveFailures} in a row):`,
+              err
+            );
+          }
+        }
+      );
     }, this.tickIntervalMs);
   }
 

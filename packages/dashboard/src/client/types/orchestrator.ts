@@ -94,6 +94,8 @@ export interface OrchestratorSnapshot {
   maxInputTokensPerMinute: number;
   maxOutputTokensPerMinute: number;
   tickActivity?: TickActivity;
+  /** Consecutive failures of the recurring ticks; 0 when healthy. */
+  tickFailures?: { poll: number; webhookDelivery: number };
 }
 
 /** Enriched spec subset attached to escalated interactions. */

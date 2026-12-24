@@ -86,8 +86,9 @@ Emit `SecurityCraftOutput`:
     durationMs: number;
     llmCalls: { provider, model, count, costUsd };
     catalog: { rubricsApplied: string[] };
-    counts: { candidateFiles, filesScanned, filesSkippedNoSignal, signalsDetected };
-    abstention?: { reason: 'no-candidate-files'; message: string };
+    counts: { candidateFiles, filesScanned, filesSkippedNoSignal, filesUnanalyzable, signalsDetected };
+    abstention?: { reason: 'no-candidate-files' | 'no-analyzable-files'; message: string };
+    unanalyzable?: Array<{ file: string; reason: string }>;
     runId: string;
   }
 }
@@ -95,7 +96,7 @@ Emit `SecurityCraftOutput`:
 
 `filesSkippedNoSignal` is tracked separately so report consumers can see how aggressively the AST pre-filter trimmed the corpus.
 
-`candidateFiles` is the denominator. When it is `0` the run examined nothing and `summary.abstention` is set: report it as **abstained**, never as a clean pass. The in-session collect step carries the same `candidateFiles` / `abstention` fields.
+`candidateFiles` is the denominator. When it is `0` the run examined nothing and `summary.abstention` is set: report it as **abstained**, never as a clean pass A file that could not be read or parsed is listed in `unanalyzable` with its reason, and when every candidate was unanalyzable the abstention reason is `no-analyzable-files`. The in-session collect step carries the same `candidateFiles` / `abstention` fields.
 
 ## Harness Integration
 

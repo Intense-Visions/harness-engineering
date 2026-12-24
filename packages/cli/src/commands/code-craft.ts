@@ -18,6 +18,7 @@ import {
   type CodeCraftOutput,
   type SiblingIndexOutcome,
 } from '../code-craft/index.js';
+import { craftEmptyResultLine, formatCraftUnanalyzable } from '../shared/craft/scope.js';
 
 interface CodeCraftCliOptions {
   files?: string[];
@@ -92,8 +93,9 @@ function printResult(
   const verbose = mode === OutputMode.VERBOSE;
   const { findings, summary } = result;
 
+  for (const line of formatCraftUnanalyzable(summary.unanalyzable)) console.log(line);
   if (findings.length === 0) {
-    console.log('No code-craft findings.');
+    console.log(craftEmptyResultLine('code-craft', summary));
   } else {
     const byFile = new Map<string, typeof findings>();
     for (const f of findings) {
