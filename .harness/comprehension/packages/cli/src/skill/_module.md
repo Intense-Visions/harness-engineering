@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/skill'
-sourceHash: 'c621d5a5f75a51f3019e05fa5a0d6887a50c959c0fff329cbdc198194e7eeb9b'
+sourceHash: 'f64a3a1179a2947679650531d5bc4e3d3244139b4632796ee456f9c4a1c71409'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -23,6 +23,7 @@ members:
     'recommendation-types.ts',
     'schema.ts',
     'signal-extractor.ts',
+    'skills-config.ts',
     'skills-md-writer.ts',
     'stack-profile.ts',
   ]
@@ -97,6 +98,7 @@ export isTier1Skill
 export loadCachedSnapshot
 export loadOrGenerateProfile
 export loadOrRebuildIndex
+export loadSkillsConfig
 export matchContent
 export matchHardRules
 export matchesWholeWord
@@ -126,6 +128,8 @@ export writeLastHead
 ## Dependency Slice
 
 ```
+import { findConfigFile, loadConfig } from '../config/loader.js'
+import { HarnessConfig } from '../config/schema.js'
 import '../mcp/tools/architecture.js'
 import '../mcp/tools/assess-project.js'
 import '../mcp/tools/entropy.js'

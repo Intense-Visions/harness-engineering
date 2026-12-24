@@ -9,7 +9,7 @@ import { sanitizePath } from '../utils/sanitize-path.js';
 import { isTier1Skill, suggest, formatSuggestions } from '../../skill/dispatcher.js';
 import { loadOrRebuildIndex } from '../../skill/index-builder.js';
 import { loadOrGenerateProfile } from '../../skill/stack-profile.js';
-import { resolveConfig } from '../../config/loader.js';
+import { loadSkillsConfig } from '../../skill/skills-config.js';
 import { emitSkillEvent } from './event-emitter.js';
 
 export const runSkillDefinition = {
@@ -69,8 +69,7 @@ export async function handleRunSkill(input: {
   // Progressive loading: apply on raw SKILL.md before any content mutations.
   // Load the index once and reuse it for both progressive loading and dispatcher.
   const projectRoot = input.path ? sanitizePath(input.path) : process.cwd();
-  const configResult = resolveConfig();
-  const skillsConfig = configResult.ok ? configResult.value.skills : undefined;
+  const skillsConfig = loadSkillsConfig(projectRoot);
   let sharedIndex: ReturnType<typeof loadOrRebuildIndex> | undefined;
 
   try {

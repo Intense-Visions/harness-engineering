@@ -1130,3 +1130,88 @@ describe('behavioral related_skills traversal', () => {
     expect(traversed!.reason).toContain('harness-database');
   });
 });
+
+describe('suggest() — neverSuggest holds through the related_skills walks', () => {
+  // A skill the project bans must not come back because an allowed skill names
+  // it in related_skills. Both walks (from auto-injected knowledge, and from
+  // recommended behavioral skills) added neighbours without the ban check.
+  const banned = makeEntry({
+    type: 'knowledge',
+    keywords: ['unrelated'],
+    description: 'Banned neighbour',
+  });
+
+  function names(result: ReturnType<typeof suggest>): string[] {
+    return [
+      ...result.suggestions,
+      ...result.autoInjectKnowledge,
+      ...result.knowledgeRecommendations,
+    ].map((s) => s.name);
+  }
+
+  it('does not surface a banned skill related to an auto-injected knowledge skill', () => {
+    const index = makeIndex({
+      'forced-knowledge': makeEntry({
+        type: 'knowledge',
+        keywords: ['nothing'],
+        relatedSkills: ['banned-neighbour'],
+      }),
+      'banned-neighbour': banned,
+    });
+    const control = suggest(index, 'kafka', null, [], { alwaysSuggest: ['forced-knowledge'] });
+    // Control: without the ban, the walk does surface the neighbour.
+    expect(control.autoInjectKnowledge.map((s) => s.name)).toContain('forced-knowledge');
+    expect(names(control)).toContain('banned-neighbour');
+
+    const result = suggest(index, 'kafka', null, [], {
+      alwaysSuggest: ['forced-knowledge'],
+      neverSuggest: ['banned-neighbour'],
+    });
+    expect(names(result)).toContain('forced-knowledge');
+    expect(names(result)).not.toContain('banned-neighbour');
+  });
+
+  it('does not surface a banned skill related to a recommended behavioral skill', () => {
+    const index = makeIndex({
+      'forced-behavioral': makeEntry({
+        type: 'rigid',
+        keywords: ['nothing'],
+        relatedSkills: ['banned-neighbour'],
+      }),
+      'banned-neighbour': banned,
+    });
+    const control = suggest(index, 'kafka', null, [], { alwaysSuggest: ['forced-behavioral'] });
+    expect(control.suggestions.map((s) => s.name)).toContain('forced-behavioral');
+    expect(names(control)).toContain('banned-neighbour');
+
+    const result = suggest(index, 'kafka', null, [], {
+      alwaysSuggest: ['forced-behavioral'],
+      neverSuggest: ['banned-neighbour'],
+    });
+    expect(names(result)).toContain('forced-behavioral');
+    expect(names(result)).not.toContain('banned-neighbour');
+  });
+
+  it('a banned neighbour does not take one of the three suggestion slots', () => {
+    // The walk skips it, rather than adding it and leaving the final filter to
+    // drop it after the top three were cut, which would return only two.
+    const k = (n: string) =>
+      makeEntry({ type: 'knowledge', keywords: ['unrelated'], description: n });
+    const index = makeIndex({
+      'forced-behavioral': makeEntry({
+        type: 'rigid',
+        keywords: ['nothing'],
+        relatedSkills: ['banned-neighbour', 'k1', 'k2', 'k3'],
+      }),
+      'banned-neighbour': banned,
+      k1: k('k1'),
+      k2: k('k2'),
+      k3: k('k3'),
+    });
+    const result = suggest(index, 'kafka', null, [], {
+      alwaysSuggest: ['forced-behavioral'],
+      neverSuggest: ['banned-neighbour'],
+    });
+    expect(result.suggestions.map((s) => s.name)).toEqual(['forced-behavioral', 'k1', 'k2', 'k3']);
+  });
+});
