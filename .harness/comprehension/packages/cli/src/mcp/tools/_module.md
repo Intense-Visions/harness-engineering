@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/mcp/tools'
-sourceHash: '214659ec7eb4845d48365a85479e11a34cbf8c6db02d8eaeb53685c57cd9aa8b'
+sourceHash: 'f57cae3c27df5085560df754e366a88350683e36e684e21d7fff71a89f0e9e8b'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -591,7 +591,7 @@ import { skipDirGlobs } from '@harness-engineering/graph'
 import { AnalysisProvider, CanaryAdapter, CanaryFrameworkInfo, GuardianAnalysis, createCanaryAdapter, readGuardianAnalyses, resolveTestCommand } from '@harness-engineering/intelligence'
 import '@harness-engineering/linter-gen'
 import '@harness-engineering/orchestrator'
-import { INDEXED_FILE_KINDS, INSIGHTS_KEYS, IndexedFileKind, InsightsKey, Ok, Result, Roadmap, SessionsConfig, TrackerSyncConfig } from '@harness-engineering/types'
+import { INDEXED_FILE_KINDS, INSIGHTS_KEYS, IndexedFileKind, InsightsKey, Ok, Result, Roadmap, SessionsConfig, SyncResult, TrackerSyncConfig } from '@harness-engineering/types'
 import { execSync } from 'child_process'
 import { randomUUID } from 'crypto'
 import 'dotenv'

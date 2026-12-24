@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/orchestrator/src/server/routes/v1'
-sourceHash: '026d10ba15bf2ed37251cf9e4b4d34bcbbd56a9322987a6ab5019810e9d320bf'
+sourceHash: '18701acf9261a882f275dfc523c75a1f0652ce66524b3ea8ddef4c92da362bc6'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -71,6 +71,7 @@ import { handleV1JobsMaintenanceRoute } from './jobs-maintenance'
 import { handleV1ProposalsRoute } from './proposals'
 import { RoutingRouteDeps, handleV1RoutingRoute } from './routing'
 import { handleV1TelemetryRoute } from './telemetry'
+import { endedSignal } from './test-support/ended-signal'
 import { handleV1WebhooksRoute } from './webhooks'
 import { handleV1WebhooksRoute } from './webhooks.js'
 import { CacheMetricsRecorder, ProposalNotFoundError, createModelProposal, createProposal, getProposal, listProposals, updateProposal } from '@harness-engineering/core'

@@ -294,7 +294,7 @@ harness hooks init --profile minimal
 
 ### Disabling specific hooks
 
-Remove the hook's `.js` file from `.harness/hooks/` and delete its entry from `.claude/settings.json`. Or use `harness hooks remove` to clear everything, then `harness hooks init` with a lower profile.
+Remove the hook's `.js` file from `.harness/hooks/` and delete its entry from `.claude/settings.json`. Or use `harness hooks remove` to remove every harness hook (the `.harness/hooks/` directory and the harness-owned entries in `.claude/settings.json`; your own hook entries stay), then `harness hooks init` with a lower profile.
 
 ### Disabling telemetry
 
