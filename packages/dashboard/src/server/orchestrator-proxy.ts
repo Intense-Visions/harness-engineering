@@ -217,11 +217,33 @@ function isEventStream(headers: Headers): boolean {
 }
 
 /** Upstream headers that describe the orchestrator's connection, not the client's. */
-const HOP_BY_HOP_RESPONSE_HEADERS = ['connection', 'keep-alive'];
+const HOP_BY_HOP_RESPONSE_HEADERS = [
+  'connection',
+  'keep-alive',
+  'proxy-connection',
+  'te',
+  'trailer',
+  'upgrade',
+  // The body is re-framed for the client (Node chunks a response of unknown
+  // length itself), so the upstream's framing does not apply to it.
+  'transfer-encoding',
+];
 
+/** An HTTP field-name token (RFC 9110 5.1); Headers.delete throws on anything else. */
+const FIELD_NAME = /^[!#$%&'*+\-.^_`|~0-9a-z]+$/;
+
+/**
+ * Copy the upstream's headers without its hop-by-hop ones (RFC 9110 7.6.1):
+ * the fixed set, plus every header the upstream names in its `Connection`
+ * value, which a proxy must not pass on either.
+ */
 function withoutHopByHop(upstream: Headers): Headers {
   const headers = new Headers(upstream);
-  for (const name of HOP_BY_HOP_RESPONSE_HEADERS) headers.delete(name);
+  const named = (upstream.get('connection') ?? '')
+    .split(',')
+    .map((token) => token.trim().toLowerCase())
+    .filter((token) => FIELD_NAME.test(token));
+  for (const name of [...HOP_BY_HOP_RESPONSE_HEADERS, ...named]) headers.delete(name);
   return headers;
 }
 
@@ -233,8 +255,13 @@ function withoutHopByHop(upstream: Headers): Headers {
  *   Aborting it would report a failure that may be a success, so it is left to
  *   finish and its socket is closed once the response has gone out, so that it
  *   cannot hold server.close() open. The same holds for any response that is
- *   not an event stream: it ends on its own. The force exit still bounds an
- *   orchestrator that never answers.
+ *   not an event stream: it ends on its own.
+ *   Limit: this waits for the orchestrator, bounded only by shutdown's 5 s force
+ *   exit (DASHBOARD_FORCE_EXIT_MS). An answer slower than that, or an open-ended
+ *   response that is not `text/event-stream`, ends in the force exit: exit 1,
+ *   and the client sees its connection reset. Before, shutdown aborted such a
+ *   request at once and answered 502, which may have misreported a committed
+ *   write.
  * - An event stream (/api/chat, /api/analyze, /api/v1/events) may stream
  *   indefinitely, so it is aborted and ends cleanly (endCleanlyOnAbort). One
  *   whose headers arrive after shutdown began is aborted at once.

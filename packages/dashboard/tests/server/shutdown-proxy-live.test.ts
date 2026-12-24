@@ -76,6 +76,23 @@ const UPSTREAM_ROUTES: Record<string, Route> = {
     setTimeout(() => res.socket?.destroy(), 50);
   },
   'GET /api/chat': (_req, res) => streamForever(res, 'data: first\n\n'),
+  // An event stream named in mixed case, with parameters.
+  'GET /api/chat/mixed-case': (_req, res) => {
+    res.writeHead(200, { 'content-type': 'Text/Event-Stream; charset=utf-8' });
+    res.write('data: first\n\n'); // and never end
+  },
+  // A response that names a private header as hop-by-hop in Connection.
+  'GET /api/state/hop': (_req, res) => {
+    res.writeHead(200, {
+      'content-type': 'application/json',
+      // 'not a token' is no field name; it must be skipped, not fail the request.
+      connection: 'X-Secret, not a token',
+      'x-secret': 'leaked',
+      'proxy-connection': 'keep-alive',
+      'x-kept': 'yes',
+    });
+    res.end('{"ok":true}');
+  },
 };
 
 /** Answer a /ws upgrade: accept it, hold it unanswered, or refuse it with 403. */
@@ -479,5 +496,41 @@ describe('dashboard shutdown with orchestrator-proxied connections open', () => 
     await vi.waitFor(() => expect(seen.closed).toBe(true));
     expect(seen.complete).toBe(true);
     errors.mockRestore();
+  }, 15_000);
+
+  // Review S3 on #2836: the event-stream check is case-insensitive and
+  // ignores parameters.
+  it('ends an event stream with a mixed-case content type on shutdown, and exits 0', async () => {
+    const { server, port } = await setUp('accept');
+    const { seen, firstChunk } = getStream(port, '/api/chat/mixed-case');
+    await firstChunk;
+
+    const { exit, startedAt } = shutdownAndTime(server);
+
+    await vi.waitFor(() => expect(exit).toHaveBeenCalled(), { timeout: FORCE_EXIT_MS + 2_000 });
+    expect(exit.mock.calls[0]).toEqual([0]);
+    expect(Date.now() - startedAt).toBeLessThan(FORCE_EXIT_MS / 2);
+    await vi.waitFor(() => expect(seen.closed).toBe(true));
+  }, 15_000);
+
+  // Review S1 on #2836: hop-by-hop headers, including those the upstream names
+  // in Connection, are not passed on.
+  it('does not forward hop-by-hop headers or the headers Connection names', async () => {
+    const { port } = await setUp('accept');
+    const { status, headers } = await new Promise<{
+      status: number;
+      headers: http.IncomingHttpHeaders;
+    }>((resolve, reject) => {
+      http
+        .get({ host: '127.0.0.1', port, path: '/api/state/hop', agent: false }, (res) => {
+          res.resume();
+          resolve({ status: res.statusCode ?? 0, headers: res.headers });
+        })
+        .on('error', reject);
+    });
+    expect(status).toBe(200);
+    expect(headers['x-secret']).toBeUndefined();
+    expect(headers['proxy-connection']).toBeUndefined();
+    expect(headers['x-kept']).toBe('yes');
   }, 15_000);
 });
