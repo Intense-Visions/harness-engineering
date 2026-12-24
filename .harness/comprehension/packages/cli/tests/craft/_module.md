@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/craft'
-sourceHash: 'e928fbd4cf540b0d7a4e98c79fbba0575430e914813336212ec23c2d4414c903'
+sourceHash: 'b0ca012d6b539ade41129ed7d95c345ed2ba6ed27af0ccf90211ee6b84672c1b'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent

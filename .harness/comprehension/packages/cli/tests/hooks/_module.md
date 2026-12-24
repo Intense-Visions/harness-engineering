@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/hooks'
-sourceHash: 'd7d5dfe2fefc32b6e0c48dcff93db1d72351f0fbf1e4b4058b410b3f411daaa7'
+sourceHash: 'd8a6933dbcc4b3e5e4cac53bedd54aea337270673dc6fc9d685cb3ae00826f25'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -19,6 +19,7 @@ members:
     'pre-commit-cicheck-gate.e2e.test.ts',
     'pre-commit-dogfood-managed-block.test.ts',
     'pre-commit-log-isolation.e2e.test.ts',
+    'pre-commit-signal-trap.e2e.test.ts',
     'pre-commit-skip-allowlist.test.ts',
     'pre-commit-unbuilt-cli-gate.e2e.test.ts',
     'pre-compact-state.test.ts',
@@ -57,7 +58,7 @@ import { HOOK_SCRIPTS, PROFILES } from '../../src/hooks/profiles.js'
 import { parseCodexNotifyPayload } from '../../src/hooks/session-retrospect-core.js'
 import { SPAWN_BOUND, exitStatusOf } from '../e2e/support/spawn-bound'
 import { RoadmapMeta, Shard, parseRoadmap, serializeMeta, serializeShard } from '@harness-engineering/core'
-import { execFile, execFileSync, execSync, spawnSync } from 'node:child_process'
+import { execFile, execFileSync, execSync, spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { chmodSync, closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import * as fs from 'node:fs'

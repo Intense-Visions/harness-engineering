@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/mcp/tools'
-sourceHash: '0f0a9fa64c59cd7c5ee2af8a7e5e937551e0589fc417d105c535e7fe28a3a826'
+sourceHash: 'bc08bc89c0e8710db9d7a957756fd250d98f04fa945267d75ee41b3eead64a19'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -78,6 +78,7 @@ members:
     'phase-gate.test.ts',
     'predict-failures.test.ts',
     'put-comprehension.test.ts',
+    'recommend-skills-config.test.ts',
     'recommend-skills.test.ts',
     'refinement-telemetry.test.ts',
     'review-changes-cov544.test.ts',

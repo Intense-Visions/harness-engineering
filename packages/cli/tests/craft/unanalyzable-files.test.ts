@@ -525,3 +525,32 @@ describe('#2765 review: the shared helpers', () => {
     ).toBe('no-analyzable-files');
   });
 });
+
+describe('qr4 A-S2: design_craft counts a file named twice as one candidate', () => {
+  let tmpDir: string;
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'craft-qr4-design-'));
+  });
+  afterEach(() => {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('abstains when the one file in both files and benchmarkTargets is unreadable', async () => {
+    const missing = path.join(tmpDir, 'src', 'Missing.tsx');
+    const res = await runDesignCraft({
+      path: tmpDir,
+      mode: 'fast',
+      phases: ['critique', 'benchmark'],
+      files: [missing],
+      benchmarkTargets: [{ file: missing, component: 'Missing' }],
+      __testProvider: new DesignMockLlmProvider(),
+      __recordMeasurement: false,
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.value.findings).toEqual([]);
+    expect(res.value.summary.unanalyzable?.map((u) => u.file)).toEqual([missing]);
+    // One distinct file, and it could not be read: nothing was examined.
+    expect(res.value.summary.abstention?.reason).toBe('no-analyzable-files');
+  });
+});
