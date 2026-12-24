@@ -3456,6 +3456,10 @@ Manage the project roadmap: show, add, update, remove, promote, sync, groom feat
       "description": "For sync action: override human-always-wins rule",
       "type": "boolean"
     },
+    "initiative": {
+      "description": "For add/update: the product initiative this row serves, as <kind>:<ref> (e.g. \"ivwork:F-12\"), written as the row's Initiative field. An empty string (or null) clears it on update. A malformed value is refused and nothing is written.",
+      "type": "string"
+    },
     "milestone": {
       "description": "Milestone name (required for add; optional filter for show)",
       "type": "string"

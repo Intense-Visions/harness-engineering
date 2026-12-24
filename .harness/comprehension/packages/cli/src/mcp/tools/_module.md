@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/mcp/tools'
-sourceHash: '25efdec2acb680547a8f1c83f199eb6a7a02a4f132e6ee3c0b8dd14cf848fdfb'
+sourceHash: 'e6f017f9cc30272ddc0ac083fe6c5b5a7e7a7d2362420488a44ad6d4d42bba26'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -86,6 +86,7 @@ members:
     'review-receipt.ts',
     'roadmap-auto-sync.ts',
     'roadmap-file-less.ts',
+    'roadmap-initiative.ts',
     'roadmap.ts',
     'search-sessions.ts',
     'search-skills.ts',
@@ -366,6 +367,7 @@ export handleValidateStrategy
 export handleWritePulseConfig
 export handleWriteStrategy
 export initProjectDefinition
+export initiativeInputError
 export insightsSummaryDefinition
 export knowledgeCraftDefinition
 export knowledgeCraftFinalizeDefinition
@@ -378,6 +380,7 @@ export manageRoadmapDefinition
 export manageStateDefinition
 export namingCraftDefinition
 export namingCraftFinalizeDefinition
+export normalizeInitiative
 export outcomeEvalDefinition
 export parseToolResponse
 export planParallelizationDefinition
@@ -579,6 +582,7 @@ import { recordRefinement } from './refinement-telemetry.js'
 import './review-pipeline.js'
 import { RowLinkOutcome, autoSyncRoadmap, triggerExternalSync, triggerScopedExternalSync } from './roadmap-auto-sync.js'
 import { handleManageRoadmapFileLess } from './roadmap-file-less.js'
+import { initiativeInputError, normalizeInitiative } from './roadmap-initiative.js'
 import { handleSearchSessions, searchSessionsDefinition } from './search-sessions'
 import './security.js'
 import { handleReadStrategy, handleValidateStrategy, handleWriteStrategy, readStrategyDefinition, validateStrategyDefinition, writeStrategyDefinition } from './strategy'
@@ -586,12 +590,12 @@ import { handleSummarizeSession, summarizeSessionDefinition } from './summarize-
 import { handleUatSignoff, uatSignoffDefinition } from './uat-signoff.js'
 import './validate.js'
 import { handleSubscribeWebhook, subscribeWebhookDefinition } from './webhook-tools'
-import { CHARS_PER_TOKEN, COMPREHENSION_ROOT, CompactionPipeline, ComprehensionSourceFile, ComprehensionStore, ComprehensionUnit, ConflictError, DEFAULT_INSTRUCTION_BUDGET, DriftConfig, DuplicationConfig, EntropyReport, Err, ExtractStatic, FeaturePatch, GenerateSemantic, LevelInstructionDensity, NewFeatureInput, Ok, PackedEnvelope, PatternConfig, RefinementContextClass, RefinementDemandReport, RefinementOperation, RefinementRequest, Result, RoadmapPromoteCoreResult, RoadmapTrackerClient, SourceFile, StaticExtraction, StructuralStrategy, TrackedFeature, TrackerSyncAdapter, TruncationStrategy, aggregateDemand, analyzeSkillInstructionDensity, applyRoadmapDiff, archiveDoneShardsForProject, classifyRefinement, computeLoadPlan, computeSourceHash, createHttpComprehensionReadIO, createNodeComprehensionIO, createNodeModuleSourceReader, createTrackerClient, decidePromotionForRow, detectRoadmapStorageMode, estimateTokens, extractLevel, loadProjectRoadmapMode, loadTrackerClientConfigFromProject, loadTrackerSyncConfig, paginate, renderServedUnit, reportIgnoredClumpingBlock, resolveAutonomyForSession, resolveRoadmapStore, roadmapSourceExists, serializeEnvelope, serveGate, slugifyFeatureName, validateRoadmapFeatureFields } from '@harness-engineering/core'
+import { CHARS_PER_TOKEN, COMPREHENSION_ROOT, CompactionPipeline, ComprehensionSourceFile, ComprehensionStore, ComprehensionUnit, ConflictError, DEFAULT_INSTRUCTION_BUDGET, DriftConfig, DuplicationConfig, EntropyReport, Err, ExtractStatic, FeaturePatch, GenerateSemantic, INITIATIVE_SHAPE_HINT, LevelInstructionDensity, NewFeatureInput, Ok, PackedEnvelope, PatternConfig, RefinementContextClass, RefinementDemandReport, RefinementOperation, RefinementRequest, Result, RoadmapPromoteCoreResult, RoadmapTrackerClient, SourceFile, StaticExtraction, StructuralStrategy, TrackedFeature, TrackerSyncAdapter, TruncationStrategy, aggregateDemand, analyzeSkillInstructionDensity, applyRoadmapDiff, archiveDoneShardsForProject, classifyRefinement, computeLoadPlan, computeSourceHash, createHttpComprehensionReadIO, createNodeComprehensionIO, createNodeModuleSourceReader, createTrackerClient, decidePromotionForRow, detectRoadmapStorageMode, estimateTokens, extractLevel, isValidInitiative, loadProjectRoadmapMode, loadTrackerClientConfigFromProject, loadTrackerSyncConfig, paginate, renderServedUnit, reportIgnoredClumpingBlock, resolveAutonomyForSession, resolveRoadmapStore, roadmapSourceExists, serializeEnvelope, serveGate, slugifyFeatureName, validateRoadmapFeatureFields } from '@harness-engineering/core'
 import { skipDirGlobs } from '@harness-engineering/graph'
 import { AnalysisProvider, CanaryAdapter, CanaryFrameworkInfo, GuardianAnalysis, createCanaryAdapter, readGuardianAnalyses, resolveTestCommand } from '@harness-engineering/intelligence'
 import '@harness-engineering/linter-gen'
 import '@harness-engineering/orchestrator'
-import { INDEXED_FILE_KINDS, INSIGHTS_KEYS, IndexedFileKind, InsightsKey, Ok, Result, Roadmap, SessionsConfig, SyncResult, TrackerSyncConfig } from '@harness-engineering/types'
+import { INDEXED_FILE_KINDS, INSIGHTS_KEYS, IndexedFileKind, InsightsKey, Ok, Result, Roadmap, RoadmapFeature, SessionsConfig, SyncResult, TrackerSyncConfig } from '@harness-engineering/types'
 import { execSync } from 'child_process'
 import { randomUUID } from 'crypto'
 import 'dotenv'

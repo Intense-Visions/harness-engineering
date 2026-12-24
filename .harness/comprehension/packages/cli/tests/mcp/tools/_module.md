@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/mcp/tools'
-sourceHash: '1b4b8798e40f4daad224128539f590f18f8c289927f95ebf44de4bc06ecbca32'
+sourceHash: 'a211d76e56c327189308811324338de8bf03fc70cbd725371258d2b477112f72'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -101,6 +101,7 @@ members:
     'roadmap.file-less-pnyon.test.ts',
     'roadmap.file-less-stub.test.ts',
     'roadmap.file-less.test.ts',
+    'roadmap.initiative.test.ts',
     'roadmap.sharded.test.ts',
     'roadmap.test.ts',
     'search-skills.test.ts',
