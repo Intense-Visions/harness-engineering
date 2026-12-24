@@ -146,6 +146,28 @@ describe('domain words stand alone when the longer terms miss the domain', () =>
     expect(names).not.toContain('ui-kit');
   });
 
+  it('a problem word next to a topic word does not trigger the fallback (synthetic)', () => {
+    const idx = index({
+      'ui-kit': entry({ keywords: ['ui', 'components'] }),
+      'a11y-review': entry({ keywords: ['accessibility', 'audit'] }),
+    });
+    // Positive control: with only a problem word, "ui" stands alone.
+    expect(suggested(idx, 'fix ui')).toContain('ui-kit');
+    // "accessibility" names the topic, so the ui-only skill is not scored as if
+    // the query were "ui".
+    expect(suggested(idx, 'fix ui accessibility')).not.toContain('ui-kit');
+  });
+
+  it('real index: fix ui accessibility recommends no skill matched only by ui', () => {
+    const idx = buildIndex('claude-code', REPO_ROOT);
+    const offTopic = recommended(idx, 'fix ui accessibility').filter((n) => {
+      const e = idx.skills[n]!;
+      const text = [n, ...e.keywords, e.description].join(' ').toLowerCase();
+      return !/accessib|\bfix/.test(text);
+    });
+    expect(offTopic).toEqual([]);
+  });
+
   it('real index: ui accessibility audit recommends harness-accessibility first', () => {
     const names = recommended(buildIndex('claude-code', REPO_ROOT), 'ui accessibility audit');
     expect(names[0]).toBe('harness-accessibility');
