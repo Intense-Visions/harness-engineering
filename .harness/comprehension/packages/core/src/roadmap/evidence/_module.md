@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/src/roadmap/evidence'
-sourceHash: 'a71f919723e3e0776c65db2c5eb81e778400a35cdbe84b7b2b5e09d2eae75ca9'
+sourceHash: '3fafe8ed49ca30f0749934ffcb677b306e2a41b2690d9a8d6aa0922d519e240a'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -77,6 +77,7 @@ export installEvidenceReporter
 export isIvworkFeatureRef
 export ivworkLinkInput
 export ivworkRefOf
+export ivworkSafeText
 export linkedRowDiff
 export loadEvidenceConfig
 export loginIvWork

@@ -50,7 +50,7 @@ export {
   resetEnsuredEvidenceForTests,
 } from './install';
 export type { EvidenceDeps, IvWorkContext } from './install';
-export { IvWorkClient, IvWorkHttpError } from './ivwork/http';
+export { IvWorkClient, IvWorkHttpError, safeText as ivworkSafeText } from './ivwork/http';
 export type { IvWorkClientOptions, TokenOutcome } from './ivwork/http';
 export {
   IvWorkAuth,

@@ -5,9 +5,9 @@
  *
  * A non-empty value must already be a `<kind>:<ref>` Initiative (core's
  * `isValidInitiative`); `null` or `""` means "none" (on `update`, clear it).
- * Without an evidence reporter configured the value is stored as given; the
- * link check that turns an issue key into a canonical ref belongs to the
- * reporter, not to this module.
+ * Without an evidence reporter configured the value is stored as given; with
+ * one, roadmap-initiative-link.ts first turns an issue key or bare ref into
+ * the canonical `ivwork:F-<n>` through IV Work's link check.
  */
 import { isValidInitiative, INITIATIVE_SHAPE_HINT } from '@harness-engineering/core';
 

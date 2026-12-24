@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/mcp/tools'
-sourceHash: 'e6b2ea2d48f51732bebefafc0d2e9e84a1f8e8393692758d7d41fbf982bc619e'
+sourceHash: '94bf3615f0826bd3513d476bdbe4b009e25d4c601bb03a8457fc6d05e7283f90'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -86,6 +86,7 @@ members:
     'review-receipt.ts',
     'roadmap-auto-sync.ts',
     'roadmap-file-less.ts',
+    'roadmap-initiative-link.ts',
     'roadmap-initiative.ts',
     'roadmap.ts',
     'search-sessions.ts',
@@ -399,6 +400,7 @@ export renderConfirmation
 export renderQuestion
 export renderTransition
 export requestPeerReviewDefinition
+export resolveInitiativeLink
 export resolveLintCommand
 export resolveTestContent
 export reviewChangesDefinition
@@ -582,6 +584,7 @@ import { recordRefinement } from './refinement-telemetry.js'
 import './review-pipeline.js'
 import { RowLinkOutcome, autoSyncRoadmap, triggerExternalSync, triggerScopedExternalSync } from './roadmap-auto-sync.js'
 import { handleManageRoadmapFileLess } from './roadmap-file-less.js'
+import { resolveInitiativeLink } from './roadmap-initiative-link.js'
 import { initiativeInputError, normalizeInitiative } from './roadmap-initiative.js'
 import { handleSearchSessions, searchSessionsDefinition } from './search-sessions'
 import './security.js'
@@ -590,7 +593,7 @@ import { handleSummarizeSession, summarizeSessionDefinition } from './summarize-
 import { handleUatSignoff, uatSignoffDefinition } from './uat-signoff.js'
 import './validate.js'
 import { handleSubscribeWebhook, subscribeWebhookDefinition } from './webhook-tools'
-import { CHARS_PER_TOKEN, COMPREHENSION_ROOT, CompactionPipeline, ComprehensionSourceFile, ComprehensionStore, ComprehensionUnit, ConflictError, DEFAULT_INSTRUCTION_BUDGET, DriftConfig, DuplicationConfig, EntropyReport, Err, ExtractStatic, FeaturePatch, GenerateSemantic, INITIATIVE_SHAPE_HINT, LevelInstructionDensity, NewFeatureInput, Ok, PackedEnvelope, PatternConfig, RefinementContextClass, RefinementDemandReport, RefinementOperation, RefinementRequest, Result, RoadmapPromoteCoreResult, RoadmapTrackerClient, SourceFile, StaticExtraction, StructuralStrategy, TrackedFeature, TrackerSyncAdapter, TruncationStrategy, aggregateDemand, analyzeSkillInstructionDensity, applyRoadmapDiff, archiveDoneShardsForProject, classifyRefinement, computeLoadPlan, computeSourceHash, createHttpComprehensionReadIO, createNodeComprehensionIO, createNodeModuleSourceReader, createTrackerClient, decidePromotionForRow, detectRoadmapStorageMode, ensureEvidenceReporter, estimateTokens, extractLevel, isValidInitiative, loadProjectRoadmapMode, loadTrackerClientConfigFromProject, loadTrackerSyncConfig, paginate, renderServedUnit, reportIgnoredClumpingBlock, resolveAutonomyForSession, resolveRoadmapStore, roadmapSourceExists, serializeEnvelope, serveGate, slugifyFeatureName, validateRoadmapFeatureFields } from '@harness-engineering/core'
+import { CHARS_PER_TOKEN, COMPREHENSION_ROOT, CompactionPipeline, ComprehensionSourceFile, ComprehensionStore, ComprehensionUnit, ConflictError, DEFAULT_INSTRUCTION_BUDGET, DriftConfig, DuplicationConfig, EntropyReport, Err, EvidenceDeps, ExtractStatic, FeaturePatch, GenerateSemantic, INITIATIVE_SHAPE_HINT, IVWORK_KIND, IvWorkFeatureRef, LevelInstructionDensity, NewFeatureInput, Ok, PackedEnvelope, PatternConfig, RefinementContextClass, RefinementDemandReport, RefinementOperation, RefinementRequest, Result, RoadmapPromoteCoreResult, RoadmapTrackerClient, SourceFile, StaticExtraction, StructuralStrategy, TrackedFeature, TrackerSyncAdapter, TruncationStrategy, aggregateDemand, analyzeSkillInstructionDensity, applyRoadmapDiff, archiveDoneShardsForProject, classifyRefinement, computeLoadPlan, computeSourceHash, createHttpComprehensionReadIO, createIvWorkContext, createNodeComprehensionIO, createNodeModuleSourceReader, createTrackerClient, decidePromotionForRow, detectRoadmapStorageMode, ensureEvidenceReporter, estimateTokens, extractLevel, isValidInitiative, ivworkLinkInput, ivworkSafeText, loadProjectRoadmapMode, loadTrackerClientConfigFromProject, loadTrackerSyncConfig, paginate, renderServedUnit, reportIgnoredClumpingBlock, resolveAutonomyForSession, resolveRoadmapStore, roadmapSourceExists, serializeEnvelope, serveGate, slugifyFeatureName, validateRoadmapFeatureFields } from '@harness-engineering/core'
 import { skipDirGlobs } from '@harness-engineering/graph'
 import { AnalysisProvider, CanaryAdapter, CanaryFrameworkInfo, GuardianAnalysis, createCanaryAdapter, readGuardianAnalyses, resolveTestCommand } from '@harness-engineering/intelligence'
 import '@harness-engineering/linter-gen'

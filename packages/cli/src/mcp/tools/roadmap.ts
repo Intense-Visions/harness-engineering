@@ -23,6 +23,7 @@ import {
 } from './roadmap-auto-sync.js';
 import { handleManageRoadmapFileLess } from './roadmap-file-less.js';
 import { initiativeInputError, normalizeInitiative } from './roadmap-initiative.js';
+import { resolveInitiativeLink } from './roadmap-initiative-link.js';
 
 export const manageRoadmapDefinition = {
   name: 'manage_roadmap',
@@ -99,7 +100,9 @@ export const manageRoadmapDefinition = {
         description:
           'For add/update: the product initiative this row serves, as <kind>:<ref> (e.g. "ivwork:F-12"), ' +
           "written as the row's Initiative field. An empty string (or null) clears it on update. " +
-          'A malformed value is refused and nothing is written.',
+          'A malformed value is refused and nothing is written. With roadmap.evidence configured, ' +
+          'an IV Work feature may be given as F-12 or as an issue key (IV-123): it is looked up and ' +
+          'stored as ivwork:F-<n>, and a feature the credential cannot see is left unlinked.',
       },
     },
     required: ['path', 'action'],
@@ -1090,6 +1093,36 @@ export async function handleManageRoadmap(input: ManageRoadmapInput): Promise<Mc
   // adapter's confused-deputy check (see github-issues.ts).
   const fieldError = unsafeFieldError(input);
   if (fieldError) return fieldError;
+  // IV Work link check (only with roadmap.evidence configured): resolves an
+  // issue key or bare ref to ivwork:F-<n> before the shape check below.
+  const link = await resolveInitiativeLink(projectPathPre, input.action, input.initiative);
+  if (link.kind === 'refuse') {
+    return { content: [{ type: 'text' as const, text: link.message }], isError: true };
+  }
+  const linkedInput = withInitiative(input, link.initiative);
+  const response = await manageRoadmapChecked(projectPathPre, linkedInput);
+  return link.note ? withNote(response, link.note) : response;
+}
+
+/** `input` with `initiative` replaced (`undefined` drops it: leave the link as it is). */
+function withInitiative(
+  input: ManageRoadmapInput,
+  initiative: string | null | undefined
+): ManageRoadmapInput {
+  const { initiative: _old, ...rest } = input;
+  return initiative === undefined ? rest : { ...rest, initiative };
+}
+
+/** Append a note to a successful answer; an error answer stands alone. */
+function withNote(response: McpResponse, note: string): McpResponse {
+  if (response.isError) return response;
+  return { ...response, content: [...response.content, { type: 'text' as const, text: note }] };
+}
+
+async function manageRoadmapChecked(
+  projectPathPre: string,
+  input: ManageRoadmapInput
+): Promise<McpResponse> {
   const initiativeError = initiativeInputError(input.action, input.initiative);
   if (initiativeError) {
     return { content: [{ type: 'text' as const, text: initiativeError }], isError: true };

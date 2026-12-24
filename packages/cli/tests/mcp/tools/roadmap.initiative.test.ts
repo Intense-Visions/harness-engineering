@@ -5,7 +5,7 @@
  * `add` and `update` take `initiative`; `null` or `""` clears it on update; a
  * value of the wrong shape is refused before anything is written. With no
  * evidence config the value is stored as given (the link check that resolves an
- * issue key arrives with the evidence reporter). No network.
+ * issue key is in roadmap.initiative-link.test.ts). No network.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'node:fs';

@@ -2178,6 +2178,7 @@ isWholeSnapshotContext
 isoWeek
 ivworkLinkInput
 ivworkRefOf
+ivworkSafeText
 jsonObjectFields
 latestSnapshot
 linkedRowDiff
