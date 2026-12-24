@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/mcp/tools'
-sourceHash: '4d40cda3d19b01736fa36ce0d932566f10ce4451bdb3186673ca586955c69ba4'
+sourceHash: '1b4b8798e40f4daad224128539f590f18f8c289927f95ebf44de4bc06ecbca32'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -78,6 +78,7 @@ members:
     'phase-gate.test.ts',
     'predict-failures.test.ts',
     'put-comprehension.test.ts',
+    'recommend-skills-config.test.ts',
     'recommend-skills.test.ts',
     'refinement-telemetry.test.ts',
     'review-changes-cov544.test.ts',
@@ -109,6 +110,7 @@ members:
     'skill-progressive-loading.test.ts',
     'skill-proposal.test.ts',
     'skill-telemetry.test.ts',
+    'skill-tools-config-root.test.ts',
     'skill.security.test.ts',
     'skill.test.ts',
     'spec-craft.test.ts',
@@ -211,6 +213,7 @@ import { handleSecurityCraft, handleSecurityCraftFinalize, securityCraftDefiniti
 import { createSkillDefinition, handleCreateSkill, handleRunSkill, runSkillDefinition } from '../../../src/mcp/tools/skill'
 import { emitSkillProposalDefinition, handleEmitSkillProposal } from '../../../src/mcp/tools/skill-proposal'
 import { SKILL_EVENTS_FILE, emitSkillEvent } from '../../../src/mcp/tools/skill-telemetry'
+import { handleRunSkill } from '../../../src/mcp/tools/skill.js'
 import { handleSpecCraft, handleSpecCraftFinalize, specCraftDefinition, specCraftFinalizeDefinition } from '../../../src/mcp/tools/spec-craft'
 import { detectStaleConstraintsDefinition, handleDetectStaleConstraints } from '../../../src/mcp/tools/stale-constraints'
 import { handleListStreams, handleManageState, listStreamsDefinition, manageStateDefinition } from '../../../src/mcp/tools/state'
@@ -232,6 +235,7 @@ import { scoreSkill, suggest } from '../../../src/skill/dispatcher'
 import { formatSuggestions, isTier1Skill, suggest } from '../../../src/skill/dispatcher.js'
 import { HealthSnapshot, captureHealthSnapshot, isSnapshotFresh, loadCachedSnapshot } from '../../../src/skill/health-snapshot'
 import { loadOrRebuildIndex } from '../../../src/skill/index-builder'
+import { loadOrRebuildIndex } from '../../../src/skill/index-builder.js'
 import { recommend } from '../../../src/skill/recommendation-engine'
 import { loadOrGenerateProfile } from '../../../src/skill/stack-profile'
 import { TemplateEngine } from '../../../src/templates/engine'

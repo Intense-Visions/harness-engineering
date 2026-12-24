@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/mcp/tools'
-sourceHash: '90425c8253f2929aae0f1655ef640e03db8cf94cb896143fcbd8d8e9f946452a'
+sourceHash: 'f57cae3c27df5085560df754e366a88350683e36e684e21d7fff71a89f0e9e8b'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -526,6 +526,7 @@ import { formatSuggestions, isExactNameQuery, isTier1Skill, queryTermsOf, scoreC
 import { HealthSnapshot, captureHealthSnapshot, isSnapshotFresh, loadCachedSnapshot } from '../../skill/health-snapshot.js'
 import { loadOrRebuildIndex } from '../../skill/index-builder.js'
 import { recommend } from '../../skill/recommendation-engine.js'
+import { loadSkillsConfig } from '../../skill/skills-config.js'
 import { loadOrGenerateProfile } from '../../skill/stack-profile.js'
 import { CollectPromptsOutput, FinalizeSpecCraftInput, SpecCraftInput, SpecCraftMode, SpecCraftOutput, collectSpecCraftPrompts, finalizeSpecCraft, runSpecCraft } from '../../spec-craft/index.js'
 import { isAddOnTemplate, isNamedAddOnTemplate } from '../../templates/engine.js'

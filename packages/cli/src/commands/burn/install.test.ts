@@ -226,6 +226,10 @@ describe('install — a binary path the shell must not split', () => {
   const SPACED = '/Users/Jane Doe/.npm/lib/burn/dist/bin/burn-hud.mjs';
   const QUOTED = "/Users/o'brien x/burn-hud.mjs";
   const WINDOWS = 'C:\\Users\\jane\\burn\\bin\\burn-hud.mjs';
+  // No space: only the `$`/`(`/`)` or the backtick forces the quoting, so
+  // widening shellWord's safe set to them lets the shell run the substitution.
+  const SUBST = '/opt/$(id)/burn-hud.mjs';
+  const BACKTICK = '/opt/`id`/burn-hud.mjs';
 
   function commandsOf(settings: Record<string, unknown>): string[] {
     const s = settings as {
@@ -240,12 +244,15 @@ describe('install — a binary path the shell must not split', () => {
     ];
   }
 
-  it.each([SPACED, QUOTED, WINDOWS])('writes %s as one shell word in every command', (bin) => {
-    const commands = commandsOf(applySettings({}, bin));
-    expect(commands).toHaveLength(3);
-    for (const command of commands) expect(command.startsWith(`${shellWord(bin)} `)).toBe(true);
-    expect(buildPlan({}, bin).statusLine).toBe(commands[0]);
-  });
+  it.each([SPACED, QUOTED, WINDOWS, SUBST, BACKTICK])(
+    'writes %s as one shell word in every command',
+    (bin) => {
+      const commands = commandsOf(applySettings({}, bin));
+      expect(commands).toHaveLength(3);
+      for (const command of commands) expect(command.startsWith(`${shellWord(bin)} `)).toBe(true);
+      expect(buildPlan({}, bin).statusLine).toBe(commands[0]);
+    }
+  );
 
   it('leaves an ordinary path unquoted, so existing installs are unchanged (positive control)', () => {
     expect(shellWord(BIN)).toBe(BIN);
@@ -259,7 +266,7 @@ describe('install — a binary path the shell must not split', () => {
 
   // The shell is the reader that matters: split the command the way Claude
   // Code's shell will and check the binary comes back as a single argument.
-  it.skipIf(process.platform === 'win32').each([SPACED, QUOTED, WINDOWS])(
+  it.skipIf(process.platform === 'win32').each([SPACED, QUOTED, WINDOWS, SUBST, BACKTICK])(
     'a POSIX shell reads %s back as one argument',
     (bin) => {
       const command = (applySettings({}, bin).statusLine as { command: string }).command;

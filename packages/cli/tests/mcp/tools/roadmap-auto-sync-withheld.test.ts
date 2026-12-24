@@ -111,6 +111,14 @@ describe('triggerExternalSync reports what the engine withheld', () => {
     expect(warned()).toMatch(/github:owner\/repo#7 closed \(roadmap maps to open\)/);
   });
 
+  it('logs a create the engine withheld', async () => {
+    fullSync.mockResolvedValue(
+      resultWith({ skippedCreates: [{ feature: 'Billing', milestone: 'MVP', reason: 'dry-run' }] })
+    );
+    await triggerExternalSync(tmpDir);
+    expect(warned()).toMatch(/Did not create a ticket for Billing: dry-run/);
+  });
+
   it('stays quiet when nothing was withheld (positive control for the spy)', async () => {
     fullSync.mockResolvedValue(resultWith({}));
     await triggerExternalSync(tmpDir);

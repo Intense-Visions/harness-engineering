@@ -30,6 +30,9 @@ export function resolveHudBinary(): string {
  * like `/Users/Jane Doe`) or a Windows backslash would otherwise be split or
  * unescaped and the HUD would never start. A path of only safe characters is
  * left as it is, so an ordinary install writes the same command it always did.
+ *
+ * Windows: the quoting is POSIX, which is what Claude Code's Git Bash reads.
+ * Under PowerShell (no Git Bash) a quoted path must be invoked as `& '…'`.
  */
 export function shellWord(binary: string): string {
   if (/^[\w@%+=:,./-]+$/.test(binary)) return binary;

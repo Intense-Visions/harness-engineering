@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands/burn'
-sourceHash: 'd1db5742519a7e7a21c054c4821a17041a87e40dea0242527212fb0c109b2c75'
+sourceHash: '1fb366db914dfe20a791f3d77f3f815ada2971accc12d4707d009405e6104854'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
