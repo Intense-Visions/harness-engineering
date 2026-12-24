@@ -44,7 +44,7 @@ export function buildApp(ctx: ServerContext): Hono {
   }
 
   // API routes
-  app.route('/api', buildHealthCheckRouter());
+  app.route('/api', buildHealthCheckRouter(ctx.sseManager));
   app.route('/api', buildOverviewRouter(ctx));
   app.route('/api', buildRoadmapRouter(ctx));
   app.route('/api', buildHealthRouter(ctx));

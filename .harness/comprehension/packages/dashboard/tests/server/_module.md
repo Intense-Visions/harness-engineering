@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/dashboard/tests/server'
-sourceHash: '12e2b9f78b8348a4ac0676e8342feea4034a5fbfd91830e85b9e5224cb2be217'
+sourceHash: '79883a34f868b9f754a4fb6a68cd6a5d02a5ebab0e03c5db723252874bbdd3f8'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -15,6 +15,7 @@ members:
     'orchestrator-proxy.test.ts',
     'serve-bind-host.test.ts',
     'serve-shutdown.test.ts',
+    'shutdown-live.test.ts',
     'shutdown.test.ts',
     'sse-manager-checks.test.ts',
     'sse-manager-tick-rejection.test.ts',
@@ -39,10 +40,15 @@ import '../../src/server/gather/security'
 import { clearIdentityCache, resolveIdentity, resolveRole } from '../../src/server/identity'
 import { app } from '../../src/server/index'
 import { formatProxyErrorMessage } from '../../src/server/orchestrator-proxy'
+import { buildHealthCheckRouter } from '../../src/server/routes/health-check'
+import { buildSseRouter } from '../../src/server/routes/sse'
 import '../../src/server/serve'
 import { createDashboardShutdown } from '../../src/server/shutdown'
 import { SSEManager } from '../../src/server/sse'
 import { getBindHost } from '../../src/shared/constants'
+import { serve } from '@hono/node-server'
+import { Hono } from 'hono'
 import { execFile } from 'node:child_process'
+import http from 'node:http'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 ```

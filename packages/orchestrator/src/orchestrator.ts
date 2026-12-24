@@ -206,6 +206,7 @@ import type {
 import { resolveOrchestratorId } from './core/orchestrator-identity';
 import { StreamRecorder } from './core/stream-recorder';
 import { FlightRecorder, gatherProvenance, type Verdict } from './core/flight-recorder';
+import { FailureStreak } from './core/failure-streak';
 
 /**
  * Resolve a `harnessFit.taskIds` override into the concrete probe task suite (D5
@@ -1027,6 +1028,8 @@ export class Orchestrator extends EventEmitter {
    * it, bounded by {@link STOP_TICK_DRAIN_MS}.
    */
   private inFlightTick: Promise<void> | null = null;
+  /** Consecutive failed scheduled poll ticks (rate-limits their error log; health signal). */
+  private pollTickFailures = new FailureStreak();
   /** Phase 4 (DLane-5): lanes read back from the durable log on first tick, for
    *  observability only — NOT fed into reconciliation. Empty until the first tick. */
   private persistedLanes: PersistedLanes = { tasks: {} };
@@ -2186,11 +2189,20 @@ export class Orchestrator extends EventEmitter {
   private async runTickLogged(): Promise<void> {
     try {
       await this.tick();
+      const ended = this.pollTickFailures.succeed();
+      if (ended > 0) {
+        this.logger.info(`Orchestrator poll tick recovered after ${ended} consecutive failure(s)`);
+      }
     } catch (err) {
-      this.logger.error('Orchestrator poll tick failed', {
-        error: String(err),
-        ...(err instanceof Error && err.stack ? { stack: err.stack } : {}),
-      });
+      // Rate-limited: the first failure of a streak, then the 2nd, 4th, 8th, ...
+      // The streak is in getSnapshot().tickFailures.
+      if (this.pollTickFailures.fail()) {
+        this.logger.error('Orchestrator poll tick failed', {
+          error: String(err),
+          consecutiveFailures: this.pollTickFailures.consecutiveFailures,
+          ...(err instanceof Error && err.stack ? { stack: err.stack } : {}),
+        });
+      }
     }
   }
 
@@ -5670,6 +5682,12 @@ export class Orchestrator extends EventEmitter {
       maxOutputTokensPerMinute: this.state.maxOutputTokensPerMinute,
       claimRejections: this.state.claimRejections,
       tickActivity: this.tickActivity,
+      // Consecutive failures of the recurring ticks; 0 when healthy. Their error
+      // logs are rate-limited, so this is where a persistent failure shows.
+      tickFailures: {
+        poll: this.pollTickFailures.consecutiveFailures,
+        webhookDelivery: this.webhookDeliveryWorker?.consecutiveTickFailures ?? 0,
+      },
       // #1525: operator-visible remaining-budget signal. `null` when the
       // unattended-dispatch governor is off (no `agent.budget` configured).
       budget:

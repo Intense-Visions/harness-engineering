@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/orchestrator/src/gateway/webhooks'
-sourceHash: '9985003824f3507bf5f4cc9266b4ed7212f7d473134316653a3ecdb651c70ec7'
+sourceHash: '1f6f97c154e544e00f3dead17906e4ac8eea2faf25437acb0a025a0d83359107'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -42,6 +42,7 @@ export wireWebhookFanout
 ## Dependency Slice
 
 ```
+import { FailureStreak } from '../../core/failure-streak.js'
 import { HostLookup, guardOutboundHost } from '../../server/utils/url-guard.js'
 import { WebhookDelivery } from './delivery'
 import { wireWebhookFanout } from './events'

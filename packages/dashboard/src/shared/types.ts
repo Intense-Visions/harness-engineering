@@ -6,6 +6,8 @@ export type { FeatureStatus, AdoptionSnapshot, SkillAdoptionSummary };
 /** Health check response shape */
 export interface HealthCheckResponse {
   status: 'ok' | 'error';
+  /** Consecutive failed SSE poll ticks; 0 when healthy. */
+  sseTickFailures?: number;
 }
 
 /** Generic API response wrapper with timestamp */
