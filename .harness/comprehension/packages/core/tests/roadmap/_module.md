@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/tests/roadmap'
-sourceHash: '2cb78affe128e1c264ac9f7825166be85e688741fb1051506f80d51c82df8816'
+sourceHash: 'eb314dae37af554c7cff307df3295bfc63ac1c7cc8941a90cc0d8972d25118c1'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -23,6 +23,7 @@ members:
     'groups-write-paths.test.ts',
     'heading.test.ts',
     'health.test.ts',
+    'initiative-field.test.ts',
     'load-mode.test.ts',
     'load-tracker-client-config.test.ts',
     'mode-public-surface.test.ts',
@@ -78,6 +79,7 @@ export VALID_ROADMAP_MD
 ## Dependency Slice
 
 ```
+import * as core from '../../src/index'
 import { GitHubIssuesSyncAdapter, parseExternalId } from '../../src/roadmap/adapters/github-issues'
 import { assigneeInvariantHolds, claim, isClaimableBy, isMachineAssignee, pushAssigneeToExternal, release, setStatus } from '../../src/roadmap/assignee-lifecycle'
 import { UnreadableAssignmentHistoryError, parseAssignmentHistory, serializeAssignmentHistory } from '../../src/roadmap/assignment-history'
@@ -87,6 +89,7 @@ import { githubRepoPath, parseExternalId } from '../../src/roadmap/external-id'
 import { validateRoadmapFeatureFields } from '../../src/roadmap/field-guard'
 import { FEATURE_PREFIX, GROUP_PREFIX, matchFeatureHeadings, parseFeatureHeading, serializeFeatureHeading } from '../../src/roadmap/heading'
 import { checkRoadmapHealth, defaultIsArchive, groomRoadmap, isUnactionablePlanned } from '../../src/roadmap/health'
+import { INITIATIVE_PATTERN, isValidInitiative } from '../../src/roadmap/initiative'
 import { decodeListField, encodeListField, encodeListItem } from '../../src/roadmap/list-field'
 import { loadProjectRoadmapMode } from '../../src/roadmap/load-mode'
 import { loadTrackerClientConfigFromProject } from '../../src/roadmap/load-tracker-client-config'

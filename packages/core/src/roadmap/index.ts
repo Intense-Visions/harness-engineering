@@ -78,6 +78,12 @@ export { parseReferencedIssues } from './referenced-issues';
 export { parseExternalId, buildExternalId, githubRepoPath } from './external-id';
 
 /**
+ * The optional `Initiative` row field's shape (`<kind>:<ref>`), shared by the
+ * parser, `manage_roadmap` and evidence sinks.
+ */
+export { INITIATIVE_PATTERN, INITIATIVE_SHAPE_HINT, isValidInitiative } from './initiative';
+
+/**
  * Shared tracker config loader for harness.config.json.
  */
 export {

@@ -129,6 +129,7 @@ function featureToExpectedMeta(feature: RoadmapFeature, milestone: RoadmapMilest
   if (feature.blockedBy.length > 0) meta.blocked_by = feature.blockedBy.slice().sort();
   if (feature.priority != null) meta.priority = feature.priority;
   if (!milestone.isBacklog) meta.milestone = milestone.name;
+  if (feature.initiative != null) meta.initiative = feature.initiative;
   return meta;
 }
 
@@ -144,6 +145,7 @@ function featureToNewInput(feature: RoadmapFeature, milestone: RoadmapMilestone)
     milestone: milestone.isBacklog ? null : milestone.name,
     assignee: feature.assignee,
   };
+  if (feature.initiative != null) input.initiative = feature.initiative;
   return input;
 }
 
@@ -154,6 +156,7 @@ function metaToPatch(feature: RoadmapFeature, expected: BodyMeta): FeaturePatch 
   assignIfPresent(patch, 'blockedBy', expected.blocked_by, []);
   assignIfPresent(patch, 'priority', expected.priority, null);
   assignIfPresent(patch, 'milestone', expected.milestone, null);
+  assignIfPresent(patch, 'initiative', expected.initiative, null);
   return patch;
 }
 

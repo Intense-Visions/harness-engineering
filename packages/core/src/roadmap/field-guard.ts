@@ -54,6 +54,7 @@ export interface RoadmapFieldValues {
   assignee?: string | null | undefined;
   priority?: string | null | undefined;
   externalId?: string | null | undefined;
+  initiative?: string | null | undefined;
   updatedAt?: string | null | undefined;
   milestone?: string | null | undefined;
 }
@@ -65,6 +66,7 @@ const SINGLE_LINE_KEYS = [
   'assignee',
   'priority',
   'externalId',
+  'initiative',
   'updatedAt',
   'milestone',
 ] as const;

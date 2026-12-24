@@ -59,6 +59,7 @@ interface MetaSource {
   blockedBy?: string[];
   priority?: BodyMeta['priority'];
   milestone?: string | null;
+  initiative?: string | null;
 }
 
 /** Extracts a populated BodyMeta from a feature-like source, dropping null/empty fields. */
@@ -69,6 +70,7 @@ function metaFromFeatureFields(src: MetaSource): BodyMeta {
   if (hasItems(src.blockedBy)) meta.blocked_by = src.blockedBy;
   assignNonNullish(meta, 'priority', src.priority);
   assignNonNullish(meta, 'milestone', src.milestone);
+  assignNonNullish(meta, 'initiative', src.initiative);
   return meta;
 }
 
@@ -442,6 +444,7 @@ export class GitHubIssuesTrackerAdapter implements RoadmapTrackerClient {
       'blockedBy',
       'priority',
       'milestone',
+      'initiative',
     ];
     if (bodyTouches.some((k) => patch[k] !== undefined)) {
       // Reuse priorFeature when callers already fetched it (e.g. ifMatch refetch)
@@ -462,6 +465,8 @@ export class GitHubIssuesTrackerAdapter implements RoadmapTrackerClient {
         blockedBy: patch.blockedBy !== undefined ? patch.blockedBy : current.blockedBy,
         priority: patch.priority !== undefined ? patch.priority : current.priority,
         milestone: patch.milestone !== undefined ? patch.milestone : current.milestone,
+        initiative:
+          patch.initiative !== undefined ? patch.initiative : (current.initiative ?? null),
       });
       const summaryText = patch.summary !== undefined ? patch.summary : current.summary;
       out.body = serializeBodyBlock(summaryText, meta);
@@ -660,6 +665,7 @@ export class GitHubIssuesTrackerAdapter implements RoadmapTrackerClient {
       milestone: issue.milestone?.title ?? meta.milestone ?? null,
       createdAt: issue.created_at,
       updatedAt: issue.updated_at ?? null,
+      ...(meta.initiative ? { initiative: meta.initiative } : {}),
     };
   }
 

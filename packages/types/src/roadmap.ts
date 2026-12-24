@@ -40,6 +40,14 @@ export interface RoadmapFeature {
   /** ISO timestamp of last claim/heartbeat update — null if never set */
   updatedAt: string | null;
   /**
+   * The product-level initiative this row serves, as a tracker-neutral
+   * `<kind>:<ref>` (e.g. `"ivwork:F-12"`), from the optional
+   * `- **Initiative:** …` bullet. The parser sets it only when the row carries a
+   * value, so a row without one keeps its exact shape; `null` or absent means
+   * none. Read by evidence reporters; never written back by them.
+   */
+  initiative?: string | null;
+  /**
    * Optional bullets the source row carried with an empty (`—`) value. The
    * serializer re-emits exactly these so an authored `- **Priority:** —` survives
    * a parse → serialize round-trip instead of being dropped (#2166). Set by the
@@ -49,7 +57,12 @@ export interface RoadmapFeature {
 }
 
 /** The optional per-row bullets whose empty (`—`) form a round-trip preserves. */
-export type RoadmapOptionalFieldKey = 'Assignee' | 'Priority' | 'External-ID' | 'Updated-At';
+export type RoadmapOptionalFieldKey =
+  | 'Assignee'
+  | 'Priority'
+  | 'External-ID'
+  | 'Initiative'
+  | 'Updated-At';
 
 /**
  * A thematic grouping / narrative section in a milestone. Authored as an

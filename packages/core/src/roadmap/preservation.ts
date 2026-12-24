@@ -32,6 +32,7 @@ const MODELED_FIELD_KEYS: ReadonlySet<string> = new Set([
   'Assignee',
   'Priority',
   'External-ID',
+  'Initiative',
   'Updated-At',
 ]);
 

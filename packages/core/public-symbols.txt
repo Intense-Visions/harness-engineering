@@ -745,6 +745,8 @@ HttpComprehensionConfig
 IDENTIFIER_PLACEHOLDER
 INDEXED_FILE_KINDS
 INFORMATION_CLASSES
+INITIATIVE_PATTERN
+INITIATIVE_SHAPE_HINT
 INSIGHTS_KEYS
 IdentityDomain
 Impact
@@ -2112,6 +2114,7 @@ isTerminal
 isUlid
 isUnactionablePlanned
 isUpdateCheckEnabled
+isValidInitiative
 isValidUlid
 isWholeSnapshotContext
 isoWeek

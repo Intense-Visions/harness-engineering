@@ -26,6 +26,11 @@ export interface TrackedFeature {
   milestone: string | null;
   createdAt: string;
   updatedAt: string | null;
+  /**
+   * The row's `<kind>:<ref>` Initiative from the body-meta block. Set only when
+   * present; trackers whose body carries no harness-meta block leave it unset.
+   */
+  initiative?: string | null;
 }
 
 export interface NewFeatureInput {
@@ -38,6 +43,7 @@ export interface NewFeatureInput {
   priority?: Priority | null;
   milestone?: string | null;
   assignee?: string | null;
+  initiative?: string | null;
 }
 
 export type FeaturePatch = Partial<Omit<TrackedFeature, 'externalId' | 'createdAt' | 'updatedAt'>>;

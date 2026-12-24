@@ -1,5 +1,6 @@
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import type { Priority } from '@harness-engineering/types';
+import { isValidInitiative } from '../initiative';
 
 const START_MARKER = '<!-- harness-meta:start -->';
 const END_MARKER = '<!-- harness-meta:end -->';
@@ -10,6 +11,8 @@ export interface BodyMeta {
   blocked_by?: string[];
   priority?: Priority | null;
   milestone?: string | null;
+  /** The row's `<kind>:<ref>` Initiative (see `../initiative`). */
+  initiative?: string | null;
 }
 
 export interface ParsedBody {
@@ -73,6 +76,12 @@ function normalizeBodyMeta(raw: Record<string, unknown>): BodyMeta {
     out.priority = raw.priority as Priority;
   }
   if (typeof raw.milestone === 'string') out.milestone = raw.milestone;
+  if (typeof raw.initiative === 'string') {
+    // Untrusted, like an External-ID: a value outside the shape is dropped
+    // rather than handed to an evidence sink (the tolerant-parser contract).
+    if (isValidInitiative(raw.initiative)) out.initiative = raw.initiative;
+    else console.warn('harness-meta: ignoring malformed initiative (expected <kind>:<ref>).');
+  }
   return out;
 }
 
@@ -98,6 +107,7 @@ const SERIALIZER_FIELDS: ReadonlyArray<readonly [keyof BodyMeta, string, (v: unk
     ],
     ['priority', 'priority', (v) => v],
     ['milestone', 'milestone', (v) => v],
+    ['initiative', 'initiative', (v) => v],
   ];
 
 /**

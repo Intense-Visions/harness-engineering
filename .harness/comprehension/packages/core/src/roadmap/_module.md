@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/src/roadmap'
-sourceHash: '8ba344e1cdb90643210f48fae772ac5b6526f106bd913fb6a9ffb14822e4f05f'
+sourceHash: '28b0c7a6e1d97967a593a45bd502089f45697d14989a44032594922e6d9acacd'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -16,6 +16,7 @@ members:
     'heading.ts',
     'health.ts',
     'index.ts',
+    'initiative.ts',
     'list-field.ts',
     'load-mode.test.ts',
     'load-mode.ts',
@@ -56,6 +57,8 @@ export GitHubIssuesSyncAdapter
 export HeldBlocker
 export HistoryEvent
 export HistoryEventType
+export INITIATIVE_PATTERN
+export INITIATIVE_SHAPE_HINT
 export Issue
 export IssueTrackerClient
 export MakeTrackerConflictBodyOptions
@@ -134,6 +137,7 @@ export isClaimableBy
 export isMachineAssignee
 export isRegression
 export isUnactionablePlanned
+export isValidInitiative
 export listRegisteredTrackerKinds
 export loadProjectRoadmapMode
 export loadTrackerClientConfigFromProject
@@ -175,6 +179,7 @@ import { BlockerReferenceResolver, BlockerResolutionOptions, createBlockerRefere
 import { deriveRepoFromGitRemote } from './derive-repo'
 import { assertSerializableFeature } from './field-guard'
 import { GROUP_PREFIX, matchFeatureHeadings, serializeFeatureHeading } from './heading'
+import { INITIATIVE_SHAPE_HINT, isValidInitiative } from './initiative'
 import { decodeListField, encodeListField } from './list-field'
 import { detectRoadmapStorageMode } from './load-mode'
 import { RoadmapMode, RoadmapModeConfig, getRoadmapMode } from './mode'

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/src/roadmap/tracker'
-sourceHash: '2d09ff6d2d3471ff1770d5072ba1068301e16e462ce4baeb9a457a920c81c5de'
+sourceHash: 'c102d3a2ac0fdcb1ff580837629018652f5a76f2e188dab478f257ce9d0713a5'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -66,6 +66,7 @@ export waypointItemUrl
 ## Dependency Slice
 
 ```
+import { isValidInitiative } from '../initiative'
 import { GitHubIssuesTrackerAdapter, GitHubIssuesTrackerOptions } from './adapters/github-issues'
 import { LinearTrackerAdapter, LinearTrackerOptions } from './adapters/linear'
 import { PnyonTrackerAdapter, PnyonTrackerClientConfig } from './adapters/pnyon'
