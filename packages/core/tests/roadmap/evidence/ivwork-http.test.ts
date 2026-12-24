@@ -65,14 +65,19 @@ describe('IvWorkClient routes', () => {
         device_code: 'x'.repeat(43),
         user_code: 'BCDF-GHJK',
         verification_uri: 'https://example.test/device',
-        verification_uri_complete: 'https://example.test/device?code=BCDF-GHJK',
         expires_in: 600,
         interval: 5,
       },
     });
     const { c } = client(fake);
     const code = await c.deviceCode();
-    expect(code.user_code).toBe('BCDF-GHJK');
+    expect(code).toEqual({
+      device_code: 'x'.repeat(43),
+      user_code: 'BCDF-GHJK',
+      verification_uri: 'https://example.test/device',
+      expires_in: 600,
+      interval: 5,
+    });
     const [call] = fake.calls;
     expect(call?.headers['content-type']).toBe('application/x-www-form-urlencoded');
     expect(call?.headers['accept']).toBe('application/json');

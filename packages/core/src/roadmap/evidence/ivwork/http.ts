@@ -269,10 +269,6 @@ export class IvWorkClient {
       device_code: b.device_code,
       user_code: safeText(b.user_code),
       verification_uri: safeText(b.verification_uri),
-      verification_uri_complete:
-        typeof b.verification_uri_complete === 'string'
-          ? safeText(b.verification_uri_complete)
-          : safeText(b.verification_uri),
       expires_in: b.expires_in,
       interval: b.interval,
     };

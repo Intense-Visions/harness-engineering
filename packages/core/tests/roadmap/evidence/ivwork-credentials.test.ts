@@ -315,7 +315,6 @@ describe('device login', () => {
     device_code: 'd'.repeat(43),
     user_code: 'BCDF-GHJK',
     verification_uri: 'https://example.test/device',
-    verification_uri_complete: 'https://example.test/device?code=BCDF-GHJK',
     expires_in: 600,
     interval: 5,
   };
@@ -360,7 +359,9 @@ describe('device login', () => {
     expect(f.sleeps).toEqual([5000, 5000, 10000, 10000]);
     expect(f.lines.join('\n')).toContain('BCDF-GHJK');
     expect(f.lines.join('\n')).toContain('https://example.test/device');
-    expect(f.opened).toEqual(['https://example.test/device?code=BCDF-GHJK']);
+    // The page doesn't fill the code in, so the person is told to type it there.
+    expect(f.lines.join('\n')).toMatch(/type the code BCDF-GHJK/);
+    expect(f.opened).toEqual(['https://example.test/device']);
   });
 
   it('stops on access_denied and expired_token with a sentence each', async () => {

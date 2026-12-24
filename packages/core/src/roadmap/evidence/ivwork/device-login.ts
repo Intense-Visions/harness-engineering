@@ -25,11 +25,12 @@ const EXPIRED =
 
 async function showCode(options: DeviceLoginOptions, code: IvWorkDeviceCode): Promise<void> {
   options.print(`To sign in to IV Work, open ${code.verification_uri}`);
-  options.print(`and confirm the code ${code.user_code}.`);
+  // The page doesn't fill the code in: the person types it there.
+  options.print(`and type the code ${code.user_code} when the page asks for it.`);
   options.print('Only approve a code you started yourself.');
   if (!options.open) return;
   try {
-    await options.open(code.verification_uri_complete);
+    await options.open(code.verification_uri);
   } catch {
     // No browser here: the printed address is enough.
   }

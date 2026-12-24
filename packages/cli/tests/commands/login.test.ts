@@ -16,7 +16,6 @@ const CODE = {
   device_code: 'd'.repeat(43),
   user_code: 'BCDF-GHJK',
   verification_uri: 'https://studio.example.test/device',
-  verification_uri_complete: 'https://studio.example.test/device?code=BCDF-GHJK',
   expires_in: 600,
   interval: 5,
 };
@@ -126,7 +125,7 @@ describe('harness login ivwork / logout ivwork', () => {
   });
 
   it('opens only a plain https address', () => {
-    expect(safeToOpen('https://studio.example.test/device?code=BCDF-GHJK')).toBe(true);
+    expect(safeToOpen('https://studio.example.test/device')).toBe(true);
     expect(safeToOpen('http://studio.example.test/device')).toBe(false);
     expect(safeToOpen('https://studio.example.test/device?a=1&calc')).toBe(false);
     expect(safeToOpen('file:///etc/passwd')).toBe(false);
