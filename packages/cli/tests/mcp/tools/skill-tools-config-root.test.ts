@@ -78,7 +78,10 @@ describe('MCP skill tools read the skills config of the `path` project', () => {
   });
 
   it('the server cwd is not inside the temp project (premise of both tests)', () => {
-    expect(path.relative(root, process.cwd()).startsWith('..')).toBe(true);
+    // Outside means a relative path that climbs out, or, when the two are on
+    // different drives (Windows CI: temp on C:, checkout on D:), an absolute one.
+    const rel = path.relative(root, process.cwd());
+    expect(rel !== '' && (path.isAbsolute(rel) || rel.startsWith('..'))).toBe(true);
   });
 
   it('search_skills builds the index with the tierOverrides of `path`', async () => {
