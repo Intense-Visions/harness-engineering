@@ -99,6 +99,32 @@ describe('loadEvidenceConfig', () => {
     ).toContain('roadmap.evidence.source');
   });
 
+  it('refuses a source segment made only of dots, as IV Work does', () => {
+    for (const source of [
+      'github.com/../repo',
+      'github.com/acme/..',
+      'github.com/acme/.',
+      'github.com/.../repo',
+      '../acme/repo',
+      './acme/repo',
+    ]) {
+      expect(
+        errorOf(load({ roadmap: { evidence: { kind: 'ivwork', workspace: 'acme', source } } }))
+      ).toContain('roadmap.evidence.source');
+    }
+    // A derived source is held to the same rule.
+    expect(
+      errorOf(load({ roadmap: { evidence: { kind: 'ivwork', workspace: 'acme' } } }, 'acme/..'))
+    ).toMatch(/roadmap\.evidence\.source/);
+    // Dots inside a segment stay fine.
+    const ok = load({
+      roadmap: {
+        evidence: { kind: 'ivwork', workspace: 'acme', source: 'git.example.com/a.b/.c..' },
+      },
+    });
+    expect(ok.ok).toBe(true);
+  });
+
   it('refuses file-less mode with the sentence the guide uses', () => {
     expect(
       errorOf(

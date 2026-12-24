@@ -51,12 +51,12 @@ Without the config there is no link check, and the value is stored as given, if 
 }
 ```
 
-| Field       | Required | Default                                  | Description                                                                                         |
-| ----------- | -------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `kind`      | Yes      | —                                        | `"ivwork"`                                                                                          |
-| `workspace` | Yes      | —                                        | The IV Work workspace key. A credential for another workspace is refused.                           |
-| `source`    | No       | `github.com/<owner>/<repo>` (git remote) | Names this repository in IV Work: lower case, `host/owner/repo`. Set it when there's no git remote. |
-| `url`       | No       | `https://work-api.intensevisions.com`    | The API base. https only, with no user, query or fragment.                                          |
+| Field       | Required | Default                                  | Description                                                                                                            |
+| ----------- | -------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `kind`      | Yes      | —                                        | `"ivwork"`                                                                                                             |
+| `workspace` | Yes      | —                                        | The IV Work workspace key. A credential for another workspace is refused.                                              |
+| `source`    | No       | `github.com/<owner>/<repo>` (git remote) | Names this repository in IV Work: lower case, `host/owner/repo`, no part only dots. Set it when there's no git remote. |
+| `url`       | No       | `https://work-api.intensevisions.com`    | The API base. https only, with no user, query or fragment.                                                             |
 
 The block is strict: an unknown key is an error, and so is a `token` or `key`, because `harness.config.json` is committed. Credentials never go in config (see below). Evidence needs a file-backed roadmap: file-less mode is refused for now.
 
@@ -65,7 +65,7 @@ The block is strict: an unknown key is an error, and so is a `token` or `key`, b
 Harness uses the first credential it finds:
 
 1. **`IVWORK_KEY`**, an integration key, from the environment or the project's `.env` file. Use this in CI. A key is named, scoped (to the workspace, some teams or some features) and expiring. Make one in IV Work under Settings › Integrations, and store it as a CI secret. When a key nears its expiry, IV Work says so and harness prints the date once.
-2. **`harness login ivwork`**, for people. It prints a short code and an address, and opens the address in a browser when it can. Approve the code in IV Work only if you started it yourself. Harness then keeps a 1-hour access token and a refresh token in `~/.harness/credentials/ivwork.json`. The file has mode 0600 in a 0700 directory and is keyed by API URL and workspace. The refresh token rotates on every use, lives 30 days from its last use and at most 90 days in all, and refreshes run under a lock file beside the credentials, so two harness processes never spend the same token.
+2. **`harness login ivwork`**, for people. It prints a short code and an address, and opens the address in a browser when it can. The page doesn't fill the code in: type it there yourself, and approve it only if you started it. Harness then keeps a 1-hour access token and a refresh token in `~/.harness/credentials/ivwork.json`. The file has mode 0600 in a 0700 directory and is keyed by API URL and workspace. The refresh token rotates on every use, lives 30 days from its last use and at most 90 days in all, and refreshes run under a lock file beside the credentials, so two harness processes never spend the same token.
 
 ```bash
 harness login ivwork          # sign in (uses this project's roadmap.evidence url and workspace)
@@ -75,7 +75,7 @@ harness logout ivwork         # revoke the session in IV Work, then delete it he
 
 If you have neither, the reporter prints once: _IV Work evidence isn't signed in: run `harness login ivwork` or set `IVWORK_KEY`_, and `harness roadmap report` exits non-zero.
 
-A sign-in that was revoked, has expired, or whose refresh token was used twice (IV Work then revokes the whole session) is deleted here, with a message to run `harness login ivwork` again.
+A sign-in that was revoked, has expired, or whose refresh token was used twice (IV Work then revokes the whole session) is deleted here, with a message to run `harness login ivwork` again. Once a refresh token has been rotated, presenting it again more than 60 seconds later revokes the whole session, so harness never falls back to an older copy: if a refreshed token can't be saved, the sign-in ends here too.
 
 ## What is sent
 
@@ -129,6 +129,7 @@ Other messages:
 
 - **"the credential is for the IV Work workspace "x", but roadmap.evidence.workspace is "y""**: the credential belongs to another workspace. Harness stops reporting for that run. Sign in to the right workspace, or fix the config.
 - **"row "…" (ivwork:…) isn't reported"**: the row's `Initiative` isn't `ivwork:F-<n>`, or its name doesn't make a usable slug. Fix the row.
+- **"Your IV Work sign-in has ended"** or **"couldn't be saved after a refresh"**: you'll need to run `harness login ivwork` again. Refresh tokens rotate on every use, and IV Work ends the whole session when an old one comes back. Restoring an older copy of `~/.harness/credentials/ivwork.json` (from a backup, another machine or version control) ends the login the next time it refreshes, so don't copy that file around: sign in on each machine.
 - **"IV Work evidence is off for this run: …"**: the `roadmap.evidence` block or `IVWORK_KEY` is malformed. The message names the field.
 
 To stop reporting, remove `roadmap.evidence` from the config. Nothing is installed then, and `Initiative` values stay in the rows as plain text.

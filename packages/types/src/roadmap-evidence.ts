@@ -12,9 +12,9 @@ import { z } from 'zod';
 
 /** An IV Work workspace key. */
 export const ROADMAP_EVIDENCE_WORKSPACE_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
-/** A source name: `host/owner/repo`, lower-case. */
+/** A source name: `host/owner/repo`, lower-case; no segment may be only dots. */
 export const ROADMAP_EVIDENCE_SOURCE_PATTERN =
-  /^[a-z0-9.-]{1,100}\/[a-z0-9._-]{1,100}\/[a-z0-9._-]{1,100}$/;
+  /^(?!\.+\/)[a-z0-9.-]{1,100}\/(?!\.+\/)[a-z0-9._-]{1,100}\/(?!\.+$)[a-z0-9._-]{1,100}$/;
 
 export const RoadmapEvidenceConfigSchema = z
   .object({

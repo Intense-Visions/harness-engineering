@@ -28,8 +28,9 @@ export const IVWORK_FEATURE_REF_RE = /^F-[1-9][0-9]{0,6}$/;
 export const IVWORK_PATH_REF_RE = /^(F|[A-Z]{2,5})-[1-9][0-9]{0,6}$/;
 /** A row key: the row's slug. */
 export const EVIDENCE_ROW_KEY_RE = /^[a-z0-9][a-z0-9-]{0,99}$/;
-/** The reporting repository: `host/owner/repo`, lowercase. */
-export const EVIDENCE_SOURCE_RE = /^[a-z0-9.-]{1,100}\/[a-z0-9._-]{1,100}\/[a-z0-9._-]{1,100}$/;
+/** The reporting repository: `host/owner/repo`, lowercase; no segment may be only dots (IV Work refuses those). */
+export const EVIDENCE_SOURCE_RE =
+  /^(?!\.+\/)[a-z0-9.-]{1,100}\/(?!\.+\/)[a-z0-9._-]{1,100}\/(?!\.+$)[a-z0-9._-]{1,100}$/;
 /** `Idempotency-Key`. */
 export const IDEMPOTENCY_KEY_RE = /^[A-Za-z0-9_-]{8,64}$/;
 /** An IV Work workspace key (the config's `workspace`). */
