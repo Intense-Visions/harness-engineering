@@ -6,7 +6,7 @@ import {
   applyRoadmapDiff,
   roadmapSourceExists,
 } from '@harness-engineering/core';
-import type { TrackerSyncConfig } from '@harness-engineering/types';
+import type { SyncResult, TrackerSyncConfig } from '@harness-engineering/types';
 import type { TrackerSyncAdapter } from '@harness-engineering/core';
 
 /**
@@ -99,10 +99,38 @@ export async function triggerExternalSync(projectPath: string): Promise<void> {
         );
       }
     }
+    logWithheldWrites(result);
   } catch (error) {
     console.error(
       `[roadmap-sync] External sync failed: ${error instanceof Error ? error.message : String(error)}`
     );
+  }
+}
+
+/**
+ * Log every write the sync engine withheld, with its reason. The engine
+ * records these so an operator asking "why did my tracker change not reach the
+ * roadmap" (or "why was this issue not reopened") is not met with silence;
+ * `harness roadmap sync` prints them, and this background path must not drop
+ * them either. Its only channel is the MCP server's stderr.
+ */
+function logWithheldWrites(
+  result: Pick<SyncResult, 'suppressedInbound' | 'skippedStateChanges' | 'skippedCreates'>
+): void {
+  for (const s of result.suppressedInbound) {
+    console.warn(
+      `[roadmap-sync] Kept ${s.feature} ${s.field} ${JSON.stringify(s.from)} ` +
+        `(tracker has ${JSON.stringify(s.to)}): ${s.reason}`
+    );
+  }
+  for (const s of result.skippedStateChanges) {
+    console.warn(
+      `[roadmap-sync] Left ${s.externalId} ${s.from} (roadmap maps to ${s.to}): ` +
+        'an automated sync does not reopen a closed issue'
+    );
+  }
+  for (const s of result.skippedCreates) {
+    console.warn(`[roadmap-sync] Did not create a ticket for ${s.feature}: ${s.reason}`);
   }
 }
 
