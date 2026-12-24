@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/skill'
-sourceHash: 'c621d5a5f75a51f3019e05fa5a0d6887a50c959c0fff329cbdc198194e7eeb9b'
+sourceHash: '7e034c421d9db23088cdd0353f7fbfac4968cf8a905901e87e1d251f42bf0381'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -41,6 +41,7 @@ export FALLBACK_RULES
 export FILESYSTEM_LEVELS
 export HEALTH_SIGNALS
 export QUERY_STOPWORDS
+export RECOMMEND_CUTOFF
 export REWORK_ATTENTION_THRESHOLD
 export SCORING_WEIGHTS
 export SHORT_QUERY_TERMS
@@ -119,6 +120,7 @@ export scoringTermCount
 export sequenceRecommendations
 export sessionStartDispatch
 export simpleStem
+export skillQueryTerms
 export suggest
 export writeLastHead
 ```
