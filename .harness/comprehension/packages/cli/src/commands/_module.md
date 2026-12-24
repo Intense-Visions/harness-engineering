@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands'
-sourceHash: 'f0a6122645ffd3989f106d91aea2a5ff3f0067ff8edaf5c56c6a60f58f819169'
+sourceHash: 'aee62448be1743537152b9ed7518815afc7c0eebb9c10f05781ac146a1207523'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -147,6 +147,7 @@ export DEFAULT_OPERATIONAL_DRIFT_POLICY
 export GIT_DIFF_MAX_BUFFER
 export GIT_MAX_BUFFER_BYTES
 export INGEST_TOKEN_ENV
+export ORCHESTRATOR_SHUTDOWN_TIMEOUT_MS
 export OUTCOME_BLOCK_ON_LEVELS
 export ReviewProvenanceReport
 export SCOPED_WALKERS
@@ -434,6 +435,7 @@ export runValidate
 export runVerify
 export setupMcp
 export stageCompiledUnits
+export stopWithin
 export summarizeSweepReport
 export upsertComment
 export writeTelemetryConfig

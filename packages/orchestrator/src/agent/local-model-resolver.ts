@@ -281,6 +281,8 @@ export class LocalModelResolver {
   private readonly logger: ResolverLogger;
 
   private timer: ReturnType<typeof setInterval> | null = null;
+  /** Bumped by stop(), so a start() interrupted by a stop() does not arm the timer. */
+  private lifecycleGeneration = 0;
   /** Debounce handle for event-driven {@link refresh}; coalesces a burst into one probe. */
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
   /** Test seam for the refresh debounce delay (0 in tests → next-tick probe). */
@@ -541,12 +543,24 @@ export class LocalModelResolver {
     handle.unref?.();
   }
 
+  /**
+   * Probe once, then arm the periodic probe. Idempotent, including for a call
+   * made while an earlier start() is still awaiting its first probe: both share
+   * the one probe (see {@link probe}), and whichever resumes second finds the
+   * timer armed and arms nothing (the check before the await cannot see that,
+   * and a second interval would leak the first). A stop() that lands during the
+   * first probe wins: the start() it interrupted arms nothing.
+   */
   async start(): Promise<void> {
     if (this.timer !== null) {
       // Idempotent: already running.
       return;
     }
+    const generation = this.lifecycleGeneration;
     await this.probe();
+    // Re-check after the await: another start() may have armed the timer, or a
+    // stop() (possibly followed by a newer start()) may have landed.
+    if (generation !== this.lifecycleGeneration || this.timer !== null) return;
     this.timer = setInterval(() => {
       // Fire-and-forget — errors are recorded in lastError by probe().
       void this.probe();
@@ -559,6 +573,7 @@ export class LocalModelResolver {
   }
 
   stop(): void {
+    this.lifecycleGeneration++;
     if (this.timer !== null) {
       clearInterval(this.timer);
       this.timer = null;

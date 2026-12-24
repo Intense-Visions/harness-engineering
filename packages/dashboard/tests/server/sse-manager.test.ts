@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { SSEManager } from '../../src/server/sse';
+import { gatherRoadmap } from '../../src/server/gather/roadmap';
 import type { ServerContext } from '../../src/server/context';
 import { DataCache } from '../../src/server/cache';
 import { GatherCache } from '../../src/server/gather-cache';
@@ -122,5 +123,47 @@ describe('SSEManager', () => {
 
     expect(stream1.writeSSE).toHaveBeenCalled();
     expect(stream2.writeSSE).toHaveBeenCalled();
+  });
+
+  // stop() cleared the timer and returned while a tick was still gathering and
+  // broadcasting. It now waits for that tick (bounded).
+  it('stop() resolves only after a tick already running settles', async () => {
+    let release!: (v: unknown) => void;
+    vi.mocked(gatherRoadmap).mockImplementationOnce(
+      () => new Promise((r) => (release = r)) as never
+    );
+    const stream = makeStream();
+    const ctx = makeContext();
+    manager.addConnection(stream as never, ctx);
+    const ticking = manager.tick(ctx);
+    await vi.waitFor(() => expect(release).toBeDefined());
+
+    let stopped = false;
+    const stopping = manager.stop().then(() => (stopped = true));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(stopped).toBe(false);
+    expect(manager.isRunning).toBe(false);
+
+    release({ error: 'skipped' });
+    await stopping;
+    await ticking;
+    expect(stream.writeSSE).toHaveBeenCalled(); // the drained tick finished its broadcast
+  });
+
+  it('stop() gives up on a stuck tick after the bound and still resolves', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.mocked(gatherRoadmap).mockImplementationOnce(() => new Promise(() => {}) as never);
+    const ctx = makeContext();
+    manager.addConnection(makeStream() as never, ctx);
+    void manager.tick(ctx);
+
+    let stopped = false;
+    const stopping = manager.stop(500).then(() => (stopped = true));
+    await vi.advanceTimersByTimeAsync(499);
+    expect(stopped).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await stopping;
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('did not settle within 500ms'));
+    warn.mockRestore();
   });
 });

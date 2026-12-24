@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/orchestrator/src/server'
-sourceHash: 'bef492ca303129a218d1b851a3f7ecd507d22f74065f3403dd3b730df7f2bafe'
+sourceHash: '6bd4b25ef0cfa40f525f81700789b702aa1fc1dafe183f249062e8f21293a398'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -33,6 +33,7 @@ export WebSocketBroadcaster
 export getBindHost
 export handleStaticFile
 export isV1Bridge
+export planNameMatchesIssue
 export readBody
 export requiredBridgeScope
 ```

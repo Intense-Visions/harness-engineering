@@ -240,6 +240,29 @@ describe('Orchestrator: stop() while start() is still running', () => {
     });
   }, 20_000);
 
+  // Quality round 3 S-B (mutant N7): the close listener is registered with
+  // `.on`, not `.once`. A stale 'close' (from an earlier stop()) returns early
+  // without rejecting; under `.once` it would also consume the listener, and the
+  // real close of a mid-bind stop() would then find none: start() would hang.
+  it('a stale close does not use up the listener a real mid-bind stop() needs', async () => {
+    await withLoopbackHost(async () => {
+      orchestrator = new Orchestrator(makeConfig(0), 'Prompt', {
+        tracker: makeTracker(),
+        backend: new MockBackend(),
+        execFileFn: noopExecFile,
+      });
+      const server = (orchestrator as unknown as { server: OrchestratorServer }).server;
+      const httpServer = (server as unknown as { httpServer: import('node:http').Server })
+        .httpServer;
+      const binding = server.start();
+      httpServer.emit('close'); // stale: no stop() since this start()
+      server.stop(); // a real stop before the async bind completes
+      await expect(within(binding, 5_000, 'server.start()')).rejects.toThrow(
+        /closed before it bound/
+      );
+    });
+  }, 20_000);
+
   it('start() resolves when stop() lands during a real bind (no hang)', async () => {
     await withLoopbackHost(async () => {
       orchestrator = new Orchestrator(makeConfig(0), 'Prompt', {
@@ -326,6 +349,45 @@ describe('Orchestrator: stop() while start() is still running', () => {
       expect(o.server.httpServer.listening).toBe(true);
       expect(o.maintenanceScheduler).not.toBeNull();
       expect(resolver.running).toBe(true);
+    });
+  }, 20_000);
+
+  // Quality round 3 S-A (mutant N2): a start() waiting behind a stop() in
+  // flight is superseded by a second stop() that arrives during the wait. It
+  // must return without bringing anything up; without the check it bound the
+  // API server again (briefly, until a later checkpoint unwound it).
+  it('a start() superseded by a stop() while it waits brings nothing up', async () => {
+    await withLoopbackHost(async () => {
+      orchestrator = new Orchestrator(makeConfig(0), 'Prompt', {
+        tracker: makeTracker(),
+        backend: new MockBackend(),
+        execFileFn: noopExecFile,
+      });
+      await orchestrator.start();
+      const serverStart = vi.spyOn(OrchestratorServer.prototype, 'start');
+      const o = orchestrator as unknown as {
+        drainInFlightTick: (ms: number) => Promise<boolean>;
+        server: { httpServer: { listening: boolean } };
+      };
+      let releaseStop!: () => void;
+      const gateStop = new Promise<void>((r) => (releaseStop = r));
+      vi.spyOn(o, 'drainInFlightTick').mockImplementationOnce(async () => {
+        await gateStop;
+        return true;
+      });
+      const firstStop = orchestrator.stop();
+      const startB = orchestrator.start(); // waits behind firstStop
+      const secondStop = orchestrator.stop(); // supersedes startB during its wait
+      releaseStop();
+      await within(firstStop, 10_000, 'first stop()');
+      await within(secondStop, 10_000, 'second stop()');
+      await within(startB, 10_000, 'start B');
+
+      expect(serverStart).not.toHaveBeenCalled();
+      expect(o.server.httpServer.listening).toBe(false);
+      const priv = orchestrator as unknown as Priv;
+      expect(priv.stopRequested).toBe(true);
+      expect(priv.interval).toBeUndefined();
     });
   }, 20_000);
 
