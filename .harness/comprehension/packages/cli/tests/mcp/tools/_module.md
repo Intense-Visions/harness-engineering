@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/mcp/tools'
-sourceHash: 'bc08bc89c0e8710db9d7a957756fd250d98f04fa945267d75ee41b3eead64a19'
+sourceHash: 'ba9a8a0d2a9558d4767fb661913372ee35e0fdf7894e5163b7fd3d5a42bdd2b1'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -109,6 +109,7 @@ members:
     'skill-progressive-loading.test.ts',
     'skill-proposal.test.ts',
     'skill-telemetry.test.ts',
+    'skill-tools-config-root.test.ts',
     'skill.security.test.ts',
     'skill.test.ts',
     'spec-craft.test.ts',
@@ -211,6 +212,7 @@ import { handleSecurityCraft, handleSecurityCraftFinalize, securityCraftDefiniti
 import { createSkillDefinition, handleCreateSkill, handleRunSkill, runSkillDefinition } from '../../../src/mcp/tools/skill'
 import { emitSkillProposalDefinition, handleEmitSkillProposal } from '../../../src/mcp/tools/skill-proposal'
 import { SKILL_EVENTS_FILE, emitSkillEvent } from '../../../src/mcp/tools/skill-telemetry'
+import { handleRunSkill } from '../../../src/mcp/tools/skill.js'
 import { handleSpecCraft, handleSpecCraftFinalize, specCraftDefinition, specCraftFinalizeDefinition } from '../../../src/mcp/tools/spec-craft'
 import { detectStaleConstraintsDefinition, handleDetectStaleConstraints } from '../../../src/mcp/tools/stale-constraints'
 import { handleListStreams, handleManageState, listStreamsDefinition, manageStateDefinition } from '../../../src/mcp/tools/state'
@@ -232,6 +234,7 @@ import { scoreSkill, suggest } from '../../../src/skill/dispatcher'
 import { formatSuggestions, isTier1Skill, suggest } from '../../../src/skill/dispatcher.js'
 import { HealthSnapshot, captureHealthSnapshot, isSnapshotFresh, loadCachedSnapshot } from '../../../src/skill/health-snapshot'
 import { loadOrRebuildIndex } from '../../../src/skill/index-builder'
+import { loadOrRebuildIndex } from '../../../src/skill/index-builder.js'
 import { recommend } from '../../../src/skill/recommendation-engine'
 import { loadOrGenerateProfile } from '../../../src/skill/stack-profile'
 import { TemplateEngine } from '../../../src/templates/engine'

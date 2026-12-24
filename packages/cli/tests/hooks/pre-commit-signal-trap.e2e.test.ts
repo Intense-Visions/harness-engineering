@@ -88,46 +88,49 @@ afterEach(() => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
-// POSIX-shell hook; win32 has none of these shells.
-describe.skipIf(process.platform === 'win32' || SHELLS.length === 0)(
-  'pre-commit gate signal trap (e2e)',
-  () => {
-    it('finds at least one shell to run the gate under', () => {
-      expect(SHELLS.length).toBeGreaterThan(0);
+// POSIX-shell hook; win32 has none of these shells. Skipped there and only
+// there: elsewhere a missing shell is a failure below, not a skip.
+describe.skipIf(process.platform === 'win32')('pre-commit gate signal trap (e2e)', () => {
+  it('runs under the shells the trap matters for', () => {
+    // Every POSIX system has /bin/sh, so an empty SHELLS is a broken probe.
+    expect(SHELLS).toContain('/bin/sh');
+    // Only dash leaks the log without the trap (see above). The CI runners
+    // (ubuntu, macOS) ship /bin/dash, so there the dash leg must run; a local
+    // distro without dash (e.g. Fedora) still runs the /bin/sh leg.
+    if (process.env.CI) expect(SHELLS).toContain('/bin/dash');
+  });
+
+  it.each(SHELLS)('%s: SIGTERM mid-check removes the gate log', async (shell) => {
+    const repoRoot = findRepoRoot(path.dirname(fileURLToPath(import.meta.url)));
+    const sync = path.join(root, 'sync');
+    const tmp = path.join(root, 'tmp');
+    const cwd = path.join(root, 'repo');
+    fs.mkdirSync(sync);
+    fs.mkdirSync(tmp);
+    // Satisfies the hook's built-CLI guard (#1421), which runs before the producer.
+    const cliEntry = path.join(cwd, 'packages', 'cli', 'dist', 'bin', 'harness.js');
+    fs.mkdirSync(path.dirname(cliEntry), { recursive: true });
+    fs.writeFileSync(cliEntry, '// stub entrypoint\n');
+    const hookPath = path.join(root, 'pre-commit-gate.sh');
+    fs.writeFileSync(hookPath, buildGateHook(repoRoot));
+
+    const child = spawn(shell, ['-e', hookPath], {
+      cwd,
+      env: { ...process.env, SYNC: sync, TMPDIR: tmp },
+      stdio: 'ignore',
     });
+    const exited = new Promise<void>((resolve) => child.on('exit', () => resolve()));
 
-    it.each(SHELLS)('%s: SIGTERM mid-check removes the gate log', async (shell) => {
-      const repoRoot = findRepoRoot(path.dirname(fileURLToPath(import.meta.url)));
-      const sync = path.join(root, 'sync');
-      const tmp = path.join(root, 'tmp');
-      const cwd = path.join(root, 'repo');
-      fs.mkdirSync(sync);
-      fs.mkdirSync(tmp);
-      // Satisfies the hook's built-CLI guard (#1421), which runs before the producer.
-      const cliEntry = path.join(cwd, 'packages', 'cli', 'dist', 'bin', 'harness.js');
-      fs.mkdirSync(path.dirname(cliEntry), { recursive: true });
-      fs.writeFileSync(cliEntry, '// stub entrypoint\n');
-      const hookPath = path.join(root, 'pre-commit-gate.sh');
-      fs.writeFileSync(hookPath, buildGateHook(repoRoot));
+    await waitForFile(path.join(sync, 'started'));
+    // Positive control: the log exists while the check runs, so an empty
+    // directory afterwards means it was removed, not that we looked elsewhere.
+    expect(gateLogs(tmp)).toHaveLength(1);
 
-      const child = spawn(shell, ['-e', hookPath], {
-        cwd,
-        env: { ...process.env, SYNC: sync, TMPDIR: tmp },
-        stdio: 'ignore',
-      });
-      const exited = new Promise<void>((resolve) => child.on('exit', () => resolve()));
+    child.kill('SIGTERM');
+    // A trapped signal is handled once the foreground producer returns.
+    fs.writeFileSync(path.join(sync, 'release'), '');
+    await exited;
 
-      await waitForFile(path.join(sync, 'started'));
-      // Positive control: the log exists while the check runs, so an empty
-      // directory afterwards means it was removed, not that we looked elsewhere.
-      expect(gateLogs(tmp)).toHaveLength(1);
-
-      child.kill('SIGTERM');
-      // A trapped signal is handled once the foreground producer returns.
-      fs.writeFileSync(path.join(sync, 'release'), '');
-      await exited;
-
-      expect(gateLogs(tmp)).toEqual([]);
-    });
-  }
-);
+    expect(gateLogs(tmp)).toEqual([]);
+  });
+});

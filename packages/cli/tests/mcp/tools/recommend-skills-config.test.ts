@@ -32,7 +32,7 @@ vi.mock('../../../src/skill/stack-profile', () => ({
 import { handleRecommendSkills } from '../../../src/mcp/tools/recommend-skills.js';
 import { loadOrRebuildIndex } from '../../../src/skill/index-builder';
 
-function knowledge(name: string, keywords: string[]) {
+function knowledge(name: string, keywords: string[], relatedSkills: string[] = []) {
   return {
     name,
     type: 'knowledge' as const,
@@ -41,7 +41,7 @@ function knowledge(name: string, keywords: string[]) {
     keywords,
     stackSignals: [],
     paths: [],
-    relatedSkills: [],
+    relatedSkills,
     addresses: [],
     dependsOn: [],
     cognitiveMode: 'advisory-guide',
@@ -59,8 +59,13 @@ const INDEX = {
     'banned-hooks-pattern': knowledge('banned-hooks-pattern', ['react', 'hooks', 'state']),
     // Matches the task strongly and is not banned: the positive control.
     'allowed-hooks-pattern': knowledge('allowed-hooks-pattern', ['react', 'hooks', 'state']),
-    // Matches nothing: returned only when forced.
-    'forced-queue-pattern': knowledge('forced-queue-pattern', ['kafka', 'queue']),
+    // Matches nothing: returned only when forced. It names the banned skill as
+    // related, so forcing it walks to the banned one.
+    'forced-queue-pattern': knowledge(
+      'forced-queue-pattern',
+      ['kafka', 'queue'],
+      ['banned-hooks-pattern']
+    ),
   },
 };
 
@@ -107,6 +112,16 @@ describe('recommend_skills honours the project skills config (qr4 A-S3)', () => 
     writeConfig({ alwaysSuggest: ['forced-queue-pattern'] });
     const names = await recommendFor(root);
     expect(names).toContain('forced-queue-pattern');
+  });
+
+  it('does not return a banned skill that a returned skill names as related', async () => {
+    writeConfig({
+      alwaysSuggest: ['forced-queue-pattern'],
+      neverSuggest: ['banned-hooks-pattern'],
+    });
+    const names = await recommendFor(root);
+    expect(names).toContain('forced-queue-pattern');
+    expect(names).not.toContain('banned-hooks-pattern');
   });
 
   it('without the project config, the banned skill is returned and the forced one is not', async () => {
