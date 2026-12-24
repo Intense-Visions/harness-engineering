@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -5,7 +6,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { parseBudget } from './budget';
-import { applySettings, buildPlan, install, unmergeableHooks } from './install';
+import { applySettings, buildPlan, install, shellWord, unmergeableHooks } from './install';
 
 const BIN = '/opt/harness/burn/dist/bin/burn-hud.mjs';
 
@@ -219,6 +220,57 @@ describe('install — writes only the settings file it is given', () => {
     expect(install(false, settingsPath)).toBe(1);
     expect(readFileSync(settingsPath, 'utf8')).toBe(raw);
   });
+});
+
+describe('install — a binary path the shell must not split', () => {
+  const SPACED = '/Users/Jane Doe/.npm/lib/burn/dist/bin/burn-hud.mjs';
+  const QUOTED = "/Users/o'brien x/burn-hud.mjs";
+  const WINDOWS = 'C:\\Users\\jane\\burn\\bin\\burn-hud.mjs';
+
+  function commandsOf(settings: Record<string, unknown>): string[] {
+    const s = settings as {
+      statusLine: { command: string };
+      hooks: Record<string, { hooks: { command: string }[] }[]>;
+    };
+    return [
+      s.statusLine.command,
+      ...Object.values(s.hooks).flatMap((groups) =>
+        groups.flatMap((g) => g.hooks.map((h) => h.command))
+      ),
+    ];
+  }
+
+  it.each([SPACED, QUOTED, WINDOWS])('writes %s as one shell word in every command', (bin) => {
+    const commands = commandsOf(applySettings({}, bin));
+    expect(commands).toHaveLength(3);
+    for (const command of commands) expect(command.startsWith(`${shellWord(bin)} `)).toBe(true);
+    expect(buildPlan({}, bin).statusLine).toBe(commands[0]);
+  });
+
+  it('leaves an ordinary path unquoted, so existing installs are unchanged (positive control)', () => {
+    expect(shellWord(BIN)).toBe(BIN);
+    expect((applySettings({}, BIN).statusLine as { command: string }).command).toBe(`${BIN} line`);
+  });
+
+  it('recognises a quoted entry on reinstall, leaving one hook rather than two', () => {
+    const twice = applySettings(applySettings({}, SPACED), SPACED);
+    expect(commandsOf(twice)).toHaveLength(3);
+  });
+
+  // The shell is the reader that matters: split the command the way Claude
+  // Code's shell will and check the binary comes back as a single argument.
+  it.skipIf(process.platform === 'win32').each([SPACED, QUOTED, WINDOWS])(
+    'a POSIX shell reads %s back as one argument',
+    (bin) => {
+      const command = (applySettings({}, bin).statusLine as { command: string }).command;
+      const res = spawnSync('sh', ['-c', `for a in ${command}; do printf '%s\\n' "$a"; done`], {
+        encoding: 'utf8',
+        timeout: 10_000,
+      });
+      expect(res.status).toBe(0);
+      expect(res.stdout.split('\n').filter(Boolean)).toEqual([bin, 'line']);
+    }
+  );
 });
 
 describe('budget parsing', () => {

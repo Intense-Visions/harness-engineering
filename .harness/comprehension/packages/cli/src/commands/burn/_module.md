@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands/burn'
-sourceHash: 'fda77740b8c5b34a6811e435f450259f91f08036d1e5198f4540fd41f079b2ba'
+sourceHash: 'd1db5742519a7e7a21c054c4821a17041a87e40dea0242527212fb0c109b2c75'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -39,7 +39,7 @@ import { parseDecimalValue, parseIntegerValue, parseScaledUnits } from '../../ut
 import { createBudgetCommand, parseBudget, setBudget } from './budget'
 import { calibrate, createCalibrateCommand } from './calibrate'
 import { bar, localTime, pad } from './format'
-import { applySettings, buildPlan, createInstallCommand, install, unmergeableHooks } from './install'
+import { applySettings, buildPlan, createInstallCommand, install, shellWord, unmergeableHooks } from './install'
 import { MetabolismResult, createMetabolismCommand, metabolismSection, renderMetabolism } from './metabolism'
 import { createPerPrCommand, printPerPr } from './per-pr'
 import { createReportCommand, printFullReport, printReport, renderReport } from './report'
@@ -49,6 +49,7 @@ import { AgentBlock, BuildCostReportInput, Calibration, CostReport, SkillBlock, 
 import '@harness-engineering/core'
 import chalk from 'chalk'
 import { Command } from 'commander'
+import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir, tmpdir } from 'node:os'
