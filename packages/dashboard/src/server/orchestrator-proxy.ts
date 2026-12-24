@@ -84,6 +84,47 @@ function warnIfBadProxyPort(target: URL): void {
   }
 }
 
+/**
+ * Everything the proxy holds open on a client's behalf: an upgraded `/ws`
+ * socket pair, or a proxied HTTP request whose upstream response is still
+ * streaming (`/api/chat`, `/api/analyze`). Each entry is a function that ends
+ * that connection. `server.close()` waits for every one of them, and none ends
+ * on its own, so shutdown ends them through {@link closeProxyConnections}.
+ */
+const openConnections = new Set<() => void>();
+
+function trackConnection(close: () => void): () => void {
+  openConnections.add(close);
+  return () => {
+    openConnections.delete(close);
+  };
+}
+
+/** How many proxied connections are open. Exported for tests. */
+export function openProxyConnectionCount(): number {
+  return openConnections.size;
+}
+
+/**
+ * End every connection the proxy holds open: destroy both sockets of each
+ * upgraded `/ws` pipe (and an upgrade still in its handshake), and abort each
+ * proxied request whose response is still streaming. Safe to call when the
+ * orchestrator has already gone or a connection has already closed: each close
+ * is attempted on its own and a throw is ignored. Returns how many it ended.
+ */
+export function closeProxyConnections(): number {
+  const closers = [...openConnections];
+  openConnections.clear();
+  for (const close of closers) {
+    try {
+      close();
+    } catch {
+      // already closed, or the upstream is gone: nothing left to end
+    }
+  }
+  return closers.length;
+}
+
 function isOrchestratorRoute(pathname: string): boolean {
   return ORCHESTRATOR_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(prefix + '/')
@@ -136,25 +177,70 @@ export function orchestratorProxyMiddleware() {
     // Rewrite Host to match the orchestrator
     headers.set('host', `${target.hostname}:${target.port}`);
 
+    // Track the request until its response has gone out, so shutdown can abort
+    // one still streaming. Under @hono/node-server the Node response is on
+    // c.env.outgoing; without it (app.request() in tests) nothing streams to a
+    // socket, so the entry is dropped as soon as the response is built.
+    const controller = new AbortController();
+    const untrack = trackConnection(() => controller.abort());
+    const outgoing = (c.env as { outgoing?: http.ServerResponse } | undefined)?.outgoing;
     try {
       const resp = await fetch(proxyUrl.toString(), {
         method: c.req.method,
         headers,
         body: ['GET', 'HEAD'].includes(c.req.method) ? undefined : c.req.raw.body,
+        signal: controller.signal,
         // @ts-expect-error — Node fetch supports duplex
         duplex: 'half',
       });
+      if (outgoing && !outgoing.writableFinished && !outgoing.destroyed) {
+        outgoing.once('close', untrack);
+      } else {
+        untrack();
+      }
 
       // Forward the response as-is
-      return new Response(resp.body, {
+      return new Response(endCleanlyOnAbort(resp.body, controller.signal), {
         status: resp.status,
         statusText: resp.statusText,
         headers: resp.headers,
       });
     } catch (err) {
+      untrack();
       return c.json({ error: `Orchestrator proxy error: ${formatProxyErrorMessage(err)}` }, 502);
     }
   };
+}
+
+/**
+ * Pass an upstream body through, but when the proxy itself aborted the request
+ * (shutdown, through {@link closeProxyConnections}) end the stream cleanly
+ * instead of erroring it. Erroring it made @hono/node-server log an AbortError
+ * stack and write "Error: This operation was aborted" into the client's body.
+ * A failure the proxy did not cause (the orchestrator dies mid-stream) is still
+ * passed on as an error.
+ */
+function endCleanlyOnAbort(
+  body: ReadableStream<Uint8Array> | null,
+  signal: AbortSignal
+): ReadableStream<Uint8Array> | null {
+  if (!body) return body;
+  const reader = body.getReader();
+  return new ReadableStream<Uint8Array>({
+    async pull(stream) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) stream.close();
+        else stream.enqueue(value);
+      } catch (err) {
+        if (signal.aborted) stream.close();
+        else stream.error(err);
+      }
+    },
+    cancel(reason) {
+      return reader.cancel(reason);
+    },
+  });
 }
 
 function handleWsUpgrade(
@@ -169,6 +255,16 @@ function handleWsUpgrade(
     return;
   }
 
+  // Track the client socket from the start, so an upgrade still in its
+  // handshake is ended too; the upstream socket joins once it exists.
+  let proxySocket: import('node:stream').Duplex | undefined;
+  const untrack = trackConnection(() => {
+    socket.destroy();
+    proxyReq.destroy();
+    proxySocket?.destroy();
+  });
+  socket.once('close', untrack);
+
   const proxyReq = http.request({
     hostname: target.hostname,
     port: Number(target.port) || ORCHESTRATOR_PORT,
@@ -180,7 +276,8 @@ function handleWsUpgrade(
     },
   });
 
-  proxyReq.on('upgrade', (_proxyRes, proxySocket, proxyHead) => {
+  proxyReq.on('upgrade', (_proxyRes, upstream, proxyHead) => {
+    proxySocket = upstream;
     // Forward the 101 response headers back to the client
     socket.write(
       'HTTP/1.1 101 Switching Protocols\r\n' +
@@ -193,11 +290,21 @@ function handleWsUpgrade(
     if (proxyHead.length) socket.write(proxyHead);
 
     // Bidirectional pipe
-    proxySocket.pipe(socket);
-    socket.pipe(proxySocket);
+    upstream.pipe(socket);
+    socket.pipe(upstream);
 
-    proxySocket.on('error', () => socket.destroy());
-    socket.on('error', () => proxySocket.destroy());
+    upstream.on('error', () => socket.destroy());
+    socket.on('error', () => upstream.destroy());
+  });
+
+  // The orchestrator refused the upgrade (any reply but 101, e.g. 403): pass
+  // its status line on and end the client socket, rather than leave the client
+  // waiting on a socket that never answers. The entry leaves the registry when
+  // that socket closes, like any other; until then shutdown can still end it.
+  proxyReq.on('response', (res) => {
+    res.resume();
+    const status = `${res.statusCode ?? 502} ${res.statusMessage ?? ''}`.trimEnd();
+    socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
   });
 
   proxyReq.on('error', (err) => {

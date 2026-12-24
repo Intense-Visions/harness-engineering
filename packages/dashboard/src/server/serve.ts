@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertPortUsable } from '@harness-engineering/core';
 import { API_PORT, getBindHost } from '../shared/constants';
-import { attachWsProxy, getOrchestratorTarget } from './orchestrator-proxy';
+import { attachWsProxy, closeProxyConnections, getOrchestratorTarget } from './orchestrator-proxy';
 import { createDashboardShutdown } from './shutdown';
 
 // Resolve built client directory relative to this script.
@@ -49,6 +49,7 @@ if (getOrchestratorTarget()) {
 const shutdown = createDashboardShutdown({
   server,
   sseManager,
+  closeProxyConnections,
   exit: (code) => process.exit(code),
 });
 process.on('SIGTERM', shutdown);

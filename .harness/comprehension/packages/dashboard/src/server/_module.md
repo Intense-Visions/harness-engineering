@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/dashboard/src/server'
-sourceHash: '0b1a6854c5799dcebe1bad057e581400d700137edb33e953ccf5be8dfedcc81b'
+sourceHash: 'aebe6f02cb8e859d6feff942162ff420e81ffa98309e426deee1fb1dfaf5c5c1'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -46,7 +46,7 @@ import { gatherPerf } from './gather/perf'
 import { gatherRoadmap } from './gather/roadmap'
 import { gatherSecurity } from './gather/security'
 import './index'
-import { attachWsProxy, getOrchestratorTarget, orchestratorProxyMiddleware } from './orchestrator-proxy'
+import { attachWsProxy, closeProxyConnections, getOrchestratorTarget, orchestratorProxyMiddleware } from './orchestrator-proxy'
 import { buildActionsRouter } from './routes/actions'
 import { buildAdoptionRouter } from './routes/adoption'
 import { buildCIRouter } from './routes/ci'

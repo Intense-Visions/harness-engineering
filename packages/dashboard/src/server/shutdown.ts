@@ -21,6 +21,12 @@ export interface DashboardShutdownDeps {
     stop(drainTimeoutMs?: number): Promise<void>;
     closeConnections(): Promise<void>;
   };
+  /**
+   * Ends every connection the orchestrator proxy holds open (upgraded `/ws`
+   * sockets, proxied responses still streaming). Each keeps `server.close()`
+   * waiting and none ends on its own.
+   */
+  closeProxyConnections?: () => void;
   exit: (code: number) => void;
   log?: (message: string) => void;
   forceExitMs?: number;
@@ -38,7 +44,10 @@ export interface DashboardShutdownDeps {
  * completes when every connection has ended, and an SSE stream never ends on
  * its own, so with a browser tab open shutdown always ran into the force exit
  * and exited 1. It then closes the sockets left idle (a browser keeps its socket
- * open after the stream ends). Exit 0 waits for the server to have closed, not only for the
+ * open after the stream ends). With the orchestrator up, every page also holds
+ * a `/ws` socket through the proxy, which `server.close()` waits for as well;
+ * `closeProxyConnections` ends those and any proxied response still streaming.
+ * Exit 0 waits for the server to have closed, not only for the
  * drain. Repeat calls are no-ops: the first shutdown, and its force exit, own
  * the process.
  */
@@ -46,6 +55,7 @@ export function createDashboardShutdown(deps: DashboardShutdownDeps): () => void
   const {
     server,
     sseManager,
+    closeProxyConnections,
     exit,
     log = (m: string) => console.log(m),
     forceExitMs = DASHBOARD_FORCE_EXIT_MS,
@@ -67,6 +77,10 @@ export function createDashboardShutdown(deps: DashboardShutdownDeps): () => void
       .stop(sseDrainMs)
       .catch(() => undefined)
       .then(() => sseManager.closeConnections())
+      .catch(() => undefined)
+      // Every page also holds a /ws socket through the orchestrator proxy (and
+      // may be streaming a proxied chat or analysis response); end those too.
+      .then(() => closeProxyConnections?.())
       .catch(() => undefined)
       // A browser keeps its socket open (keep-alive) after the stream ends, and
       // server.close() waits for it; close the sockets that are now idle.
