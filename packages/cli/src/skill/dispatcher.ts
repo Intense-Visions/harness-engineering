@@ -498,9 +498,10 @@ export function suggest(
   const behavioralScored: Suggestion[] = [];
   let autoInjectKnowledge: Suggestion[] = [];
   let knowledgeRecommendations: Suggestion[] = [];
+  const banned = new Set(config?.neverSuggest ?? []);
 
   for (const [name, entry] of Object.entries(index.skills)) {
-    if (config?.neverSuggest?.includes(name)) continue;
+    if (banned.has(name)) continue;
 
     const score = scoreSkill(entry, termsFor(entry, name), profile, recentFiles, name);
     const isForced = config?.alwaysSuggest?.includes(name);
@@ -546,7 +547,8 @@ export function suggest(
     if (!entry?.relatedSkills?.length) continue;
     for (const relatedName of entry.relatedSkills) {
       const related = index.skills[relatedName];
-      if (!related) continue;
+      // A banned skill stays out even when an allowed one names it as related.
+      if (!related || banned.has(relatedName)) continue;
       const alreadySurfaced =
         autoInjectKnowledge.some((s) => s.name === relatedName) ||
         knowledgeRecommendations.some((r) => r.name === relatedName);
@@ -567,7 +569,8 @@ export function suggest(
     if (!entry?.relatedSkills?.length) continue;
     for (const relatedName of entry.relatedSkills) {
       const related = index.skills[relatedName];
-      if (!related) continue;
+      // A banned skill stays out even when an allowed one names it as related.
+      if (!related || banned.has(relatedName)) continue;
       const alreadySurfaced =
         autoInjectKnowledge.some((s) => s.name === relatedName) ||
         knowledgeRecommendations.some((r) => r.name === relatedName);
@@ -590,10 +593,12 @@ export function suggest(
     ...knowledgeRecommendations.slice(0, 3),
   ];
 
+  // Backstop: whatever path added it, a neverSuggest skill is never returned.
+  const allowed = (s: Suggestion): boolean => !banned.has(s.name);
   return {
-    suggestions,
-    autoInjectKnowledge,
-    knowledgeRecommendations,
+    suggestions: suggestions.filter(allowed),
+    autoInjectKnowledge: autoInjectKnowledge.filter(allowed),
+    knowledgeRecommendations: knowledgeRecommendations.filter(allowed),
   };
 }
 

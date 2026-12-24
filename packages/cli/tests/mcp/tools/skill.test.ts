@@ -33,6 +33,8 @@ vi.mock('../../../src/skill/stack-profile.js', () => ({
 
 vi.mock('../../../src/config/loader.js', () => ({
   resolveConfig: vi.fn().mockReturnValue({ ok: true, value: {} }),
+  findConfigFile: vi.fn().mockReturnValue({ ok: false, error: new Error('no config') }),
+  loadConfig: vi.fn().mockReturnValue({ ok: true, value: {} }),
 }));
 
 import {
