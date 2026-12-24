@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands'
-sourceHash: '4b6539e586f9e0abf629e8833a94589f94afdf5154a81aacc911a5358f4c37b6'
+sourceHash: '6ab99dad95cf939aaf5c1078e8937ad06226d9b3fe0b6956e62903e995f1dbb4'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent

@@ -333,6 +333,22 @@ describe('dashboard action', () => {
       expect(child.kill).toHaveBeenCalledWith('SIGINT');
     });
 
+    // review9 on #2827: on Windows child.kill() terminates the child outright,
+    // and the console already delivers Ctrl+C to it, so forwarding would kill
+    // the server before its graceful shutdown.
+    it('forwards nothing on win32', async () => {
+      const realPlatform = process.platform;
+      Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+      try {
+        const child = await startDashboard();
+        expect(process.listenerCount('SIGINT')).toBe(before.SIGINT);
+        expect(process.listenerCount('SIGTERM')).toBe(before.SIGTERM);
+        expect(child.kill).not.toHaveBeenCalled();
+      } finally {
+        Object.defineProperty(process, 'platform', { value: realPlatform, configurable: true });
+      }
+    });
+
     it('stops forwarding once the server has exited', async () => {
       const child = await startDashboard();
       const added = process.listenerCount('SIGTERM') - before.SIGTERM;

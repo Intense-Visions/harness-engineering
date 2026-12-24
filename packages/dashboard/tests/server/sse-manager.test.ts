@@ -166,4 +166,29 @@ describe('SSEManager', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('did not settle within 500ms'));
     warn.mockRestore();
   });
+
+  // review9 on #2827: closeConnections() must both close each stream (ending
+  // its response) and abort it (releasing the route handler waiting on
+  // onAbort); dropping the abort survived.
+  it('closeConnections closes and aborts every stream and forgets them', async () => {
+    const a = Object.assign(makeStream(), {
+      close: vi.fn().mockResolvedValue(undefined),
+      abort: vi.fn(),
+    });
+    const b = Object.assign(makeStream(), {
+      close: vi.fn().mockResolvedValue(undefined),
+      abort: vi.fn(),
+    });
+    manager.addConnection(a as never, makeContext());
+    manager.addConnection(b as never, makeContext());
+
+    await manager.closeConnections();
+
+    for (const s of [a, b]) {
+      expect(s.close).toHaveBeenCalledTimes(1);
+      expect(s.abort).toHaveBeenCalledTimes(1);
+    }
+    expect(manager.connectionCount).toBe(0);
+    expect(manager.isRunning).toBe(false);
+  });
 });

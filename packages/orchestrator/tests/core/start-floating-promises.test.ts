@@ -257,4 +257,22 @@ describe('Orchestrator.start() leaves no floating promise (#1868)', () => {
         .tickFailures
     ).toEqual({ poll: 0, webhookDelivery: 0 });
   });
+
+  // review9 on #2827: the snapshot's webhookDelivery streak was untested
+  // (hard-coding it to 0 survived).
+  it("reports the webhook worker's failure streak in tickFailures.webhookDelivery", () => {
+    orchestrator = new Orchestrator(makeConfig(null), 'Prompt', {
+      tracker: makeTracker(() => Promise.resolve(Ok([]))),
+      backend: new MockBackend(),
+      execFileFn: noopExecFile,
+    });
+    (orchestrator as unknown as { webhookDeliveryWorker: unknown }).webhookDeliveryWorker = {
+      consecutiveTickFailures: 3,
+      stop: () => Promise.resolve(),
+    };
+    expect(
+      (orchestrator.getSnapshot() as { tickFailures: { webhookDelivery: number } }).tickFailures
+        .webhookDelivery
+    ).toBe(3);
+  });
 });

@@ -92,10 +92,16 @@ function spawnDashboardServer(
   // process and orphaned the server, still holding its port. On a terminal
   // Ctrl+C the server also receives SIGINT from the process group; its shutdown
   // ignores the repeat. This process then exits when the server does.
-  let exited = false;
-  const forwarders = (['SIGINT', 'SIGTERM'] as const).map((signal) => {
+  //
+  // Not on Windows. There `child.kill()` with any signal terminates the child
+  // unconditionally (Node's process "Signal events" docs), so forwarding would
+  // cut off the graceful shutdown it is meant to allow. The console already
+  // delivers Ctrl+C to the server, and Windows never generates SIGTERM, so
+  // nothing is forwarded there.
+  const forwarded = process.platform === 'win32' ? [] : (['SIGINT', 'SIGTERM'] as const);
+  const forwarders = forwarded.map((signal) => {
     const forward = (): void => {
-      if (!exited) child.kill(signal);
+      child.kill(signal);
     };
     process.on(signal, forward);
     return { signal, forward };
@@ -111,7 +117,6 @@ function spawnDashboardServer(
   });
 
   child.on('exit', (code) => {
-    exited = true;
     stopForwarding();
     if (code !== 0 && code !== null) {
       console.error(`Dashboard server exited with code ${code}`);
