@@ -14,8 +14,8 @@
   "packages/cli": {
     "lines": 92.18,
     "branches": 83.12,
-    "functions": 93.76,
-    "statements": 90.84
+    "functions": 93.87,
+    "statements": 90.96
   },
   "packages/orchestrator": {
     "lines": 90.25,
