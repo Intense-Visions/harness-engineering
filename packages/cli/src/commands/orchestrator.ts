@@ -127,10 +127,21 @@ export function createOrchestratorCommand(): Command {
         );
         // A signal that arrived during start() already owns the shutdown and
         // its exit; do not stop the daemon a second time. Park until it exits.
+        // That exit is SUCCESS, not ERROR, on purpose: the user asked the
+        // process to stop, and a start() cut short by that stop (for example a
+        // bind aborted by the server closing) is the stop working, not a failure
+        // to report. The error above is still logged.
         if (shuttingDown) await new Promise<never>(() => {});
         await shutdown(ExitCode.ERROR);
         return;
       }
+
+      // A signal during start() makes start() resolve (the stop cut it short).
+      // Do not bring up the TUI or the headless wait for a daemon that is
+      // already stopping: Ink's raw mode would take the next Ctrl+C as a
+      // keypress, so it would no longer exit at once. The in-flight shutdown
+      // owns the exit; park until it exits.
+      if (shuttingDown) await new Promise<never>(() => {});
 
       if (opts.headless) {
         logger.info(

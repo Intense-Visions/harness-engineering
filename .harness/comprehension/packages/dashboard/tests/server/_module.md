@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/dashboard/tests/server'
-sourceHash: '844c11e9f436d9c147e67992025e0d8978732cf29028ec2a0914cea724869fdd'
+sourceHash: '12e2b9f78b8348a4ac0676e8342feea4034a5fbfd91830e85b9e5224cb2be217'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -14,6 +14,8 @@ members:
     'identity.test.ts',
     'orchestrator-proxy.test.ts',
     'serve-bind-host.test.ts',
+    'serve-shutdown.test.ts',
+    'shutdown.test.ts',
     'sse-manager-checks.test.ts',
     'sse-manager-tick-rejection.test.ts',
     'sse-manager.test.ts',
@@ -37,6 +39,8 @@ import '../../src/server/gather/security'
 import { clearIdentityCache, resolveIdentity, resolveRole } from '../../src/server/identity'
 import { app } from '../../src/server/index'
 import { formatProxyErrorMessage } from '../../src/server/orchestrator-proxy'
+import '../../src/server/serve'
+import { createDashboardShutdown } from '../../src/server/shutdown'
 import { SSEManager } from '../../src/server/sse'
 import { getBindHost } from '../../src/shared/constants'
 import { execFile } from 'node:child_process'

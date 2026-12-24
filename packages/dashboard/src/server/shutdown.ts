@@ -1,0 +1,53 @@
+/**
+ * Budget for the whole dashboard shutdown: past it the process exits 1 whether
+ * or not the server closed (an open SSE stream keeps `server.close()` waiting).
+ */
+export const DASHBOARD_FORCE_EXIT_MS = 5_000;
+
+/**
+ * How long shutdown waits for an SSE poll tick already running. Kept inside
+ * {@link DASHBOARD_FORCE_EXIT_MS} so the drain finishes, or gives up and warns,
+ * before the force exit cuts it off.
+ */
+export const DASHBOARD_SSE_DRAIN_MS = 4_000;
+
+export interface DashboardShutdownDeps {
+  server: { close(callback?: (err?: Error) => void): unknown };
+  sseManager: { stop(drainTimeoutMs?: number): Promise<void> };
+  exit: (code: number) => void;
+  log?: (message: string) => void;
+  forceExitMs?: number;
+  sseDrainMs?: number;
+}
+
+/**
+ * Build the dashboard's SIGINT/SIGTERM handler. It stops the SSE polling loop
+ * and waits (bounded) for a tick already running, while closing the HTTP
+ * server; it exits 0 once both are done and 1 if they outlast the force-exit
+ * budget. Before this, shutdown only closed the server, so a tick in progress
+ * was cut off and `SSEManager.stop()`'s drain never ran. Repeat calls are
+ * no-ops: the first shutdown, and its force exit, own the process.
+ */
+export function createDashboardShutdown(deps: DashboardShutdownDeps): () => void {
+  const {
+    server,
+    sseManager,
+    exit,
+    log = (m: string) => console.log(m),
+    forceExitMs = DASHBOARD_FORCE_EXIT_MS,
+    sseDrainMs = DASHBOARD_SSE_DRAIN_MS,
+  } = deps;
+  let started = false;
+  return () => {
+    if (started) return;
+    started = true;
+    log('Dashboard shutting down...');
+    // Force exit if shutdown does not finish in time.
+    setTimeout(() => exit(1), forceExitMs).unref();
+    const closed = new Promise<void>((resolve) => {
+      server.close(() => resolve());
+    });
+    const drained = sseManager.stop(sseDrainMs).catch(() => undefined);
+    void Promise.all([closed, drained]).then(() => exit(0));
+  };
+}

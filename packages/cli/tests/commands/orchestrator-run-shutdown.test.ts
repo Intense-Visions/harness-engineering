@@ -162,6 +162,50 @@ describe('harness orchestrator run: shutdown awaits stop()', () => {
     await vi.waitFor(() => expect(exitCodes).toEqual([ExitCode.SUCCESS]));
   });
 
+  // Quality round 4 B-S1: a stop that lands during start() makes start()
+  // resolve. The command then mounted the TUI anyway, whose raw mode took the
+  // next Ctrl+C as a keypress, so that Ctrl+C waited for stop() (up to 60 s).
+  it('a signal during a start() that resolves does not mount the TUI; a later Ctrl+C exits at once', async () => {
+    const startGate = deferred();
+    mockStart.mockReturnValue(startGate.promise);
+    mockLaunchTUI.mockReturnValue({ waitUntilExit: () => new Promise<void>(() => {}) });
+    mockStop.mockReturnValue(new Promise<void>(() => {}));
+    run([]);
+    await vi.waitFor(() => expect(mockStart).toHaveBeenCalled());
+    await vi.waitFor(() =>
+      expect(process.listenerCount('SIGTERM')).toBeGreaterThan(listenersBefore.SIGTERM)
+    );
+    process.emit('SIGTERM');
+    await vi.waitFor(() => expect(mockStop).toHaveBeenCalledTimes(1));
+    startGate.resolve();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(mockLaunchTUI).not.toHaveBeenCalled();
+
+    process.emit('SIGINT');
+    await vi.waitFor(() => expect(exitCodes).toEqual([ExitCode.ERROR]));
+    expect(mockStop).toHaveBeenCalledTimes(1);
+  });
+
+  it('a signal during a start() that resolves exits once stop() settles (headless)', async () => {
+    const startGate = deferred();
+    mockStart.mockReturnValue(startGate.promise);
+    const stopping = deferred();
+    mockStop.mockReturnValue(stopping.promise);
+    run(['--headless']);
+    await vi.waitFor(() => expect(mockStart).toHaveBeenCalled());
+    await vi.waitFor(() =>
+      expect(process.listenerCount('SIGINT')).toBeGreaterThan(listenersBefore.SIGINT)
+    );
+    process.emit('SIGINT');
+    await vi.waitFor(() => expect(mockStop).toHaveBeenCalledTimes(1));
+    startGate.resolve();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(logger.info).not.toHaveBeenCalledWith(expect.stringContaining('headless mode'));
+    expect(exitCodes).toEqual([]);
+    stopping.resolve();
+    await vi.waitFor(() => expect(exitCodes).toEqual([ExitCode.SUCCESS]));
+  });
+
   it('a signal during a failing start() stops the daemon once', async () => {
     let rejectStart!: (e: Error) => void;
     mockStart.mockReturnValue(

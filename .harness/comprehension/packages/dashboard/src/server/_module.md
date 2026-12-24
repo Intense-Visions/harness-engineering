@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/dashboard/src/server'
-sourceHash: 'b856a0d556b036816e430cad7336970e38446b1d038180e816b88541d30b7261'
+sourceHash: '4704433b507c6121f302e8ad65d53d52ab227cfdeaa81c46094c9325adeafa80'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -14,6 +14,7 @@ members:
     'index.ts',
     'orchestrator-proxy.ts',
     'serve.ts',
+    'shutdown.ts',
     'sse.ts',
   ]
 ---
@@ -23,6 +24,7 @@ members:
 ```ts
 export app
 export buildApp
+export sseManager
 ```
 
 ## Dependency Slice
@@ -57,6 +59,7 @@ import { buildSignalsRouter } from './routes/signals'
 import { buildSignoffRouter } from './routes/signoff'
 import { buildSseRouter } from './routes/sse'
 import { buildTraceabilityRouter } from './routes/traceability'
+import { createDashboardShutdown } from './shutdown'
 import { SSEContext, SSEManager } from './sse'
 import { assertPortUsable, isBadPort, roadmapAggregatePath } from '@harness-engineering/core'
 import { serve } from '@hono/node-server'
