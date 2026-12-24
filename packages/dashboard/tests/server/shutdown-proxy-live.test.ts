@@ -547,6 +547,10 @@ describe('dashboard shutdown with orchestrator-proxied connections open', () => 
   // are indistinguishable (both are chunked), so this reads the raw response:
   // Node writes its own header as `Transfer-Encoding`, while a forwarded one
   // arrives in the lower case of the Headers object it came through.
+  // Assumptions: Node keeps that case for headers it generates, and
+  // @hono/node-server writes header names as it receives them from the fetch
+  // Headers object (lower case); if either changes, this fails with nothing
+  // broken.
   it('frames the body itself rather than forwarding the orchestrator Transfer-Encoding', async () => {
     const { port } = await setUp('accept');
     const raw = await new Promise<string>((resolve, reject) => {
@@ -591,8 +595,7 @@ describe('dashboard shutdown with orchestrator-proxied connections open', () => 
     // Every client leaves while the orchestrator is still working.
     for (const req of requests) req.destroy();
     await vi.waitFor(() => expect(upstream.stats.dispatchesAnswered).toBe(CLIENTS));
-    // Give each answer time to reach the proxy and be (not) re-tracked.
-    await new Promise((r) => setTimeout(r, 100));
-    expect(openProxyConnectionCount()).toBe(0);
+    // Each answer reaches the proxy and must not be re-tracked.
+    await vi.waitFor(() => expect(openProxyConnectionCount()).toBe(0), { timeout: 3_000 });
   }, 15_000);
 });
