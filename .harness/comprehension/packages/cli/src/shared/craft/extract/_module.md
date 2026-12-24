@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/shared/craft/extract'
-sourceHash: 'a610b914b376e61cdaf1ef8ef65b8f6637814bae46232008b3989c03c647bda2'
+sourceHash: '66829b29a418a718ccc584ae912b7ef9fdfc281d275d99364b6a661955342b5e'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -24,6 +24,7 @@ export usesOutlineExtraction
 ## Dependency Slice
 
 ```
+import { CraftSourceParseError } from './parse-ts.js'
 import { CodeSymbol, SupportedLanguage, detectLanguage, getOutlineFromSource } from '@harness-engineering/core'
 import * as fs from 'node:fs'
 import * as path from 'node:path'

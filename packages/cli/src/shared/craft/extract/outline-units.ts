@@ -21,6 +21,7 @@ import {
   type CodeSymbol,
   type SupportedLanguage,
 } from '@harness-engineering/core';
+import { CraftSourceParseError } from './parse-ts.js';
 
 /** The unit kinds craft rubrics select on. Deliberately the same closed set as code-craft's `UnitKind`. */
 export type CraftUnitKind = 'function' | 'method' | 'class';
@@ -92,13 +93,22 @@ export function usesOutlineExtraction(filePath: string): boolean {
   return lang !== null && OUTLINE_LANGUAGES.has(lang);
 }
 
+/**
+ * Throws {@link CraftSourceParseError} when tree-sitter could not outline the
+ * file (its grammar failed to load, or the parse threw). Returning `[]` there
+ * would report the file as examined with nothing in it; the caller's
+ * `extractCraftFile` lists it in `summary.unanalyzable` instead, as the TS
+ * path does (#2814).
+ */
 export async function extractOutlineUnits(
   source: string,
   filePath: string
 ): Promise<OutlineUnit[]> {
   if (!usesOutlineExtraction(filePath)) return [];
   const outline = await getOutlineFromSource(source, filePath);
-  if (outline.error !== undefined) return [];
+  if (outline.error !== undefined) {
+    throw new CraftSourceParseError(filePath, `tree-sitter outline failed (${outline.error})`);
+  }
 
   const collected: Array<{ unit: OutlineUnit; key: string }> = [];
   for (const symbol of outline.symbols) collect(symbol, null, collected);

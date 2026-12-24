@@ -1,13 +1,14 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/craft'
-sourceHash: 'b0ca012d6b539ade41129ed7d95c345ed2ba6ed27af0ccf90211ee6b84672c1b'
+sourceHash: '71925ec591d68123a070c629ccb7174d2d85895e1b3a0d8e3fbb6ab65a080a95'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
 members:
   [
     'capability-subset-law.test.ts',
+    'outline-unanalyzable.test.ts',
     'unanalyzable-files.test.ts',
     'unparseable-source-fails-closed.test.ts',
   ]
@@ -41,6 +42,7 @@ import { collectNamingCraftPrompts, finalizeNamingCraft, runNamingCraft } from '
 import { extractIdentifiers } from '../../src/naming-craft/extract/identifiers'
 import { collectSecurityCraftPrompts, finalizeSecurityCraft, runSecurityCraft } from '../../src/security-craft'
 import { detectSignals } from '../../src/security-craft/extract/signals'
+import { extractOutlineUnits } from '../../src/shared/craft/extract/outline-units'
 import { CraftSourceParseError } from '../../src/shared/craft/extract/parse-ts'
 import { MockLlmProvider } from '../../src/shared/craft/llm/provider'
 import { craftEmptyResultLine, extractCraftFileSync, formatCraftUnanalyzable, readCraftFile, withCraftAbstention } from '../../src/shared/craft/scope'
@@ -54,5 +56,5 @@ import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 ```

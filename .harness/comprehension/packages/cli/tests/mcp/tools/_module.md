@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/mcp/tools'
-sourceHash: 'eba6d4a1961a3e4f00494a54bb45cd2a279216082d8008e7c9ab7f5cc73401f9'
+sourceHash: '1b4b8798e40f4daad224128539f590f18f8c289927f95ebf44de4bc06ecbca32'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -87,6 +87,7 @@ members:
     'review-pipeline.test.ts',
     'review-receipt.test.ts',
     'roadmap-add-external-id.test.ts',
+    'roadmap-auto-sync-withheld.test.ts',
     'roadmap-auto-sync.test.ts',
     'roadmap-cov544.test.ts',
     'roadmap-field-injection.test.ts',
@@ -203,7 +204,7 @@ import { handleRunCodeReview, runCodeReviewDefinition } from '../../../src/mcp/t
 import { runCodeReviewDefinition } from '../../../src/mcp/tools/review-pipeline.js'
 import { checkReviewReceiptDefinition, handleCheckReviewReceipt } from '../../../src/mcp/tools/review-receipt'
 import { handleManageRoadmap, manageRoadmapDefinition } from '../../../src/mcp/tools/roadmap'
-import { autoSyncRoadmap, triggerScopedExternalSync } from '../../../src/mcp/tools/roadmap-auto-sync'
+import { autoSyncRoadmap, triggerExternalSync, triggerScopedExternalSync } from '../../../src/mcp/tools/roadmap-auto-sync'
 import * as autoSync from '../../../src/mcp/tools/roadmap-auto-sync'
 import { handleManageRoadmapFileLess } from '../../../src/mcp/tools/roadmap-file-less'
 import { handleSearchSkills, searchSkillsDefinition } from '../../../src/mcp/tools/search-skills.js'
@@ -244,7 +245,7 @@ import { SPAWN_BOUND } from '../../e2e/support/spawn-bound'
 import { COMPILER_VERSION, ComprehensionSourceFile, ComprehensionStore, ComprehensionUnit, ConflictError, Err, ExtractStatic, FeaturePatch, HistoryEvent, NewFeatureInput, Ok, PnyonTrackerAdapter, REVIEW_GATE_FAILURE_CODES, Result, RoadmapTrackerClient, SCHEMA_VERSION, TrackedFeature, compileModule, computeSourceHash, createNodeComprehensionIO, createNodeModuleSourceReader, detectStaleConstraints, loadTrackerConfig, parseDiff, parseRoadmap, resolveAutonomyForSession, roadmapToShards, serializeMeta, serializeShard, sessionOverridePath, writeSessionOverride } from '@harness-engineering/core'
 import { queryTraceability } from '@harness-engineering/graph'
 import { deriveAcceptanceAuthority } from '@harness-engineering/intelligence'
-import { Err, Ok, Result } from '@harness-engineering/types'
+import { Err, Ok, Result, SyncResult } from '@harness-engineering/types'
 import { execFileSync } from 'child_process'
 import { loadDotenv } from 'dotenv'
 import * as fs from 'fs'

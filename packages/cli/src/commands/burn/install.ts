@@ -24,6 +24,21 @@ export function resolveHudBinary(): string {
   return path.join(path.dirname(entry), 'bin', 'burn-hud.mjs');
 }
 
+/**
+ * `binary` as one word of a shell command. Claude Code runs `statusLine` and
+ * hook commands through a shell, so a path holding a space (a home directory
+ * like `/Users/Jane Doe`) or a Windows backslash would otherwise be split or
+ * unescaped and the HUD would never start. A path of only safe characters is
+ * left as it is, so an ordinary install writes the same command it always did.
+ *
+ * Windows: the quoting is POSIX, which is what Claude Code's Git Bash reads.
+ * Under PowerShell (no Git Bash) a quoted path must be invoked as `& '…'`.
+ */
+export function shellWord(binary: string): string {
+  if (/^[\w@%+=:,./-]+$/.test(binary)) return binary;
+  return `'${binary.replace(/'/g, `'\\''`)}'`;
+}
+
 /** The two hook events this HUD writes to, with the subcommand each runs. */
 const HUD_EVENTS = [
   ['SessionStart', 'session-start'],
@@ -105,8 +120,9 @@ export function unmergeableHooks(settings: Record<string, unknown>): string | nu
  *
  * Known limit: the match is broad. Any command containing `burn-hud`,
  * `claude-burn` or `.claude/hud/` counts as the HUD's, so a user's own script
- * under `~/.claude/hud/` is treated as the predecessor's and removed (it stays
- * in the `.bak` backup). It is kept broad because the predecessor's exact
+ * under `~/.claude/hud/` is treated as the predecessor's and removed. Its only
+ * copy is then the `settings.json.bak` written by that install, and the next
+ * install overwrites `.bak` with the already-stripped file. It is kept broad because the predecessor's exact
  * file set is not pinned here, and missing one would leave both HUDs running.
  */
 function isBurnHudCommand(command: string | undefined): boolean {
@@ -158,7 +174,7 @@ export function buildPlan(settings: Record<string, unknown>, binary: string): In
     else added.push(event);
   }
 
-  return { statusLine: `${binary} line`, replaced, added, clobbered };
+  return { statusLine: `${shellWord(binary)} line`, replaced, added, clobbered };
 }
 
 /**
@@ -179,14 +195,14 @@ export function applySettings(
   if (reason) throw new Error(`cannot merge into settings: ${reason}`);
 
   const updated: Record<string, unknown> = { ...settings };
-  updated.statusLine = { type: 'command', command: `${binary} line` };
+  updated.statusLine = { type: 'command', command: `${shellWord(binary)} line` };
 
   const existing = isPlainObject(settings.hooks) ? settings.hooks : {};
   const hooks: Record<string, unknown> = { ...existing };
   for (const [event, sub] of HUD_EVENTS) {
     const groups = existing[event];
     const kept = Array.isArray(groups) ? stripBurnHudGroups(groups) : [];
-    kept.push({ hooks: [{ type: 'command', command: `${binary} ${sub}` }] });
+    kept.push({ hooks: [{ type: 'command', command: `${shellWord(binary)} ${sub}` }] });
     hooks[event] = kept;
   }
   updated.hooks = hooks;
