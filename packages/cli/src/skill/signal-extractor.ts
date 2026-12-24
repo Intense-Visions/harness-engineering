@@ -58,8 +58,10 @@ export function simpleStem(word: string): string {
  */
 const MARKER_INFLECTIONS =
   '(?:s|es|e|ed|d|er|ers|r|rs|ing|ings|ion|ions|ation|ations|ment|ments|ful|ity|al|ness|ability|' +
-  // -ize family: `container` -> `containerize(d)` / `containerization`.
-  'ize|izes|ized|izing|ization|izations)?';
+  // -ize verbs: `container` -> `containerize(d)`, `normal` -> `normalize`. Not
+  // the -ization nouns, which drift too far from short stems (`author` ->
+  // `authorization`, `local` -> `localization`).
+  'ize|izes|ized|izing)?';
 const SHORT_MARKER_INFLECTIONS = 's?';
 
 const markerPatternCache = new Map<string, RegExp>();

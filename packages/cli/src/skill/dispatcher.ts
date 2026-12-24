@@ -322,25 +322,54 @@ function matchedQueryTerms(
 }
 
 /**
+ * Longer query words that say what is wrong rather than what the task is
+ * about. Next to a domain word ("fix ci", "ci failing", "debug ui") they name
+ * no topic of their own, so the domain word is the topic.
+ */
+const PROBLEM_TERMS: ReadonlySet<string> = new Set([
+  'fix',
+  'fixes',
+  'fixed',
+  'fixing',
+  'fail',
+  'fails',
+  'failed',
+  'failing',
+  'failure',
+  'failures',
+  'broken',
+  'error',
+  'errors',
+  'debug',
+  'debugging',
+]);
+
+/**
  * The query terms each skill is scored on.
  *
  * A two-letter domain word ({@link SHORT_QUERY_TERMS}) is normally a bonus that
  * counts only with a longer term (see {@link scoreSkill}), so "db migration"
- * does not surface every skill that merely says "db". But when NO skill in the
- * index matches a domain word together with a longer term in its keywords or
- * name, the longer terms have missed the domain: "fix ci" and "ci failing"
- * found no CI skill, because no CI skill is about "fix" or "failing". Then a
- * skill whose keywords and name match no longer term is scored on the domain
+ * does not surface every skill that merely says "db". That leaves no way to
+ * find the domain when every longer word only says what is wrong
+ * ({@link PROBLEM_TERMS}): "fix ci" and "ci failing" found no CI skill, because
+ * no CI skill is about "fix" or "failing". For such a query, when no skill
+ * matches a domain word together with a longer word in its keywords or name, a
+ * skill whose keywords and name match no longer word is scored on the domain
  * words alone, as if the query were "ci"; every other skill is scored on the
  * whole query as before.
+ *
+ * A query with any longer word that names a topic ("ui accessibility audit",
+ * "ci caching dependencies") never falls back: that word is the topic, and a
+ * skill matching only "ui" or "ci" must not outrank the skills about it.
  */
 export function skillQueryTerms(
   index: SkillsIndex,
   queryTerms: string[]
 ): (entry: SkillIndexEntry, skillName: string) => string[] {
   const shortTerms = queryTerms.filter((t) => SHORT_QUERY_TERMS.has(t));
-  const hasLongTerm = shortTerms.length < queryTerms.length;
-  if (shortTerms.length === 0 || !hasLongTerm) return () => queryTerms;
+  const longTerms = queryTerms.filter((t) => !SHORT_QUERY_TERMS.has(t));
+  if (shortTerms.length === 0 || longTerms.length === 0) return () => queryTerms;
+  if (!longTerms.every((t) => PROBLEM_TERMS.has(t))) return () => queryTerms;
 
   // Keyword and name matches only: a long description mentions many words in
   // passing (several fleet skills say both "fix" and "CI"), which is no

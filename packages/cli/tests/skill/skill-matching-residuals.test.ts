@@ -74,6 +74,16 @@ function index(skills: Record<string, SkillIndexEntry>): SkillsIndex {
 const suggested = (idx: SkillsIndex, task: string): string[] =>
   suggest(idx, task, null, []).suggestions.map((s) => s.name);
 
+/** Every skill suggest() returns in any of its lists, highest score first. */
+function recommended(idx: SkillsIndex, task: string): string[] {
+  const r = suggest(idx, task, null, []);
+  const best = new Map<string, number>();
+  for (const s of [...r.autoInjectKnowledge, ...r.knowledgeRecommendations, ...r.suggestions]) {
+    best.set(s.name, Math.max(best.get(s.name) ?? 0, s.score));
+  }
+  return [...best.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name);
+}
+
 describe('"set-up" is filler like "set up"', () => {
   it('drops the hyphenated phrasal verb', () => {
     expect(queryTermsOf('set-up ci')).toEqual(['ci']);
@@ -121,6 +131,43 @@ describe('domain words stand alone when the longer terms miss the domain', () =>
     expect(suggested(idx, 'fix ci')).toContain('ci-pipelines');
   });
 
+  it('a longer word that names a topic keeps the domain word a bonus (synthetic)', () => {
+    const idx = index({
+      'ui-kit': entry({ keywords: ['ui', 'components'] }),
+      'a11y-review': entry({
+        keywords: ['accessibility', 'audit'],
+        description: 'Accessibility audit',
+      }),
+    });
+    // No skill is about both "ui" and accessibility, but "accessibility" names
+    // the topic, so the ui-only skill is not scored as if the query were "ui".
+    const names = suggested(idx, 'ui accessibility audit');
+    expect(names).toContain('a11y-review');
+    expect(names).not.toContain('ui-kit');
+  });
+
+  it('real index: ui accessibility audit recommends harness-accessibility first', () => {
+    const names = recommended(buildIndex('claude-code', REPO_ROOT), 'ui accessibility audit');
+    expect(names[0]).toBe('harness-accessibility');
+  });
+
+  it('real index: ui dark mode toggle recommends the dark-mode skills first', () => {
+    const names = recommended(buildIndex('claude-code', REPO_ROOT), 'ui dark mode toggle');
+    expect(names.slice(0, 2).sort()).toEqual(['css-dark-mode', 'design-dark-mode-color']);
+  });
+
+  it('real index: ci caching dependencies recommends no skill matched only by ci', () => {
+    const idx = buildIndex('claude-code', REPO_ROOT);
+    const names = recommended(idx, 'ci caching dependencies');
+    // Every recommendation must match a longer word of the task.
+    const offTopic = names.filter((n) => {
+      const e = idx.skills[n]!;
+      const text = [n, ...e.keywords, e.description].join(' ').toLowerCase();
+      return !/cach|dependenc/.test(text);
+    });
+    expect(offTopic).toEqual([]);
+  });
+
   it.each([
     ['fix ci', 'harness-workflow-audit'],
     ['ci failing', 'harness-workflow-audit'],
@@ -155,9 +202,12 @@ describe('a skill matching every term by keyword, with description support, is r
 });
 
 describe('-ize inflections are the same word', () => {
-  it('container matches containerized and containerization', () => {
+  it('container matches containerized, not author authorization', () => {
     expect(containsMarker('a containerized app', 'container')).toBe(true);
-    expect(matchesWholeWord('container', 'containerization')).toBe(true);
+    expect(matchesWholeWord('container', 'containerizing')).toBe(true);
+    // The -ization nouns drift too far from short stems.
+    expect(matchesWholeWord('author', 'authorization')).toBe(false);
+    expect(matchesWholeWord('local', 'localization')).toBe(false);
     // Still whole words: no match inside another word.
     expect(containsMarker('a recontainerized app', 'container')).toBe(false);
   });
