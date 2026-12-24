@@ -36,6 +36,8 @@ vi.mock('../../src/skill/health-snapshot', () => ({
 }));
 vi.mock('../../src/config/loader', () => ({
   resolveConfig: vi.fn(() => ({ ok: true, value: {} })),
+  findConfigFile: vi.fn(() => ({ ok: false, error: new Error('no config') })),
+  loadConfig: vi.fn(() => ({ ok: true, value: {} })),
 }));
 
 async function search(query: string): Promise<string[]> {

@@ -8,7 +8,7 @@ import { recommend } from '../../skill/recommendation-engine.js';
 import { loadOrRebuildIndex } from '../../skill/index-builder.js';
 import { suggest } from '../../skill/dispatcher.js';
 import { loadOrGenerateProfile } from '../../skill/stack-profile.js';
-import { resolveConfig } from '../../config/loader.js';
+import { loadSkillsConfig } from '../../skill/skills-config.js';
 
 /**
  * Said in the output when no `task` was given. Knowledge skills are picked by
@@ -79,9 +79,10 @@ export async function handleRecommendSkills(
   }
 
   // Load skill index
-  const configResult = resolveConfig();
-  const tierOverrides = configResult.ok ? configResult.value.skills?.tierOverrides : undefined;
-  const index = loadOrRebuildIndex('claude-code', projectRoot, tierOverrides);
+  // The config of the project asked about, not of the server's working
+  // directory: its neverSuggest / alwaysSuggest decide what may be suggested.
+  const skillsConfig = loadSkillsConfig(projectRoot);
+  const index = loadOrRebuildIndex('claude-code', projectRoot, skillsConfig?.tierOverrides);
 
   // Build skills record
   const skills: Record<
@@ -99,7 +100,7 @@ export async function handleRecommendSkills(
   // rank on (its best score with an empty query, 0.3, is below every cutoff), so
   // say so instead of calling it.
   const knowledge = task
-    ? suggest(index, task, loadOrGenerateProfile(projectRoot), recentFiles)
+    ? suggest(index, task, loadOrGenerateProfile(projectRoot), recentFiles, skillsConfig)
     : null;
   const output = {
     ...result,

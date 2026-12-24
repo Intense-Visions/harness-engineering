@@ -9,7 +9,7 @@ import {
   scoringTermCount,
 } from '../../skill/dispatcher.js';
 import { loadCachedSnapshot, isSnapshotFresh } from '../../skill/health-snapshot.js';
-import { resolveConfig } from '../../config/loader.js';
+import { loadSkillsConfig } from '../../skill/skills-config.js';
 
 export const searchSkillsDefinition = {
   name: 'search_skills',
@@ -52,8 +52,7 @@ export async function handleSearchSkills(
   const platform = (input.platform as string) || 'claude-code';
 
   // Load config for tier overrides
-  const configResult = resolveConfig();
-  const tierOverrides = configResult.ok ? configResult.value.skills?.tierOverrides : undefined;
+  const tierOverrides = loadSkillsConfig(projectRoot)?.tierOverrides;
 
   const index = loadOrRebuildIndex(platform, projectRoot, tierOverrides);
   const profile = loadOrGenerateProfile(projectRoot);

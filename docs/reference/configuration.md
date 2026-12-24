@@ -1021,11 +1021,13 @@ Controls how skills are loaded, suggested, and tiered in the skill dispatcher.
 
 ### SkillsConfig Object
 
-| Field           | Type                     | Default | Description                                                       |
-| --------------- | ------------------------ | ------- | ----------------------------------------------------------------- |
-| `alwaysSuggest` | `string[]`               | `[]`    | Skills to always suggest in the dispatcher, regardless of scoring |
-| `neverSuggest`  | `string[]`               | `[]`    | Skills to never suggest, even if they score highly                |
-| `tierOverrides` | `Record<string, number>` | `{}`    | Override the tier (1--3) of specific skills by skill name         |
+| Field           | Type                     | Default | Description                                                                                                      |
+| --------------- | ------------------------ | ------- | ---------------------------------------------------------------------------------------------------------------- |
+| `alwaysSuggest` | `string[]`               | `[]`    | Skills to always suggest in the dispatcher, regardless of scoring                                                |
+| `neverSuggest`  | `string[]`               | `[]`    | Skills the dispatcher never suggests, even if they score highly or another suggested skill lists them as related |
+| `tierOverrides` | `Record<string, number>` | `{}`    | Override the tier (1--3) of specific skills by skill name                                                        |
+
+`alwaysSuggest` and `neverSuggest` apply to the dispatcher's suggestions: the skill suggestions `run_skill` adds to a workflow skill and the knowledge skills `recommend_skills` returns. They do not filter the health-based `recommendations` of `recommend_skills` and `harness recommend`, which come from the project's health signals, or the results of an explicit `search_skills` query.
 
 ### Example
 

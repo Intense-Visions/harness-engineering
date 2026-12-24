@@ -35,7 +35,7 @@
     "@tailwindcss/typography": "^0.5.19",
     "framer-motion": "^12.38.0",
     "glob": "^14.0.6",
-    "hono": "^4.13.16",
+    "hono": "^4.13.26",
     "lucide-react": "^1.8.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

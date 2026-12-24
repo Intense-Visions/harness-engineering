@@ -26,6 +26,8 @@ vi.mock('../../../src/skill/dispatcher', async (importOriginal) => ({
 
 vi.mock('../../../src/config/loader', () => ({
   resolveConfig: vi.fn(() => ({ ok: true, value: {} })),
+  findConfigFile: vi.fn(() => ({ ok: false, error: new Error('no config') })),
+  loadConfig: vi.fn(() => ({ ok: true, value: {} })),
 }));
 
 import { loadOrRebuildIndex } from '../../../src/skill/index-builder';
