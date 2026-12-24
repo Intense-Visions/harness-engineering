@@ -84,6 +84,12 @@ export { parseExternalId, buildExternalId, githubRepoPath } from './external-id'
 export { INITIATIVE_PATTERN, INITIATIVE_SHAPE_HINT, isValidInitiative } from './initiative';
 
 /**
+ * Roadmap evidence reporter (opt-in, one way): reports linked rows to a
+ * planning tool after writes and as snapshots. See ./evidence/index.ts.
+ */
+export * from './evidence';
+
+/**
  * Shared tracker config loader for harness.config.json.
  */
 export {

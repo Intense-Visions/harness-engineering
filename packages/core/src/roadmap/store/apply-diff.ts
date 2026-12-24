@@ -3,6 +3,7 @@ import type { Roadmap, RoadmapFeature, Result } from '@harness-engineering/types
 import { Ok, Err } from '@harness-engineering/types';
 import type { RoadmapStore } from './roadmap-store';
 import { slugifyFeatureName } from './monolith-store';
+import * as evidence from '../evidence/reporter';
 
 /** A feature located within a roadmap: its body plus its milestone + position. */
 interface LocatedFeature {
@@ -51,8 +52,30 @@ function indexBySlug(roadmap: Roadmap): Result<Map<string, LocatedFeature>> {
  * NOTE (D2): identity is by slug. A feature whose body is unchanged but whose
  * milestone placement moved is treated as unchanged here (no reorder op); callers
  * that move features across milestones must express that as their own add/remove.
+ *
+ * After a successful write it tells the roadmap evidence reporter
+ * (`noteRoadmapWrite`), a guaranteed no-op unless the project configured
+ * `roadmap.evidence`; the reporter never fails or delays the write. Callers that
+ * know their project root pass it so the right project's reporter hears it.
  */
 export async function applyRoadmapDiff(
+  store: RoadmapStore,
+  before: Roadmap,
+  after: Roadmap,
+  options: { projectRoot?: string } = {}
+): Promise<Result<void>> {
+  const written = await persistDiff(store, before, after);
+  if (written.ok) {
+    try {
+      evidence.noteRoadmapWrite(before, after, options.projectRoot);
+    } catch {
+      // The reporter never throws; this keeps that true for the write's caller.
+    }
+  }
+  return written;
+}
+
+async function persistDiff(
   store: RoadmapStore,
   before: Roadmap,
   after: Roadmap

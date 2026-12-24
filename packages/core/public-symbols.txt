@@ -527,6 +527,7 @@ DepsUnavailableCheck
 DepthCalibration
 DescriptionCost
 DetectStaleResult
+DeviceLoginOptions
 DiffInfo
 Difficulty
 DifficultySchema
@@ -550,6 +551,9 @@ EMPTY_SUPPLY_CHAIN
 ERRNO_REASON
 ESCAPED_FROM_STAGES
 ETagStore
+EVIDENCE_FILE_LESS_REFUSAL
+EVIDENCE_LIMITS
+EVIDENCE_ROW_STATUSES
 EVIDENCE_SATURATION
 EXTENSION_MAP
 EarlierPhaseReceipt
@@ -585,8 +589,18 @@ EscalationConfig
 EscapedFrom
 EstimatorCoefficients
 EstreeUnavailableError
+EvidenceAnswer
 EvidenceCoverageReport
+EvidenceDeps
 EvidenceMismatchAction
+EvidenceObservation
+EvidenceObserveOptions
+EvidenceReport
+EvidenceReporter
+EvidenceReporterOptions
+EvidenceSink
+EvidenceSkippedRow
+EvidenceSnapshotReport
 ExclusionSet
 ExecFileLike
 ExecutorHealth
@@ -748,6 +762,13 @@ INFORMATION_CLASSES
 INITIATIVE_PATTERN
 INITIATIVE_SHAPE_HINT
 INSIGHTS_KEYS
+IVWORK_API_ERROR_CODES
+IVWORK_DEFAULT_URL
+IVWORK_INITIATIVE_RE
+IVWORK_KEY_EXPIRES_HEADER
+IVWORK_KIND
+IVWORK_NOT_SIGNED_IN
+IVWORK_OAUTH_ERROR_CODES
 IdentityDomain
 Impact
 ImpactAnalyzer
@@ -787,6 +808,22 @@ IssueRoutingDecision
 IssueTrackerClient
 ItemClaimContext
 ItemDecision
+IvWorkApiErrorCode
+IvWorkAuth
+IvWorkAuthError
+IvWorkAuthErrorCode
+IvWorkClient
+IvWorkClientOptions
+IvWorkContext
+IvWorkCredentialStore
+IvWorkDeviceCode
+IvWorkFeatureRef
+IvWorkHttpError
+IvWorkOAuthErrorCode
+IvWorkScope
+IvWorkSink
+IvWorkTokens
+IvWorkWhoami
 JSDocComment
 KNOWLEDGE_REQUIRED_SECTIONS
 KNOWLEDGE_TRACK_CATEGORIES
@@ -818,6 +855,7 @@ ListProposalsOptions
 LiteLLMModelEntry
 LiteLLMPricingData
 LoadAllowancesOptions
+LoadEvidenceConfigDeps
 LoaderConfig
 LoadingLevel
 LocalBackendDef
@@ -836,6 +874,8 @@ LockfilePackageSchema
 LockfileSchema
 LogEntry
 LogFilter
+LoginOptions
+LogoutOptions
 LossAlarm
 LossAlarmInput
 MAINTENANCE_FINDINGS_CONTRACT_VERSION
@@ -927,6 +967,7 @@ NotificationSinkKindSchema
 NotificationsConfig
 NotificationsConfigSchema
 Numbered
+OBSERVATION_RESULTS
 OPERATION_CONTEXT_CLASS
 OPTIONAL_STRATEGY_SECTIONS
 OTLPExporter
@@ -935,6 +976,8 @@ OTLPKeyValue
 OTLPKeyValueSchema
 OTLPSpan
 OTLPSpanSchema
+ObservationResult
+ObservationSet
 ObservedSpend
 Ok
 OpenAIBackendDef
@@ -1128,6 +1171,8 @@ REVIEW_TIERS
 REVIEW_TIER_DEMOTIONS
 RIGID_SECTIONS
 RISK_KEYWORDS
+ROADMAP_EVIDENCE_SOURCE_PATTERN
+ROADMAP_EVIDENCE_WORKSPACE_PATTERN
 ROADMAP_READ_ALLOWLIST
 RUNNER_PRESETS
 RankTier
@@ -1197,6 +1242,7 @@ ResolveRoadmapStoreOptions
 ResolvedAutonomy
 ResolvedConstraintPacks
 ResolvedCounterMode
+ResolvedEvidenceConfig
 ResolvedReviewBackend
 ResolvedTarget
 ResolvedTokenCounter
@@ -1259,6 +1305,8 @@ RoadmapAggregateDriftInput
 RoadmapAggregateDriftResult
 RoadmapAutoTriageConfig
 RoadmapConfig
+RoadmapEvidenceConfig
+RoadmapEvidenceConfigSchema
 RoadmapFeature
 RoadmapFieldValues
 RoadmapFrontmatter
@@ -1547,6 +1595,7 @@ StandaloneStampState
 StaticExtraction
 StepExecutor
 StepOutcome
+StoredDeviceLogin
 StrategyDoc
 StrategyDocSchema
 StrategyFrontmatter
@@ -1616,6 +1665,7 @@ TimelineSnapshotSchema
 TokenBudget
 TokenBudgetOverrides
 TokenCounter
+TokenOutcome
 TokenScope
 TokenScopeSchema
 TokenSource
@@ -1804,6 +1854,8 @@ buildClaimBody
 buildCloneIndex
 buildCodebookReport
 buildDependencyGraph
+buildEvidenceSnapshot
+buildEvidenceSnapshotReport
 buildExclusionSet
 buildExternalId
 buildHookBriefLines
@@ -1905,6 +1957,7 @@ createError
 createFixes
 createForbiddenImportFixes
 createHttpComprehensionReadIO
+createIvWorkContext
 createModelProposal
 createNodeComprehensionIO
 createNodeModuleSourceReader
@@ -1981,6 +2034,7 @@ emptyCodebook
 emptyIntegrityReport
 enforceFindingIntegrity
 enforceLeafContextBudget
+ensureEvidenceReporter
 ensureIdentity
 ensureWaypointEmitter
 escapeTerminalText
@@ -2025,6 +2079,7 @@ fingerprintFile
 fingerprintStream
 fitDistortionModel
 flagStaleLearningNodes
+flushEvidence
 fnv1aHex
 forecastOwnershipConflicts
 formClumps
@@ -2055,6 +2110,7 @@ generateUlid
 getActionEmitter
 getCatalogRetrospectiveReport
 getConstraintPack
+getEvidenceReporter
 getExitCode
 getFeedbackConfig
 getInjectionPatterns
@@ -2087,6 +2143,7 @@ ingestUrl
 initWaypointEmitter
 injectionRules
 insecureDefaultsRules
+installEvidenceReporter
 interruptedArchiveFailure
 invalidateCheckState
 isAbandonedMidWorkflow
@@ -2099,6 +2156,7 @@ isErr
 isExcluded
 isFleetAllocationExhausted
 isGlobalEnvelopeExhausted
+isIvworkFeatureRef
 isLeaseLive
 isMachineAssignee
 isMarkdownPath
@@ -2118,8 +2176,11 @@ isValidInitiative
 isValidUlid
 isWholeSnapshotContext
 isoWeek
+ivworkLinkInput
+ivworkRefOf
 jsonObjectFields
 latestSnapshot
+linkedRowDiff
 listActiveSessions
 listInterruptedArchives
 listProposals
@@ -2131,6 +2192,7 @@ liveLabelsFromDecisions
 loadArchAllowances
 loadBudgetedLearnings
 loadCatalog
+loadEvidenceConfig
 loadFailures
 loadHandoff
 loadIndexEntries
@@ -2145,6 +2207,8 @@ loadTrackerClientConfigFromProject
 loadTrackerSyncConfig
 loadWaypointConfig
 logAgentAction
+loginIvWork
+logoutIvWork
 makeTrackerConflictBody
 mapInjectionFindings
 mapSecurityFindings
@@ -2172,6 +2236,7 @@ normalizeSince
 normalizeSpanText
 normalizeTokens
 normalizeViolationPattern
+noteRoadmapWrite
 noteText
 overlayClumpPolicy
 paginate
@@ -2288,6 +2353,8 @@ renderSynthesisMarkdown
 reportIgnoredClumpingBlock
 requestMultiplePeerReviews
 requestPeerReview
+resetEnsuredEvidenceForTests
+resetEvidenceReportersForTests
 resetFeedbackConfig
 resetParserCache
 resetWaypointEmitterForTests
@@ -2306,6 +2373,7 @@ resolveDuplicationConfig
 resolveExcludePatterns
 resolveFileToLayer
 resolveFloor
+resolveIvWorkKey
 resolveLaneClaudeConfigDir
 resolveLaneStateDir
 resolveMode
@@ -2348,6 +2416,7 @@ runComplianceAgent
 runComprehend
 runComprehendCheck
 runComprehendStats
+runDeviceLogin
 runFrontendRacesAgent
 runMechanicalChecks
 runMechanicalGate
@@ -2433,6 +2502,7 @@ trackAction
 ulidTime
 unfoldRange
 unfoldSymbol
+uninstallEvidenceReporter
 unknownPopulation
 unparsedFileGaps
 unshippedLines

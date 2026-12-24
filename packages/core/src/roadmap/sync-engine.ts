@@ -568,7 +568,9 @@ export async function fullSync(
     // performs no writeback at all — it reports which rows it would have
     // rewritten instead, so "zero writes" means zero local writes too.
     const localWrites = changedFeatureNames(before, roadmap);
-    const persisted = dryRun ? null : await applyRoadmapDiff(store, before, roadmap);
+    const persisted = dryRun
+      ? null
+      : await applyRoadmapDiff(store, before, roadmap, { projectRoot });
 
     // Merge results (surface a writeback failure under the '*' envelope)
     const writebackErrors =
@@ -719,7 +721,9 @@ export async function syncRowToExternal(
 
     // No `stampLastSynced` here — see the function doc comment.
     const localWrites = changedFeatureNames(before, roadmap);
-    const persisted = dryRun ? null : await applyRoadmapDiff(store, before, roadmap);
+    const persisted = dryRun
+      ? null
+      : await applyRoadmapDiff(store, before, roadmap, { projectRoot });
     // The `'*'` envelope marks a WRITEBACK failure, matching fullSync. Callers
     // use it to tell "the tracker linked the row but disk did not record it"
     // (an orphaned ticket) from a tracker-side error, which is keyed by feature
