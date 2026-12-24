@@ -26,6 +26,8 @@ vi.mock('../../../src/skill/stack-profile', () => ({
 
 vi.mock('../../../src/config/loader', () => ({
   resolveConfig: vi.fn(() => ({ ok: true, value: {} })),
+  findConfigFile: vi.fn(() => ({ ok: false, error: new Error('no config') })),
+  loadConfig: vi.fn(() => ({ ok: true, value: {} })),
 }));
 
 vi.mock('../../../src/skill/dispatcher', async (importActual) => {
@@ -228,9 +230,13 @@ describe('handleRecommendSkills — knowledge skill wiring', () => {
       task: '  react hooks state  ',
       recentFiles: ['src/App.tsx'],
     });
-    expect(suggest).toHaveBeenCalledWith(MOCK_INDEX, 'react hooks state', MOCK_PROFILE, [
-      'src/App.tsx',
-    ]);
+    expect(suggest).toHaveBeenCalledWith(
+      MOCK_INDEX,
+      'react hooks state',
+      MOCK_PROFILE,
+      ['src/App.tsx'],
+      undefined
+    );
     const parsed = JSON.parse(result.content[0].text);
     expect(parsed.knowledgeRecommendations).toEqual([
       { name: 'react-context-pattern', score: 0.5 },
