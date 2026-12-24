@@ -721,22 +721,16 @@ describe("round 4: the identity-trailer rule is stated once, and it is the code'
       ])
     ).toBe('full');
   });
-  it('no other skill, nor the changeset, restates the key list', () => {
+  // The changeset that shipped this rule is not read here: `changeset version`
+  // deletes every changeset, so a test reading one fails on the release PR and
+  // on main after it merges. Its wording was release-note copy, not the rule.
+  it('no other skill restates the key list', () => {
     const autopilot = readFileSync(
       resolve(SKILL_DIR, '..', 'harness-autopilot', 'SKILL.md'),
       'utf-8'
     );
-    const changeset = readFileSync(
-      resolve(REPO, '.changeset/review-fidelity-receipts.md'),
-      'utf-8'
-    );
-    for (const [name, text] of [
-      ['harness-autopilot', autopilot],
-      ['changeset', changeset],
-    ] as const) {
-      expect(text, name).not.toMatch(/Change-Id/);
-      expect(text, name).not.toMatch(/Reviewed-by|Acked-by|Co-Authored-By/);
-    }
+    expect(autopilot).not.toMatch(/Change-Id/);
+    expect(autopilot).not.toMatch(/Reviewed-by|Acked-by|Co-Authored-By/);
     expect(autopilot).toMatch(
       /The command decides which commit-message trailers are left out of the match: identity trailers only, as harness-code-review "Review tier and dispatch" states the rule/
     );
@@ -1012,7 +1006,6 @@ describe('unit 1 review round 4, fixes 6-8: the spec, changeset and docs match t
     'AGENTS.md',
     'docs/knowledge/core/review-receipts.md',
     'docs/knowledge/decisions/0139-review-receipts-are-claims-recomputed-by-gates.md',
-    '.changeset/review-fidelity-receipts.md',
   ];
   it('the spec types the findings file base and names the round 3-4 codes', () => {
     const spec = read(SPEC);
@@ -1030,15 +1023,21 @@ describe('unit 1 review round 4, fixes 6-8: the spec, changeset and docs match t
     expect(spec).toMatch(/or while the review is standalone \(always computed `full`/);
     expect(spec).toMatch(/\| Unit 1 review rounds 3 and 4: a findings file carries `base`/);
   });
-  it('the changeset states the worktree rule, the findings base and the target rule', () => {
-    const cs = read('.changeset/review-fidelity-receipts.md');
-    expect(cs).toMatch(/a receipt in another worktree or repository fails `RECEIPT_OUTSIDE_REPO`/);
-    expect(cs).toContain('`FINDINGS_BASE_MISMATCH`');
-    expect(cs).toContain('`TARGET_OWN_BRANCH`');
-    expect(cs).not.toMatch(/whatever the caller's directory/);
+  // This used to read the changeset, which `changeset version` deletes. The
+  // rules it checked are asserted on the durable docs that state them instead.
+  it('the gate docs state the worktree rule, the findings base and the target rule', () => {
+    for (const doc of [...GATE_DOCS, 'agents/skills/claude-code/harness-code-review/SKILL.md']) {
+      const text = read(doc);
+      expect(text, doc).toMatch(
+        /another\s+worktree[^.]*`RECEIPT_OUTSIDE_REPO`|`RECEIPT_OUTSIDE_REPO`[^.]*another\s+worktree/
+      );
+      expect(text, doc).toContain('`FINDINGS_BASE_MISMATCH`');
+      expect(text, doc).toContain('`TARGET_OWN_BRANCH`');
+      expect(text, doc).not.toMatch(/whatever the caller's directory/);
+    }
   });
   it('every doc with the gate list documents the empty-phase (or empty-final) exit', () => {
-    for (const doc of GATE_DOCS.filter((d) => !d.startsWith('.changeset')))
+    for (const doc of GATE_DOCS)
       expect(read(doc), doc).toMatch(
         /without\s+a\s+passing\s+receipt,\s+a\s+human\s+override,\s+or\s+a\s+recorded\s+empty-phase\s+\(or\s+empty-final\)\s+skip/
       );
