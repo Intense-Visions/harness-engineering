@@ -4,6 +4,7 @@ import {
   loadTrackerSyncConfig,
   resolveRoadmapStore,
   applyRoadmapDiff,
+  ensureEvidenceReporter,
   roadmapSourceExists,
 } from '@harness-engineering/core';
 import type { SyncResult, TrackerSyncConfig } from '@harness-engineering/types';
@@ -48,7 +49,9 @@ export async function autoSyncRoadmap(projectPath: string): Promise<void> {
 
     applySyncChanges(roadmap, syncResult.value);
     // Per-shard writeback (+ aggregate regen in sharded mode); whole-file in monolith.
-    await applyRoadmapDiff(store, before, roadmap);
+    // Opt-in evidence reporting: a no-op unless roadmap.evidence is configured.
+    ensureEvidenceReporter(projectPath);
+    await applyRoadmapDiff(store, before, roadmap, { projectRoot: projectPath });
 
     // Fire external sync after local sync completes.
     await triggerExternalSync(projectPath);

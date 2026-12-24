@@ -6,7 +6,7 @@ import {
   PatternConfigSchema,
 } from '@harness-engineering/core';
 import { skipDirGlobs } from '@harness-engineering/graph';
-import { REVIEW_BACKENDS } from '@harness-engineering/types';
+import { REVIEW_BACKENDS, RoadmapEvidenceConfigSchema } from '@harness-engineering/types';
 import { BackendDefSchema, RoutingConfigSchema } from '@harness-engineering/orchestrator';
 import { IngestConfigSchema } from './ingest-schema.js';
 import { AnalysisConfigSchema, DepsConfigSchema } from './analysis-schema.js';
@@ -756,6 +756,12 @@ export const RoadmapConfigSchema = z.object({
   tracker: TrackerConfigSchema.optional(),
   /** Roadmap Auto-Triage gate (default-off). The read-only report consumes only `enabled`. */
   autoTriage: RoadmapAutoTriageConfigSchema.optional(),
+  /**
+   * Opt-in evidence reporter (one way): linked rows (`Initiative: <kind>:<ref>`)
+   * are reported to a planning tool after roadmap writes and by
+   * `harness roadmap report`. Strict: a credential is never config.
+   */
+  evidence: RoadmapEvidenceConfigSchema.optional(),
 });
 
 /**

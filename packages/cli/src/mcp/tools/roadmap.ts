@@ -6,6 +6,7 @@ import {
   loadTrackerClientConfigFromProject,
   resolveRoadmapStore,
   applyRoadmapDiff,
+  ensureEvidenceReporter,
   roadmapSourceExists,
   detectRoadmapStorageMode,
   archiveDoneShardsForProject,
@@ -179,7 +180,9 @@ async function persistRoadmap(
   after: Roadmap
 ): Promise<Result<void>> {
   const store = resolveRoadmapStore({ projectRoot });
-  return applyRoadmapDiff(store, before, after);
+  // Opt-in evidence reporting: a no-op unless roadmap.evidence is configured.
+  ensureEvidenceReporter(projectRoot);
+  return applyRoadmapDiff(store, before, after, { projectRoot });
 }
 
 import { type McpResponse } from '../utils.js';

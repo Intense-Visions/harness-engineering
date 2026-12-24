@@ -9,6 +9,7 @@ import { sessionStartDispatch, formatDispatchBanner } from '../skill/dispatch-se
 import type { SessionDispatchResult } from '../skill/dispatch-session';
 import { makeStdioPipesBlocking } from './blocking-stdio';
 import { installErrorJsonSerialization } from '../output/error-json';
+import { flushEvidence } from '@harness-engineering/core';
 
 async function main(): Promise<void> {
   // #2254: piped stdout must not lose queued bytes to a command's explicit
@@ -43,6 +44,10 @@ async function main(): Promise<void> {
   } catch (error) {
     handleError(error);
   }
+
+  // Give background roadmap evidence reports (opt-in, roadmap.evidence) at most
+  // 5 s to finish; resolves at once when none is installed or pending.
+  await flushEvidence(5000);
 
   // Show update notification from previous check's cached result.
   // Skip on the `update` subcommand: that flow already reports update status

@@ -65,6 +65,8 @@ import { createKnowledgeCraftCommand } from './knowledge-craft';
 import { createKnowledgePipelineCommand } from './knowledge-pipeline';
 import { createLearningsCommand } from './learnings';
 import { createLinterCommand } from './linter';
+import { createLoginCommand } from './login';
+import { createLogoutCommand } from './login';
 import { createMaintenanceCommand } from './maintenance';
 import { createMcpCommand } from './mcp';
 import { createMcpContextReportCommand } from './mcp';
@@ -192,6 +194,8 @@ export const commandCreators: Array<() => Command> = [
   createKnowledgePipelineCommand,
   createLearningsCommand,
   createLinterCommand,
+  createLoginCommand,
+  createLogoutCommand,
   createMaintenanceCommand,
   createMcpCommand,
   createMcpContextReportCommand,
