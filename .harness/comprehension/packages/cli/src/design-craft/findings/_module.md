@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/design-craft/findings'
-sourceHash: '351b02b8ea72148f8724f07fdf2ffc2e5b65467ab3445ca47e87571066318b32'
+sourceHash: 'b1b5a0fb27a07847048e880e3cc32526320c49ec637156a1c68369402f7ab157'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -22,6 +22,6 @@ export derivePriority
 ```
 import { ResponsiveGateResult } from '../../responsive/index.js'
 import { Confidence, Impact, Tier } from '../../shared/craft/findings/axes.js'
-import { CraftAbstention } from '../../shared/craft/scope.js'
+import { CraftAbstention, CraftUnanalyzableFile } from '../../shared/craft/scope.js'
 import { ClumpView } from '@harness-engineering/core'
 ```

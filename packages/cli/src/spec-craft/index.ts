@@ -30,7 +30,12 @@ import {
 } from './phases/critique.js';
 import type { SpecCraftOutput, SpecFinding } from './findings/schema.js';
 import { craftClumpView } from '../shared/craft/findings/clumpable.js';
-import { withCraftAbstention, type CraftAbstention } from '../shared/craft/scope.js';
+import {
+  readCraftFile,
+  withCraftAbstention,
+  type CraftAbstention,
+  type CraftUnanalyzableFile,
+} from '../shared/craft/scope.js';
 import { resolveScopedFiles } from '../shared/craft/extract/scoped-files.js';
 
 export type SpecCraftMode = 'inline' | 'in-session';
@@ -68,6 +73,8 @@ export interface CollectPromptsOutput {
   runFile?: string;
   /** Present only when the collect step examined zero candidates: `promptCount: 0` is then NOT a clean result (#2625). */
   abstention?: CraftAbstention;
+  /** Candidate spec docs that could not be read (#2765); present when any. */
+  unanalyzable?: CraftUnanalyzableFile[];
 }
 
 export interface FinalizeSpecCraftInput {
@@ -83,6 +90,10 @@ interface SpecRunMeta {
   rubricsApplied: string[];
   docsScanned: number;
   sectionsScanned: number;
+  /** Candidate docs, examined or not: the abstention denominator. Absent before #2765. */
+  candidateDocs?: number;
+  /** Candidate docs that could not be read. Absent before #2765. */
+  unanalyzable?: CraftUnanalyzableFile[];
   /** Pairs every queued prompt to the data needed to build a finding. */
   prompts: Array<{
     promptId: string;
@@ -122,14 +133,17 @@ export async function runSpecCraft(input: SpecCraftInput): Promise<SpecCraftOutp
   const specs = collectSpecs(projectRoot, input).slice(0, maxFiles);
   const findings: SpecFinding[] = [];
   let sectionsScanned = 0;
+  // An unreadable doc is listed with its reason, not counted in docsScanned as
+  // a doc with nothing to report (#2765).
+  const unanalyzable: CraftUnanalyzableFile[] = [];
 
   for (const spec of specs) {
-    let source: string;
-    try {
-      source = fs.readFileSync(spec.file, 'utf-8');
-    } catch {
+    const read = readCraftFile(spec.file);
+    if (!read.ok) {
+      unanalyzable.push(read.unanalyzable);
       continue;
     }
+    const source = read.value;
     const sections = parseSections(source);
     const eligible = sections
       .filter((s) => (sectionsFilter === undefined ? true : sectionsFilter.includes(s.canonical)))
@@ -168,10 +182,10 @@ export async function runSpecCraft(input: SpecCraftInput): Promise<SpecCraftOutp
         costUsd: totalCost.costUsd,
       },
       catalog: { rubricsApplied: rubrics.map((r) => r.id) },
-      docsScanned: specs.length,
+      docsScanned: specs.length - unanalyzable.length,
       sectionsScanned,
       runId: randomUUID(),
-      ...withCraftAbstention('spec-craft', specs.length, 'spec docs'),
+      ...withCraftAbstention('spec-craft', specs.length, 'spec docs', unanalyzable),
     },
   };
 }
@@ -196,14 +210,17 @@ export async function collectSpecCraftPrompts(
   const pending: CollectPromptsOutput['pendingPrompts'] = [];
   const rubricsApplied = new Set<string>();
   let sectionsScanned = 0;
+  // An unreadable doc is listed with its reason, not counted in docsScanned as
+  // a doc with nothing to report (#2765).
+  const unanalyzable: CraftUnanalyzableFile[] = [];
 
   outer: for (const spec of specs) {
-    let source: string;
-    try {
-      source = fs.readFileSync(spec.file, 'utf-8');
-    } catch {
+    const read = readCraftFile(spec.file);
+    if (!read.ok) {
+      unanalyzable.push(read.unanalyzable);
       continue;
     }
+    const source = read.value;
     const sections = parseSections(source);
     const eligible = sections
       .filter((s) => (sectionsFilter === undefined ? true : sectionsFilter.includes(s.canonical)))
@@ -236,6 +253,7 @@ export async function collectSpecCraftPrompts(
       hint:
         `Projected at least ${pending.length} LLM prompts (budget: ${budget}). ` +
         'Re-invoke with smaller maxFiles / maxSectionsPerFile, or pass promptBudget to raise the ceiling.',
+      ...withCraftAbstention('spec-craft', specs.length, 'spec docs', unanalyzable),
     };
   }
 
@@ -243,8 +261,10 @@ export async function collectSpecCraftPrompts(
     projectRoot,
     startedAt: Date.now(),
     rubricsApplied: [...rubricsApplied].sort(),
-    docsScanned: specs.length,
+    docsScanned: specs.length - unanalyzable.length,
     sectionsScanned,
+    candidateDocs: specs.length,
+    unanalyzable,
     prompts: promptRecords,
   };
   pruneOldRuns(projectRoot);
@@ -262,7 +282,7 @@ export async function collectSpecCraftPrompts(
     pendingPrompts: pending,
     projection: { promptCount: pending.length, budget },
     runFile,
-    ...withCraftAbstention('spec-craft', specs.length, 'spec docs'),
+    ...withCraftAbstention('spec-craft', specs.length, 'spec docs', unanalyzable),
   };
 }
 
@@ -312,7 +332,12 @@ export async function finalizeSpecCraft(input: FinalizeSpecCraftInput): Promise<
       docsScanned: state.meta.docsScanned,
       sectionsScanned: state.meta.sectionsScanned,
       runId: input.runId,
-      ...withCraftAbstention('spec-craft', state.meta.docsScanned, 'spec docs'),
+      ...withCraftAbstention(
+        'spec-craft',
+        state.meta.candidateDocs ?? state.meta.docsScanned,
+        'spec docs',
+        state.meta.unanalyzable
+      ),
     },
   };
 }

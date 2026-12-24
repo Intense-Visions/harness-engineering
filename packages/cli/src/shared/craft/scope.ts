@@ -17,6 +17,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { CraftSourceParseError } from './extract/parse-ts.js';
 
 /**
  * Validate a craft tool's `path` input. Returns an error message, or `null`
@@ -47,26 +48,144 @@ export function craftPathError(tool: string, inputPath: unknown): string | null 
   return null;
 }
 
-/** Why a craft run's empty result says nothing about the code. */
+/**
+ * Why a craft run's empty result says nothing about the code.
+ *
+ * `no-candidate-files`: nothing was discovered or passed (#2625).
+ * `no-analyzable-files`: candidates existed, but every one was unreadable or
+ * unparseable, so none was examined (#2765).
+ */
 export interface CraftAbstention {
-  reason: 'no-candidate-files';
+  reason: 'no-candidate-files' | 'no-analyzable-files';
   message: string;
 }
 
 /**
- * Spread into a collect output or a run/finalize `summary`: yields
- * `{ abstention }` when the run examined zero candidates, `{}` otherwise.
+ * A candidate file a craft run could not examine: it could not be read, or its
+ * extractor could not parse it. The shape security-craft introduced (#1925),
+ * shared by every craft collector (#2765). Such a file is never counted as
+ * "nothing to report" and never critiqued; the run carries on with the rest.
+ */
+export interface CraftUnanalyzableFile {
+  file: string;
+  /** The read or parse error message. */
+  reason: string;
+}
+
+/** The outcome of reading (and optionally parsing) one candidate file. */
+export type CraftFileRead<T> =
+  | { ok: true; value: T }
+  | { ok: false; unanalyzable: CraftUnanalyzableFile };
+
+function messageOf(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+/** A filesystem error (ENOENT, EISDIR, EACCES, ...): it carries a string `code`. */
+function isFsError(err: unknown): boolean {
+  return err instanceof Error && typeof (err as NodeJS.ErrnoException).code === 'string';
+}
+
+/**
+ * Read one candidate file as UTF-8, keeping "could not look" apart from
+ * "nothing found": a filesystem error is returned as an unanalyzable entry,
+ * never swallowed into a skip. Anything else is not a property of the file and
+ * is rethrown.
+ */
+export function readCraftFile(file: string): CraftFileRead<string> {
+  try {
+    return { ok: true, value: fs.readFileSync(file, 'utf-8') };
+  } catch (err) {
+    if (!isFsError(err)) throw err;
+    return {
+      ok: false,
+      unanalyzable: { file, reason: `could not read ${file}: ${messageOf(err)}` },
+    };
+  }
+}
+
+/**
+ * Run a file's extractor, turning a `CraftSourceParseError` (the parser could
+ * not build a tree for this file) into an unanalyzable entry for that file
+ * alone, so one bad file neither aborts the run nor passes as a file with
+ * nothing in it. Any other throw is an extractor bug, not a property of the
+ * file, and is rethrown rather than filed as "could not parse".
+ */
+export async function extractCraftFile<T>(
+  file: string,
+  extract: () => T | Promise<T>
+): Promise<CraftFileRead<T>> {
+  try {
+    return { ok: true, value: await extract() };
+  } catch (err) {
+    if (!(err instanceof CraftSourceParseError)) throw err;
+    return { ok: false, unanalyzable: { file, reason: err.message } };
+  }
+}
+
+/** {@link extractCraftFile} for a synchronous extractor. */
+export function extractCraftFileSync<T>(file: string, extract: () => T): CraftFileRead<T> {
+  try {
+    return { ok: true, value: extract() };
+  } catch (err) {
+    if (!(err instanceof CraftSourceParseError)) throw err;
+    return { ok: false, unanalyzable: { file, reason: err.message } };
+  }
+}
+
+/**
+ * Spread into a collect output or a run/finalize `summary`. Yields
+ * `{ abstention }` when the run examined zero candidates, or when it had
+ * candidates but every one was unanalyzable, and `{ unanalyzable }` whenever
+ * any candidate could not be examined. Yields `{}` for a run that examined
+ * every candidate.
  *
  * `candidates` is the number of units the run had to examine (discovered, or
  * passed as `files`) — the denominator, not the number that produced findings.
+ * `undefined` (a run-state file from before the count existed) never abstains.
+ *
+ * `opts.sourceFiles` is for a craft whose `candidates` counts examined units
+ * that are not all files (copy-craft counts copy items, some from commit
+ * subjects and PR descriptions). Such a run abstains as `no-analyzable-files`
+ * only when it examined nothing at all (`candidates === 0`) AND every source
+ * file was unanalyzable: an unreadable file never hides what the other
+ * surfaces did examine.
+ *
+ * Unanalyzable entries are counted by distinct file, so a file listed twice
+ * cannot stand in for a second candidate.
  */
 export function withCraftAbstention(
   skill: string,
   candidates: number | undefined,
-  unit = 'files'
-): { abstention?: CraftAbstention } {
-  if (candidates !== 0) return {};
+  unit = 'files',
+  unanalyzable: readonly CraftUnanalyzableFile[] = [],
+  opts: { sourceFiles?: number | undefined } = {}
+): { abstention?: CraftAbstention; unanalyzable?: CraftUnanalyzableFile[] } {
+  const distinct = dedupeUnanalyzable(unanalyzable);
+  const listed = distinct.length > 0 ? { unanalyzable: distinct } : {};
+  const nonFileSurfaces = 'sourceFiles' in opts;
+  const candidateFiles = nonFileSurfaces ? opts.sourceFiles : candidates;
+  const examinedNothingElse = !nonFileSurfaces || candidates === 0;
+  if (
+    examinedNothingElse &&
+    candidateFiles !== undefined &&
+    candidateFiles > 0 &&
+    distinct.length >= candidateFiles
+  ) {
+    return {
+      ...listed,
+      abstention: {
+        reason: 'no-analyzable-files',
+        message:
+          `${skill} could not examine any of its ${candidateFiles} candidate files: each was ` +
+          'unreadable or could not be parsed (see `unanalyzable`). This is an abstention, not a ' +
+          'clean result.',
+      },
+    };
+  }
+  if (candidates !== 0) return listed;
   return {
+    ...listed,
     abstention: {
       reason: 'no-candidate-files',
       message:
@@ -75,6 +194,57 @@ export function withCraftAbstention(
         '`files` explicitly or point `path` at the directory that holds them.',
     },
   };
+}
+
+/** One entry per file, keeping the first reason recorded for it. */
+function dedupeUnanalyzable(
+  unanalyzable: readonly CraftUnanalyzableFile[]
+): CraftUnanalyzableFile[] {
+  const seen = new Set<string>();
+  const out: CraftUnanalyzableFile[] = [];
+  for (const entry of unanalyzable) {
+    if (seen.has(entry.file)) continue;
+    seen.add(entry.file);
+    out.push(entry);
+  }
+  return out;
+}
+
+/**
+ * The line a craft command prints when a run produced no findings. Only a run
+ * that examined every candidate may print the plain "No <noun> findings.": an
+ * abstention says it looked at nothing, and an unanalyzable file means part of
+ * the scope went unexamined (#2765).
+ */
+export function craftEmptyResultLine(
+  noun: string,
+  summary: { abstention?: CraftAbstention; unanalyzable?: readonly CraftUnanalyzableFile[] }
+): string {
+  if (summary.abstention !== undefined) return `Abstained: ${summary.abstention.message}`;
+  const unexamined = summary.unanalyzable?.length ?? 0;
+  if (unexamined > 0) {
+    return (
+      `No ${noun} findings in the files examined — but ${unexamined} file(s) could not be ` +
+      'examined, so this is not a clean result.'
+    );
+  }
+  return `No ${noun} findings.`;
+}
+
+/**
+ * Lines a craft command prints after its findings when a run did not examine
+ * every candidate, so an empty or short findings list is never read as a clean
+ * result. Empty when every candidate was examined.
+ */
+export function formatCraftUnanalyzable(
+  unanalyzable: readonly CraftUnanalyzableFile[] | undefined
+): string[] {
+  if (unanalyzable === undefined || unanalyzable.length === 0) return [];
+  return [
+    `Not examined: ${unanalyzable.length} file(s) could not be read or parsed, so this is not a ` +
+      'clean result for them:',
+    ...unanalyzable.map((u) => `  ${u.file}: ${u.reason}`),
+  ];
 }
 
 /**

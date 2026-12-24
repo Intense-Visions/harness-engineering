@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/naming-craft'
-sourceHash: '0ae7283ce096e526608a777b81bf7526f636301274f5872c6bebb5aa1fb67709'
+sourceHash: '93dc59627a7f52754930f2eb12e34673fa0b6bfbb427b5b6118ca366c8e86e85'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -27,7 +27,7 @@ export runNamingCraft
 import { sanitizePath } from '../mcp/utils/sanitize-path.js'
 import { craftClumpView } from '../shared/craft/findings/clumpable.js'
 import { deleteRunState, loadRunState, pruneOldRuns, saveRunState } from '../shared/craft/runs/store.js'
-import { CraftAbstention, withCraftAbstention } from '../shared/craft/scope.js'
+import { CraftAbstention, CraftUnanalyzableFile, extractCraftFileSync, readCraftFile, withCraftAbstention } from '../shared/craft/scope.js'
 import { NamingRubric, SEED_RUBRICS } from './catalog/rubrics/index.js'
 import { sampleConventions } from './extract/convention.js'
 import { ExtractedIdentifier, extractIdentifiers, isSupportedSourceFile } from './extract/identifiers.js'

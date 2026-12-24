@@ -17,6 +17,7 @@ import {
   type KnowledgeCraftInput,
   type KnowledgeCraftOutput,
 } from '../knowledge-craft/index.js';
+import { craftEmptyResultLine, formatCraftUnanalyzable } from '../shared/craft/scope.js';
 
 interface KnowledgeCraftCliOptions {
   files?: string[];
@@ -81,8 +82,9 @@ function printResult(
   const verbose = mode === OutputMode.VERBOSE;
   const { findings, summary } = result;
 
+  for (const line of formatCraftUnanalyzable(summary.unanalyzable)) console.log(line);
   if (findings.length === 0) {
-    console.log('No knowledge-entry findings.');
+    console.log(craftEmptyResultLine('knowledge-entry', summary));
   } else {
     const byFile = new Map<string, typeof findings>();
     for (const f of findings) {

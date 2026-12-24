@@ -54,7 +54,13 @@ import type {
   SiblingIndexOutcome,
 } from './findings/schema.js';
 import { craftClumpView } from '../shared/craft/findings/clumpable.js';
-import { withCraftAbstention, type CraftAbstention } from '../shared/craft/scope.js';
+import {
+  extractCraftFile,
+  readCraftFile,
+  withCraftAbstention,
+  type CraftAbstention,
+  type CraftUnanalyzableFile,
+} from '../shared/craft/scope.js';
 import { resolveScopedFiles } from '../shared/craft/extract/scoped-files.js';
 
 export type CodeCraftMode = 'inline' | 'in-session';
@@ -160,6 +166,8 @@ export interface CollectPromptsOutput {
   runFile?: string;
   /** Present only when the collect step examined zero candidates: `promptCount: 0` is then NOT a clean result (#2625). */
   abstention?: CraftAbstention;
+  /** Candidate files that could not be read or parsed (#2765); present when any. */
+  unanalyzable?: CraftUnanalyzableFile[];
   /**
    * The clone-index build outcome for this collection. On `budget-exceeded`
    * the `built` incidence covers only the units queued before the budget hit.
@@ -183,6 +191,8 @@ interface CodeRunMeta {
   filesScanned: number;
   filesSkippedNoUnit: number;
   unitsDetected: number;
+  /** Absent in run files persisted before #2765. */
+  unanalyzable?: CraftUnanalyzableFile[];
   /** Optional so a run-state file written before this field existed still finalizes. */
   siblingIndex?: SiblingIndexOutcome;
   /** Pairs every queued prompt to the data needed to build a finding. */
@@ -200,6 +210,7 @@ interface RunAccumulator {
   filesScanned: number;
   filesSkippedNoUnit: number;
   unitsDetected: number;
+  unanalyzable: CraftUnanalyzableFile[];
 }
 
 export async function runCodeCraft(input: CodeCraftInput): Promise<CodeCraftOutput> {
@@ -224,6 +235,7 @@ export async function runCodeCraft(input: CodeCraftInput): Promise<CodeCraftOutp
     filesScanned: 0,
     filesSkippedNoUnit: 0,
     unitsDetected: 0,
+    unanalyzable: [],
   };
 
   // One call per run, outside every loop (the NFR target).
@@ -256,7 +268,7 @@ export async function runCodeCraft(input: CodeCraftInput): Promise<CodeCraftOutp
         filesSkippedNoUnit: acc.filesSkippedNoUnit,
         unitsDetected: acc.unitsDetected,
       },
-      ...withCraftAbstention('code-craft', candidateFiles.length),
+      ...withCraftAbstention('code-craft', candidateFiles.length, 'files', acc.unanalyzable),
       runId: randomUUID(),
       siblingIndex: siblingIndexSummary(siblingRun),
     },
@@ -284,19 +296,19 @@ export async function collectCodeCraftPrompts(
   let filesScanned = 0;
   let filesSkippedNoUnit = 0;
   let unitsDetected = 0;
+  const unanalyzable: CraftUnanalyzableFile[] = [];
 
   // Resolved once per run, same as the inline path.
   const siblingRun = await resolveSiblingRun(projectRoot, input);
   const siblingCtx = siblingRun.ctx;
 
   outer: for (const file of candidateFiles) {
-    let source: string;
-    try {
-      source = fs.readFileSync(file, 'utf-8');
-    } catch {
+    const read = await readAndExtractUnits(file);
+    if (!read.ok) {
+      unanalyzable.push(read.unanalyzable);
       continue;
     }
-    const units = await extractCodeUnits(source, file);
+    const { source, units } = read.value;
     if (units.length === 0) {
       filesSkippedNoUnit++;
       continue;
@@ -330,6 +342,7 @@ export async function collectCodeCraftPrompts(
         `Projected at least ${pending.length} LLM prompts (budget: ${budget}). ` +
         'Re-invoke with smaller maxFiles / maxUnitsPerFile, or pass promptBudget to raise the ceiling.',
       siblingIndex,
+      ...withCraftAbstention('code-craft', candidateFiles.length, 'files', unanalyzable),
     };
   }
 
@@ -341,6 +354,7 @@ export async function collectCodeCraftPrompts(
     filesScanned,
     filesSkippedNoUnit,
     unitsDetected,
+    unanalyzable,
     siblingIndex,
     prompts: promptRecords,
   };
@@ -360,7 +374,7 @@ export async function collectCodeCraftPrompts(
     projection: { promptCount: pending.length, budget },
     runFile,
     siblingIndex,
-    ...withCraftAbstention('code-craft', candidateFiles.length),
+    ...withCraftAbstention('code-craft', candidateFiles.length, 'files', unanalyzable),
   };
 }
 
@@ -428,7 +442,9 @@ export async function finalizeCodeCraft(input: FinalizeCodeCraftInput): Promise<
       },
       ...withCraftAbstention(
         'code-craft',
-        state.meta.candidateFiles ?? state.meta.filesScanned + state.meta.filesSkippedNoUnit
+        state.meta.candidateFiles ?? state.meta.filesScanned + state.meta.filesSkippedNoUnit,
+        'files',
+        state.meta.unanalyzable
       ),
       runId: input.runId,
       ...(state.meta.siblingIndex !== undefined ? { siblingIndex: state.meta.siblingIndex } : {}),
@@ -453,6 +469,25 @@ interface CritiqueFileContext {
   siblings: SiblingContext | undefined;
 }
 
+/**
+ * Read one candidate and extract its units. A file that cannot be read or
+ * parsed comes back as unanalyzable (#2765): it is neither counted as a file
+ * with no units nor allowed to abort the run.
+ */
+async function readAndExtractUnits(
+  file: string
+): Promise<
+  | { ok: true; value: { source: string; units: CodeUnit[] } }
+  | { ok: false; unanalyzable: CraftUnanalyzableFile }
+> {
+  const read = readCraftFile(file);
+  if (!read.ok) return read;
+  const source = read.value;
+  const extracted = await extractCraftFile(file, () => extractCodeUnits(source, file));
+  if (!extracted.ok) return extracted;
+  return { ok: true, value: { source, units: extracted.value } };
+}
+
 /** Critique every substantive unit in one file across its applicable rubrics. */
 async function critiqueFile(
   file: string,
@@ -461,13 +496,12 @@ async function critiqueFile(
   acc: RunAccumulator,
   siblings: SiblingContext | undefined
 ): Promise<void> {
-  let source: string;
-  try {
-    source = fs.readFileSync(file, 'utf-8');
-  } catch {
+  const read = await readAndExtractUnits(file);
+  if (!read.ok) {
+    acc.unanalyzable.push(read.unanalyzable);
     return;
   }
-  const units = await extractCodeUnits(source, file);
+  const { source, units } = read.value;
   if (units.length === 0) {
     acc.filesSkippedNoUnit++;
     return;

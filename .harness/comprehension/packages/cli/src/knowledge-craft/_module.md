@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/knowledge-craft'
-sourceHash: '76e1f568b914ae1080bc6efe9f4b07f65ddb77499e94f7e13fa93a8bc83605d4'
+sourceHash: '7a5a653fedce40631cf31cf42a9f22e143cfb41e348ba39428f20bf7a0eb1c1e'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -29,7 +29,7 @@ import { resolveScopedFiles } from '../shared/craft/extract/scoped-files.js'
 import { craftClumpView } from '../shared/craft/findings/clumpable.js'
 import { InSessionLlmProvider, LlmProvider, getProvider } from '../shared/craft/llm/provider.js'
 import { deleteRunState, loadRunStateOrThrow, pruneOldRuns, saveRunState } from '../shared/craft/runs/store.js'
-import { CraftAbstention, withCraftAbstention } from '../shared/craft/scope.js'
+import { CraftAbstention, CraftUnanalyzableFile, readCraftFile, withCraftAbstention } from '../shared/craft/scope.js'
 import { KnowledgeRubric, SEED_RUBRICS } from './catalog/rubrics/index.js'
 import { DiscoveredEntry, KNOWLEDGE_ROOT, discoverKnowledgeEntries } from './extract/discover.js'
 import { KnowledgeCraftOutput, KnowledgeFinding } from './findings/schema.js'

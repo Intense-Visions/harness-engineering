@@ -11,6 +11,7 @@ import { logger } from '../output/logger';
 import { ExitCode } from '../utils/errors';
 import { integerFlag } from '../utils/flag-parsers';
 import { runApiCraft, type ApiCraftInput, type ApiCraftOutput } from '../api-craft/index.js';
+import { craftEmptyResultLine, formatCraftUnanalyzable } from '../shared/craft/scope.js';
 
 interface ApiCraftCliOptions {
   files?: string[];
@@ -88,8 +89,9 @@ function printResult(
   const verbose = mode === OutputMode.VERBOSE;
   const { findings, summary } = result;
 
+  for (const line of formatCraftUnanalyzable(summary.unanalyzable)) console.log(line);
   if (findings.length === 0) {
-    console.log('No API-craft findings.');
+    console.log(craftEmptyResultLine('API-craft', summary));
   } else {
     const byFile = new Map<string, typeof findings>();
     for (const f of findings) {
