@@ -3457,7 +3457,7 @@ Manage the project roadmap: show, add, update, remove, promote, sync, groom feat
       "type": "boolean"
     },
     "initiative": {
-      "description": "For add/update: the product initiative this row serves, as <kind>:<ref> (e.g. \"ivwork:F-12\"), written as the row's Initiative field. An empty string (or null) clears it on update. A malformed value is refused and nothing is written.",
+      "description": "For add/update: the product initiative this row serves, as <kind>:<ref> (e.g. \"ivwork:F-12\"), written as the row's Initiative field. An empty string (or null) clears it on update. A malformed value is refused and nothing is written. With roadmap.evidence configured, an IV Work feature may be given as F-12 or as an issue key (IV-123): it is looked up and stored as ivwork:F-<n>, and a feature the credential cannot see is left unlinked.",
       "type": "string"
     },
     "milestone": {
