@@ -1083,24 +1083,40 @@ Configures roadmap management and external tracker synchronization.
 
 ### RoadmapConfig Object
 
-| Field     | Type                           | Required | Default         | Description                                               |
-| --------- | ------------------------------ | -------- | --------------- | --------------------------------------------------------- |
-| `mode`    | `"file-backed" \| "file-less"` | No       | `"file-backed"` | Roadmap storage mode. See §"Mode validation rules" below. |
-| `tracker` | `TrackerConfig`                | No       | —               | External tracker sync settings                            |
+| Field      | Type                           | Required | Default         | Description                                                          |
+| ---------- | ------------------------------ | -------- | --------------- | -------------------------------------------------------------------- |
+| `mode`     | `"file-backed" \| "file-less"` | No       | `"file-backed"` | Roadmap storage mode. See §"Mode validation rules" below.            |
+| `tracker`  | `TrackerConfig`                | No       | —               | External tracker sync settings                                       |
+| `evidence` | `RoadmapEvidenceConfig`        | No       | —               | Opt-in evidence reporter. See §"RoadmapEvidenceConfig Object" below. |
 
 The canonical source of the `"file-backed"` default is `RoadmapConfigSchema` in `packages/cli/src/config/schema.ts` (`mode: z.enum([...]).default('file-backed')`). After Zod parses a config, `roadmap.mode` is always populated.
 
 ### TrackerConfig Object
 
-| Field              | Type                            | Required | Description                                           |
-| ------------------ | ------------------------------- | -------- | ----------------------------------------------------- |
-| `kind`             | `"github"` (literal)            | Yes      | Tracker kind (currently only `"github"` is supported) |
-| `repo`             | `string`                        | No       | Repository in `"owner/repo"` format                   |
-| `labels`           | `string[]`                      | No       | Labels auto-applied to synced issues for filtering    |
-| `statusMap`        | `Record<RoadmapStatus, string>` | Yes      | Maps roadmap status to external tracker status        |
-| `reverseStatusMap` | `Record<string, string>`        | No       | Maps external status back to roadmap status           |
+| Field              | Type                            | Required | Description                                        |
+| ------------------ | ------------------------------- | -------- | -------------------------------------------------- |
+| `kind`             | `"github"` \| `"pnyon"`         | Yes      | Tracker kind (see below)                           |
+| `repo`             | `string`                        | No       | Repository in `"owner/repo"` format                |
+| `labels`           | `string[]`                      | No       | Labels auto-applied to synced issues for filtering |
+| `statusMap`        | `Record<RoadmapStatus, string>` | Yes      | Maps roadmap status to external tracker status     |
+| `reverseStatusMap` | `Record<string, string>`        | No       | Maps external status back to roadmap status        |
+
+The fields above are the `"github"` kind's. The `"pnyon"` kind (a Waypoint tracker, file-less mode) takes `url` (the per-Outpost API base URL, required) and an optional `token`, which falls back to the `PNYON_TOKEN` environment variable.
 
 The `statusMap` keys are roadmap statuses: `"backlog"`, `"planned"`, `"in-progress"`, `"done"`, `"blocked"`. Values are the corresponding external tracker statuses (e.g., `"open"`, `"closed"`).
+
+### RoadmapEvidenceConfig Object
+
+Opt-in, one-way reporting of roadmap rows linked with an `Initiative` to a planning tool. Without this block nothing is installed and roadmap writes do no extra work. The schema is strict: an unknown key is an error, and so is a `token` or `key` (credentials come from `harness login ivwork` or the `IVWORK_KEY` environment variable, never from committed config). File-less mode is refused.
+
+| Field       | Type                 | Required | Default                                  | Description                                                              |
+| ----------- | -------------------- | -------- | ---------------------------------------- | ------------------------------------------------------------------------ |
+| `kind`      | `"ivwork"` (literal) | Yes      | —                                        | The sink                                                                 |
+| `workspace` | `string`             | Yes      | —                                        | The IV Work workspace key (lower-case letters, digits and `-`, up to 64) |
+| `source`    | `string`             | No       | `github.com/<owner>/<repo>` (git remote) | Names this repository: lower-case `host/owner/repo`                      |
+| `url`       | `string` (https)     | No       | `"https://work-api.intensevisions.com"`  | API base URL, https only, with no user, query or fragment                |
+
+See the [Roadmap Evidence guide](../guides/roadmap-evidence.md) for signing in, what is sent and when.
 
 ### Mode validation rules
 

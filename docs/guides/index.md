@@ -159,6 +159,17 @@ Complete guide to the harness roadmap system — structure, management, sync, an
 
 **Best for:** Teams using `docs/roadmap.md` for project tracking and planning
 
+### [Roadmap Evidence](./roadmap-evidence.md)
+
+Report roadmap rows linked to a product initiative to a planning tool (IV Work), one way and opt-in:
+
+- Linking rows with the `Initiative` field, and the link check in `manage_roadmap`
+- The `roadmap.evidence` config, `harness login ivwork` and `IVWORK_KEY`
+- Exactly what is sent, and when: after writes, and `harness roadmap report` snapshots in CI
+- Troubleshooting by error code
+
+**Best for:** Teams that track product initiatives in IV Work and want progress from the roadmap
+
 ### [Running Maintenance On Demand](./on-demand-maintenance.md)
 
 Run the harness maintenance registry on demand, without an orchestrator, using `harness maintenance run`:

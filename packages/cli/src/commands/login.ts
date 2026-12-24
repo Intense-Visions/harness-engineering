@@ -175,7 +175,7 @@ export function createLogoutCommand(): Command {
       else
         logger.info(
           "Signed out here. IV Work couldn't be reached to revoke the session; it lapses on its " +
-            'own, or revoke it in Work Studio › Settings › Integrations.'
+            'own, or revoke it in IV Work under Settings › Integrations.'
         );
     });
 }

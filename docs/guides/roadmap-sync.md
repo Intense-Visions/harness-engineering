@@ -110,7 +110,7 @@ The `Assignee`, `Priority`, and `External-ID` fields are conditionally emitted â
 - It is emitted after `External-ID` and only when set (or authored as `â€”`), so adding it to a row changes exactly one line.
 - Set or clear it with `manage_roadmap` (`initiative` on `add` and `update`; `null` or `""` clears it). A malformed value is refused before anything is written.
 - In file-less mode it lives in the issue body's metadata block as `initiative: ivwork:F-12`, and `harness roadmap migrate --to=file-less` carries it over.
-- Nothing in harness reads it today but evidence reporters (see [the proposal](../changes/roadmap-evidence-reporter/proposal.md)); a roadmap that doesn't use it is unchanged.
+- Only the opt-in evidence reporter reads it: see [Roadmap Evidence](./roadmap-evidence.md), which also covers the link check that turns `IV-123` into `ivwork:F-<n>`. A roadmap that doesn't use it is unchanged.
 
 ### Feature Statuses
 
