@@ -200,7 +200,7 @@ export function orchestratorProxyMiddleware() {
       }
 
       // Forward the response as-is
-      return new Response(resp.body, {
+      return new Response(endCleanlyOnAbort(resp.body, controller.signal), {
         status: resp.status,
         statusText: resp.statusText,
         headers: resp.headers,
@@ -210,6 +210,37 @@ export function orchestratorProxyMiddleware() {
       return c.json({ error: `Orchestrator proxy error: ${formatProxyErrorMessage(err)}` }, 502);
     }
   };
+}
+
+/**
+ * Pass an upstream body through, but when the proxy itself aborted the request
+ * (shutdown, through {@link closeProxyConnections}) end the stream cleanly
+ * instead of erroring it. Erroring it made @hono/node-server log an AbortError
+ * stack and write "Error: This operation was aborted" into the client's body.
+ * A failure the proxy did not cause (the orchestrator dies mid-stream) is still
+ * passed on as an error.
+ */
+function endCleanlyOnAbort(
+  body: ReadableStream<Uint8Array> | null,
+  signal: AbortSignal
+): ReadableStream<Uint8Array> | null {
+  if (!body) return body;
+  const reader = body.getReader();
+  return new ReadableStream<Uint8Array>({
+    async pull(stream) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) stream.close();
+        else stream.enqueue(value);
+      } catch (err) {
+        if (signal.aborted) stream.close();
+        else stream.error(err);
+      }
+    },
+    cancel(reason) {
+      return reader.cancel(reason);
+    },
+  });
 }
 
 function handleWsUpgrade(
@@ -264,6 +295,16 @@ function handleWsUpgrade(
 
     upstream.on('error', () => socket.destroy());
     socket.on('error', () => upstream.destroy());
+  });
+
+  // The orchestrator refused the upgrade (any reply but 101, e.g. 403): pass
+  // its status line on and end the client socket, rather than leave the client
+  // waiting on a socket that never answers. The entry leaves the registry when
+  // that socket closes, like any other; until then shutdown can still end it.
+  proxyReq.on('response', (res) => {
+    res.resume();
+    const status = `${res.statusCode ?? 502} ${res.statusMessage ?? ''}`.trimEnd();
+    socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
   });
 
   proxyReq.on('error', (err) => {

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/dashboard/tests/server'
-sourceHash: 'bf49ba5075e0af3983da79593a27606d30a691e692dd4912685ae4d833c0ecde'
+sourceHash: '4c78fe06c6cb1c2bc4155f2fda97c3853f6a9c2073810becf5ceda4973132895'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
