@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/config'
-sourceHash: 'f931d1afc75486d66b78b970bda43f54d12a145057bdcc5c89b90d3f694a48c3'
+sourceHash: 'cd81b25ae8c955cad909220b77101c8adf83cff079ef4f806ba1a1f21d3d82a2'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -21,6 +21,7 @@ members:
     'local-models-harness-fit-schema.test.ts',
     'review-schema.test.ts',
     'rollback-schema.test.ts',
+    'schema.roadmap-evidence.test.ts',
     'schema.roadmap-mode.test.ts',
     'schema.test.ts',
     'schema.tracker-kind.test.ts',

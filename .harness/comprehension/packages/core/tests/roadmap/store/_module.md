@@ -1,12 +1,13 @@
 ---
 schemaVersion: 1
 module: 'packages/core/tests/roadmap/store'
-sourceHash: 'db85fa26db7d31ee00cb776b641916ca58081bfa84f8ebe2dfc0a0f383bd92b9'
+sourceHash: '8fc924ae9d4c3690f8ca5e66e2f49d989b059dc0a07f02f8c094ea5d8e9182bf'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
 members:
   [
+    'apply-diff-evidence.test.ts',
     'apply-diff.test.ts',
     'archive.test.ts',
     'assembler.test.ts',
@@ -56,6 +57,7 @@ export feat
 ## Dependency Slice
 
 ```
+import * as reporter from '../../../src/roadmap/evidence/reporter'
 import { detectRoadmapStorageMode } from '../../../src/roadmap/load-mode'
 import { parseAssignmentHistory, parseRoadmap } from '../../../src/roadmap/parse'
 import { findUnpreservedLines } from '../../../src/roadmap/preservation'
@@ -79,5 +81,5 @@ import { AssignmentRecord, Err, FeatureStatus, Ok, Result, Roadmap, RoadmapFeatu
 import * as fsp from 'node:fs/promises'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 ```

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands/roadmap'
-sourceHash: 'c4ff300b818101233d941910520aa49389c15fff58499a53ca50bc7f0b64beef'
+sourceHash: '4a310fe942c2f05683c103efb6e03eedada883e6d9891a806884d26d7e7c3eb2'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -15,6 +15,7 @@ members:
     'reconcile.ts',
     'referenced-issues.ts',
     'regen.ts',
+    'report.ts',
     'shard-io.ts',
     'shard.ts',
     'sync-deps.ts',
@@ -49,12 +50,14 @@ import { logger } from '../../output/logger'
 import { envEnabled } from '../../utils/env-flag'
 import { CLIError, ExitCode } from '../../utils/errors'
 import { integerFlag, parseIntegerValue } from '../../utils/flag-parsers'
+import { CLI_VERSION } from '../../version'
 import { DEFAULT_REGEN_COMMAND, HOOK_BLOCK_BEGIN, HOOK_BLOCK_END, buildRegenBlock, createRoadmapInstallHookCommand, mergeHookContent, runRoadmapInstallHook } from './install-hook'
 import { createRoadmapMigrateCommand } from './migrate'
 import { acquireMigrateLock, isRefusal } from './migrate-lock'
 import { createRoadmapReconcileCommand } from './reconcile'
 import { createRoadmapReferencedIssuesCommand } from './referenced-issues'
 import { createRoadmapRegenCommand } from './regen'
+import { createRoadmapReportCommand } from './report'
 import { createRoadmapShardCommand } from './shard'
 import { NodeShardIO, createNodeShardIO } from './shard-io'
 import { createRoadmapSyncCommand } from './sync'
@@ -68,7 +71,7 @@ import { PoolSnapshotStore, resolvePreferredLocalModel } from './triage-pool.js'
 import { TriageProviderConfig, resolveTriageProvider } from './triage-provider.js'
 import { BrainstormReportRow, runApproveCommand } from './triage.js'
 import { createRoadmapUnshardCommand } from './unshard'
-import { DenominatedMetric, Err, ExternalSyncOptions, ExternalTicketState, GitHubIssuesSyncAdapter, Ok, PnyonSyncAdapter, PnyonTrackerAdapter, Result, Roadmap, RoadmapFeature, RoadmapMeta, RoadmapStore, RoadmapTrackerClient, Shard, ShardIO, SuppressedInbound, SyncResult, TrackedFeature, TrackerSyncAdapter, TrackerSyncConfig, assertRegeneratedRoundTrip, assertSemanticRoundTrip, buildExternalId, census, createTrackerClient, diagnoseTrackerSyncConfig, eventSourcing, explainTrackerSyncConfig, fullSync, loadProjectRoadmapMode, loadTrackerClientConfigFromProject, loadTrackerSyncConfig, migrate, parseReferencedIssues, parseRoadmap, reconcileDoneFromClosedIssues, regenerate, resolveRoadmapStore, resolveRoadmapStoreForFile, roadmapSourceExists, roadmapToShards, serializeMeta, serializeRoadmap, serializeShard, unknownPopulation, verdictForMetrics, writeRegeneratedRoadmap } from '@harness-engineering/core'
+import { DenominatedMetric, Err, EvidenceAnswer, EvidenceDeps, EvidenceObservation, EvidenceReport, EvidenceSkippedRow, ExternalSyncOptions, ExternalTicketState, GitHubIssuesSyncAdapter, IVWORK_NOT_SIGNED_IN, Ok, PnyonSyncAdapter, PnyonTrackerAdapter, Result, Roadmap, RoadmapFeature, RoadmapMeta, RoadmapStore, RoadmapTrackerClient, Shard, ShardIO, SuppressedInbound, SyncResult, TrackedFeature, TrackerSyncAdapter, TrackerSyncConfig, assertRegeneratedRoundTrip, assertSemanticRoundTrip, buildEvidenceSnapshotReport, buildExternalId, census, createIvWorkContext, createTrackerClient, diagnoseTrackerSyncConfig, ensureEvidenceReporter, eventSourcing, explainTrackerSyncConfig, fullSync, ivworkRefOf, loadProjectRoadmapMode, loadTrackerClientConfigFromProject, loadTrackerSyncConfig, migrate, parseReferencedIssues, parseRoadmap, reconcileDoneFromClosedIssues, regenerate, resolveRoadmapStore, resolveRoadmapStoreForFile, roadmapSourceExists, roadmapToShards, serializeMeta, serializeRoadmap, serializeShard, unknownPopulation, verdictForMetrics, writeRegeneratedRoadmap } from '@harness-engineering/core'
 import { GraphNode, GraphStore } from '@harness-engineering/graph'
 import { AnalysisProvider, AnthropicAnalysisProvider, ForkGenerator, OpenAICompatibleAnalysisProvider, PrecedentLookup, RatchetOutcome, RatchetStage, StagedGoNoGoCandidate, V1_MAX_STAGE, dispatchableShapeKey, resolveGoNoGoStaged, resolveStage, shapeKey } from '@harness-engineering/intelligence'
 import { BrainstormWiringDeps, PoolState, PoolStateStore, RankProfile, RankableCandidate, TriageMarkItem, TriageVerdict, WiredBrainstormResult, artifactPresenceFromIssue, detectScopeTier, markApprovedForDispatch, poolStateToCandidates, precedentLookupFromStored, rankTriageCandidates, runBrainstormForIssue, triageIssue } from '@harness-engineering/orchestrator'

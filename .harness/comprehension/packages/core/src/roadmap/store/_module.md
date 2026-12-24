@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/src/roadmap/store'
-sourceHash: 'aa25654fc1751d7669efb244e0808dc3d864b8832f798943d9488a5c2f821ca3'
+sourceHash: '59406fa9239c02e4626729bab5d63b92e6d836ebd71d65057b7c1192ddeafcf7'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -71,6 +71,7 @@ export writeRegeneratedRoadmap
 
 ```
 import { UnreadableAssignmentHistoryError, extractAssignmentHistorySection, findAssignmentHistoryHeadingIndex, stripAssignmentHistorySection } from '../assignment-history'
+import * as evidence from '../evidence/reporter'
 import { parseFeatureHeading } from '../heading'
 import { detectRoadmapStorageMode } from '../load-mode'
 import { parseAssignmentHistory, parseFeatureBlock, parseRoadmap } from '../parse'

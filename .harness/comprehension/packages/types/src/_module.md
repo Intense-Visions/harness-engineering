@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/types/src'
-sourceHash: '71ced34e75db47d988f04d6083ee9a33c666e3ef662ea085e27dcb6dcb4d96d0'
+sourceHash: '114e8b1d385196f802d9ce7fc2e7ba45148897411ce8f5b030f55b47f1a050de'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -32,6 +32,7 @@ members:
     'proposals.ts',
     'pulse.ts',
     'result.ts',
+    'roadmap-evidence.ts',
     'roadmap.ts',
     'session-state.ts',
     'sessions.ts',
@@ -337,6 +338,8 @@ export REVIEW_SKIP_REASONS
 export REVIEW_STAMP_STATES
 export REVIEW_TIERS
 export REVIEW_TIER_DEMOTIONS
+export ROADMAP_EVIDENCE_SOURCE_PATTERN
+export ROADMAP_EVIDENCE_WORKSPACE_PATTERN
 export ReadReviewDecision
 export ReceiptReadProblem
 export ReceiptUnreadReason
@@ -373,6 +376,8 @@ export ReviewerRecord
 export Roadmap
 export RoadmapAutoTriageConfig
 export RoadmapConfig
+export RoadmapEvidenceConfig
+export RoadmapEvidenceConfigSchema
 export RoadmapFeature
 export RoadmapFrontmatter
 export RoadmapGroup
