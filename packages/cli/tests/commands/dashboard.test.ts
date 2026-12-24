@@ -302,6 +302,7 @@ describe('dashboard action', () => {
   // review9 on #2823: a SIGTERM to `harness dashboard` killed it and orphaned
   // the server it spawned (still holding the API port).
   describe('signal forwarding', () => {
+    const realPlatformDescriptor = Object.getOwnPropertyDescriptor(process, 'platform');
     const before = { SIGINT: 0, SIGTERM: 0 };
     beforeEach(() => {
       before.SIGINT = process.listenerCount('SIGINT');
@@ -312,6 +313,20 @@ describe('dashboard action', () => {
         for (const l of process.listeners(sig).slice(before[sig])) process.removeListener(sig, l);
       }
     });
+
+    // Run a test under a given process.platform, restoring the real value even
+    // when the test throws, so the stub never leaks into another test. Each
+    // test names its platform, so both branches are pinned on every CI leg
+    // (#2827: the POSIX assertions ran unstubbed and failed on Windows).
+    async function onPlatform(platform: NodeJS.Platform, body: () => Promise<void>): Promise<void> {
+      const real = Object.getOwnPropertyDescriptor(process, 'platform')!;
+      Object.defineProperty(process, 'platform', { value: platform, configurable: true });
+      try {
+        await body();
+      } finally {
+        Object.defineProperty(process, 'platform', real);
+      }
+    }
 
     async function startDashboard(): Promise<ReturnType<typeof createMockChild>> {
       const child = createMockChild();
@@ -325,37 +340,43 @@ describe('dashboard action', () => {
       return child;
     }
 
-    it('forwards SIGTERM and SIGINT to the server', async () => {
-      const child = await startDashboard();
-      process.emit('SIGTERM');
-      expect(child.kill).toHaveBeenCalledWith('SIGTERM');
-      process.emit('SIGINT');
-      expect(child.kill).toHaveBeenCalledWith('SIGINT');
-    });
+    it.each(['linux', 'darwin'] as const)(
+      'forwards SIGTERM and SIGINT to the server on %s',
+      (platform) =>
+        onPlatform(platform, async () => {
+          const child = await startDashboard();
+          process.emit('SIGTERM');
+          expect(child.kill).toHaveBeenCalledWith('SIGTERM');
+          process.emit('SIGINT');
+          expect(child.kill).toHaveBeenCalledWith('SIGINT');
+        })
+    );
 
     // review9 on #2827: on Windows child.kill() terminates the child outright,
     // and the console already delivers Ctrl+C to it, so forwarding would kill
     // the server before its graceful shutdown.
-    it('forwards nothing on win32', async () => {
-      const realPlatform = process.platform;
-      Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
-      try {
+    it('forwards nothing on win32', () =>
+      onPlatform('win32', async () => {
         const child = await startDashboard();
         expect(process.listenerCount('SIGINT')).toBe(before.SIGINT);
         expect(process.listenerCount('SIGTERM')).toBe(before.SIGTERM);
+        process.emit('SIGTERM');
+        process.emit('SIGINT');
         expect(child.kill).not.toHaveBeenCalled();
-      } finally {
-        Object.defineProperty(process, 'platform', { value: realPlatform, configurable: true });
-      }
-    });
+      }));
 
-    it('stops forwarding once the server has exited', async () => {
-      const child = await startDashboard();
-      const added = process.listenerCount('SIGTERM') - before.SIGTERM;
-      expect(added).toBe(1);
-      child._handlers['exit']?.(0);
-      expect(process.listenerCount('SIGTERM')).toBe(before.SIGTERM);
-      expect(process.listenerCount('SIGINT')).toBe(before.SIGINT);
+    it('stops forwarding once the server has exited', () =>
+      onPlatform('linux', async () => {
+        const child = await startDashboard();
+        expect(process.listenerCount('SIGTERM') - before.SIGTERM).toBe(1);
+        expect(process.listenerCount('SIGINT') - before.SIGINT).toBe(1);
+        child._handlers['exit']?.(0);
+        expect(process.listenerCount('SIGTERM')).toBe(before.SIGTERM);
+        expect(process.listenerCount('SIGINT')).toBe(before.SIGINT);
+      }));
+
+    it('leaves process.platform as it found it', () => {
+      expect(Object.getOwnPropertyDescriptor(process, 'platform')).toEqual(realPlatformDescriptor);
     });
   });
 });
