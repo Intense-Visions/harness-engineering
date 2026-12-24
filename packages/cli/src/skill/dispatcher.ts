@@ -361,10 +361,14 @@ const PROBLEM_TERMS: ReadonlySet<string> = new Set([
  * A query with any longer word that names a topic ("ui accessibility audit",
  * "ci caching dependencies") never falls back: that word is the topic, and a
  * skill matching only "ui" or "ci" must not outrank the skills about it.
+ *
+ * `excluded` names skills the caller will not return (`neverSuggest`); they do
+ * not count as covering the domain.
  */
 export function skillQueryTerms(
   index: SkillsIndex,
-  queryTerms: string[]
+  queryTerms: string[],
+  excluded: ReadonlySet<string> = new Set()
 ): (entry: SkillIndexEntry, skillName: string) => string[] {
   const shortTerms = queryTerms.filter((t) => SHORT_QUERY_TERMS.has(t));
   const longTerms = queryTerms.filter((t) => !SHORT_QUERY_TERMS.has(t));
@@ -379,7 +383,11 @@ export function skillQueryTerms(
     return new Set([...m.keyword, ...m.name]);
   };
   const isShort = (t: string): boolean => SHORT_QUERY_TERMS.has(t);
+  // A skill the caller will never return (neverSuggest) cannot cover the
+  // domain: banning one skill about both "fix" and "ci" must not leave
+  // "fix ci" with no CI skill at all.
   const domainCoveredByLongTerm = Object.entries(index.skills).some(([name, entry]) => {
+    if (excluded.has(name)) return false;
     const matched = [...matchedSet(entry, name)];
     return matched.some(isShort) && matched.some((t) => !isShort(t));
   });
@@ -519,7 +527,8 @@ export function suggest(
   config?: DispatcherConfig
 ): SuggestResult {
   const queryTerms = queryTermsOf(taskDescription);
-  const termsFor = skillQueryTerms(index, queryTerms);
+  const banned = new Set(config?.neverSuggest ?? []);
+  const termsFor = skillQueryTerms(index, queryTerms, banned);
   // 0.7 / 0.34 are the cutoffs for a one- or two-term task; see scoreCutoff.
   const autoInjectCutoff = scoreCutoff(0.7, scoringTermCount(queryTerms));
   const recommendCutoff = scoreCutoff(RECOMMEND_CUTOFF, scoringTermCount(queryTerms));
@@ -527,7 +536,6 @@ export function suggest(
   const behavioralScored: Suggestion[] = [];
   let autoInjectKnowledge: Suggestion[] = [];
   let knowledgeRecommendations: Suggestion[] = [];
-  const banned = new Set(config?.neverSuggest ?? []);
 
   for (const [name, entry] of Object.entries(index.skills)) {
     if (banned.has(name)) continue;

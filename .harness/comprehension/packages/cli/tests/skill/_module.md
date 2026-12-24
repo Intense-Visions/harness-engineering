@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/skill'
-sourceHash: 'c9d454236407fe004df21ddb6dce00296d8fd5f4e3aa51ff53b3ff66dfd726fe'
+sourceHash: '1ab55bbaeb9c9889698ea342d74bb4a691c1d84ce2fbab1d43a317a93ee99788'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -33,6 +33,7 @@ members:
     'schema.test.ts',
     'search-recall.test.ts',
     'signal-extractor.test.ts',
+    'skill-matching-qr5.test.ts',
     'skill-matching-residuals.test.ts',
     'stack-profile.test.ts',
   ]
