@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/skill'
-sourceHash: '7376ad4e27d1814350c6edcec56ccd27eb28fb3807c63d7a8cb9e1f281684d66'
+sourceHash: 'a2a34874acc86a5a47aebaa472aac72dea592ada333b1e3d4cf90c259e266dce'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent

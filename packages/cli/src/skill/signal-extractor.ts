@@ -61,14 +61,15 @@ const MARKER_INFLECTIONS =
 const SHORT_MARKER_INFLECTIONS = 's?';
 
 /**
- * Stems whose `-ize` verb is the same topic (`container` -> `containerized`,
- * `normal` -> `normalize`, `visual` -> `visualize`). An allowlist, not a rule:
- * most stems drift under `-ize` (`author` -> `authorized`, `local` ->
- * `localize`, `organ` -> `organize`, `special` -> `specialized`), and no stem
- * length separates the two groups (`author` and `normal` are both six letters).
+ * A small allowlist, chosen from a scan of the catalog, of stems that take
+ * `-ize` (`container` -> `containerized`, `memo` -> `memoize`, `normal` ->
+ * `normalize`, `visual` -> `visualize`). Most stems drift under `-ize`
+ * (`author` -> `authorized`, `local` -> `localize`, `organ` -> `organize`,
+ * `special` -> `specialized`), and no stem length separates the two groups
+ * (`author` and `normal` are both six letters).
  * The `-ization` nouns are left out for the same reason.
  */
-const IZE_STEMS: ReadonlySet<string> = new Set(['container', 'normal', 'visual']);
+const IZE_STEMS: ReadonlySet<string> = new Set(['container', 'memo', 'normal', 'visual']);
 const IZE_INFLECTIONS = '(?:ize|izes|ized|izing)';
 
 const markerPatternCache = new Map<string, RegExp>();

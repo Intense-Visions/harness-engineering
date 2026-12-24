@@ -82,6 +82,14 @@ describe('S2: only allow-listed stems take -ize', () => {
     expect(containsMarker('normalize the schema', 'normal')).toBe(true);
   });
 
+  it('memo matches memoize (react-memoization-pattern keyword)', () => {
+    expect(containsMarker('memoize the selector', 'memo')).toBe(true);
+  });
+
+  it('visual matches visualize', () => {
+    expect(containsMarker('visualize the data', 'visual')).toBe(true);
+  });
+
   it('author does not match authorized, local does not match localize', () => {
     expect(containsMarker('authorized requests only', 'author')).toBe(false);
     expect(matchesWholeWord('author', 'authorized')).toBe(false);
