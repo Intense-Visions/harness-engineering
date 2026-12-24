@@ -22,7 +22,7 @@ describe('createDashboardShutdown', () => {
     const stop = vi.fn(() => drain.promise);
     const shutdown = createDashboardShutdown({
       server: { close: (cb) => (closeCb = cb as () => void) },
-      sseManager: { stop },
+      sseManager: { stop, closeConnections: vi.fn(() => Promise.resolve()) },
       exit,
       log: () => {},
       sseDrainMs: 1234,
@@ -37,13 +37,49 @@ describe('createDashboardShutdown', () => {
     await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(0));
   });
 
+  // review9 on #2823: nothing required the server to have closed before exit 0.
+  it('does not exit 0 while the server is still closing, even with the drain done', async () => {
+    let closeCb: (() => void) | undefined;
+    const exit = vi.fn();
+    const closeConnections = vi.fn(() => Promise.resolve());
+    const shutdown = createDashboardShutdown({
+      server: { close: (cb) => (closeCb = cb as () => void) },
+      sseManager: { stop: () => Promise.resolve(), closeConnections },
+      exit,
+      log: () => {},
+    });
+    shutdown();
+    await vi.waitFor(() => expect(closeConnections).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(exit).not.toHaveBeenCalled(); // drain and stream close done; server not closed
+
+    closeCb!();
+    await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(0));
+  });
+
+  it('ends the SSE streams only after the drain', async () => {
+    const drain = deferred();
+    const closeConnections = vi.fn(() => Promise.resolve());
+    const shutdown = createDashboardShutdown({
+      server: { close: () => undefined },
+      sseManager: { stop: () => drain.promise, closeConnections },
+      exit: vi.fn(),
+      log: () => {},
+    });
+    shutdown();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(closeConnections).not.toHaveBeenCalled();
+    drain.resolve();
+    await vi.waitFor(() => expect(closeConnections).toHaveBeenCalledTimes(1));
+  });
+
   it('forces exit 1 when shutdown outlasts the budget, and ignores a second call', async () => {
     vi.useFakeTimers();
     const exit = vi.fn();
     const stop = vi.fn(() => new Promise<void>(() => {}));
     const shutdown = createDashboardShutdown({
       server: { close: () => undefined },
-      sseManager: { stop },
+      sseManager: { stop, closeConnections: vi.fn(() => Promise.resolve()) },
       exit,
       log: () => {},
       forceExitMs: 500,

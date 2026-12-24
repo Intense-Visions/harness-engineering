@@ -109,7 +109,8 @@ packages/dashboard/
       gather-cache.ts    Cache for expensive one-shot gatherers (security, perf, arch, anomalies)
       context.ts         ServerContext: project path, cache, SSE manager
       serve.ts           Entry point: binds the server; SIGINT/SIGTERM run shutdown.ts
-      shutdown.ts        Shutdown: stops the SSE loop (drains a running tick) and closes the server
+      shutdown.ts        Shutdown: drains and ends the SSE streams, closes the server
+      failure-streak.ts  Consecutive-failure counter: rate-limits the poll's error log
     shared/              Types, constants, and type guards shared between client and server
 ```
 
@@ -117,7 +118,7 @@ packages/dashboard/
 
 The dashboard uses three communication patterns:
 
-**SSE (Server-Sent Events)** -- The Overview, Health, Roadmap, and Graph pages subscribe to `/api/sse`. The server runs a shared polling loop (default 30s interval) that gathers roadmap, health, and graph data and broadcasts to all connected clients. Expensive checks (security, perf, arch, anomalies) run once on first connection and are cached for subsequent clients. On SIGINT or SIGTERM the server stops the polling loop and waits up to 4 s for a poll already running, while closing the HTTP server; it exits after 5 s regardless.
+**SSE (Server-Sent Events)** -- The Overview, Health, Roadmap, and Graph pages subscribe to `/api/sse`. The server runs a shared polling loop (default 30s interval) that gathers roadmap, health, and graph data and broadcasts to all connected clients. Expensive checks (security, perf, arch, anomalies) run once on first connection and are cached for subsequent clients. On SIGINT or SIGTERM the server stops the polling loop and waits up to 4 s for a poll already running, while closing the HTTP server. It then ends every open SSE stream and closes idle keep-alive sockets, so it exits 0 with a browser tab open; past 5 s it exits 1 regardless. The `harness dashboard` command forwards SIGINT and SIGTERM to the server it starts. A poll that keeps failing logs its 1st, 2nd, 4th, 8th, ... failure, and `GET /api/health-check` reports the streak as `sseTickFailures`.
 
 **WebSocket** -- The Orchestrator and Attention pages connect to the orchestrator's WebSocket at `/ws` for real-time snapshots of running agents, pending interactions, rate limits, and agent streaming events.
 

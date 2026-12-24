@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/dashboard/src/server'
-sourceHash: '4704433b507c6121f302e8ad65d53d52ab227cfdeaa81c46094c9325adeafa80'
+sourceHash: '0b1a6854c5799dcebe1bad057e581400d700137edb33e953ccf5be8dfedcc81b'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -9,6 +9,7 @@ members:
   [
     'cache.ts',
     'context.ts',
+    'failure-streak.ts',
     'gather-cache.ts',
     'identity.ts',
     'index.ts',
@@ -35,6 +36,7 @@ import { DashboardRole, coerceRole } from '../shared/roles'
 import { CacheEntry, ChecksData, OverviewData, ResolvedIdentity, SSEEvent } from '../shared/types'
 import { DataCache } from './cache'
 import { ServerContext, buildContext } from './context'
+import { FailureStreak } from './failure-streak'
 import { GatherCache } from './gather-cache'
 import { gatherAnomalies } from './gather/anomalies'
 import { gatherArch } from './gather/arch'

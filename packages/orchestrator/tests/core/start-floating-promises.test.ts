@@ -203,4 +203,58 @@ describe('Orchestrator.start() leaves no floating promise (#1868)', () => {
     await flushMacrotasks();
     expect(unhandled).toEqual([]);
   });
+
+  // A tick failing on every interval logged on every interval, forever. The
+  // log is now rate-limited (1st, 2nd, 4th, 8th, ... of a streak), the end of a
+  // streak is logged once, and the streak is in getSnapshot().tickFailures.
+  it('rate-limits a failing poll tick, reports the streak, and logs the recovery', async () => {
+    const boom = new Error('tick keeps failing');
+    let calls = 0;
+    const config = makeConfig(null);
+    (config.polling as { intervalMs: number }).intervalMs = 10;
+    orchestrator = new Orchestrator(config, 'Prompt', {
+      tracker: makeTracker(() => {
+        calls++;
+        // Tick 1 succeeds, ticks 2..9 fail (a streak of 8), later ticks succeed.
+        return calls === 1 || calls > 9 ? Promise.resolve(Ok([])) : Promise.reject(boom);
+      }),
+      backend: new MockBackend(),
+      execFileFn: noopExecFile,
+    });
+    const logger = (
+      orchestrator as unknown as {
+        logger: { error: (...a: unknown[]) => void; info: (...a: unknown[]) => void };
+      }
+    ).logger;
+    const errorSpy = vi.spyOn(logger, 'error');
+    const infoSpy = vi.spyOn(logger, 'info');
+    const streaks: number[] = [];
+    const sample = setInterval(() => {
+      const snap = orchestrator.getSnapshot() as { tickFailures: { poll: number } };
+      streaks.push(snap.tickFailures.poll);
+    }, 2);
+
+    await orchestrator.start();
+    try {
+      await vi.waitFor(
+        () =>
+          expect(infoSpy).toHaveBeenCalledWith(
+            'Orchestrator poll tick recovered after 8 consecutive failure(s)'
+          ),
+        { timeout: 10_000 }
+      );
+    } finally {
+      clearInterval(sample);
+    }
+
+    const failureLogs = errorSpy.mock.calls.filter((c) => c[0] === 'Orchestrator poll tick failed');
+    expect(
+      failureLogs.map((c) => (c[1] as { consecutiveFailures: number }).consecutiveFailures)
+    ).toEqual([1, 2, 4, 8]);
+    expect(Math.max(...streaks)).toBeGreaterThanOrEqual(1);
+    expect(
+      (orchestrator.getSnapshot() as { tickFailures: { poll: number; webhookDelivery: number } })
+        .tickFailures
+    ).toEqual({ poll: 0, webhookDelivery: 0 });
+  });
 });

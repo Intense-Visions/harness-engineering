@@ -12,8 +12,15 @@ export const DASHBOARD_FORCE_EXIT_MS = 5_000;
 export const DASHBOARD_SSE_DRAIN_MS = 4_000;
 
 export interface DashboardShutdownDeps {
-  server: { close(callback?: (err?: Error) => void): unknown };
-  sseManager: { stop(drainTimeoutMs?: number): Promise<void> };
+  server: {
+    close(callback?: (err?: Error) => void): unknown;
+    /** Node's http.Server method: ends keep-alive sockets with no request in flight. */
+    closeIdleConnections?(): void;
+  };
+  sseManager: {
+    stop(drainTimeoutMs?: number): Promise<void>;
+    closeConnections(): Promise<void>;
+  };
   exit: (code: number) => void;
   log?: (message: string) => void;
   forceExitMs?: number;
@@ -25,8 +32,15 @@ export interface DashboardShutdownDeps {
  * and waits (bounded) for a tick already running, while closing the HTTP
  * server; it exits 0 once both are done and 1 if they outlast the force-exit
  * budget. Before this, shutdown only closed the server, so a tick in progress
- * was cut off and `SSEManager.stop()`'s drain never ran. Repeat calls are
- * no-ops: the first shutdown, and its force exit, own the process.
+ * was cut off and `SSEManager.stop()`'s drain never ran.
+ *
+ * Once the drain is done it ends every open SSE stream. `server.close()` only
+ * completes when every connection has ended, and an SSE stream never ends on
+ * its own, so with a browser tab open shutdown always ran into the force exit
+ * and exited 1. It then closes the sockets left idle (a browser keeps its socket
+ * open after the stream ends). Exit 0 waits for the server to have closed, not only for the
+ * drain. Repeat calls are no-ops: the first shutdown, and its force exit, own
+ * the process.
  */
 export function createDashboardShutdown(deps: DashboardShutdownDeps): () => void {
   const {
@@ -47,7 +61,16 @@ export function createDashboardShutdown(deps: DashboardShutdownDeps): () => void
     const closed = new Promise<void>((resolve) => {
       server.close(() => resolve());
     });
-    const drained = sseManager.stop(sseDrainMs).catch(() => undefined);
+    // Drain first, so the last poll's broadcast reaches its clients, then end
+    // the streams so the server can finish closing.
+    const drained = sseManager
+      .stop(sseDrainMs)
+      .catch(() => undefined)
+      .then(() => sseManager.closeConnections())
+      .catch(() => undefined)
+      // A browser keeps its socket open (keep-alive) after the stream ends, and
+      // server.close() waits for it; close the sockets that are now idle.
+      .then(() => server.closeIdleConnections?.());
     void Promise.all([closed, drained]).then(() => exit(0));
   };
 }

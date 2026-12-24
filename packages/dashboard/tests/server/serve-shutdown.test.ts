@@ -3,8 +3,9 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 // Quality round 4 B-S2: pin that the real entry point (serve.ts) wires the SSE
 // manager into its SIGINT/SIGTERM shutdown. Before, it only closed the server.
 
-const { mockStop, mockClose } = vi.hoisted(() => ({
+const { mockStop, mockClose, mockCloseConnections } = vi.hoisted(() => ({
   mockStop: vi.fn(() => Promise.resolve()),
+  mockCloseConnections: vi.fn(() => Promise.resolve()),
   mockClose: vi.fn((cb?: () => void) => cb?.()),
 }));
 
@@ -18,7 +19,7 @@ vi.mock('../../src/server/orchestrator-proxy', () => ({
 }));
 vi.mock('../../src/server/index', () => ({
   app: { fetch: () => new Response('ok') },
-  sseManager: { stop: mockStop },
+  sseManager: { stop: mockStop, closeConnections: mockCloseConnections },
 }));
 
 describe('serve.ts shutdown wiring', () => {
@@ -49,6 +50,7 @@ describe('serve.ts shutdown wiring', () => {
 
     await vi.waitFor(() => expect(exits).toEqual([0]));
     expect(mockStop).toHaveBeenCalledTimes(1);
+    expect(mockCloseConnections).toHaveBeenCalledTimes(1);
     expect(mockClose).toHaveBeenCalledTimes(1);
   });
 });

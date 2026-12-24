@@ -27,6 +27,7 @@ function createMockChild() {
       handlers[event] = cb;
     }),
     unref: vi.fn(),
+    kill: vi.fn(),
     _handlers: handlers,
   };
 }
@@ -296,5 +297,49 @@ describe('dashboard action', () => {
     }).toThrow('process.exit');
 
     expect(mockExit).toHaveBeenCalledWith(1);
+  });
+
+  // review9 on #2823: a SIGTERM to `harness dashboard` killed it and orphaned
+  // the server it spawned (still holding the API port).
+  describe('signal forwarding', () => {
+    const before = { SIGINT: 0, SIGTERM: 0 };
+    beforeEach(() => {
+      before.SIGINT = process.listenerCount('SIGINT');
+      before.SIGTERM = process.listenerCount('SIGTERM');
+    });
+    afterEach(() => {
+      for (const sig of ['SIGINT', 'SIGTERM'] as const) {
+        for (const l of process.listeners(sig).slice(before[sig])) process.removeListener(sig, l);
+      }
+    });
+
+    async function startDashboard(): Promise<ReturnType<typeof createMockChild>> {
+      const child = createMockChild();
+      mockSpawn.mockReturnValue(child);
+      let callCount = 0;
+      mockedExistsSync.mockImplementation(() => {
+        callCount++;
+        return callCount === 1;
+      });
+      await createProgram().parseAsync(['node', 'test', 'dashboard', '--no-open']);
+      return child;
+    }
+
+    it('forwards SIGTERM and SIGINT to the server', async () => {
+      const child = await startDashboard();
+      process.emit('SIGTERM');
+      expect(child.kill).toHaveBeenCalledWith('SIGTERM');
+      process.emit('SIGINT');
+      expect(child.kill).toHaveBeenCalledWith('SIGINT');
+    });
+
+    it('stops forwarding once the server has exited', async () => {
+      const child = await startDashboard();
+      const added = process.listenerCount('SIGTERM') - before.SIGTERM;
+      expect(added).toBe(1);
+      child._handlers['exit']?.(0);
+      expect(process.listenerCount('SIGTERM')).toBe(before.SIGTERM);
+      expect(process.listenerCount('SIGINT')).toBe(before.SIGINT);
+    });
   });
 });

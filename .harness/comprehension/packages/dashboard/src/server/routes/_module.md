@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/dashboard/src/server/routes'
-sourceHash: '8f244303158a17fbac46ddf1f7b6bee5676a048184ce13a2081c8209d5476daf'
+sourceHash: '15406862d0b9389c9dc474f3b9e8fbde5c6d2dac02d5a020d44efb6e10f2d8a5'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent

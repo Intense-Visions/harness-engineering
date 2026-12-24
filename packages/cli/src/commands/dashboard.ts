@@ -87,12 +87,32 @@ function spawnDashboardServer(
     ? spawn('tsx', [server.script], { env, stdio: 'inherit' })
     : spawn('node', [server.script], { env, stdio: 'inherit' });
 
+  // Forward SIGINT and SIGTERM to the server so it runs its own graceful
+  // shutdown. Without this a SIGTERM (a service manager, `kill`) killed this
+  // process and orphaned the server, still holding its port. On a terminal
+  // Ctrl+C the server also receives SIGINT from the process group; its shutdown
+  // ignores the repeat. This process then exits when the server does.
+  let exited = false;
+  const forwarders = (['SIGINT', 'SIGTERM'] as const).map((signal) => {
+    const forward = (): void => {
+      if (!exited) child.kill(signal);
+    };
+    process.on(signal, forward);
+    return { signal, forward };
+  });
+  const stopForwarding = (): void => {
+    for (const { signal, forward } of forwarders) process.removeListener(signal, forward);
+  };
+
   child.on('error', (e: Error) => {
+    stopForwarding();
     console.error(`Failed to start dashboard: ${e.message}`);
     process.exit(1);
   });
 
   child.on('exit', (code) => {
+    exited = true;
+    stopForwarding();
     if (code !== 0 && code !== null) {
       console.error(`Dashboard server exited with code ${code}`);
       process.exit(code);
