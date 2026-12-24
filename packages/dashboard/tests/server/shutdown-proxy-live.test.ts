@@ -89,9 +89,14 @@ const UPSTREAM_ROUTES: Record<string, Route> = {
       connection: 'X-Secret, not a token',
       'x-secret': 'leaked',
       'proxy-connection': 'keep-alive',
+      // The orchestrator's own socket lifetime, which is not the dashboard's.
+      'keep-alive': 'timeout=99',
       'x-kept': 'yes',
     });
-    res.end('{"ok":true}');
+    // Two writes, so the orchestrator frames the body as chunked and sends
+    // its own Transfer-Encoding header.
+    res.write('{"ok":');
+    res.end('true}');
   },
 };
 
@@ -531,6 +536,63 @@ describe('dashboard shutdown with orchestrator-proxied connections open', () => 
     expect(status).toBe(200);
     expect(headers['x-secret']).toBeUndefined();
     expect(headers['proxy-connection']).toBeUndefined();
+    // Quality round 7 S2: the orchestrator's Keep-Alive is not passed on (the
+    // client would be told the socket lives 99 s). Node may add its own.
+    expect(headers['keep-alive'] ?? '').not.toContain('timeout=99');
     expect(headers['x-kept']).toBe('yes');
+  }, 15_000);
+
+  // Quality round 7 S2: the orchestrator's Transfer-Encoding is not forwarded;
+  // Node frames the body for the client itself. Through Node's client the two
+  // are indistinguishable (both are chunked), so this reads the raw response:
+  // Node writes its own header as `Transfer-Encoding`, while a forwarded one
+  // arrives in the lower case of the Headers object it came through.
+  it('frames the body itself rather than forwarding the orchestrator Transfer-Encoding', async () => {
+    const { port } = await setUp('accept');
+    const raw = await new Promise<string>((resolve, reject) => {
+      let data = '';
+      const socket = net.connect({ host: '127.0.0.1', port }, () =>
+        socket.write('GET /api/state/hop HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n')
+      );
+      socket.on('data', (d) => (data += String(d)));
+      socket.on('close', () => resolve(data));
+      socket.on('error', reject);
+    });
+    const [head = '', body = ''] = raw.split('\r\n\r\n');
+    expect(head).toMatch(/^HTTP\/1\.1 200/);
+    expect(head.split('\r\n')).toContain('Transfer-Encoding: chunked');
+    expect(head).not.toMatch(/^transfer-encoding:/m);
+    // Still a well-framed chunked body.
+    expect(body).toContain('{"ok":');
+    expect(raw.endsWith('0\r\n\r\n')).toBe(true);
+  }, 15_000);
+
+  // Quality round 7 S1: a client that leaves before the orchestrator answers
+  // must not leave an entry behind (its response is already destroyed when the
+  // headers arrive, and re-tracking it would wait for a 'close' already gone).
+  it('leaves no entry behind for clients that leave before the orchestrator answers', async () => {
+    const { upstream, port } = await setUp('accept');
+    const CLIENTS = 3;
+    const requests: http.ClientRequest[] = [];
+    for (let i = 0; i < CLIENTS; i++) {
+      const req = http.request({
+        host: '127.0.0.1',
+        port,
+        path: '/api/dispatch',
+        method: 'POST',
+        agent: false,
+      });
+      req.on('error', () => undefined);
+      req.end('{}');
+      requests.push(req);
+    }
+    await vi.waitFor(() => expect(upstream.stats.dispatchesReceived).toBe(CLIENTS));
+    expect(openProxyConnectionCount()).toBe(CLIENTS);
+    // Every client leaves while the orchestrator is still working.
+    for (const req of requests) req.destroy();
+    await vi.waitFor(() => expect(upstream.stats.dispatchesAnswered).toBe(CLIENTS));
+    // Give each answer time to reach the proxy and be (not) re-tracked.
+    await new Promise((r) => setTimeout(r, 100));
+    expect(openProxyConnectionCount()).toBe(0);
   }, 15_000);
 });
