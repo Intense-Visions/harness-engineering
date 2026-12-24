@@ -95,7 +95,9 @@ describe('dashboard shutdown with an SSE client connected', () => {
 
     await vi.waitFor(() => expect(exit).toHaveBeenCalled(), { timeout: 5_000 });
     expect(exit.mock.calls[0]).toEqual([0]);
-    expect(ended).toBe(true);
+    // exit(0) follows the server's own close; the client sees its end in a
+    // later turn of the event loop, which can come after exit (Windows CI).
+    await vi.waitFor(() => expect(ended).toBe(true));
     expect(sseManager.connectionCount).toBe(0);
     server.closeAllConnections?.();
   }, 15_000);

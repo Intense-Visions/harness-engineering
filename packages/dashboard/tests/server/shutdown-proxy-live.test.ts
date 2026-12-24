@@ -470,6 +470,12 @@ describe('dashboard shutdown with orchestrator-proxied connections open', () => 
     client.on('error', () => undefined);
     let clientSawEnd = false;
     client.on('end', () => (clientSawEnd = true));
+    // A clean end arrives as 'end' (the client keeps its side open, so no
+    // 'close'); a reset arrives as 'close' without 'end'.
+    const clientDone = new Promise<void>((r) => {
+      client.once('end', () => r());
+      client.once('close', () => r());
+    });
     client.write(
       'GET /api/state/slow HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: keep-alive\r\n\r\n'
     );
@@ -481,6 +487,11 @@ describe('dashboard shutdown with orchestrator-proxied connections open', () => 
     await vi.waitFor(() => expect(exit).toHaveBeenCalled(), { timeout: FORCE_EXIT_MS + 2_000 });
     expect(exit.mock.calls[0]).toEqual([0]);
     expect(Date.now() - startedAt).toBeLessThan(FORCE_EXIT_MS / 2);
+    // exit(0) follows the server's own close; the client reads in a later turn
+    // of the event loop (on Windows CI, after exit). Read what it got only once
+    // its socket has ended or closed, so a cut body still fails below rather
+    // than hanging.
+    await clientDone;
     // The whole response arrived before the socket was closed.
     expect(received).toMatch(/^HTTP\/1\.1 200/);
     expect(received).toContain('"two"}');
