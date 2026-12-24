@@ -221,6 +221,7 @@ BundleSchema
 CACHE_TTL_MS
 CANARY_REVIEW_DETECTORS
 CANARY_REVIEW_EVENTS
+CANARY_REVIEW_EVENTS_BY_HOST
 CANARY_REVIEW_HOST_SKILL
 CHARS_PER_TOKEN
 CHECKPOINT_FILENAME
@@ -264,6 +265,7 @@ CacheMetricsRecorder
 CacheMetricsRecorderOptions
 CalibrateDepthOptions
 CanaryReviewDetectorPlan
+CanarySkipReason
 CapabilityTier
 CategoryBaseline
 CategoryBaselineSchema

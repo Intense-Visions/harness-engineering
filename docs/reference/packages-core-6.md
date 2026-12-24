@@ -86,9 +86,9 @@ Computes the continuous quadratic (Taguchi) loss for one thresholded gate measur
 
 [`packages/core/src/hooks/canary-review-hooks.ts`](/packages/core/src/hooks/canary-review-hooks.ts)
 
-Auto-wires canary's test detectors into autopilot's REVIEW and FINAL_REVIEW hook points alongside `harness-code-reviewer`. A canary default whose skill is not installed is silently skipped and reported in the denominator, while an unresolvable user-declared hook still hard-halts.
+Auto-wires canary's test detectors into autopilot's REVIEW and FINAL_REVIEW hook points alongside `harness-code-reviewer`, and into `harness-code-review`'s `after:mechanical` hook point, where they are advisory. A canary default whose skill is not installed is silently skipped and reported in the denominator, while an unresolvable user-declared hook still hard-halts.
 
-**Exports:** `CANARY_REVIEW_DETECTORS`, `CANARY_REVIEW_EVENTS`, `CANARY_REVIEW_HOST_SKILL`, `SkillAvailability`, `CanaryReviewDetectorPlan`, `planCanaryReviewDetectors`, `resolveCanaryReviewHooks`, `resolveReviewHooksWithCanary`
+**Exports:** `CANARY_REVIEW_DETECTORS`, `CANARY_REVIEW_EVENTS`, `CANARY_REVIEW_HOST_SKILL`, `CANARY_REVIEW_EVENTS_BY_HOST`, `SkillAvailability`, `CanarySkipReason`, `CanaryReviewDetectorPlan`, `planCanaryReviewDetectors`, `resolveCanaryReviewHooks`, `resolveReviewHooksWithCanary`
 
 ## packages/core/src/hooks/hook-context.ts
 

@@ -11,7 +11,12 @@
 import { describe, it, expect } from 'vitest';
 import * as path from 'path';
 import * as fs from 'fs';
-import { CRAFT_REVIEW_EVENTS_BY_HOST, CRAFT_REVIEW_DOMAINS } from '@harness-engineering/core';
+import {
+  CANARY_REVIEW_DETECTORS,
+  CANARY_REVIEW_EVENTS_BY_HOST,
+  CRAFT_REVIEW_EVENTS_BY_HOST,
+  CRAFT_REVIEW_DOMAINS,
+} from '@harness-engineering/core';
 import { getToolDefinitions } from '../../src/mcp/server';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..', '..');
@@ -29,6 +34,14 @@ const CODE_REVIEW_SKILL_MD = path.join(
   'skills',
   'claude-code',
   'harness-code-review',
+  'SKILL.md'
+);
+const PRE_COMMIT_SKILL_MD = path.join(
+  REPO_ROOT,
+  'agents',
+  'skills',
+  'claude-code',
+  'harness-pre-commit-review',
   'SKILL.md'
 );
 
@@ -393,6 +406,65 @@ describe('harness-code-review is a second skillHooks consumer (not autopilot-loc
   // remained GREEN — the pre-existing law cannot see the EXCEPTION claim at
   // all. 0 survivors. The one vacuous assertion found by the pre-craft
   // positive control is corrected in place above.
+});
+
+describe('canary detectors at the harness-code-review host', () => {
+  const md = fs.readFileSync(CODE_REVIEW_SKILL_MD, 'utf-8');
+  const phase2 = extractSection(md, 'Phase 2: MECHANICAL');
+  // The canary block only: craft's block above it makes several similar claims,
+  // so an assertion on the whole phase could pass on craft's prose.
+  const start = phase2.indexOf('**Canary detectors auto-wire at `after:mechanical`');
+  const block = start === -1 ? '' : phase2.slice(start);
+  const bullet = (title: string): string => {
+    const at = block.indexOf(`- **${title}`);
+    return at === -1 ? '' : block.slice(at).split(/\n- \*\*/)[0];
+  };
+
+  it('calls the shared resolver at exactly the event the core table wires', () => {
+    const sites = [
+      ...md.matchAll(/resolveReviewHooksWithCanary\(config,\s*"harness-code-review",\s*"([^"]+)"/g),
+    ].map((m) => m[1]);
+    expect(sites).toEqual([...CANARY_REVIEW_EVENTS_BY_HOST['harness-code-review']]);
+    expect(block).toMatch(/planCanaryReviewDetectors\(true, "after:mechanical"/);
+  });
+
+  it('does not copy the detector list out of core', () => {
+    expect(block).not.toBe('');
+    // canary-katana may be named, for its --no-write flag.
+    const listed = CANARY_REVIEW_DETECTORS.filter((d) => block.includes(d));
+    expect(listed.length).toBeLessThan(CANARY_REVIEW_DETECTORS.length);
+  });
+
+  it('decides presence from the skill catalog, not the canary CLI probe', () => {
+    expect(bullet('The skill catalog decides presence')).toMatch(/Do not call\s+`canary_probe`/);
+  });
+
+  it('keeps detector results from changing the verdict', () => {
+    expect(bullet('ADVISORY')).toMatch(/never\s+enter the mechanical exclusion set/);
+    expect(bullet('ADVISORY')).toMatch(/never change the Assessment/);
+    expect(bullet('A detector that does not run')).toMatch(/never a\s+halt/);
+    expect(bullet('A review changes no tracked file')).toMatch(/--no-write/);
+  });
+
+  it('resolves the detectors only in a run that owns its review', () => {
+    const rule = bullet('Only a run that owns its review resolves the detectors here');
+    expect(rule).toMatch(/`review-dir`/);
+    expect(rule).toMatch(/harness-autopilot runs this Phase 2/);
+    const records = extractSection(fs.readFileSync(AUTOPILOT_SKILL_MD, 'utf-8'), 'Review records');
+    expect(records).toMatch(
+      /canary detectors follow the same rule: [^.]*never also at `after:mechanical`/
+    );
+  });
+
+  it('reports the denominator', () => {
+    expect(bullet('Report the denominator')).toMatch(/canary detectors: \d\/4 ran/);
+  });
+
+  it('records in harness-pre-commit-review that it leaves them out on purpose', () => {
+    const preCommit = fs.readFileSync(PRE_COMMIT_SKILL_MD, 'utf-8');
+    expect(preCommit).toMatch(/canary[^\n]*detectors[^\n]*deliberate/i);
+    expect(preCommit).not.toMatch(/resolveReviewHooksWithCanary/);
+  });
 });
 
 // MUTATION RESULTS (2026-11-13, Phase 5 promptBudget cardinality law)
