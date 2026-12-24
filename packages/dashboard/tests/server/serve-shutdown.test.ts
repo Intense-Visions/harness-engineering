@@ -2,8 +2,10 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 
 // Quality round 4 B-S2: pin that the real entry point (serve.ts) wires the SSE
 // manager into its SIGINT/SIGTERM shutdown. Before, it only closed the server.
+// Quality round 5: it also wires the orchestrator proxy's open connections.
 
-const { mockStop, mockClose, mockCloseConnections } = vi.hoisted(() => ({
+const { mockStop, mockClose, mockCloseConnections, mockCloseProxy } = vi.hoisted(() => ({
+  mockCloseProxy: vi.fn(() => 0),
   mockStop: vi.fn(() => Promise.resolve()),
   mockCloseConnections: vi.fn(() => Promise.resolve()),
   mockClose: vi.fn((cb?: () => void) => cb?.()),
@@ -15,6 +17,7 @@ vi.mock('@hono/node-server', () => ({
 vi.mock('@harness-engineering/core', () => ({ assertPortUsable: () => undefined }));
 vi.mock('../../src/server/orchestrator-proxy', () => ({
   attachWsProxy: () => undefined,
+  closeProxyConnections: mockCloseProxy,
   getOrchestratorTarget: () => null,
 }));
 vi.mock('../../src/server/index', () => ({
@@ -51,6 +54,8 @@ describe('serve.ts shutdown wiring', () => {
     await vi.waitFor(() => expect(exits).toEqual([0]));
     expect(mockStop).toHaveBeenCalledTimes(1);
     expect(mockCloseConnections).toHaveBeenCalledTimes(1);
+    // QR5: and the connections the orchestrator proxy holds open (/ws).
+    expect(mockCloseProxy).toHaveBeenCalledTimes(1);
     expect(mockClose).toHaveBeenCalledTimes(1);
   });
 });

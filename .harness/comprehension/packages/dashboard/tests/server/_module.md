@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/dashboard/tests/server'
-sourceHash: '79883a34f868b9f754a4fb6a68cd6a5d02a5ebab0e03c5db723252874bbdd3f8'
+sourceHash: 'bf49ba5075e0af3983da79593a27606d30a691e692dd4912685ae4d833c0ecde'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -16,6 +16,7 @@ members:
     'serve-bind-host.test.ts',
     'serve-shutdown.test.ts',
     'shutdown-live.test.ts',
+    'shutdown-proxy-live.test.ts',
     'shutdown.test.ts',
     'sse-manager-checks.test.ts',
     'sse-manager-tick-rejection.test.ts',
@@ -39,7 +40,7 @@ import { gatherRoadmap } from '../../src/server/gather/roadmap'
 import '../../src/server/gather/security'
 import { clearIdentityCache, resolveIdentity, resolveRole } from '../../src/server/identity'
 import { app } from '../../src/server/index'
-import { formatProxyErrorMessage } from '../../src/server/orchestrator-proxy'
+import { attachWsProxy, closeProxyConnections, formatProxyErrorMessage, openProxyConnectionCount, orchestratorProxyMiddleware } from '../../src/server/orchestrator-proxy'
 import { buildHealthCheckRouter } from '../../src/server/routes/health-check'
 import { buildSseRouter } from '../../src/server/routes/sse'
 import '../../src/server/serve'
@@ -50,5 +51,6 @@ import { serve } from '@hono/node-server'
 import { Hono } from 'hono'
 import { execFile } from 'node:child_process'
 import http from 'node:http'
+import { Duplex } from 'node:stream'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 ```
