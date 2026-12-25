@@ -1635,6 +1635,9 @@ SyncResult
 SynthesisInputs
 SynthesisSection
 TELEMETRY_SYNTHESIS_SECTIONS
+TLS_TRUST_ENV_VARS
+TOOL_COMMAND_ENV_VARS
+TOOL_CONFIG_ENV_PREFIXES
 TYPESCRIPT_STRICT_DESCRIPTOR
 TaintCheckResult
 TaintFinding
@@ -2158,6 +2161,7 @@ isBadPort
 isClaimableBy
 isCodeLoadingEnvVar
 isComprehensionReentrant
+isDeniedFromProjectEnv
 isDuplicateFinding
 isEligibleFile
 isErr

@@ -3,27 +3,30 @@
  *
  * A `.env` is a file in the repository, so it may come from anyone who can
  * commit to it. Most of its variables are what it is for (tokens, URLs,
- * NODE_ENV), but a few make every program harness starts load extra code:
- * NODE_OPTIONS and NODE_PATH for each `node` child, LD_PRELOAD and the like for
- * any child at all ({@link CODE_LOADING_ENV_VARS}). Those are never taken from a
- * `.env`: a child gets them only when the person set them in their own
- * environment. Every other variable loads as `dotenv` loads it (an existing
+ * NODE_ENV), but some act on the programs harness runs with the person's
+ * credentials, or on harness itself: they load code (NODE_OPTIONS,
+ * LD_PRELOAD, ...), change TLS trust (NODE_TLS_REJECT_UNAUTHORIZED,
+ * NODE_EXTRA_CA_CERTS, ...), or configure git or npm (GIT_*, npm_config_*,
+ * SSH_ASKPASS). Those are never taken from a `.env`
+ * (`isDeniedFromProjectEnv`): they apply only when the person set them in their
+ * own environment. Every other variable loads as `dotenv` loads it (an existing
  * value wins unless `override` is set).
  *
  * Imports only `dotenv` and `@harness-engineering/types`, so the bins can run
  * it before the rest of the CLI (and core) is evaluated.
  */
 import { config, type DotenvConfigOptions } from 'dotenv';
-import { isCodeLoadingEnvVar } from '@harness-engineering/types';
+import { isDeniedFromProjectEnv } from '@harness-engineering/types';
 
 export interface ProjectDotenvResult {
-  /** Names read from the file but not loaded because they load code. */
+  /** Names read from the file but not loaded (see {@link isDeniedFromProjectEnv}). */
   readonly skipped: readonly string[];
 }
 
 /**
  * Load a `.env` (by default `./.env`, as `dotenv` resolves it) into
- * `target` (default `process.env`), leaving out every code-loading variable.
+ * `target` (default `process.env`), leaving out every variable a project
+ * `.env` may not set.
  */
 export function loadProjectDotenv(
   options: Omit<DotenvConfigOptions, 'processEnv'> = {},
@@ -35,7 +38,7 @@ export function loadProjectDotenv(
   config({ ...options, processEnv: parsed });
   const skipped: string[] = [];
   for (const [key, value] of Object.entries(parsed)) {
-    if (isCodeLoadingEnvVar(key)) {
+    if (isDeniedFromProjectEnv(key)) {
       skipped.push(key);
       continue;
     }
@@ -51,7 +54,8 @@ export function skippedDotenvNotice(skipped: readonly string[]): string | null {
   if (skipped.length === 0) return null;
   return (
     `harness: did not load ${skipped.join(', ')} from .env; ` +
-    'variables that make programs load code are taken only from your own environment.\n'
+    'variables that load code, change TLS trust or configure git or npm are taken only ' +
+    'from your own environment.\n'
   );
 }
 

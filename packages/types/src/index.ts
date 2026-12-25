@@ -646,6 +646,14 @@ export type {
   ReviewAttributionRecord,
 } from './pipeline-receipts';
 
-// Environment for child processes: the code-loading variables a project `.env`
-// must never supply, and the environment for harness's background children.
-export { CODE_LOADING_ENV_VARS, isCodeLoadingEnvVar, backgroundChildEnv } from './child-env';
+// Environment for child processes: the variables a project `.env` must never
+// supply, and the environment for harness's background children.
+export {
+  CODE_LOADING_ENV_VARS,
+  TLS_TRUST_ENV_VARS,
+  TOOL_CONFIG_ENV_PREFIXES,
+  TOOL_COMMAND_ENV_VARS,
+  isCodeLoadingEnvVar,
+  isDeniedFromProjectEnv,
+  backgroundChildEnv,
+} from './child-env';

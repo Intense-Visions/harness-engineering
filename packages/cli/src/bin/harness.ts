@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // First: snapshot the launch environment before a repository's .env is loaded.
 import './launch-env';
-// Then the project's .env, without its code-loading variables (NODE_OPTIONS, ...).
+// Then the project's .env, without the variables it may not set (NODE_OPTIONS, GIT_*, ...).
 import './load-project-env';
 import { createProgram, handleError } from '../index';
 import { runUpdateCheckAtStartup, printUpdateNotification } from './update-check-hooks';

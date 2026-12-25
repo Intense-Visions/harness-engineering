@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/env'
-sourceHash: '42814c838e82b8448bea4774c493a179aa9045b04ad28a79e9fea3a27c737cbd'
+sourceHash: '02944d36e1de1e69207ddf3c005bd84f940606abcece6b292f5f744faccc9783'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -19,6 +19,6 @@ export skippedDotenvNotice
 ## Dependency Slice
 
 ```
-import { isCodeLoadingEnvVar } from '@harness-engineering/types'
+import { isDeniedFromProjectEnv } from '@harness-engineering/types'
 import { DotenvConfigOptions, config } from 'dotenv'
 ```

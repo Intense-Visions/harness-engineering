@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/types/src'
-sourceHash: '0d0470e3d57bd2fbe1eb003197af96fed224330f51f4793e71c3d638a34229f2'
+sourceHash: 'e8409ae8bea093f72fc691cfb8758f380081efd7d91561ca9e3926b6954af6d5'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -486,6 +486,9 @@ export SyncDenominator
 export SyncResult
 export SynthesisSection
 export TELEMETRY_SYNTHESIS_SECTIONS
+export TLS_TRUST_ENV_VARS
+export TOOL_COMMAND_ENV_VARS
+export TOOL_CONFIG_ENV_PREFIXES
 export TaskCostCeilingConfig
 export TaskOverride
 export TelemetryConfig
@@ -537,6 +540,7 @@ export ZERO_DENOMINATOR_EXIT_CODE
 export backgroundChildEnv
 export formatFindingsContract
 export isCodeLoadingEnvVar
+export isDeniedFromProjectEnv
 export isErr
 export isOk
 export migrateProposalRecord

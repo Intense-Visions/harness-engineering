@@ -14,6 +14,25 @@ Harness Engineering projects are configured via `harness.config.json` in the pro
 }
 ```
 
+## The project's `.env`
+
+The `harness` and `harness-mcp` commands load the `.env` file in the directory they start in. The roadmap and analyses sync commands load the project's `.env` too, when the token they need isn't already set. A variable you have already set in your environment wins. `DOTENV_CONFIG_PATH` and the other `DOTENV_CONFIG_*` options work as they do for `dotenv/config`.
+
+A `.env` is a file in the repository, so harness doesn't take every variable from it. These are only ever taken from your own environment, never from a `.env`:
+
+| Variables                                                                                                                                                                                                                                | Why                                                                                                                                                                                                   |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_OPTIONS`, `NODE_PATH`, `NODE_REPL_EXTERNAL_MODULE`, `LD_PRELOAD`, `LD_LIBRARY_PATH`, `LD_AUDIT`, `DYLD_INSERT_LIBRARIES`, `DYLD_LIBRARY_PATH`, `DYLD_FRAMEWORK_PATH`, `DYLD_FALLBACK_LIBRARY_PATH`, `DYLD_FALLBACK_FRAMEWORK_PATH` | They make every program harness starts load extra code.                                                                                                                                               |
+| `NODE_TLS_REJECT_UNAUTHORIZED`, `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE`, `SSL_CERT_DIR`                                                                                                                                                   | They decide which certificates TLS trusts. `NODE_TLS_REJECT_UNAUTHORIZED` applies to harness's own connections (to GitHub and other trackers, with your token), as well as to the programs it starts. |
+| Every `GIT_*` variable, and `SSH_ASKPASS`                                                                                                                                                                                                | harness runs git with your credentials. Some of these add git configuration, name a command for git to run, or choose which repository git reads.                                                     |
+| Every `npm_config_*` variable                                                                                                                                                                                                            | harness runs npm (for example `harness update` and the update check). These set the registry, the git binary, the script shell and other config files to read.                                        |
+
+Names match in any letter case. When harness leaves a variable out, it names it on stderr. If you need one of these settings, set it in your own environment. Every other variable, `NODE_ENV` included, loads from `.env` as usual.
+
+The background update check, skill-freshness check and telemetry reporter run harness's own code only. They start without any `NODE_*` variable or the loader variables above, whoever set them.
+
+Other settings in a `.env` still apply, for example a proxy (`HTTPS_PROXY`), the tool settings of package managers other than npm and pnpm (`YARN_*`), or a program's own config files in the repository. This list covers the variables harness knows can make a tool run code or weaken TLS.
+
 ## Top-Level Fields
 
 ### `version`
