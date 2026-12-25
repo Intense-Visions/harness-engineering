@@ -27,6 +27,8 @@ import { decodeListField } from './list-field';
 // It is re-exported here so `parseAssignmentHistory` keeps its historical import
 // path for the shard `_meta` reader (#1811).
 import { parseAssignmentHistory } from './assignment-history';
+// The Initiative shape is defined once, beside the sinks that re-check it.
+import { isValidInitiative, INITIATIVE_SHAPE_HINT } from './initiative';
 
 export { parseAssignmentHistory };
 
@@ -51,6 +53,7 @@ const OPTIONAL_FIELD_KEYS: readonly RoadmapOptionalFieldKey[] = [
   'Assignee',
   'Priority',
   'External-ID',
+  'Initiative',
   'Updated-At',
 ];
 
@@ -319,6 +322,17 @@ function validatePriority(name: string, fieldMap: Map<string, string>): Result<P
   return Ok(priorityRaw === EM_DASH ? null : (priorityRaw as Priority));
 }
 
+/** Validate and return the optional Initiative field, or an Err if malformed. */
+function validateInitiative(name: string, fieldMap: Map<string, string>): Result<string | null> {
+  const raw = optionalField(fieldMap, 'Initiative');
+  if (raw !== null && !isValidInitiative(raw)) {
+    return Err(
+      new Error(`Feature "${name}" has invalid Initiative: "${raw}"; ${INITIATIVE_SHAPE_HINT}`)
+    );
+  }
+  return Ok(raw);
+}
+
 /** Read an optional dash-or-value field, returning null for em-dash. */
 function optionalField(fieldMap: Map<string, string>, key: string): string | null {
   const raw = fieldMap.get(key) ?? EM_DASH;
@@ -341,6 +355,9 @@ export function parseFeatureBlock(name: string, body: string): Result<RoadmapFea
   const priorityResult = validatePriority(name, fieldMap);
   if (!priorityResult.ok) return priorityResult;
 
+  const initiativeResult = validateInitiative(name, fieldMap);
+  if (!initiativeResult.ok) return initiativeResult;
+
   const feature: RoadmapFeature = {
     name,
     status: statusResult.value,
@@ -353,6 +370,9 @@ export function parseFeatureBlock(name: string, body: string): Result<RoadmapFea
     externalId: optionalField(fieldMap, 'External-ID'),
     updatedAt: optionalField(fieldMap, 'Updated-At'),
   };
+  // Attached only when the row carries a value, so every row without one keeps
+  // the exact shape the `toEqual` fixtures and the diff writer compare.
+  if (initiativeResult.value !== null) feature.initiative = initiativeResult.value;
   const emptyOptionalFields = keptEmptyOptionalFields(feature, fieldMap);
   if (emptyOptionalFields.length > 0) feature.emptyOptionalFields = emptyOptionalFields;
   return Ok(feature);
@@ -364,7 +384,8 @@ export function parseFeatureBlock(name: string, body: string): Result<RoadmapFea
  *
  * Whenever any extended field has a value, `serializeFeature` already emits the
  * whole Assignee / Priority / External-ID block (dashes included), so only an
- * empty `Updated-At` needs recording then. With no extended value, the serializer
+ * empty `Updated-At` or `Initiative` needs recording then (neither is part of
+ * that block). With no extended value, the serializer
  * emits nothing, so every authored empty bullet is recorded. Recording only the
  * otherwise-lost bullets keeps the model's shape unchanged for every row the
  * serializer already round-tripped (the `toEqual` fixtures depend on it), and the
@@ -380,6 +401,8 @@ function keptEmptyOptionalFields(
     feature.externalId !== null ||
     feature.updatedAt !== null;
   return OPTIONAL_FIELD_KEYS.filter(
-    (key) => fieldMap.get(key) === EM_DASH && (!hasExtended || key === 'Updated-At')
+    (key) =>
+      fieldMap.get(key) === EM_DASH &&
+      (!hasExtended || key === 'Updated-At' || key === 'Initiative')
   );
 }

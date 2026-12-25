@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/commands'
-sourceHash: '548ad898a40f6d8c8b145bd09de3aeda7c22b7f234bffb3910ba3273d5d19824'
+sourceHash: 'ac7eb5a769935c63c43de9691fb3f23d0272d25cb38c04d488c27bbb6c9f548e'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -133,6 +133,8 @@ members:
     'knowledge-pipeline-cov544b.test.ts',
     'learnings-prune.test.ts',
     'linter-generate.test.ts',
+    'login-command.test.ts',
+    'login.test.ts',
     'maintenance-command-shape.test.ts',
     'maintenance-cov544.test.ts',
     'maintenance-run-check-runner.test.ts',
@@ -397,6 +399,7 @@ import { createKnowledgeCraftCommand } from '../../src/commands/knowledge-craft'
 import '../../src/commands/knowledge-craft.js'
 import { createKnowledgePipelineCommand } from '../../src/commands/knowledge-pipeline'
 import { createGenerateCommand } from '../../src/commands/linter/generate'
+import { createLoginCommand, createLogoutCommand, runLogin, runLogout, safeToOpen } from '../../src/commands/login'
 import { createMaintenanceCommand } from '../../src/commands/maintenance'
 import { MaintenanceRunDeps, aggregateReport, buildTaskRunner, createCheckRunner, createFixDispatcher, deriveExitCode, loadRunHistory, makeResolveBackend, parseConcurrency, renderTable, resolveHarnessSpawn, resolveSelection, runMaintenanceRun } from '../../src/commands/maintenance-run'
 import '../../src/commands/maintenance-run.js'

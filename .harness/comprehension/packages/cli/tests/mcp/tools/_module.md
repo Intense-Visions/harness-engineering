@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/mcp/tools'
-sourceHash: '1b4b8798e40f4daad224128539f590f18f8c289927f95ebf44de4bc06ecbca32'
+sourceHash: 'eae96453e31238f58d598ba4d26f25c55fc7659d7160b9cbf52a1ede1b0aabb2'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -101,6 +101,9 @@ members:
     'roadmap.file-less-pnyon.test.ts',
     'roadmap.file-less-stub.test.ts',
     'roadmap.file-less.test.ts',
+    'roadmap.initiative-link-timeout.test.ts',
+    'roadmap.initiative-link.test.ts',
+    'roadmap.initiative.test.ts',
     'roadmap.sharded.test.ts',
     'roadmap.test.ts',
     'search-skills.test.ts',
@@ -242,7 +245,8 @@ import { TemplateEngine } from '../../../src/templates/engine'
 import { NAMED_TEMPLATE_DEFAULTS } from '../../../src/templates/named-template-vars'
 import { resolveTemplatesDir } from '../../../src/utils/paths'
 import { SPAWN_BOUND } from '../../e2e/support/spawn-bound'
-import { COMPILER_VERSION, ComprehensionSourceFile, ComprehensionStore, ComprehensionUnit, ConflictError, Err, ExtractStatic, FeaturePatch, HistoryEvent, NewFeatureInput, Ok, PnyonTrackerAdapter, REVIEW_GATE_FAILURE_CODES, Result, RoadmapTrackerClient, SCHEMA_VERSION, TrackedFeature, compileModule, computeSourceHash, createNodeComprehensionIO, createNodeModuleSourceReader, detectStaleConstraints, loadTrackerConfig, parseDiff, parseRoadmap, resolveAutonomyForSession, roadmapToShards, serializeMeta, serializeShard, sessionOverridePath, writeSessionOverride } from '@harness-engineering/core'
+import { launchWithIvWorkUrl } from '../../helpers/launch-env'
+import { COMPILER_VERSION, ComprehensionSourceFile, ComprehensionStore, ComprehensionUnit, ConflictError, Err, ExtractStatic, FeaturePatch, HistoryEvent, NewFeatureInput, Ok, PnyonTrackerAdapter, REVIEW_GATE_FAILURE_CODES, Result, RoadmapTrackerClient, SCHEMA_VERSION, TrackedFeature, compileModule, computeSourceHash, createNodeComprehensionIO, createNodeModuleSourceReader, detectStaleConstraints, flushEvidence, loadTrackerConfig, parseDiff, parseRoadmap, resetEnsuredEvidenceForTests, resetEvidenceReportersForTests, resolveAutonomyForSession, roadmapToShards, serializeMeta, serializeShard, sessionOverridePath, writeSessionOverride } from '@harness-engineering/core'
 import { queryTraceability } from '@harness-engineering/graph'
 import { deriveAcceptanceAuthority } from '@harness-engineering/intelligence'
 import { Err, Ok, Result, SyncResult } from '@harness-engineering/types'

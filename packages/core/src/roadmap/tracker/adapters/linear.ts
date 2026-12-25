@@ -166,6 +166,7 @@ function metaFrom(feature: NewFeatureInput | FeaturePatch): BodyMeta {
   if (feature.blockedBy && feature.blockedBy.length > 0) meta.blocked_by = feature.blockedBy;
   if (feature.priority != null) meta.priority = feature.priority;
   if (feature.milestone != null) meta.milestone = feature.milestone;
+  if (feature.initiative != null) meta.initiative = feature.initiative;
   return meta;
 }
 
@@ -238,6 +239,7 @@ export class LinearTrackerAdapter implements RoadmapTrackerClient {
       status: statusFromStateType(issue.state?.type),
       summary,
       ...metaDerivedFields(meta, issue),
+      ...(meta.initiative ? { initiative: meta.initiative } : {}),
     };
   }
 
@@ -389,6 +391,7 @@ export class LinearTrackerAdapter implements RoadmapTrackerClient {
       blockedBy: patch.blockedBy !== undefined ? patch.blockedBy : f.blockedBy,
       priority: patch.priority !== undefined ? patch.priority : f.priority,
       milestone: patch.milestone !== undefined ? patch.milestone : f.milestone,
+      initiative: patch.initiative !== undefined ? patch.initiative : (f.initiative ?? null),
     };
     return Ok(serializeBodyBlock(merged.summary ?? '', metaFrom(merged)));
   }
@@ -415,6 +418,7 @@ export class LinearTrackerAdapter implements RoadmapTrackerClient {
       'blockedBy',
       'priority',
       'milestone',
+      'initiative',
     ];
     if (bodyFields.some((k) => patch[k] !== undefined)) {
       const descR = await this.mergedDescription(externalId, patch);

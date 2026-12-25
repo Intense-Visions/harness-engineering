@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/bin'
-sourceHash: '17bd171f08e45284e6deccc9659100cb9a87cceab0b5f20e53e4925a5af9734f'
+sourceHash: '6ed2e9081d8977ab7a1c5fcbe1f10657c1f45ecd7be4ac28e3ccecf60b731e60'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -14,6 +14,7 @@ members:
     'first-run-integration.test.ts',
     'freshness-check-hooks.test.ts',
     'harness-update-check.test.ts',
+    'launch-env-order.test.ts',
     'update-check-hooks.test.ts',
   ]
 ---

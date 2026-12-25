@@ -1395,6 +1395,7 @@ Manage the project roadmap: show, add, update, remove, promote, sync, groom feat
 - `apply` (boolean, optional) — For sync action: apply proposed changes (default: false, preview only)
 - `force_sync` (boolean, optional) — For sync action: override human-always-wins rule
 - `external_id` (string, optional) — For add action: link the new row to an EXISTING tracker ticket (e.g. "github:&lt;owner>/&lt;repo>#&lt;n>"). The row records this External-ID and no tracker ticket is created. Idempotent: if any row already carries this External-ID nothing is written. Returns a compact envelope { added, feature, milestone, externalId } instead of the whole roadmap. Not supported in file-less mode.
+- `initiative` (string, optional) — For add/update: the product initiative this row serves, as &lt;kind>:&lt;ref> (e.g. "ivwork:F-12"), written as the row's Initiative field. An empty string (or null) clears it on update. A malformed value is refused and nothing is written. With roadmap.evidence configured, an IV Work feature may be given as F-12 or as an issue key (IV-123): it is looked up and stored as ivwork:F-&lt;n>, and a feature the credential cannot see is left unlinked.
 
 ### `manage_state`
 

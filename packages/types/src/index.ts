@@ -550,6 +550,15 @@ export type {
   WaypointSinkConfig,
 } from './waypoint';
 
+// --- Roadmap evidence reporter config (roadmap-evidence-reporter) ---
+export {
+  RoadmapEvidenceConfigSchema,
+  normalizeEvidenceUrl,
+  ROADMAP_EVIDENCE_SOURCE_PATTERN,
+  ROADMAP_EVIDENCE_WORKSPACE_PATTERN,
+} from './roadmap-evidence';
+export type { RoadmapEvidenceConfig } from './roadmap-evidence';
+
 // --- Stats (explore/exploit bandit + SPRT shared shapes, stats-explore-exploit) ---
 export type { Pull, ArmState, BanditConfig, Choice, SprtVerdict, SprtConfig } from './stats';
 

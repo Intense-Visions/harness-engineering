@@ -120,11 +120,14 @@ function serializeExtendedLines(feature: RoadmapFeature): string[] {
   const keptEmpty = new Set(feature.emptyOptionalFields ?? []);
   const lines: string[] = [];
   // Assignee / Priority / External-ID are emitted together whenever any extended
-  // field has a value (the historical block shape); Updated-At only when set.
+  // field has a value (the historical block shape); Initiative and Updated-At
+  // only when set. Initiative never pulls in the block on its own, so adding it
+  // to a row changes exactly one line.
   const block: Array<[RoadmapOptionalFieldKey, string | null, boolean]> = [
     ['Assignee', feature.assignee, hasExtended],
     ['Priority', feature.priority, hasExtended],
     ['External-ID', feature.externalId, hasExtended],
+    ['Initiative', feature.initiative ?? null, false],
     ['Updated-At', feature.updatedAt, false],
   ];
   for (const [key, value, inBlock] of block) {

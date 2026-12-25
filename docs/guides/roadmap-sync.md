@@ -99,8 +99,18 @@ Every feature under a milestone heading (`### Feature Name`) has these fields:
 | `Assignee`    | No       | Who is working on this (GitHub username, email, or name)                 |
 | `Priority`    | No       | Override: `P0`, `P1`, `P2`, `P3`. Replaces position as primary sort key. |
 | `External-ID` | No       | Auto-populated by sync. Format: `github:owner/repo#42`.                  |
+| `Initiative`  | No       | The product initiative this row serves, as `<kind>:<ref>` (see below).   |
 
 The `Assignee`, `Priority`, and `External-ID` fields are conditionally emitted — if none are set on any feature, the output is identical to a legacy roadmap with no diff noise.
+
+### The `Initiative` field
+
+`- **Initiative:** ivwork:F-12` names the product-level initiative a row serves, so a planning tool can show that initiative's progress from the rows linked to it. The value is tracker-neutral: a lower-case kind of 2–20 characters, a colon, and a ref of 1–64 letters, digits, `.`, `_`, `/` or `-` (`^[a-z][a-z0-9-]{1,19}:[A-Za-z0-9._/-]{1,64}$`). A row with a value outside that shape fails to parse, naming the row.
+
+- It is emitted after `External-ID` and only when set (or authored as `—`), so adding it to a row changes exactly one line.
+- Set or clear it with `manage_roadmap` (`initiative` on `add` and `update`; `null` or `""` clears it). A malformed value is refused before anything is written.
+- In file-less mode it lives in the issue body's metadata block as `initiative: ivwork:F-12`, and `harness roadmap migrate --to=file-less` carries it over.
+- Only the opt-in evidence reporter reads it: see [Roadmap Evidence](./roadmap-evidence.md), which also covers the link check that turns `IV-123` into `ivwork:F-<n>`. A roadmap that doesn't use it is unchanged.
 
 ### Feature Statuses
 

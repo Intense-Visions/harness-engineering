@@ -1,0 +1,30 @@
+{
+  "reason": "Roadmap Initiative field and evidence reporter (opt-in). New modules (the ivwork client, credentials, device login, the reporter seam and its lazy install, the CLI report and login commands) raise the coupling and dependency-depth totals by their own imports.",
+  "categories": {
+    "coupling": 491,
+    "dependency-depth": 712
+  },
+  "violationIds": [
+    "0357dfbef6c9663339739cf22bee456393266e93d8a3232d41ccf5832c631a69",
+    "356e5096938450c77a412240682b39199cdccc20bbc3d42d1cf4d3768fcdf42a",
+    "4cac77a137dc74f2e2754ad48a67e6555a4464e22981ea39ac7268ce273977aa",
+    "65984a30ad952d2aba44d7795038c540dfbd169e8fe4a562e82d06b6cb84cf80",
+    "725c1ce8191f1154f2edc40d3d5807a97015980edafa5764c56a842b16d6b89b",
+    "93fb632dd8289303aca9ca9f09b6764d6b6c94ca724b223d19c6b967fb31f61f",
+    "b656ac165c2f03797431b575f61ea3359f0f588e7d8a8eab36696ac9de9b50e3",
+    "de0f5188782bbeb44c4f0667004169510bd3fd12990bc96eee5a324b528b5a15",
+    "dfd833c82bf50d130bca3677ccfc2b262b3ce149f2e9c0419668d8a6fad4f652"
+  ],
+  "violationReasons": {
+    "0357dfbef6c9663339739cf22bee456393266e93d8a3232d41ccf5832c631a69": "Roadmap Initiative field and evidence reporter (opt-in). New modules (the ivwork client, credentials, device login, the reporter seam and its lazy install, the CLI report and login commands) raise the coupling and dependency-depth totals by their own imports.",
+    "356e5096938450c77a412240682b39199cdccc20bbc3d42d1cf4d3768fcdf42a": "Roadmap Initiative field and evidence reporter (opt-in). New modules (the ivwork client, credentials, device login, the reporter seam and its lazy install, the CLI report and login commands) raise the coupling and dependency-depth totals by their own imports.",
+    "4cac77a137dc74f2e2754ad48a67e6555a4464e22981ea39ac7268ce273977aa": "The Initiative field (lane H-A) adds one optional input to buildFeatureFromInput (cyclomatic 12, warning threshold 10).",
+    "65984a30ad952d2aba44d7795038c540dfbd169e8fe4a562e82d06b6cb84cf80": "Roadmap Initiative field and evidence reporter (opt-in). New modules (the ivwork client, credentials, device login, the reporter seam and its lazy install, the CLI report and login commands) raise the coupling and dependency-depth totals by their own imports.",
+    "725c1ce8191f1154f2edc40d3d5807a97015980edafa5764c56a842b16d6b89b": "Roadmap Initiative field and evidence reporter (opt-in). New modules (the ivwork client, credentials, device login, the reporter seam and its lazy install, the CLI report and login commands) raise the coupling and dependency-depth totals by their own imports.",
+    "93fb632dd8289303aca9ca9f09b6764d6b6c94ca724b223d19c6b967fb31f61f": "Roadmap Initiative field and evidence reporter (opt-in). New modules (the ivwork client, credentials, device login, the reporter seam and its lazy install, the CLI report and login commands) raise the coupling and dependency-depth totals by their own imports.",
+    "b656ac165c2f03797431b575f61ea3359f0f588e7d8a8eab36696ac9de9b50e3": "Roadmap Initiative field and evidence reporter (opt-in). New modules (the ivwork client, credentials, device login, the reporter seam and its lazy install, the CLI report and login commands) raise the coupling and dependency-depth totals by their own imports.",
+    "de0f5188782bbeb44c4f0667004169510bd3fd12990bc96eee5a324b528b5a15": "The Initiative field (lane H-A) adds one optional bullet to serializeExtendedLines (cyclomatic 12, warning threshold 10).",
+    "dfd833c82bf50d130bca3677ccfc2b262b3ce149f2e9c0419668d8a6fad4f652": "Roadmap Initiative field and evidence reporter (opt-in). New modules (the ivwork client, credentials, device login, the reporter seam and its lazy install, the CLI report and login commands) raise the coupling and dependency-depth totals by their own imports."
+  },
+  "createdFrom": "fafb39cf2"
+}

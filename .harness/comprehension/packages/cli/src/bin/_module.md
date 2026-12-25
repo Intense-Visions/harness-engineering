@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/bin'
-sourceHash: '4146cf196da3fe72403c3be91628dd8b161709d6c5425f543949e1c9da88e8a5'
+sourceHash: 'f8c13210f381ba25d6e88b80b8be3c7308dfb43c0fce95d348bbd5983ef345cf'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -12,6 +12,7 @@ members:
     'freshness-check-hooks.ts',
     'harness-mcp.ts',
     'harness.ts',
+    'launch-env.ts',
     'update-check-hooks.ts',
   ]
 ---
@@ -53,8 +54,9 @@ import { CLI_VERSION } from '../version'
 import { makeStdioPipesBlocking } from './blocking-stdio'
 import { installCommandTelemetry } from './command-telemetry'
 import { printFreshnessNotification, runFreshnessCheckAtStartup } from './freshness-check-hooks'
+import './launch-env'
 import { DEFAULT_INTERVAL_MS, printUpdateNotification, readConfigInterval, runUpdateCheckAtStartup } from './update-check-hooks'
-import { getUpdateNotification, isUpdateCheckEnabled, readCheckState, shouldRunCheck, spawnBackgroundCheck } from '@harness-engineering/core'
+import { flushEvidence, getUpdateNotification, isUpdateCheckEnabled, readCheckState, shouldRunCheck, spawnBackgroundCheck } from '@harness-engineering/core'
 import { Command } from 'commander'
 import 'dotenv/config'
 import * as fs from 'fs'

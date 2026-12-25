@@ -511,6 +511,31 @@ Audit each MCP tool: read/write/exec scope, network access, and trust tag
 - `--by-permission` — Group tools by read/write/exec/network scope
 - `--json` — Emit machine-readable JSON
 
+### `harness login <service>`
+
+Sign in to a service harness reports to (ivwork: IV Work roadmap evidence)
+
+**Arguments:**
+
+- `service` (required) — the service: ivwork
+
+**Options:**
+
+- `--cwd` — Project root whose roadmap.evidence names the API and workspace
+- `--no-browser` — Don't open the approval page; just print it
+
+### `harness logout <service>`
+
+Sign out of a service harness reports to: revoke the session and delete it here
+
+**Arguments:**
+
+- `service` (required) — the service: ivwork
+
+**Options:**
+
+- `--cwd` — Project root whose roadmap.evidence names the API and workspace
+
 ### `harness naming-craft`
 
 LLM-judgment critique of identifier names (variables, functions, types, files). First craft-pipeline ceiling skill; uses curated rubric catalog from Martin/Beck/Karlton.
@@ -1867,6 +1892,16 @@ Regenerate the aggregate from the shard directory (docs/roadmap.d)
 - `--dry-run` — Report what would be regenerated without writing anything
 - `--allow-unreadable-history` — Recovery hatch: carry an unparseable "## Assignment History" section into the aggregate verbatim instead of refusing (also settable as HARNESS_ROADMAP_ALLOW_UNREADABLE_HISTORY=1)
 - `--format` — Output format: "human" (default) or "json" (single JSON object for CI consumers) (default: "human")
+
+### `harness roadmap report`
+
+Send a snapshot of every roadmap row linked to the configured evidence sink (roadmap.evidence). Reads the roadmap only; exits non-zero on a failed report or a row that did not land, so CI notices.
+
+**Options:**
+
+- `--cwd` — Project root (defaults to the current working directory)
+- `--dry-run` — Print what would be sent; send nothing
+- `--json` — Print the report and the per-row answers as JSON
 
 ### `harness roadmap shard`
 

@@ -6,13 +6,14 @@ import {
   loadTrackerClientConfigFromProject,
   resolveRoadmapStore,
   applyRoadmapDiff,
+  ensureEvidenceReporter,
   roadmapSourceExists,
   detectRoadmapStorageMode,
   archiveDoneShardsForProject,
   slugifyFeatureName,
   validateRoadmapFeatureFields,
 } from '@harness-engineering/core';
-import type { Roadmap, Result } from '@harness-engineering/types';
+import type { Roadmap, RoadmapFeature, Result } from '@harness-engineering/types';
 import { resultToMcpResponse } from '../utils/result-adapter.js';
 import { sanitizePath } from '../utils/sanitize-path.js';
 import {
@@ -21,6 +22,8 @@ import {
   type RowLinkOutcome,
 } from './roadmap-auto-sync.js';
 import { handleManageRoadmapFileLess } from './roadmap-file-less.js';
+import { initiativeInputError, normalizeInitiative } from './roadmap-initiative.js';
+import { resolveInitiativeLink } from './roadmap-initiative-link.js';
 
 export const manageRoadmapDefinition = {
   name: 'manage_roadmap',
@@ -92,6 +95,15 @@ export const manageRoadmapDefinition = {
           'already carries this External-ID nothing is written. Returns a compact envelope ' +
           '{ added, feature, milestone, externalId } instead of the whole roadmap. Not supported in file-less mode.',
       },
+      initiative: {
+        type: 'string',
+        description:
+          'For add/update: the product initiative this row serves, as <kind>:<ref> (e.g. "ivwork:F-12"), ' +
+          "written as the row's Initiative field. An empty string (or null) clears it on update. " +
+          'A malformed value is refused and nothing is written. With roadmap.evidence configured, ' +
+          'an IV Work feature may be given as F-12 or as an issue key (IV-123): it is looked up and ' +
+          'stored as ivwork:F-<n>, and a feature the credential cannot see is left unlinked.',
+      },
     },
     required: ['path', 'action'],
   },
@@ -112,6 +124,8 @@ interface ManageRoadmapInput {
   apply?: boolean;
   force_sync?: boolean;
   external_id?: string;
+  /** `<kind>:<ref>`; `null` or `""` clears it on update. */
+  initiative?: string | null;
 }
 
 /**
@@ -148,6 +162,7 @@ function unsafeFieldError(input: ManageRoadmapInput): McpResponse | null {
     blockedBy: input.blocked_by,
     assignee: input.assignee,
     externalId: input.external_id,
+    initiative: typeof input.initiative === 'string' ? input.initiative : undefined,
   });
   if (checked.ok) return null;
   return {
@@ -168,7 +183,9 @@ async function persistRoadmap(
   after: Roadmap
 ): Promise<Result<void>> {
   const store = resolveRoadmapStore({ projectRoot });
-  return applyRoadmapDiff(store, before, after);
+  // Opt-in evidence reporting: a no-op unless roadmap.evidence is configured.
+  ensureEvidenceReporter(projectRoot);
+  return applyRoadmapDiff(store, before, after, { projectRoot });
 }
 
 import { type McpResponse } from '../utils.js';
@@ -354,8 +371,8 @@ function validateAddFields(input: ManageRoadmapInput): McpResponse | null {
   return null;
 }
 
-function buildFeatureFromInput(input: ManageRoadmapInput) {
-  return {
+function buildFeatureFromInput(input: ManageRoadmapInput): RoadmapFeature {
+  const feature: RoadmapFeature = {
     name: input.feature!,
     status: input.status!,
     spec: input.spec ?? null,
@@ -367,6 +384,18 @@ function buildFeatureFromInput(input: ManageRoadmapInput) {
     externalId: input.external_id ?? null,
     updatedAt: null,
   };
+  // Attached only when set, matching the parser, so the row read back from
+  // disk is deep-equal to the one written.
+  const initiative = normalizeInitiative(input.initiative ?? null);
+  if (initiative !== null) feature.initiative = initiative;
+  return feature;
+}
+
+/** Set (or, for `null` / `""`, clear) a row's Initiative in place. */
+function applyInitiative(feature: RoadmapFeature, value: string | null): void {
+  const initiative = normalizeInitiative(value);
+  if (initiative === null) delete feature.initiative;
+  else feature.initiative = initiative;
 }
 
 /**
@@ -611,6 +640,7 @@ async function handleUpdate(
       if (input.spec !== undefined) feature.spec = input.spec || null;
       if (input.plans !== undefined) feature.plans = input.plans;
       if (input.blocked_by !== undefined) feature.blockedBy = input.blocked_by;
+      if (input.initiative !== undefined) applyInitiative(feature, input.initiative);
       if (input.assignee !== undefined) {
         if (input.assignee) {
           deps.claim(roadmap, feature, input.assignee, date);
@@ -1063,6 +1093,40 @@ export async function handleManageRoadmap(input: ManageRoadmapInput): Promise<Mc
   // adapter's confused-deputy check (see github-issues.ts).
   const fieldError = unsafeFieldError(input);
   if (fieldError) return fieldError;
+  // IV Work link check (only with roadmap.evidence configured): resolves an
+  // issue key or bare ref to ivwork:F-<n> before the shape check below.
+  const link = await resolveInitiativeLink(projectPathPre, input.action, input.initiative);
+  if (link.kind === 'refuse') {
+    return { content: [{ type: 'text' as const, text: link.message }], isError: true };
+  }
+  const linkedInput = withInitiative(input, link.initiative);
+  const response = await manageRoadmapChecked(projectPathPre, linkedInput);
+  return link.note ? withNote(response, link.note) : response;
+}
+
+/** `input` with `initiative` replaced (`undefined` drops it: leave the link as it is). */
+function withInitiative(
+  input: ManageRoadmapInput,
+  initiative: string | null | undefined
+): ManageRoadmapInput {
+  const { initiative: _old, ...rest } = input;
+  return initiative === undefined ? rest : { ...rest, initiative };
+}
+
+/** Append a note to a successful answer; an error answer stands alone. */
+function withNote(response: McpResponse, note: string): McpResponse {
+  if (response.isError) return response;
+  return { ...response, content: [...response.content, { type: 'text' as const, text: note }] };
+}
+
+async function manageRoadmapChecked(
+  projectPathPre: string,
+  input: ManageRoadmapInput
+): Promise<McpResponse> {
+  const initiativeError = initiativeInputError(input.action, input.initiative);
+  if (initiativeError) {
+    return { content: [{ type: 'text' as const, text: initiativeError }], isError: true };
+  }
   const mode = loadProjectRoadmapMode(projectPathPre);
   if (mode === 'file-less') {
     const trackerCfg = loadTrackerClientConfigFromProject(projectPathPre);

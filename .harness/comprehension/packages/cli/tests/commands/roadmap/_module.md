@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/commands/roadmap'
-sourceHash: 'a4a4dbf3e85512cba7d74e1afe493cd990979e267c49590f82f8f7f01c76f5b6'
+sourceHash: 'dfcc4d69e8eacf80d6fc911b432d2eb4cb4e9c03364a035fd321d535c1a051f0'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -18,6 +18,8 @@ members:
     'reconcile.test.ts',
     'referenced-issues.test.ts',
     'regen.test.ts',
+    'report-command.test.ts',
+    'report.test.ts',
     'shard-io.test.ts',
     'shard-roundtrip.e2e.test.ts',
     'shard.test.ts',
@@ -46,6 +48,7 @@ import { acquireMigrateLock, isPidAlive, isRefusal } from '../../../src/commands
 import { createRoadmapReconcileCommand, runRoadmapReconcile } from '../../../src/commands/roadmap/reconcile'
 import { runReferencedIssues } from '../../../src/commands/roadmap/referenced-issues'
 import { ALLOW_UNREADABLE_HISTORY_ENV, runRoadmapRegen } from '../../../src/commands/roadmap/regen'
+import { createRoadmapReportCommand, formatReportTable, runRoadmapReport } from '../../../src/commands/roadmap/report'
 import { runRoadmapShard } from '../../../src/commands/roadmap/shard'
 import { createNodeShardIO } from '../../../src/commands/roadmap/shard-io'
 import { buildSyncOptions, createRoadmapSyncCommand, runRoadmapSync } from '../../../src/commands/roadmap/sync'
@@ -56,6 +59,7 @@ import { runRoadmapUnshard } from '../../../src/commands/roadmap/unshard'
 import { logger } from '../../../src/output/logger'
 import { ExitCode } from '../../../src/utils/errors'
 import { SPAWN_BOUND } from '../../e2e/support/spawn-bound'
+import { launchWithIvWorkUrl } from '../../helpers/launch-env'
 import { Err, ExternalTicket, ExternalTicketState, GitHubIssuesSyncAdapter, NewFeatureInput, Ok, PnyonSyncAdapter, Result, RoadmapFeature, RoadmapMeta, RoadmapTrackerClient, Shard, ShardStore, SyncResult, TrackedFeature, TrackerSyncAdapter, TrackerSyncConfig, parseRoadmap, regenerate, resolveRoadmapStore, serializeMeta, serializeShard } from '@harness-engineering/core'
 import { TriageVerdict } from '@harness-engineering/orchestrator'
 import { Roadmap, RoadmapFeature } from '@harness-engineering/types'

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/types/tests'
-sourceHash: '108869f45be0a8c8911a7bef72fabf40fa874fded32a1debad5cc79279cf85f0'
+sourceHash: '6129ec4f1e981e66cea82c8589e63d2c44dc106f3c249e7c7df3e56a154438c8'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -20,6 +20,7 @@ members:
     'plan-task.test.ts',
     'proposals-migration.test.ts',
     'proposals.test.ts',
+    'roadmap-evidence.test.ts',
     'routing-error.test.ts',
     'session-state.test.ts',
     'workflow.test.ts',
@@ -46,6 +47,7 @@ import { NotificationDeliveryResultSchema, NotificationEnvelopeSchema, Notificat
 import { CapabilityTier, RoutingDecision, RoutingError, StagedWorkflowDecl, WorkflowConfig } from '../src/orchestrator'
 import { PlanTaskSchema } from '../src/plan-task'
 import { EmitSkillProposalInputSchema, ModelProposalContentSchema, ProposalKindSchema, ProposalSchema, ProposalStatusSchema, ProposalTypeSchema, SkillKindSchema, SkillProposalSchema, SkillProvenanceSchema, migrateProposalRecord } from '../src/proposals'
+import { RoadmapEvidenceConfigSchema, normalizeEvidenceUrl } from '../src/roadmap-evidence'
 import { StageRun, WorkflowExecutionPlan } from '../src/workflow'
 import { describe, expect, it } from 'vitest'
 ```

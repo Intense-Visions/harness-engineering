@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/config'
-sourceHash: 'fca345700cf6d51ccc398eac578f7fee9610e05c2ab3c14a2e5beb3106073e14'
+sourceHash: '8d5d5e4a957fb23adb762404a5b24cf757b8f382d322b5d18513213257601d50'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -106,7 +106,7 @@ import { collectStrippedKeys, formatStrippedKeyWarnings } from './stripped-keys'
 import { ArchConfig, ArchConfigSchema, ClumpingConfigSchema, Err, GoldenConfigSchema, Ok, PatternConfigSchema, Result, withDependencyRulesCore } from '@harness-engineering/core'
 import { skipDirGlobs } from '@harness-engineering/graph'
 import { BackendDefSchema, RoutingConfigSchema } from '@harness-engineering/orchestrator'
-import { REVIEW_BACKENDS } from '@harness-engineering/types'
+import { REVIEW_BACKENDS, RoadmapEvidenceConfigSchema } from '@harness-engineering/types'
 import * as fs from 'fs'
 import * as fs from 'node:fs'
 import * as path from 'node:path'

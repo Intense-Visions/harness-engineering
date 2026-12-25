@@ -7,6 +7,7 @@ export function bodyMetaMatches(a: BodyMeta, b: BodyMeta): boolean {
     eqOpt(a.plan, b.plan) &&
     eqOpt(a.priority, b.priority) &&
     eqOpt(a.milestone, b.milestone) &&
+    eqOpt(a.initiative, b.initiative) &&
     eqList(a.blocked_by, b.blocked_by)
   );
 }

@@ -23,6 +23,7 @@ import type {
   RoadmapPromoteCoreResult,
 } from '@harness-engineering/core';
 import { ConflictError, decidePromotionForRow } from '@harness-engineering/core';
+import { initiativeInputError, normalizeInitiative } from './roadmap-initiative.js';
 
 export interface ManageRoadmapFileLessInput {
   path: string;
@@ -39,6 +40,8 @@ export interface ManageRoadmapFileLessInput {
   apply?: boolean;
   force_sync?: boolean;
   external_id?: string;
+  /** `<kind>:<ref>`; `null` or `""` clears it on update. */
+  initiative?: string | null;
 }
 
 interface McpTextContent {
@@ -57,6 +60,10 @@ export async function handleManageRoadmapFileLess(
   input: ManageRoadmapFileLessInput,
   client: RoadmapTrackerClient
 ): Promise<McpResponse> {
+  // Refused before any tracker call, so nothing is written (the file-backed
+  // branch runs the same check before its mode dispatch).
+  const initiativeError = initiativeInputError(input.action, input.initiative);
+  if (initiativeError) return err(initiativeError);
   switch (input.action) {
     case 'show':
       return handleShow(input, client);
@@ -138,9 +145,14 @@ async function handleAdd(
   if (input.blocked_by !== undefined) newFeature.blockedBy = input.blocked_by;
   if (input.milestone !== undefined) newFeature.milestone = input.milestone;
   if (input.assignee !== undefined) newFeature.assignee = input.assignee;
+  const initiative = normalizeInitiative(input.initiative ?? null);
+  if (initiative !== null) newFeature.initiative = initiative;
   const r = await client.create(newFeature);
   if (!r.ok) return err(`Error: ${r.error.message}`);
-  return ok(`Added feature: ${r.value.name} (${r.value.externalId})`);
+  return ok(
+    `Added feature: ${r.value.name} (${r.value.externalId})` +
+      initiativeKeptNote(input.initiative, r.value)
+  );
 }
 
 async function handleUpdate(
@@ -157,6 +169,7 @@ async function handleUpdate(
   if (input.plans !== undefined) patch.plans = input.plans;
   if (input.blocked_by !== undefined) patch.blockedBy = input.blocked_by;
   if (input.assignee !== undefined) patch.assignee = input.assignee;
+  if (input.initiative !== undefined) patch.initiative = normalizeInitiative(input.initiative);
   const r = await client.update(found.value.externalId, patch);
   if (!r.ok) {
     if (r.error instanceof ConflictError) {
@@ -170,8 +183,21 @@ async function handleUpdate(
   // to walk. Surface that asymmetry as a footnote so an operator who sees a
   // changed status without dependent updates knows it is intentional.
   return ok(
-    `Updated feature: ${r.value.name}\n\nNote: cascade dropped — file-less mode does not run syncRoadmap.`
+    `Updated feature: ${r.value.name}\n\nNote: cascade dropped — file-less mode does not run syncRoadmap.` +
+      initiativeKeptNote(input.initiative, r.value)
   );
+}
+
+/**
+ * A note when the tracker's answer doesn't carry the Initiative that was asked
+ * for: only trackers whose issue body holds the harness-meta block store it, so
+ * say so rather than report a silent success. Empty when nothing was asked.
+ */
+function initiativeKeptNote(requested: string | null | undefined, saved: TrackedFeature): string {
+  if (requested === undefined) return '';
+  const wanted = normalizeInitiative(requested);
+  if ((saved.initiative ?? null) === wanted) return '';
+  return '\n\nWarning: this tracker did not keep the Initiative; it is stored only by trackers whose issue body carries the harness-meta block (GitHub Issues, Linear).';
 }
 
 async function handleRemove(
