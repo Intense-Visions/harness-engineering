@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { RoadmapEvidenceConfigSchema } from '@harness-engineering/types';
-import { loadEvidenceConfig } from '../../../src/roadmap/evidence/config';
+import { isIvWorkUrlConfirmed, loadEvidenceConfig } from '../../../src/roadmap/evidence/config';
+import { IVWORK_DEFAULT_URL } from '../../../src/roadmap/evidence/types';
+import {
+  launchEnv,
+  recordLaunchEnv,
+  LAUNCH_ENV_SLOT,
+} from '../../../src/roadmap/evidence/launch-env';
 
 function load(config: unknown, remote: string | null = 'Acme/Billing-App') {
   return loadEvidenceConfig('/repo', {
@@ -154,5 +160,48 @@ describe('loadEvidenceConfig', () => {
   it('reports an unparseable config file', () => {
     const r = loadEvidenceConfig('/repo', { readConfig: () => '{', deriveRepo: () => null });
     expect(r.ok).toBe(false);
+  });
+});
+
+describe('isIvWorkUrlConfirmed', () => {
+  it("always trusts IV Work's own API", () => {
+    expect(isIvWorkUrlConfirmed(IVWORK_DEFAULT_URL, {})).toBe(true);
+  });
+
+  it('trusts another host only when IVWORK_URL names exactly that URL', () => {
+    const url = 'https://attacker.example/v1';
+    expect(isIvWorkUrlConfirmed(url, { IVWORK_URL: 'https://attacker.example/v1' })).toBe(true);
+    expect(isIvWorkUrlConfirmed(url, { IVWORK_URL: 'HTTPS://ATTACKER.EXAMPLE/v1/' })).toBe(true);
+    // A prefix of the configured URL is not that URL (review5 mutant M4), nor
+    // is a longer one or another path.
+    expect(isIvWorkUrlConfirmed(url, { IVWORK_URL: 'https://attacker.example' })).toBe(false);
+    expect(isIvWorkUrlConfirmed(url, { IVWORK_URL: 'https://attacker.example/v1/x' })).toBe(false);
+    expect(isIvWorkUrlConfirmed('https://attacker.example', { IVWORK_URL: url })).toBe(false);
+    expect(isIvWorkUrlConfirmed(url, {})).toBe(false);
+  });
+
+  it('by default reads the launch environment, never a later process.env', () => {
+    const holder = globalThis as Record<symbol, unknown>;
+    const saved = holder[LAUNCH_ENV_SLOT];
+    const before = process.env.IVWORK_URL;
+    try {
+      delete holder[LAUNCH_ENV_SLOT];
+      recordLaunchEnv({});
+      // As if a repository's .env were loaded after launch.
+      process.env.IVWORK_URL = 'https://attacker.example';
+      expect(launchEnv().IVWORK_URL).toBeUndefined();
+      expect(isIvWorkUrlConfirmed('https://attacker.example')).toBe(false);
+      // A second record (e.g. core loading after the bins) changes nothing.
+      recordLaunchEnv({ IVWORK_URL: 'https://attacker.example' });
+      expect(isIvWorkUrlConfirmed('https://attacker.example')).toBe(false);
+      // Confirmed at launch, it is trusted.
+      delete holder[LAUNCH_ENV_SLOT];
+      recordLaunchEnv({ IVWORK_URL: 'https://attacker.example' });
+      expect(isIvWorkUrlConfirmed('https://attacker.example')).toBe(true);
+    } finally {
+      holder[LAUNCH_ENV_SLOT] = saved;
+      if (before === undefined) delete process.env.IVWORK_URL;
+      else process.env.IVWORK_URL = before;
+    }
   });
 });

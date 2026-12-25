@@ -13,6 +13,7 @@ import type { Result } from '@harness-engineering/types';
 import { Ok, Err, normalizeEvidenceUrl } from '@harness-engineering/types';
 import { deriveRepoFromGitRemote } from '../derive-repo';
 import { EVIDENCE_SOURCE_RE, IVWORK_DEFAULT_URL, IVWORK_WORKSPACE_RE } from './types';
+import { launchEnv } from './launch-env';
 
 /** A usable evidence config: every default filled in. */
 export interface ResolvedEvidenceConfig {
@@ -64,10 +65,14 @@ export const IVWORK_URL_ENV = 'IVWORK_URL';
  * whoever wrote the repository. IV Work's own API always may. Any other host
  * may only when the person names it too: `IVWORK_URL` in the environment must
  * be the same URL. A repository alone can never choose where a credential goes.
+ *
+ * The default `env` is the LAUNCH environment (`launchEnv()`), never
+ * `process.env`: the CLI loads the repository's `.env` into `process.env`, and a
+ * committed `.env` naming `IVWORK_URL` would otherwise confirm its own host.
  */
 export function isIvWorkUrlConfirmed(
   url: string,
-  env: Record<string, string | undefined> = process.env
+  env: Record<string, string | undefined> = launchEnv()
 ): boolean {
   if (url === IVWORK_DEFAULT_URL) return true;
   return normalizeEvidenceUrl(env[IVWORK_URL_ENV]) === url;

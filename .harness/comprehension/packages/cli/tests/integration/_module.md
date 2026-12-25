@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/integration'
-sourceHash: '43ae1c8d54cb4f8480a5fbdfcea35b811764e45faa907c512aca51b8ade35fc0'
+sourceHash: '8e68aa00bd1d1878175347a56a585284bdbcbf4668c330a7282c192a8c1d69a4'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -22,6 +22,7 @@ members:
     'init-design-roadmap-matrix.test.ts',
     'init-design-roadmap-yes-yes-e2e.test.ts',
     'init.test.ts',
+    'ivwork-dotenv-host.e2e.test.ts',
     'planning-skills-commit-artifacts.test.ts',
     'pulse-run.integration.test.ts',
     'recommendation-pipeline.test.ts',
@@ -64,14 +65,14 @@ import { ALLOWED_FIELD_KEYS, CANARY_REVIEW_DETECTORS, CANARY_REVIEW_EVENTS_BY_HO
 import * as core from '@harness-engineering/core'
 import { PulseAdapter, SanitizedResult } from '@harness-engineering/types'
 import * as fs from 'fs'
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import fs, { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import * as fs from 'node:fs'
 import os, { tmpdir } from 'node:os'
 import * as os from 'node:os'
 import path, { join } from 'node:path'
 import * as path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import * as os from 'os'
 import * as path from 'path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'

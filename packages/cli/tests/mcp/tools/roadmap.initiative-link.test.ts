@@ -19,6 +19,9 @@ import {
   resetEnsuredEvidenceForTests,
 } from '@harness-engineering/core';
 import { handleManageRoadmap } from '../../../src/mcp/tools/roadmap';
+import { launchWithIvWorkUrl } from '../../helpers/launch-env';
+
+let restoreLaunchEnv: () => void = () => {};
 
 const TAIL = 'testonly000000000000000000';
 const KEY = `ivwk_01jzzzzzzzzzzzzzzzzzzzzzzz_${'k'.repeat(17)}${TAIL}`;
@@ -111,7 +114,7 @@ beforeEach(() => {
   route = happy;
   vi.stubEnv('IVWORK_KEY', KEY);
   // The fake host is a non-default URL: the person confirms it, as they must.
-  vi.stubEnv('IVWORK_URL', 'https://work.example.test');
+  restoreLaunchEnv = launchWithIvWorkUrl('https://work.example.test');
   vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
     const u = new URL(String(input));
     seen.push({ method: init?.method ?? 'GET', path: u.pathname, body: String(init?.body ?? '') });
@@ -125,6 +128,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  restoreLaunchEnv();
   await flushEvidence(1000);
   resetEvidenceReportersForTests();
   resetEnsuredEvidenceForTests();

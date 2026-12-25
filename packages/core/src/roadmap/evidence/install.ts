@@ -19,6 +19,7 @@ import { IvWorkAuth, IvWorkCredentialStore, resolveIvWorkKey } from './ivwork/cr
 import { IvWorkSink } from './ivwork/sink';
 import { ivworkRefOf } from './ivwork/ref';
 import { EvidenceReporter, getEvidenceReporter, installEvidenceReporter } from './reporter';
+import { launchEnv } from './launch-env';
 
 /** Injectable ports (tests, and the CLI's version string). */
 export interface EvidenceDeps extends LoadEvidenceConfigDeps {
@@ -69,7 +70,10 @@ export function createIvWorkContext(
   if (!key.ok) return Err(key.error);
   // The key is the person's; the URL is the repository's. Bind the key to a
   // host the person chose (device logins are already keyed by URL).
-  if (key.value !== null && !isIvWorkUrlConfirmed(config.url, env)) {
+  // The key may come from process.env (or the .env file), but the host
+  // confirmation only from the launch environment: a repository's .env must
+  // never confirm the host its key-holder's credential goes to.
+  if (key.value !== null && !isIvWorkUrlConfirmed(config.url, deps.env ?? launchEnv())) {
     return Err(new Error(ivworkKeyHostRefusal(config.url)));
   }
   const client = new IvWorkClient({

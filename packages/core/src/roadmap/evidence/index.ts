@@ -76,3 +76,5 @@ export {
   ivworkLinkInput,
   isIvworkFeatureRef,
 } from './ivwork/ref';
+export { launchEnv, recordLaunchEnv, LAUNCH_ENV_SLOT } from './launch-env';
+export type { LaunchEnv } from './launch-env';

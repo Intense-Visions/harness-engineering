@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/tests/roadmap/evidence'
-sourceHash: '4649263d6bf42eae0245a6fdf4d10e650b9e090ed14cde8d38c417bc4c5f5dcc'
+sourceHash: '8c37a92125fe40809816f79b31b1f177c5a8878c574dbc381313fe76d2f0f191'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -36,13 +36,14 @@ export apiError
 ## Dependency Slice
 
 ```
-import { loadEvidenceConfig } from '../../../src/roadmap/evidence/config'
+import { isIvWorkUrlConfirmed, loadEvidenceConfig } from '../../../src/roadmap/evidence/config'
 import { linkedRowDiff } from '../../../src/roadmap/evidence/diff'
 import { createIvWorkContext, ensureEvidenceReporter, resetEnsuredEvidenceForTests } from '../../../src/roadmap/evidence/install'
 import { IvWorkAuth, IvWorkAuthError, IvWorkCredentialStore, resolveIvWorkKey } from '../../../src/roadmap/evidence/ivwork/credentials'
 import { loginIvWork, logoutIvWork, runDeviceLogin } from '../../../src/roadmap/evidence/ivwork/device-login'
 import { IvWorkClient, IvWorkHttpError } from '../../../src/roadmap/evidence/ivwork/http'
 import { ivworkFeaturePath, ivworkLinkInput, ivworkRefOf } from '../../../src/roadmap/evidence/ivwork/ref'
+import { LAUNCH_ENV_SLOT, launchEnv, recordLaunchEnv } from '../../../src/roadmap/evidence/launch-env'
 import { EvidenceReporter, flushEvidence, getEvidenceReporter, installEvidenceReporter, noteRoadmapWrite, resetEvidenceReportersForTests } from '../../../src/roadmap/evidence/reporter'
 import { buildEvidenceSnapshot, buildEvidenceSnapshotReport } from '../../../src/roadmap/evidence/snapshot'
 import { EvidenceAnswer, EvidenceReport, EvidenceSink, IVWORK_DEFAULT_URL } from '../../../src/roadmap/evidence/types'

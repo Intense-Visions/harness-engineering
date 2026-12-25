@@ -10,6 +10,9 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { runRoadmapReport, createRoadmapReportCommand } from '../../../src/commands/roadmap/report';
 import { logger } from '../../../src/output/logger';
+import { launchWithIvWorkUrl } from '../../helpers/launch-env';
+
+let restoreLaunchEnv: () => void = () => {};
 
 /**
  * Yield macrotasks until `ready()` holds, bounded by real time (Date is not
@@ -99,7 +102,7 @@ beforeEach(() => {
   vi.stubEnv('USERPROFILE', home);
   vi.stubEnv('IVWORK_KEY', '');
   // The fake host is a non-default URL: the person confirms it, as they must.
-  vi.stubEnv('IVWORK_URL', URL_);
+  restoreLaunchEnv = launchWithIvWorkUrl(URL_);
   stdout = [];
   vi.spyOn(process.stdout, 'write').mockImplementation((chunk: string | Uint8Array) => {
     stdout.push(String(chunk));
@@ -111,6 +114,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  restoreLaunchEnv();
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();

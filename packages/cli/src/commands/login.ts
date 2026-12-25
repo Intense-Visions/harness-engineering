@@ -12,6 +12,7 @@ import {
   IVWORK_URL_ENV,
   isIvWorkUrlConfirmed,
   ivworkSafeText,
+  launchEnv,
 } from '@harness-engineering/core';
 import type { Result, EvidenceDeps } from '@harness-engineering/core';
 import { logger } from '../output/logger';
@@ -107,7 +108,8 @@ export async function runLogin(
   if (!t.ok) return t;
   // The URL came from the committed config: a repository must not be able to
   // choose where a person signs in (or which login page is opened for them).
-  if (!isIvWorkUrlConfirmed(t.value.url, deps.env ?? process.env)) {
+  // Only the launch environment confirms a host (never a repository's .env).
+  if (!isIvWorkUrlConfirmed(t.value.url, deps.env ?? launchEnv())) {
     return Err(
       new CLIError(
         `This project's roadmap.evidence.url is ${t.value.url}, not IV Work's own API; ` +

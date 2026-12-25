@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/mcp/tools'
-sourceHash: 'afe7426840285a943a7c9fbba1dbe87f94d8b0bf933c240fbdec8f850f3f5106'
+sourceHash: 'eae96453e31238f58d598ba4d26f25c55fc7659d7160b9cbf52a1ede1b0aabb2'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -245,6 +245,7 @@ import { TemplateEngine } from '../../../src/templates/engine'
 import { NAMED_TEMPLATE_DEFAULTS } from '../../../src/templates/named-template-vars'
 import { resolveTemplatesDir } from '../../../src/utils/paths'
 import { SPAWN_BOUND } from '../../e2e/support/spawn-bound'
+import { launchWithIvWorkUrl } from '../../helpers/launch-env'
 import { COMPILER_VERSION, ComprehensionSourceFile, ComprehensionStore, ComprehensionUnit, ConflictError, Err, ExtractStatic, FeaturePatch, HistoryEvent, NewFeatureInput, Ok, PnyonTrackerAdapter, REVIEW_GATE_FAILURE_CODES, Result, RoadmapTrackerClient, SCHEMA_VERSION, TrackedFeature, compileModule, computeSourceHash, createNodeComprehensionIO, createNodeModuleSourceReader, detectStaleConstraints, flushEvidence, loadTrackerConfig, parseDiff, parseRoadmap, resetEnsuredEvidenceForTests, resetEvidenceReportersForTests, resolveAutonomyForSession, roadmapToShards, serializeMeta, serializeShard, sessionOverridePath, writeSessionOverride } from '@harness-engineering/core'
 import { queryTraceability } from '@harness-engineering/graph'
 import { deriveAcceptanceAuthority } from '@harness-engineering/intelligence'

@@ -13,6 +13,9 @@ import {
   resetEnsuredEvidenceForTests,
 } from '@harness-engineering/core';
 import { handleManageRoadmap } from '../../../src/mcp/tools/roadmap';
+import { launchWithIvWorkUrl } from '../../helpers/launch-env';
+
+let restoreLaunchEnv: () => void = () => {};
 
 /**
  * Yield macrotasks until `ready()` holds, bounded by real time (Date is not
@@ -79,7 +82,7 @@ beforeEach(() => {
   lookupAborted = false;
   vi.stubEnv('IVWORK_KEY', KEY);
   // The fake host is a non-default URL: the person confirms it, as they must.
-  vi.stubEnv('IVWORK_URL', 'https://work.example.test');
+  restoreLaunchEnv = launchWithIvWorkUrl('https://work.example.test');
   vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
     const p = new URL(String(input)).pathname;
     if (p.startsWith('/v1/features/')) {
@@ -102,6 +105,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  restoreLaunchEnv();
   vi.useRealTimers();
   await flushEvidence(1000);
   resetEvidenceReportersForTests();

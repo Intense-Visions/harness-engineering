@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// First: snapshot the launch environment before a repository's .env is loaded.
+import './launch-env';
 import 'dotenv/config';
 import { createProgram, handleError } from '../index';
 import { runUpdateCheckAtStartup, printUpdateNotification } from './update-check-hooks';

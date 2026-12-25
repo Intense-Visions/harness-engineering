@@ -833,6 +833,7 @@ KNOWLEDGE_TRACK_CATEGORIES
 KnowledgeEntry
 KnowledgeTrackCategory
 LANE_STATE_DIRNAME
+LAUNCH_ENV_SLOT
 LIGHT_TIER_REVIEWER_ID
 LITELLM_PRICING_URL
 LITERAL_PLACEHOLDER
@@ -840,6 +841,7 @@ LabeledSpendEvent
 LaneStateEnvOverride
 LanguageParser
 LaterMerge
+LaunchEnv
 Layer
 LayerConfig
 LayerViolationCollector
@@ -2186,6 +2188,7 @@ ivworkRefOf
 ivworkSafeText
 jsonObjectFields
 latestSnapshot
+launchEnv
 linkedRowDiff
 listActiveSessions
 listInterruptedArchives
@@ -2337,6 +2340,7 @@ reconcileCodebook
 reconcileDoneFromClosedIssues
 reconcilePassed
 recordAutoDecision
+recordLaunchEnv
 recordRejected
 regenerate
 registerMockAdapter
