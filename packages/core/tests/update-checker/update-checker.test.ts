@@ -6,17 +6,23 @@ import {
   invalidateCheckState,
   spawnBackgroundCheck,
   getUpdateNotification,
+  backgroundChildCwd,
   type UpdateCheckState,
 } from '../../src/update-checker';
+import { EventEmitter } from 'events';
 
 const mockUnref = vi.fn();
-const mockSpawn = vi.fn().mockReturnValue({
-  unref: mockUnref,
-  pid: 12345,
-  stdin: null,
-  stdout: null,
-  stderr: null,
-});
+/** A spawned child as far as the update checker sees it: an emitter that can unref. */
+function fakeChild() {
+  return Object.assign(new EventEmitter(), {
+    unref: mockUnref,
+    pid: 12345,
+    stdin: null,
+    stdout: null,
+    stderr: null,
+  });
+}
+const mockSpawn = vi.fn(() => fakeChild());
 
 vi.mock('child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof import('child_process')>();
@@ -264,7 +270,7 @@ describe('spawnBackgroundCheck', () => {
     expect(mockUnref).toHaveBeenCalledOnce();
   });
 
-  it('runs the child from os.tmpdir(), never the caller cwd (#2652)', () => {
+  it("runs the child from harness's user directory, never the caller cwd (#2652)", () => {
     // Windows holds a handle on a process's current directory. Inheriting the
     // CLI's cwd (the user's project) would pin that directory for the life of
     // the `npm view` child, so it could not be deleted or renamed (EBUSY).
@@ -273,8 +279,18 @@ describe('spawnBackgroundCheck', () => {
     spawnBackgroundCheck('1.7.0');
 
     const opts = mockSpawn.mock.calls[0]![2] as { cwd?: string };
-    expect(opts.cwd).toBe(os.tmpdir());
+    expect(opts.cwd).toBe(path.join(os.homedir(), '.harness'));
     expect(opts.cwd).not.toBe(process.cwd());
+  });
+
+  it('a spawn failure reported as an error event does not crash the caller', () => {
+    mockSpawn.mockClear();
+
+    spawnBackgroundCheck('1.7.0');
+
+    const child = mockSpawn.mock.results[0]!.value as EventEmitter;
+    // An EventEmitter with no 'error' listener throws on emit: that is the crash.
+    expect(() => child.emit('error', new Error('spawn node ENOENT'))).not.toThrow();
   });
 
   it('inline script references npm view and the state file path', () => {
@@ -441,5 +457,54 @@ describe('getUpdateNotification', () => {
     // and returns 0 ("equal"), suppressing the notification. This is
     // intentional: pre-release handling is a non-goal per the spec.
     expect(getUpdateNotification('1.7.0')).toBeNull();
+  });
+});
+
+describe('backgroundChildCwd — fallback order', () => {
+  const KEYS = ['HOME', 'USERPROFILE'] as const;
+  const saved: Record<string, string | undefined> = {};
+  let root: string;
+
+  beforeEach(() => {
+    for (const key of KEYS) saved[key] = process.env[key];
+    root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-bg-cwd-')));
+  });
+
+  afterEach(() => {
+    for (const key of KEYS) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  function setHome(home: string): void {
+    process.env['HOME'] = home;
+    process.env['USERPROFILE'] = home;
+  }
+
+  it("1. harness's user directory under the home directory, created if missing", () => {
+    setHome(root);
+    expect(backgroundChildCwd()).toBe(path.join(root, '.harness'));
+    expect(fs.statSync(path.join(root, '.harness')).isDirectory()).toBe(true);
+  });
+
+  it('2. the home directory when the user directory cannot be made', () => {
+    setHome(root);
+    fs.writeFileSync(path.join(root, '.harness'), 'a file, not a directory');
+    expect(backgroundChildCwd()).toBe(root);
+  });
+
+  it('3. the Node executable directory when the home directory does not exist', () => {
+    // Under a regular file, so nothing can create it.
+    fs.writeFileSync(path.join(root, 'blocker'), '');
+    setHome(path.join(root, 'blocker', 'no-such-home'));
+    expect(backgroundChildCwd()).toBe(path.dirname(process.execPath));
+  });
+
+  it('4. null (skip the child) when none of them is a directory', () => {
+    fs.writeFileSync(path.join(root, 'blocker'), '');
+    setHome(path.join(root, 'blocker', 'no-such-home'));
+    expect(backgroundChildCwd(path.join(root, 'blocker', 'no-such-exec-dir'))).toBeNull();
   });
 });

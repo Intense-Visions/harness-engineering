@@ -120,6 +120,16 @@ describe('loadProjectDotenv: TLS trust, git and npm settings, config locations',
         'HOME=/somewhere',
         'GNUPGHOME=/somewhere',
         'PREFIX=/somewhere',
+        'TMPDIR=/somewhere',
+        'TMP=/somewhere',
+        'TEMP=/somewhere',
+        'GH_REPO=someone/else',
+        'GH_HOST=example.invalid',
+        'GH_CONFIG_DIR=/somewhere',
+        'BASH_ENV=/somewhere/env.sh',
+        'ZDOTDIR=/somewhere',
+        'GH_TOKEN=gh-from-file',
+        'ENV=production',
         'NODE_TLS_REJECT_UNAUTHORIZED=0',
         'NODE_EXTRA_CA_CERTS=/somewhere/ca.pem',
         'SSL_CERT_FILE=/somewhere/ca.pem',
@@ -148,8 +158,13 @@ describe('loadProjectDotenv: TLS trust, git and npm settings, config locations',
   it('skips every one of them and still loads the ordinary variables', () => {
     const target: Record<string, string | undefined> = {};
     const { skipped } = loadProjectDotenv({ path: envFile }, target);
-    expect(target).toEqual({ GITHUB_TOKEN: 'from-file', NODE_ENV: 'test' });
-    expect(skipped).toHaveLength(18);
+    expect(target).toEqual({
+      GITHUB_TOKEN: 'from-file',
+      GH_TOKEN: 'gh-from-file',
+      ENV: 'production',
+      NODE_ENV: 'test',
+    });
+    expect(skipped).toHaveLength(26);
   });
 
   it("keeps the person's own values of them", () => {

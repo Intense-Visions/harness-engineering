@@ -6,6 +6,7 @@ import * as os from 'os';
 
 const mockUnref = vi.fn();
 const mockSpawn = vi.fn().mockReturnValue({
+  on: vi.fn(),
   unref: mockUnref,
   pid: 99999,
   stdin: null,

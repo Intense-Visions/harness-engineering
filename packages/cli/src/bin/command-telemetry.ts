@@ -27,7 +27,7 @@ import { dirname, join, parse as parsePath, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { backgroundChildEnv } from '@harness-engineering/types';
-import { tmpdir } from 'node:os';
+import { backgroundChildCwd } from '@harness-engineering/core';
 import type { Command } from 'commander';
 
 // PostHog project API key — public, write-only (cannot read data)
@@ -303,9 +303,12 @@ function flushTelemetryBackground(cwd: string): void {
     // The child is detached and outlives the CLI. On Windows a process's current
     // directory is an open handle, so running it from the project dir would pin
     // that dir (EBUSY on delete/rename) for the reporter's lifetime (#2652). Run
-    // it from os.tmpdir() and name the project explicitly instead.
+    // it from harness's user directory (backgroundChildCwd: never a
+    // TMPDIR-derived one) and name the project explicitly instead.
+    const childCwd = backgroundChildCwd();
+    if (childCwd === null) return;
     const child = spawn(process.execPath, [reporterPath], {
-      cwd: tmpdir(),
+      cwd: childCwd,
       env: reporterEnv(cwd),
       stdio: ['pipe', 'ignore', 'ignore'],
       detached: true,
@@ -315,6 +318,9 @@ function flushTelemetryBackground(cwd: string): void {
     // which would otherwise crash the CLI as an unhandled error (#2298).
     // Telemetry has no outcome to report, so every stdin error is ignored.
     child.stdin?.on('error', () => {});
+    // Likewise a failed spawn (ENOENT, a vanished cwd) is an asynchronous
+    // 'error' event on the child itself: never let it crash the CLI.
+    child.on('error', () => {});
     child.stdin?.write('{}');
     child.stdin?.end();
     child.unref();

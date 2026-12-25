@@ -3,9 +3,14 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { execFileSync } from 'child_process';
+import { EventEmitter } from 'events';
 
 const mockUnref = vi.fn();
-const mockSpawn = vi.fn().mockReturnValue({ unref: mockUnref, pid: 4321 });
+/** A spawned child as far as the probe sees it: an emitter that can unref. */
+function fakeChild() {
+  return Object.assign(new EventEmitter(), { unref: mockUnref, pid: 4321 });
+}
+const mockSpawn = vi.fn(() => fakeChild());
 vi.mock('child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof import('child_process')>();
   return { ...actual, spawn: (...args: unknown[]) => mockSpawn(...args) };
@@ -191,7 +196,14 @@ describe('spawnBackgroundFreshnessCheck', () => {
   beforeEach(() => {
     mockSpawn.mockClear();
     mockUnref.mockClear();
-    mockSpawn.mockReturnValue({ unref: mockUnref, pid: 4321 });
+    mockSpawn.mockImplementation(() => fakeChild());
+  });
+
+  it('a spawn failure reported as an error event does not crash the caller', () => {
+    spawnBackgroundFreshnessCheck(['/some/skills-lock.json']);
+    const child = mockSpawn.mock.results[0]!.value as EventEmitter;
+    // An EventEmitter with no 'error' listener throws on emit: that is the crash.
+    expect(() => child.emit('error', new Error('spawn node ENOENT'))).not.toThrow();
   });
 
   it('spawns a detached, unref-ed process with stdio ignored', () => {
@@ -210,12 +222,12 @@ describe('spawnBackgroundFreshnessCheck', () => {
     expect(mockUnref).toHaveBeenCalledTimes(1);
   });
 
-  it('runs the child from os.tmpdir(), never the caller cwd (#2652)', () => {
+  it("runs the child from harness's user directory, never the caller cwd (#2652)", () => {
     // Windows holds a handle on a process's current directory; inheriting the
     // CLI's cwd would pin the user's project dir while the probe runs (EBUSY).
     spawnBackgroundFreshnessCheck(['/some/skills-lock.json']);
     const opts = mockSpawn.mock.calls[0]![2] as { cwd?: string };
-    expect(opts.cwd).toBe(os.tmpdir());
+    expect(opts.cwd).toBe(path.join(os.homedir(), '.harness'));
     expect(opts.cwd).not.toBe(process.cwd());
   });
 

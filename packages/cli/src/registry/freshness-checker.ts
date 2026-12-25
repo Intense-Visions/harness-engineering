@@ -3,7 +3,7 @@ import * as path from 'path';
 import * as os from 'os';
 import * as crypto from 'crypto';
 import { spawn } from 'child_process';
-import { isUpdateCheckEnabled } from '@harness-engineering/core';
+import { backgroundChildCwd, isUpdateCheckEnabled } from '@harness-engineering/core';
 import { backgroundChildEnv } from '@harness-engineering/types';
 import type { SkillSource } from './lockfile';
 
@@ -299,18 +299,22 @@ export function spawnBackgroundFreshnessCheck(lockfilePaths: string[]): void {
   const stateDir = path.dirname(statePath);
   const script = buildProbeScript(lockfilePaths, statePath, stateDir);
 
+  // Neither the caller's cwd nor a TMPDIR-derived directory: see
+  // backgroundChildCwd. With no usable directory, skip the probe.
+  const cwd = backgroundChildCwd();
+  if (cwd === null) return;
   try {
     const child = spawn(process.execPath, ['-e', script], {
       detached: true,
       stdio: 'ignore',
-      // Never inherit the caller's cwd (the user's project): on Windows the
-      // detached probe would hold the directory open, so it could not be
-      // deleted or renamed while the probe runs (#2652). Paths are absolute.
-      cwd: os.tmpdir(),
+      cwd, // paths are absolute
       // No NODE_* or other loader variable: the probe runs only harness's own
       // script, and process.env may hold values from the project's .env.
       env: backgroundChildEnv(process.env),
     });
+    // Asynchronous spawn failures arrive as an 'error' event: never let one
+    // crash the foreground command.
+    child.on('error', () => {});
     child.unref();
   } catch {
     // spawn() itself can throw (e.g. ENOENT). Swallow silently.

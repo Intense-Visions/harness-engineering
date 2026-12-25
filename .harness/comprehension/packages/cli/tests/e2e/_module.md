@@ -1,13 +1,14 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/e2e'
-sourceHash: '9b4b58ded97bdd454792534da39d737bef4d96d5ee9976874e3167a7b075a6be'
+sourceHash: 'd7f7f2c1bf170af34ec989b28a3957058793f959fa5555cfe79cc8be8b251e36'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
 members:
   [
     'autonomy-env-lower-only.e2e.test.ts',
+    'background-check-no-home.e2e.test.ts',
     'cli-smoke.e2e.test.ts',
     'comprehend-boundary.e2e.test.ts',
     'init-minimal-first-commit.e2e.test.ts',
@@ -34,8 +35,10 @@ import { SPAWN_BOUND, exitStatusOf, spawnSyncOrThrow } from './support/spawn-bou
 import { isTierBEnabled } from './support/tiers'
 import { createIvWorkContext } from '@harness-engineering/core'
 import { execFileSync, spawnSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { chmodSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import * as fs from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import * as os from 'node:os'
 import path, * as path from 'node:path'

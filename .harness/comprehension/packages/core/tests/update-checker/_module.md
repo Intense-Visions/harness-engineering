@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/tests/update-checker'
-sourceHash: '3f638fb20a4f5a4fe0abf562f016c3853c64c336556478c1b2b4543cec4a4b03'
+sourceHash: '7a546d4073f6f446281c752dde3c3c3dc97835ed808020cae13e9f758e032261'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -22,8 +22,9 @@ members:
 ## Dependency Slice
 
 ```
-import { UpdateCheckState, getUpdateNotification, invalidateCheckState, isUpdateCheckEnabled, readCheckState, shouldRunCheck, spawnBackgroundCheck } from '../../src/update-checker'
+import { UpdateCheckState, backgroundChildCwd, getUpdateNotification, invalidateCheckState, isUpdateCheckEnabled, readCheckState, shouldRunCheck, spawnBackgroundCheck } from '../../src/update-checker'
 import { ChildProcess, SpawnOptions, realSpawn } from 'child_process'
+import { EventEmitter } from 'events'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/bin'
-sourceHash: '8fcf7313aacf34d5ff3e3c5b075d28168ec00caf0e214c4a227000c8f1522150'
+sourceHash: '001d28554fba4d3c515d56d015378afb7844ed6dad33836ff02b932a621aabed'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -59,14 +59,13 @@ import { printFreshnessNotification, runFreshnessCheckAtStartup } from './freshn
 import './launch-env'
 import './load-project-env'
 import { DEFAULT_INTERVAL_MS, printUpdateNotification, readConfigInterval, runUpdateCheckAtStartup } from './update-check-hooks'
-import { flushEvidence, getUpdateNotification, isUpdateCheckEnabled, readCheckState, shouldRunCheck, spawnBackgroundCheck } from '@harness-engineering/core'
+import { backgroundChildCwd, flushEvidence, getUpdateNotification, isUpdateCheckEnabled, readCheckState, shouldRunCheck, spawnBackgroundCheck } from '@harness-engineering/core'
 import { backgroundChildEnv } from '@harness-engineering/types'
 import { Command } from 'commander'
 import { DotenvConfigOptions } from 'dotenv'
 import * as fs from 'fs'
 import { spawn } from 'node:child_process'
 import { closeSync, existsSync, fsConstants, lstatSync, mkdirSync, openSync, readFileSync, writeSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { dirname, join, parsePath, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as path from 'path'

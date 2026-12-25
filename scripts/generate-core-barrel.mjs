@@ -109,7 +109,7 @@ const SELECTIVE_EXPORTS = {
     {
       comment: 'Update checker utilities for checking for new versions of the toolkit.',
       lines: [
-        "export {\n  isUpdateCheckEnabled,\n  shouldRunCheck,\n  readCheckState,\n  invalidateCheckState,\n  spawnBackgroundCheck,\n  getUpdateNotification,\n} from './update-checker';",
+        "export {\n  isUpdateCheckEnabled,\n  shouldRunCheck,\n  readCheckState,\n  invalidateCheckState,\n  spawnBackgroundCheck,\n  getUpdateNotification,\n  backgroundChildCwd,\n} from './update-checker';",
         "export type { UpdateCheckState } from './update-checker';",
       ],
     },

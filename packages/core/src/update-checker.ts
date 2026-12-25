@@ -18,6 +18,57 @@ export interface UpdateCheckState {
 // Helpers
 // ---------------------------------------------------------------------------
 
+/**
+ * The working directory for a detached background child that runs harness's
+ * own code (the update check, the skill-freshness probe, the telemetry
+ * reporter), or `null` when there is none and the child should be skipped.
+ * In order, the first that is (or can be made) an existing directory:
+ * 1. harness's user directory under the home directory, created if missing;
+ * 2. the home directory;
+ * 3. the directory of the running Node executable, which no environment
+ *    variable chooses (a service user's home, such as `/nonexistent`, may not
+ *    exist at all).
+ *
+ * The returned directory always exists when checked, so a spawn does not fail
+ * on its cwd. Callers still listen for the child's 'error' event: a
+ * background check must never crash the foreground command.
+ *
+ * Never the caller's cwd: on Windows a detached child would hold the project
+ * directory open (#2652). Never `os.tmpdir()` either: that comes from
+ * TMPDIR / TMP / TEMP, so the child could start inside a directory someone
+ * else chose, where npm reads a `.npmrc`. The home directory comes from the
+ * person's own environment (a project `.env` cannot set it).
+ */
+export function backgroundChildCwd(
+  execDir: string = path.dirname(process.execPath)
+): string | null {
+  let home: string | null = null;
+  try {
+    home = os.homedir();
+  } catch {
+    // No home directory can be determined (no HOME and no passwd entry).
+  }
+  if (home) {
+    const dir = path.join(home, '.harness');
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      if (isDirectory(dir)) return dir;
+    } catch {
+      // Fall through to the home directory itself.
+    }
+    if (isDirectory(home)) return home;
+  }
+  return isDirectory(execDir) ? execDir : null;
+}
+
+function isDirectory(dir: string): boolean {
+  try {
+    return fs.statSync(dir).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 function getStatePath(): string {
   const home = process.env['HOME'] || os.homedir();
   return path.join(home, '.harness', 'update-check.json');
@@ -139,18 +190,21 @@ try {
 } catch (_) {}
 `.trim();
 
+  // Neither the caller's cwd nor a TMPDIR-derived directory: see
+  // backgroundChildCwd. With no usable directory, skip the check.
+  const cwd = backgroundChildCwd();
+  if (cwd === null) return;
   try {
     const child = spawn(process.execPath, ['-e', script], {
       detached: true,
       stdio: 'ignore',
-      // Never inherit the caller's cwd (the user's project). On Windows a
-      // process's current directory is an open handle, so a detached child
-      // left in the project would block deleting or renaming it (EBUSY) for
-      // as long as `npm view` runs (#2652). The script only uses absolute paths.
-      cwd: os.tmpdir(),
+      cwd, // the script only uses absolute paths
       // No NODE_* or loader variable: it runs only harness's own script.
       env: backgroundChildEnv(process.env),
     });
+    // spawn() reports most failures (ENOENT, a vanished cwd) asynchronously as
+    // an 'error' event, which would crash the CLI with no listener.
+    child.on('error', () => {});
     child.unref();
   } catch {
     // spawn() itself can throw (e.g. ENOENT). Swallow silently so callers
