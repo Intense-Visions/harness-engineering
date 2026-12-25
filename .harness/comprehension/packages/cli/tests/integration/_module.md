@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/integration'
-sourceHash: '8e68aa00bd1d1878175347a56a585284bdbcbf4668c330a7282c192a8c1d69a4'
+sourceHash: '7788f32cf3e2b51c492ce803ad61a56e3169c5f09ed64b06c1865ca377477f4d'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent

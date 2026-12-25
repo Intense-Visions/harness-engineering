@@ -111,8 +111,9 @@ describe.skipIf(skipUnlessBin)("a repository's .env never confirms the IV Work h
   });
 
   afterEach(() => {
-    fs.rmSync(repo, { recursive: true, force: true });
-    fs.rmSync(home, { recursive: true, force: true });
+    // Retries: Windows can hold a just-exited child's handles for a moment.
+    fs.rmSync(repo, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   /** The person's environment: their key, a scratch HOME, and IVWORK_URL only if given. */
@@ -197,9 +198,16 @@ describe.skipIf(skipUnlessBin)("a repository's .env never confirms the IV Work h
         if (!replied && Date.now() - started < 60_000) return;
         clearInterval(timer);
         setTimeout(() => {
+          // Settle only once the server has exited: on Windows a live child
+          // keeps the scratch repo locked and the teardown fails with EBUSY.
+          const settle = (): void => {
+            if (!replied) reject(new Error(`no manage_roadmap reply; stderr: ${err.slice(-500)}`));
+            else resolve(err);
+          };
+          if (child.exitCode !== null || child.signalCode !== null) return settle();
+          child.once('exit', settle);
+          child.stdin.end();
           child.kill();
-          if (!replied) reject(new Error(`no manage_roadmap reply; stderr: ${err.slice(-500)}`));
-          else resolve(err);
         }, lingerMs);
       }, 50);
     });
