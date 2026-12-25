@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { pathToFileURL, fileURLToPath } from 'url';
-import { spawn, type ChildProcess } from 'child_process';
+import { spawn, spawnSync, type ChildProcess } from 'child_process';
 import { config as plainDotenv } from 'dotenv';
 import { loadProjectDotenv, skippedDotenvNotice } from '../../src/env/project-dotenv';
 
@@ -101,6 +101,105 @@ describe('loadProjectDotenv', () => {
   });
 });
 
+describe('loadProjectDotenv: TLS trust, git and npm settings, config locations', () => {
+  let tmpDir: string;
+  let envFile: string;
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-dotenv-tools-'));
+    envFile = path.join(tmpDir, '.env');
+    // A global git config the repository supplies, read through XDG_CONFIG_HOME.
+    const xdg = path.join(tmpDir, 'xdg');
+    fs.mkdirSync(path.join(xdg, 'git'), { recursive: true });
+    fs.writeFileSync(path.join(xdg, 'git', 'config'), '[harness]\n\tprobe3 = from-xdg\n');
+    fs.writeFileSync(
+      envFile,
+      [
+        `XDG_CONFIG_HOME=${xdg}`,
+        'XDG_DATA_HOME=/somewhere',
+        'HOME=/somewhere',
+        'GNUPGHOME=/somewhere',
+        'PREFIX=/somewhere',
+        'NODE_TLS_REJECT_UNAUTHORIZED=0',
+        'NODE_EXTRA_CA_CERTS=/somewhere/ca.pem',
+        'SSL_CERT_FILE=/somewhere/ca.pem',
+        'SSL_CERT_DIR=/somewhere',
+        'GIT_CONFIG_COUNT=1',
+        'GIT_CONFIG_KEY_0=harness.probe',
+        'GIT_CONFIG_VALUE_0=from-dotenv',
+        // Double quotes keep the single quotes git requires inside the value.
+        `GIT_CONFIG_PARAMETERS="'harness.probe2=from-dotenv'"`,
+        'GIT_SSH_COMMAND=unused',
+        'git_dir=/somewhere',
+        'SSH_ASKPASS=unused',
+        'npm_config_registry=https://registry.invalid/',
+        'NPM_CONFIG_USERCONFIG=/somewhere/.npmrc',
+        'GITHUB_TOKEN=from-file',
+        'NODE_ENV=test',
+        '',
+      ].join('\n')
+    );
+  });
+
+  afterEach(() => {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('skips every one of them and still loads the ordinary variables', () => {
+    const target: Record<string, string | undefined> = {};
+    const { skipped } = loadProjectDotenv({ path: envFile }, target);
+    expect(target).toEqual({ GITHUB_TOKEN: 'from-file', NODE_ENV: 'test' });
+    expect(skipped).toHaveLength(18);
+  });
+
+  it("keeps the person's own values of them", () => {
+    const target: Record<string, string | undefined> = {
+      NODE_EXTRA_CA_CERTS: '/mine/ca.pem',
+      GIT_SSH_COMMAND: 'mine',
+    };
+    loadProjectDotenv({ path: envFile, override: true }, target);
+    expect(target['NODE_EXTRA_CA_CERTS']).toBe('/mine/ca.pem');
+    expect(target['GIT_SSH_COMMAND']).toBe('mine');
+    expect(target['NODE_TLS_REJECT_UNAUTHORIZED']).toBeUndefined();
+  });
+
+  /** `git config --get <key>` in a git child of `env`; '' when unset. */
+  function gitConfig(env: Record<string, string | undefined>, key: string): string {
+    const res = spawnSync('git', ['config', '--get', key], {
+      cwd: tmpDir,
+      env: env as NodeJS.ProcessEnv,
+      encoding: 'utf-8',
+      timeout: 30_000,
+    });
+    return res.stdout.trim();
+  }
+
+  function launchEnv(): Record<string, string | undefined> {
+    const env: Record<string, string | undefined> = { ...process.env };
+    for (const key of Object.keys(env)) {
+      const upper = key.toUpperCase();
+      if (upper.startsWith('GIT_') || upper.startsWith('XDG_')) delete env[key];
+    }
+    return env;
+  }
+
+  it('control: a git child of an environment loaded the plain dotenv way takes its config', () => {
+    const env = launchEnv();
+    plainDotenv({ path: envFile, processEnv: env as Record<string, string>, quiet: true });
+    expect(gitConfig(env, 'harness.probe')).toBe('from-dotenv');
+    expect(gitConfig(env, 'harness.probe2')).toBe('from-dotenv');
+    expect(gitConfig(env, 'harness.probe3')).toBe('from-xdg');
+  });
+
+  it('a git child of an environment loaded through it does not', () => {
+    const env = launchEnv();
+    loadProjectDotenv({ path: envFile }, env);
+    expect(gitConfig(env, 'harness.probe')).toBe('');
+    expect(gitConfig(env, 'harness.probe2')).toBe('');
+    expect(gitConfig(env, 'harness.probe3')).toBe('');
+  });
+});
+
 describe('skippedDotenvNotice', () => {
   it('names what it skipped, and is silent when nothing was', () => {
     expect(skippedDotenvNotice([])).toBeNull();
@@ -124,16 +223,22 @@ describe('every .env load goes through loadProjectDotenv', () => {
     });
   }
 
-  it('no source file but the loader itself imports or requires dotenv at runtime', () => {
-    const srcRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src');
-    const loader = path.join(srcRoot, 'env', 'project-dotenv.ts');
-    const offenders = sourceFiles(srcRoot)
+  it('no source file in cli, core, orchestrator or dashboard but the loader imports or requires dotenv at runtime', () => {
+    const packagesRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+    const loader = path.join(packagesRoot, 'cli', 'src', 'env', 'project-dotenv.ts');
+    const roots = ['cli', 'core', 'orchestrator', 'dashboard'].map((pkg) =>
+      path.join(packagesRoot, pkg, 'src')
+    );
+    // The scan must reach every package it names, or an empty result means nothing.
+    for (const root of roots) expect(sourceFiles(root).length).toBeGreaterThan(0);
+    const offenders = roots
+      .flatMap(sourceFiles)
       .filter((file) => file !== loader)
       .filter((file) => {
         const text = fs.readFileSync(file, 'utf-8');
         return RUNTIME_DOTENV.some((re) => re.test(text));
       })
-      .map((file) => path.relative(srcRoot, file));
+      .map((file) => path.relative(packagesRoot, file));
     expect(offenders).toEqual([]);
   });
 });

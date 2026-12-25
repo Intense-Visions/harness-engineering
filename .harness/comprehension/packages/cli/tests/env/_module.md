@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/env'
-sourceHash: '3c73ecaa933e868b9a60589751d7d72141fae7e0072bae4f3cfcbc00752731ed'
+sourceHash: '6881f860f84f31bcf7bf0725dd8ba749b898754419774bc66a49b456a5e5a912'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -18,7 +18,7 @@ members: ['project-dotenv.test.ts']
 
 ```
 import { loadProjectDotenv, skippedDotenvNotice } from '../../src/env/project-dotenv'
-import { ChildProcess, spawn } from 'child_process'
+import { ChildProcess, spawn, spawnSync } from 'child_process'
 import { plainDotenv } from 'dotenv'
 import * as fs from 'fs'
 import * as os from 'os'

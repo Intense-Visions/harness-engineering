@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/e2e'
-sourceHash: 'ff9750e29dc3ab30ec5fdc648dca31f7b42f2264e24d433bc9fa9cbbf18a5eed'
+sourceHash: '9b4b58ded97bdd454792534da39d737bef4d96d5ee9976874e3167a7b075a6be'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -15,6 +15,7 @@ members:
     'json-output-contract.e2e.test.ts',
     'json-stdout-clean.e2e.test.ts',
     'json-stdout-pipe.e2e.test.ts',
+    'launch-env-bundle-order.e2e.test.ts',
   ]
 ---
 
@@ -38,5 +39,6 @@ import * as fs from 'node:fs'
 import { tmpdir } from 'node:os'
 import * as os from 'node:os'
 import path, * as path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 ```

@@ -1,8 +1,8 @@
 /**
  * Imported by the bins in place of `dotenv/config`, right after
  * `./launch-env`: loads the project's `.env` through {@link loadProjectDotenv},
- * which never loads a code-loading variable (NODE_OPTIONS, LD_PRELOAD, ...)
- * from it. Takes the same `DOTENV_CONFIG_*` options `dotenv/config` does.
+ * which never loads a variable that loads code, changes TLS trust or configures
+ * git or npm from it. Takes the same `DOTENV_CONFIG_*` options `dotenv/config` does.
  */
 import type { DotenvConfigOptions } from 'dotenv';
 import { loadProjectDotenv, skippedDotenvNotice } from '../env/project-dotenv';
