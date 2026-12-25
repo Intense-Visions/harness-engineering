@@ -33,7 +33,11 @@ vi.mock('node:child_process', async (importOriginal) => {
           killSignal: 'SIGKILL',
         });
       }
-      return { stdin: { on: () => {}, write: () => {}, end: () => {} }, unref: () => {} };
+      return {
+        stdin: { on: () => {}, write: () => {}, end: () => {} },
+        on: () => {},
+        unref: () => {},
+      };
     },
   };
 });

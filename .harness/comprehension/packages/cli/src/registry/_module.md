@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/registry'
-sourceHash: 'e78d091c6492dc21f3dfd5c2da23068011792b93f19dec211a8d7b7290e2ad9a'
+sourceHash: '4f90b55b7d9dd773937341c2486b49b5447ed0e8d9403debc652eb493f97c20b'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent

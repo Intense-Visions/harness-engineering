@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { EventEmitter } from 'node:events';
 
 const mockSpawn = vi.fn();
 vi.mock('node:child_process', async (importOriginal) => {
@@ -26,10 +27,12 @@ describe('flushTelemetryBackground spawn cwd (#2652)', () => {
 
   beforeEach(() => {
     mockSpawn.mockReset();
-    mockSpawn.mockReturnValue({
-      stdin: { on: vi.fn(), write: vi.fn(), end: vi.fn() },
-      unref: vi.fn(),
-    });
+    mockSpawn.mockImplementation(() =>
+      Object.assign(new EventEmitter(), {
+        stdin: { on: vi.fn(), write: vi.fn(), end: vi.fn() },
+        unref: vi.fn(),
+      })
+    );
     // The global test setup opts out of telemetry; this suite needs it allowed.
     delete process.env.DO_NOT_TRACK;
     delete process.env.HARNESS_TELEMETRY_OPTOUT;
@@ -76,6 +79,14 @@ describe('flushTelemetryBackground spawn cwd (#2652)', () => {
     expect(fs.existsSync(path.join(home, '.harness'))).toBe(true);
     expect(opts.cwd).not.toBe(projectDir);
     fs.rmSync(home, { recursive: true, force: true });
+  });
+
+  it('a spawn failure reported as an error event does not crash the CLI', () => {
+    _flushTelemetryBackground(projectDir);
+    expect(mockSpawn).toHaveBeenCalledTimes(1);
+    const child = mockSpawn.mock.results[0]!.value as EventEmitter;
+    // An EventEmitter with no 'error' listener throws on emit: that is the crash.
+    expect(() => child.emit('error', new Error('spawn node ENOENT'))).not.toThrow();
   });
 
   it('passes the project root to the reporter via HARNESS_TELEMETRY_PROJECT_ROOT', () => {

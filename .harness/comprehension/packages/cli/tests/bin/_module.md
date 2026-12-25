@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/bin'
-sourceHash: '24a0a4b1e59a7f54b3f784b845e7fbe9b788a505734122f111506b4606665171'
+sourceHash: '73743d5178b114682060502d1b559fe97fade0fe63ca1d1422acfcec3c3bcdc7'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -38,6 +38,7 @@ import { printFirstRunWelcome } from '../../src/utils/first-run'
 import { CLI_VERSION } from '../../src/version'
 import { getUpdateNotification, isUpdateCheckEnabled, readCheckState, shouldRunCheck, spawnBackgroundCheck } from '@harness-engineering/core'
 import { Command } from 'commander'
+import { EventEmitter } from 'node:events'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
