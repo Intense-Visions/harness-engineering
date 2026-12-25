@@ -160,6 +160,7 @@ describe('loadProjectDotenv: TLS trust, git and npm settings', () => {
       cwd: tmpDir,
       env: env as NodeJS.ProcessEnv,
       encoding: 'utf-8',
+      timeout: 30_000,
     });
     return res.stdout.trim();
   }
