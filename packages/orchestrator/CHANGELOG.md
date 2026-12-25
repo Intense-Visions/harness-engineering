@@ -1,5 +1,63 @@
 # @harness-engineering/orchestrator
 
+## 0.30.2
+
+### Patch Changes
+
+- b7120a9: Raise dependency floors past 15 active advisories (#2203): `minimatch` ^11.0.8, `glob` ^14.0.6, `react-router` ^7.18.5, `ws` ^8.23.0, plus a root `cross-spawn@7` override (>=7.1.1). Installs of these packages no longer resolve a vulnerable range. No API change.
+- 69f9a00: Hygiene follow-ups from the quality rounds:
+  - `harness burn install` quotes the HUD binary path when it holds a space, quote or backslash, so the statusline and hooks start for a home directory like `/Users/Jane Doe`. Ordinary paths are written as before.
+  - code-craft lists a Python, Go, Rust or Java file whose tree-sitter outline failed in `summary.unanalyzable`, as it already did for TS/JS, instead of reading it as a file with no units.
+  - The background roadmap tracker sync behind `manage_roadmap` logs the writes the sync engine withheld (suppressed inbound writes, refused reopens, withheld creates) with their reasons, instead of dropping them.
+  - The dashboard's declared `hono` floor is raised to `^4.13.26` and the CLI's `semver` floor to `^7.8.6`, the patched versions the repository already pins through overrides, so adopters resolve them too.
+  - Orchestrator: test-only. The v1 route tests share one `endedSignal` helper instead of four copies; no runtime change.
+
+- 69a1406: Lifecycle follow-ups:
+  - The dashboard server now exits 0 on SIGINT/SIGTERM with a browser tab open. After the SSE drain it ends every open SSE stream and closes idle keep-alive sockets. Before, `server.close()` waited on the stream, so every shutdown with a client connected hit the 5 s force exit and exited 1.
+  - `harness dashboard` forwards SIGINT and SIGTERM to the dashboard server it starts. Before, a SIGTERM killed the command and left the server running, holding its port. Nothing is forwarded on Windows, where the console already delivers Ctrl+C to the server and `child.kill()` would terminate it outright.
+  - A recurring tick that keeps failing (the orchestrator's poll tick, the webhook delivery tick, the dashboard's SSE poll) no longer logs on every interval. It logs the 1st, 2nd, 4th, 8th, ... failure of a streak, and logs once when it recovers. The streak is reported in the orchestrator's state (`tickFailures: { poll, webhookDelivery }`) and in the dashboard's `GET /api/health-check` (`sseTickFailures`).
+
+- 01beb07: Fix lifecycle latches in the orchestrator. A `stop()` called while `start()` was still running used to leave the poll timer and the heartbeat armed. Now `start()` notices the stop, tears down whatever it had already started, arms nothing, and resolves, including when the stop closes the API server mid-bind (`OrchestratorServer.start()` used to hang there; it now rejects, and `Orchestrator.start()` treats that as the stop). An older `start()` that is still unwinding no longer tears down a newer one. The `MaintenanceScheduler` no longer dispatches queued tasks after `stop()`. A `WebhookDelivery` worker restarted after `stop()` delivers again. `InteractionQueue.push()` now writes through a temp file and rename, like `updateStatus()` already did, so a concurrent `list()` never reads a half-written file. `InteractionQueue` accepts an optional third constructor argument, `{ writeFile }`, as an I/O seam.
+- 0c7891e: A `start()` called while a `stop()` is still tearing down now waits for that stop to finish. Before, the stop's teardown ran over the new start: the maintenance scheduler and resolvers were torn down behind a live poll loop, and a configured API server failed with "Listen method has been called more than once". `OrchestratorServer.start()` also ignores a late `'close'` event left over from an earlier `stop()`, which made a restarted server's bind reject. An older `start()` that a stop superseded no longer stops a newer `start()` that is still waiting behind that stop (`start(); stop(); start();` with nothing awaited now ends running). A plan resolution cut off by `PlanWatcher.stop()` is retried only when its plan file next changes, the same limit that applies to plans written while the orchestrator is down. `PlanWatcher.start()` after `stop()` resolves plans again.
+- aaa40b2: Shutdown and teardown fixes:
+  - `harness orchestrator run` now waits for the orchestrator's `stop()` (up to 60 s) before it exits, on Ctrl+C or SIGTERM and after the TUI closes. Before, it exited right after starting the stop, so the webhook drain and the API server close never ran. A second Ctrl+C exits at once.
+  - The TUI no longer stops the orchestrator itself: `q` and Ctrl+C (Ink's) close it, and `harness orchestrator run` then stops the orchestrator once. A Ctrl+C after the TUI has closed exits at once, and `stop()` runs at most once per process on every exit path, including a failed start.
+  - `MaintenanceScheduler.stop()` and the dashboard's `SSEManager.stop()` now return a promise that waits (up to 10 s) for a run already in progress, as `Orchestrator.stop()` does for its tick. `Orchestrator.stop()` waits for the maintenance scheduler.
+  - `PlanWatcher.start()` is idempotent, and `OrchestratorServer.start()` stops the plan watcher of an earlier start. `LocalModelResolver.start()` no longer arms a second probe timer when called again during its first probe, and arms none when `stop()` lands during that probe.
+  - A plan file now resolves an interaction only when the interaction's issue id appears in the file name as a whole token: the plan for `CORE-42` no longer resolves `CORE-4`.
+  - `Orchestrator.start()` removes interaction-queue temp files that a crashed process left behind, once they are more than a minute old.
+  - On Linux and macOS, an EPERM or EACCES from the interaction queue's rename now fails at once. These codes are retried only on Windows, where they mean another handle has the file open. Before, a real permission error cost about 1.27 s of retries per write. EBUSY is still retried on every platform.
+
+- d83a906: On Windows, resolving an interaction from a plan file could fail once and never succeed. `InteractionQueue` moves its temp file into place with a rename, and Windows refuses a rename over a file another handle has open (a concurrent `list()`, a dashboard poll, an antivirus scan) with EPERM, EACCES or EBUSY. The queue now retries those three errors with backoff, 1270 ms in total, before giving up. The backoff timers are unref'd. `PlanWatcher` no longer swallows a failed plan silently: it logs a warning and retries the same plan on the next scan, up to 5 attempts per plan version, with a fresh budget when the plan changes. After `PlanWatcher.stop()`, no handling starts and no rename retry runs, so a stopped watcher emits nothing; a rename that already landed still emits. The orchestrator now passes its structured logger to the plan watcher. `InteractionQueue` accepts `rename` and `renameRetryDelaysMs` options, and `updateStatus()` accepts `{ signal }`. `PlanWatcher` and `ServerDependencies` accept a `logger`.
+- 71ae61e: Fix #1868: a bind failure on the orchestrator API port now rejects `Orchestrator.start()` with an attributable error, and `harness orchestrator run` exits with that error. Before, the rejection was discarded and surfaced as an unhandled rejection that nothing owned. The orchestrator poll tick, the webhook delivery tick and the dashboard SSE tick now log a failed tick with its cause instead of leaking an unhandled rejection.
+- 922dcbc: `Orchestrator.stop()` now waits for the in-flight polling tick to settle before tearing down, bounded at 10 s so a tick stuck on a hung tracker or LLM call cannot hang shutdown (a warning is logged if the bound is hit). Previously `start()` ran its first tick fire-and-forget and `stop()` resolved while that tick was still running, so it kept logging and touching the workspace after shutdown. This failed main CI run 51224186402 with a vitest `EnvironmentTeardownError`.
+
+  `PlanWatcher` now rescans the plans directory on every watch event instead of trusting the event's filename. On macOS, FSEvents can coalesce a burst of changes into a single `change` event that names the watched directory rather than the new file, so a newly saved plan was sometimes missed and its pending interaction never resolved. It also rescans every 2 s as a fallback, because `fs.watch` can deliver no events at all on a loaded host. A plan overwritten under the same name (for example, written to a temp file and renamed over the plan) still resolves, because the watcher compares each plan's modification time as well as its name. The fallback interval can be disabled with the new `pollMs: null` constructor option. Because the watcher compares modification times, saving a plan in place now also resolves any still-pending interaction whose issue ID matches the plan.
+
+  `InteractionQueue.updateStatus` is now idempotent and returns whether the status changed. Calls for the same interaction run one at a time, and a call that finds the status already set writes nothing and emits nothing, so `interaction.resolved` fires once per resolution. Plan handling in `PlanWatcher` is also serialized. `POST /api/v1/interactions/{id}/resolve` returns 409 when another request resolved the interaction between its read and its write.
+
+- Updated dependencies [b3439ce]
+- Updated dependencies [b7120a9]
+- Updated dependencies [dfdd909]
+- Updated dependencies [de6b3f5]
+- Updated dependencies [b66cfac]
+- Updated dependencies [51e11b0]
+- Updated dependencies [56c00de]
+- Updated dependencies [4cec47e]
+- Updated dependencies [7ed25ea]
+- Updated dependencies [c2abc2e]
+- Updated dependencies [9474f1d]
+- Updated dependencies [edcc751]
+- Updated dependencies [bbc192c]
+- Updated dependencies [9c5bfd9]
+- Updated dependencies [cb62501]
+- Updated dependencies [72a16b4]
+  - @harness-engineering/core@0.58.0
+  - @harness-engineering/graph@0.16.2
+  - @harness-engineering/types@0.38.0
+  - @harness-engineering/intelligence@0.15.2
+  - @harness-engineering/local-models@0.8.2
+
 ## 0.30.1
 
 ### Patch Changes

@@ -1,5 +1,69 @@
 # @harness-engineering/dashboard
 
+## 0.17.3
+
+### Patch Changes
+
+- b7120a9: Raise dependency floors past 15 active advisories (#2203): `minimatch` ^11.0.8, `glob` ^14.0.6, `react-router` ^7.18.5, `ws` ^8.23.0, plus a root `cross-spawn@7` override (>=7.1.1). Installs of these packages no longer resolve a vulnerable range. No API change.
+- c83c6ec: Dashboard shutdown no longer turns a proxied request that is still waiting for the orchestrator's answer into a 502. The orchestrator may already have acted on it (a dispatch), so the request is left to finish and the real answer is passed on; its socket is then closed so it cannot hold the server open. Only event streams (chat, analysis, `/api/v1/events`) are cut short. The proxy also stops forwarding the orchestrator's `Connection` and `Keep-Alive` headers, which describe its own connection, not the client's.
+- b4385c8: The dashboard server now exits 0 promptly on SIGINT or SIGTERM with a browser tab open while the orchestrator is running. Every page holds a `/ws` socket through the orchestrator proxy, and `server.close()` waited for it, so shutdown hung for 5 s and exited 1. Shutdown now ends every connection the proxy holds open: upgraded `/ws` sockets (both ends, and an upgrade still in its handshake) and proxied responses still streaming, which now end cleanly instead of with an error. A `/ws` upgrade the orchestrator refuses now gets the orchestrator's status instead of no answer.
+- 69f9a00: Hygiene follow-ups from the quality rounds:
+  - `harness burn install` quotes the HUD binary path when it holds a space, quote or backslash, so the statusline and hooks start for a home directory like `/Users/Jane Doe`. Ordinary paths are written as before.
+  - code-craft lists a Python, Go, Rust or Java file whose tree-sitter outline failed in `summary.unanalyzable`, as it already did for TS/JS, instead of reading it as a file with no units.
+  - The background roadmap tracker sync behind `manage_roadmap` logs the writes the sync engine withheld (suppressed inbound writes, refused reopens, withheld creates) with their reasons, instead of dropping them.
+  - The dashboard's declared `hono` floor is raised to `^4.13.26` and the CLI's `semver` floor to `^7.8.6`, the patched versions the repository already pins through overrides, so adopters resolve them too.
+  - Orchestrator: test-only. The v1 route tests share one `endedSignal` helper instead of four copies; no runtime change.
+
+- 69a1406: Lifecycle follow-ups:
+  - The dashboard server now exits 0 on SIGINT/SIGTERM with a browser tab open. After the SSE drain it ends every open SSE stream and closes idle keep-alive sockets. Before, `server.close()` waited on the stream, so every shutdown with a client connected hit the 5 s force exit and exited 1.
+  - `harness dashboard` forwards SIGINT and SIGTERM to the dashboard server it starts. Before, a SIGTERM killed the command and left the server running, holding its port. Nothing is forwarded on Windows, where the console already delivers Ctrl+C to the server and `child.kill()` would terminate it outright.
+  - A recurring tick that keeps failing (the orchestrator's poll tick, the webhook delivery tick, the dashboard's SSE poll) no longer logs on every interval. It logs the 1st, 2nd, 4th, 8th, ... failure of a streak, and logs once when it recovers. The streak is reported in the orchestrator's state (`tickFailures: { poll, webhookDelivery }`) and in the dashboard's `GET /api/health-check` (`sseTickFailures`).
+
+- aaa40b2: Shutdown and teardown fixes:
+  - `harness orchestrator run` now waits for the orchestrator's `stop()` (up to 60 s) before it exits, on Ctrl+C or SIGTERM and after the TUI closes. Before, it exited right after starting the stop, so the webhook drain and the API server close never ran. A second Ctrl+C exits at once.
+  - The TUI no longer stops the orchestrator itself: `q` and Ctrl+C (Ink's) close it, and `harness orchestrator run` then stops the orchestrator once. A Ctrl+C after the TUI has closed exits at once, and `stop()` runs at most once per process on every exit path, including a failed start.
+  - `MaintenanceScheduler.stop()` and the dashboard's `SSEManager.stop()` now return a promise that waits (up to 10 s) for a run already in progress, as `Orchestrator.stop()` does for its tick. `Orchestrator.stop()` waits for the maintenance scheduler.
+  - `PlanWatcher.start()` is idempotent, and `OrchestratorServer.start()` stops the plan watcher of an earlier start. `LocalModelResolver.start()` no longer arms a second probe timer when called again during its first probe, and arms none when `stop()` lands during that probe.
+  - A plan file now resolves an interaction only when the interaction's issue id appears in the file name as a whole token: the plan for `CORE-42` no longer resolves `CORE-4`.
+  - `Orchestrator.start()` removes interaction-queue temp files that a crashed process left behind, once they are more than a minute old.
+  - On Linux and macOS, an EPERM or EACCES from the interaction queue's rename now fails at once. These codes are retried only on Windows, where they mean another handle has the file open. Before, a real permission error cost about 1.27 s of retries per write. EBUSY is still retried on every platform.
+
+- 71ae61e: Fix #1868: a bind failure on the orchestrator API port now rejects `Orchestrator.start()` with an attributable error, and `harness orchestrator run` exits with that error. Before, the rejection was discarded and surfaced as an unhandled rejection that nothing owned. The orchestrator poll tick, the webhook delivery tick and the dashboard SSE tick now log a failed tick with its cause instead of leaking an unhandled rejection.
+- 1cb1ac3: Shutdown follow-ups:
+  - The dashboard server's SIGINT/SIGTERM shutdown now stops the SSE polling loop and waits (up to 4 s) for a poll already running, while it closes the HTTP server. Before, it only closed the server, so `SSEManager.stop()`'s drain never ran in production. The 5 s force exit is unchanged.
+  - `harness orchestrator run` no longer brings up the TUI (or the headless wait) when Ctrl+C or SIGTERM arrived while the orchestrator was starting. Before, the TUI mounted anyway and took the next Ctrl+C as a keypress, so that Ctrl+C waited for the shutdown (up to 60 s) instead of exiting at once.
+
+- Updated dependencies [b3439ce]
+- Updated dependencies [b7120a9]
+- Updated dependencies [dfdd909]
+- Updated dependencies [69f9a00]
+- Updated dependencies [de6b3f5]
+- Updated dependencies [69a1406]
+- Updated dependencies [b66cfac]
+- Updated dependencies [01beb07]
+- Updated dependencies [0c7891e]
+- Updated dependencies [aaa40b2]
+- Updated dependencies [d83a906]
+- Updated dependencies [71ae61e]
+- Updated dependencies [922dcbc]
+- Updated dependencies [51e11b0]
+- Updated dependencies [56c00de]
+- Updated dependencies [4cec47e]
+- Updated dependencies [7ed25ea]
+- Updated dependencies [c2abc2e]
+- Updated dependencies [9474f1d]
+- Updated dependencies [edcc751]
+- Updated dependencies [bbc192c]
+- Updated dependencies [9c5bfd9]
+- Updated dependencies [cb62501]
+- Updated dependencies [72a16b4]
+  - @harness-engineering/core@0.58.0
+  - @harness-engineering/graph@0.16.2
+  - @harness-engineering/orchestrator@0.30.2
+  - @harness-engineering/types@0.38.0
+  - @harness-engineering/intelligence@0.15.2
+  - @harness-engineering/signals@0.4.2
+
 ## 0.17.2
 
 ### Patch Changes
