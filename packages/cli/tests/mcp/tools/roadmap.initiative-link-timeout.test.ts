@@ -14,6 +14,16 @@ import {
 } from '@harness-engineering/core';
 import { handleManageRoadmap } from '../../../src/mcp/tools/roadmap';
 
+/**
+ * Yield macrotasks until `ready()` holds, bounded by real time (Date is not
+ * faked; only setTimeout/clearTimeout are), so the real I/O before the request
+ * gets as long as a loaded CI runner needs.
+ */
+async function untilReal(ready: () => boolean, ms = 20_000): Promise<void> {
+  const deadline = Date.now() + ms;
+  while (!ready() && Date.now() < deadline) await new Promise((r) => setImmediate(r));
+}
+
 const TAIL = 'testonly000000000000000000';
 const KEY = `ivwk_01jzzzzzzzzzzzzzzzzzzzzzzz_${'k'.repeat(17)}${TAIL}`;
 const WHOAMI = {
@@ -110,7 +120,7 @@ async function updateWithStalledLookup(initiative: string) {
     initiative,
   } as Parameters<typeof handleManageRoadmap>[0]);
   // The roadmap is read with real I/O first; the 5 s limit starts with the lookup.
-  for (let i = 0; i < 500 && lookups === 0; i++) await new Promise((r) => setImmediate(r));
+  await untilReal(() => lookups > 0);
   expect(lookups).toBe(1);
   await vi.advanceTimersByTimeAsync(5000);
   const r = await pending;

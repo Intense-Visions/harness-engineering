@@ -11,6 +11,16 @@ import * as path from 'node:path';
 import { runRoadmapReport, createRoadmapReportCommand } from '../../../src/commands/roadmap/report';
 import { logger } from '../../../src/output/logger';
 
+/**
+ * Yield macrotasks until `ready()` holds, bounded by real time (Date is not
+ * faked; only setTimeout/clearTimeout are), so the real I/O before the request
+ * gets as long as a loaded CI runner needs.
+ */
+async function untilReal(ready: () => boolean, ms = 20_000): Promise<void> {
+  const deadline = Date.now() + ms;
+  while (!ready() && Date.now() < deadline) await new Promise((r) => setImmediate(r));
+}
+
 const URL_ = 'https://work.example.test';
 const TAIL = 'testonly000000000000000000';
 const KEY = `ivwk_01jzzzzzzzzzzzzzzzzzzzzzzz_${'k'.repeat(17)}${TAIL}`;
@@ -190,7 +200,7 @@ describe('the evidence POST time limit', () => {
       },
     });
     // The roadmap is read with real I/O first; the 60 s timer starts with the POST.
-    for (let i = 0; i < 500 && !posted; i++) await new Promise((r) => setImmediate(r));
+    await untilReal(() => posted);
     expect(posted).toBe(true);
     await vi.advanceTimersByTimeAsync(59_999);
     let settled = false;
@@ -229,7 +239,7 @@ describe('the evidence POST time limit', () => {
         warn: () => {},
       },
     });
-    for (let i = 0; i < 500 && !asked; i++) await new Promise((r) => setImmediate(r));
+    await untilReal(() => asked);
     expect(asked).toBe(true);
     await vi.advanceTimersByTimeAsync(60_000);
     const r = await pending;
