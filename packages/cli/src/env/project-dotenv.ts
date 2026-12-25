@@ -7,8 +7,9 @@
  * credentials, or on harness itself: they load code (NODE_OPTIONS,
  * LD_PRELOAD, ...), change TLS trust (NODE_TLS_REJECT_UNAUTHORIZED,
  * NODE_EXTRA_CA_CERTS, ...), configure git or npm (GIT_*, npm_config_*,
- * SSH_ASKPASS), or move where tools read their configuration (XDG_*, HOME,
- * GNUPGHOME, PREFIX). Those are never taken from a `.env`
+ * SSH_ASKPASS, BASH_ENV), choose where gh acts (GH_REPO, GH_HOST), or move
+ * where tools read their configuration (XDG_*, HOME, TMPDIR, GH_CONFIG_DIR,
+ * ...). Those are never taken from a `.env`
  * (`isDeniedFromProjectEnv`): they apply only when the person set them in their
  * own environment. Every other variable loads as `dotenv` loads it (an existing
  * value wins unless `override` is set).

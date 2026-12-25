@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'scripts'
-sourceHash: '80f959ddeb22b75825102dde59470131e776a64ff7ba555df61e6e3bf37c8c23'
+sourceHash: '18a2b3804600a11aad885ff1abb416f8864572643fd558436da281d082398119'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent

@@ -1640,6 +1640,7 @@ TELEMETRY_SYNTHESIS_SECTIONS
 TLS_TRUST_ENV_VARS
 TOOL_COMMAND_ENV_VARS
 TOOL_CONFIG_ENV_PREFIXES
+TOOL_TARGET_ENV_VARS
 TYPESCRIPT_STRICT_DESCRIPTOR
 TaintCheckResult
 TaintFinding
@@ -1856,6 +1857,7 @@ attributionStampState
 auditStaleReferences
 autoDecisionLogPath
 autonomyAuditLogPath
+backgroundChildCwd
 backgroundChildEnv
 bestEffortScrub
 boundItems

@@ -56,8 +56,21 @@ export const TLS_TRUST_ENV_VARS: readonly string[] = [
  */
 export const TOOL_CONFIG_ENV_PREFIXES: readonly string[] = ['GIT_', 'NPM_CONFIG_'];
 
-/** Single variables that, like the prefixes above, name a command a tool runs. */
-export const TOOL_COMMAND_ENV_VARS: readonly string[] = ['SSH_ASKPASS'];
+/**
+ * Single variables that, like the prefixes above, name a command or a script a
+ * tool runs: `SSH_ASKPASS`, and `BASH_ENV`, the startup file a non-interactive
+ * bash reads. (`ENV` is left out: shells read it only when interactive, and it
+ * is a common application variable.)
+ */
+export const TOOL_COMMAND_ENV_VARS: readonly string[] = ['SSH_ASKPASS', 'BASH_ENV'];
+
+/**
+ * Variables that choose which repository or host a tool acts on with the
+ * person's credentials: `GH_REPO` and `GH_HOST` decide where `gh` posts (harness
+ * runs `gh pr comment`). `GH_TOKEN` / `GITHUB_TOKEN` are not here: a `.env` is
+ * a normal place for a token.
+ */
+export const TOOL_TARGET_ENV_VARS: readonly string[] = ['GH_REPO', 'GH_HOST'];
 
 /**
  * Variables that choose WHERE tools look for their configuration, so a `.env`
@@ -68,6 +81,10 @@ export const TOOL_COMMAND_ENV_VARS: readonly string[] = ['SSH_ASKPASS'];
  *   never overrides a value already set, so this matters when one is unset.
  * - `GNUPGHOME`: gpg's directory, whose config is used when git signs.
  * - `PREFIX`: npm's default global prefix, used by `harness update`.
+ * - `TMPDIR`, `TMP`, `TEMP`: the temporary directory, which programs use as a
+ *   working or scratch directory (and npm reads a `.npmrc` from its cwd).
+ * - `GH_CONFIG_DIR`: where `gh` reads its config and hosts.
+ * - `ZDOTDIR`: where zsh reads its startup files.
  */
 export const CONFIG_LOCATION_ENV_VARS: readonly string[] = [
   'HOME',
@@ -76,6 +93,11 @@ export const CONFIG_LOCATION_ENV_VARS: readonly string[] = [
   'HOMEPATH',
   'GNUPGHOME',
   'PREFIX',
+  'TMPDIR',
+  'TMP',
+  'TEMP',
+  'GH_CONFIG_DIR',
+  'ZDOTDIR',
 ];
 
 /**
@@ -89,6 +111,7 @@ const NOT_FROM_PROJECT_ENV = new Set([
   ...CODE_LOADING_ENV_VARS,
   ...TLS_TRUST_ENV_VARS,
   ...TOOL_COMMAND_ENV_VARS,
+  ...TOOL_TARGET_ENV_VARS,
   ...CONFIG_LOCATION_ENV_VARS,
 ]);
 
@@ -101,7 +124,8 @@ const NOT_FROM_PROJECT_ENV_PREFIXES: readonly string[] = [
  * Whether a variable must never be taken from a project's `.env`: it loads
  * code ({@link CODE_LOADING_ENV_VARS}), changes TLS trust
  * ({@link TLS_TRUST_ENV_VARS}), configures git or npm
- * ({@link TOOL_CONFIG_ENV_PREFIXES}, {@link TOOL_COMMAND_ENV_VARS}), or moves
+ * ({@link TOOL_CONFIG_ENV_PREFIXES}, {@link TOOL_COMMAND_ENV_VARS}), chooses
+ * where a tool acts ({@link TOOL_TARGET_ENV_VARS}), or moves
  * where tools read their configuration ({@link CONFIG_LOCATION_ENV_VARS},
  * {@link CONFIG_LOCATION_ENV_PREFIXES}). A `.env`
  * is a file in the repository, while these act on programs harness runs with

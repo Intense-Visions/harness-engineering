@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/tests/update-checker'
-sourceHash: '3f638fb20a4f5a4fe0abf562f016c3853c64c336556478c1b2b4543cec4a4b03'
+sourceHash: 'dc665c5f3d09cadb63e1f25615a33909d917936e97b84a95e406cdd71242a930'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent

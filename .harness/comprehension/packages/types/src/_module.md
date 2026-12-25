@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/types/src'
-sourceHash: 'ef3b981197259cc3cb431904225f0fa691b565d0f2f3cac0e95cc00646486612'
+sourceHash: 'e12e89d5da378d3db823d18edb59f10116113564aac2cea5484f2c91233918b3'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -491,6 +491,7 @@ export TELEMETRY_SYNTHESIS_SECTIONS
 export TLS_TRUST_ENV_VARS
 export TOOL_COMMAND_ENV_VARS
 export TOOL_CONFIG_ENV_PREFIXES
+export TOOL_TARGET_ENV_VARS
 export TaskCostCeilingConfig
 export TaskOverride
 export TelemetryConfig

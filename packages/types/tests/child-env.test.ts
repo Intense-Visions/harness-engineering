@@ -63,7 +63,7 @@ describe('backgroundChildEnv', () => {
 });
 
 describe('isDeniedFromProjectEnv', () => {
-  it('denies loader, TLS-trust, git, npm and config-location variables, in any case', () => {
+  it('denies loader, TLS-trust, git, npm, gh-target and config-location variables, in any case', () => {
     for (const name of [
       'NODE_OPTIONS',
       'ld_preload',
@@ -89,6 +89,14 @@ describe('isDeniedFromProjectEnv', () => {
       'HOMEPATH',
       'GNUPGHOME',
       'PREFIX',
+      'TMPDIR',
+      'tmp',
+      'Temp',
+      'GH_REPO',
+      'gh_host',
+      'GH_CONFIG_DIR',
+      'BASH_ENV',
+      'ZDOTDIR',
     ]) {
       expect(isDeniedFromProjectEnv(name), name).toBe(true);
     }
@@ -104,6 +112,9 @@ describe('isDeniedFromProjectEnv', () => {
       'NPM_TOKEN',
       'HOMEBREW_NO_ANALYTICS',
       'HTTPS_PROXY',
+      'GH_TOKEN',
+      'GH_ENTERPRISE_TOKEN',
+      'ENV',
     ]) {
       expect(isDeniedFromProjectEnv(name), name).toBe(false);
     }

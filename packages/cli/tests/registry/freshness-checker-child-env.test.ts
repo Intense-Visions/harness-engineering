@@ -101,3 +101,53 @@ describe('spawnBackgroundFreshnessCheck — code-loading variables', () => {
     expect(env['PATH'] ?? env['Path']).toBe(process.env['PATH'] ?? process.env['Path']);
   });
 });
+
+describe('spawnBackgroundFreshnessCheck — working directory', () => {
+  // The child must not start in a directory the environment's TMPDIR / TMP /
+  // TEMP names (a project .env could once set them), nor in the caller's cwd:
+  // it runs from harness's user directory under HOME.
+  const KEYS = ['HOME', 'USERPROFILE', 'TMPDIR', 'TMP', 'TEMP'] as const;
+  const saved: Record<string, string | undefined> = {};
+  let home: string;
+  let elsewhere: string;
+  let cwdFile: string;
+
+  beforeEach(() => {
+    for (const key of KEYS) saved[key] = process.env[key];
+    home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-bg-home-')));
+    elsewhere = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-bg-tmp-')));
+    cwdFile = path.join(home, 'child-cwd');
+    h.script = `require('fs').writeFileSync(${JSON.stringify(cwdFile)}, process.cwd())`;
+    h.child = null;
+    h.calls = [];
+    process.env['HOME'] = home;
+    process.env['USERPROFILE'] = home;
+    process.env['TMPDIR'] = elsewhere;
+    process.env['TMP'] = elsewhere;
+    process.env['TEMP'] = elsewhere;
+  });
+
+  afterEach(() => {
+    for (const key of KEYS) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+    fs.rmSync(home, { recursive: true, force: true });
+    fs.rmSync(elsewhere, { recursive: true, force: true });
+  });
+
+  it('control: os.tmpdir() follows the temporary-directory variables here', () => {
+    expect(fs.realpathSync(os.tmpdir())).toBe(elsewhere);
+  });
+
+  it("runs its child from harness's user directory, not the temporary directory", async () => {
+    spawnBackgroundFreshnessCheck([path.join(home, 'skills-lock.json')]);
+
+    expect(h.calls).toHaveLength(1);
+    await exited(h.child!);
+    // The child ran and reported where it started.
+    const cwd = fs.realpathSync(fs.readFileSync(cwdFile, 'utf-8'));
+    expect(cwd).not.toBe(elsewhere);
+    expect(cwd).toBe(path.join(home, '.harness'));
+  });
+});

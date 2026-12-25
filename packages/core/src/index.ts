@@ -192,6 +192,7 @@ export {
   invalidateCheckState,
   spawnBackgroundCheck,
   getUpdateNotification,
+  backgroundChildCwd,
 } from './update-checker';
 export type { UpdateCheckState } from './update-checker';
 

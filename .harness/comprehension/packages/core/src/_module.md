@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/src'
-sourceHash: '7f81a494079397df94e3b6165153afa0fa1cd86594dcaf516c602d963f59cf08'
+sourceHash: '568997f4664c7f88898a75d47eaf199868364b957bc64e9760ded052ed74ec64'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -59,6 +59,7 @@ export WaveSeverity
 export aggregateAdoptionByDay
 export aggregateBySkill
 export assertPortUsable
+export backgroundChildCwd
 export buildTaskGraph
 export collectEvents
 export createError

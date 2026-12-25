@@ -18,6 +18,29 @@ export interface UpdateCheckState {
 // Helpers
 // ---------------------------------------------------------------------------
 
+/**
+ * The working directory for a detached background child that runs harness's
+ * own code (the update check, the skill-freshness probe, the telemetry
+ * reporter): harness's user directory under the home directory, created if
+ * missing, or the home directory itself if it cannot be.
+ *
+ * Never the caller's cwd: on Windows a detached child would hold the project
+ * directory open (#2652). Never `os.tmpdir()` either: that comes from
+ * TMPDIR / TMP / TEMP, so the child could start inside a directory someone
+ * else chose, where npm reads a `.npmrc`. The home directory comes from the
+ * person's own environment (a project `.env` cannot set it).
+ */
+export function backgroundChildCwd(): string {
+  const home = os.homedir();
+  const dir = path.join(home, '.harness');
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    return dir;
+  } catch {
+    return home;
+  }
+}
+
 function getStatePath(): string {
   const home = process.env['HOME'] || os.homedir();
   return path.join(home, '.harness', 'update-check.json');
@@ -143,11 +166,9 @@ try {
     const child = spawn(process.execPath, ['-e', script], {
       detached: true,
       stdio: 'ignore',
-      // Never inherit the caller's cwd (the user's project). On Windows a
-      // process's current directory is an open handle, so a detached child
-      // left in the project would block deleting or renaming it (EBUSY) for
-      // as long as `npm view` runs (#2652). The script only uses absolute paths.
-      cwd: os.tmpdir(),
+      // Neither the caller's cwd nor a TMPDIR-derived directory: see
+      // backgroundChildCwd. The script only uses absolute paths.
+      cwd: backgroundChildCwd(),
       // No NODE_* or loader variable: it runs only harness's own script.
       env: backgroundChildEnv(process.env),
     });

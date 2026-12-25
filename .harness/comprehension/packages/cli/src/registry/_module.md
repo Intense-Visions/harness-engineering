@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/registry'
-sourceHash: '98bd8dd70b778e2641f578836ca2cac8031138dd53797a2184475be38a1a1cd3'
+sourceHash: 'e78d091c6492dc21f3dfd5c2da23068011792b93f19dec211a8d7b7290e2ad9a'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -59,7 +59,7 @@ import { resolveGlobalSkillsDir } from '../utils/paths'
 import { getBundledSkillNames } from './bundled-skills'
 import { SkillSource, SkillsLockfile } from './lockfile'
 import { NpmPackageMetadata, NpmVersionInfo, fetchPackageMetadata, resolvePackageName } from './npm-client'
-import { isUpdateCheckEnabled } from '@harness-engineering/core'
+import { backgroundChildCwd, isUpdateCheckEnabled } from '@harness-engineering/core'
 import { backgroundChildEnv } from '@harness-engineering/types'
 import { execFileSync, spawn } from 'child_process'
 import * as crypto from 'crypto'
