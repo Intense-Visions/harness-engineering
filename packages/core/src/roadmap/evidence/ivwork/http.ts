@@ -16,6 +16,7 @@ import {
   IVWORK_OAUTH_ERROR_CODES,
   IVWORK_REFRESH_GRANT_TYPE,
   IVWORK_REFRESH_TOKEN_RE,
+  OBSERVATION_RESULTS,
 } from '../types';
 import type {
   EvidenceAnswer,
@@ -113,6 +114,32 @@ function statusCode(status: number): IvWorkApiErrorCode {
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function isApiErrorCode(v: unknown): v is IvWorkApiErrorCode {
+  return typeof v === 'string' && (IVWORK_API_ERROR_CODES as readonly string[]).includes(v);
+}
+
+/**
+ * The evidence answer is untrusted JSON: every field a caller reads (the
+ * report id, each row's index, result and message, the removed count) is
+ * checked here, so a malformed row is reported as an unexpected answer instead
+ * of failing later as a TypeError in whoever reads it.
+ */
+function isEvidenceAnswer(v: unknown): v is EvidenceAnswer {
+  return (
+    isRecord(v) &&
+    typeof v.reportId === 'string' &&
+    typeof v.removedBySnapshot === 'number' &&
+    Array.isArray(v.results) &&
+    v.results.every(
+      (r: unknown) =>
+        isRecord(r) &&
+        typeof r.index === 'number' &&
+        (OBSERVATION_RESULTS as readonly unknown[]).includes(r.result) &&
+        (r.message === undefined || typeof r.message === 'string')
+    )
+  );
 }
 
 function parseJson(text: string): unknown {
@@ -219,8 +246,7 @@ export class IvWorkClient {
 
   private fail(res: Response, body: unknown): never {
     const err = isRecord(body) && isRecord(body.error) ? body.error : undefined;
-    const known = (IVWORK_API_ERROR_CODES as readonly string[]).includes(String(err?.code));
-    const code = known ? (err!.code as IvWorkApiErrorCode) : statusCode(res.status);
+    const code = isApiErrorCode(err?.code) ? err.code : statusCode(res.status);
     const sentence =
       typeof err?.message === 'string' && err.message.trim() !== ''
         ? safeText(err.message)
@@ -377,9 +403,7 @@ export class IvWorkClient {
         body,
         signal: options.signal,
       });
-      if (res.status === 200 && isRecord(answer) && Array.isArray(answer.results)) {
-        return answer as unknown as EvidenceAnswer;
-      }
+      if (res.status === 200 && isEvidenceAnswer(answer)) return answer;
       if (res.status === 429 && attempt < RETRY_LIMIT) {
         const waitMs = (retryAfterOf(res, answer) ?? 1) * 1000;
         if (waited + waitMs <= RETRY_BUDGET_MS) {

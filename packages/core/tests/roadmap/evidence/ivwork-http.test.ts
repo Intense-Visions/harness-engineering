@@ -234,6 +234,29 @@ describe('IvWorkClient routes', () => {
     expect(s.sleeps).toEqual([]);
   });
 
+  it.each([
+    ['a row that is not an object', { ...ANSWER, results: [null] }],
+    ['a row with an unknown result', { ...ANSWER, results: [{ index: 0, result: 'teleported' }] }],
+    [
+      'a row whose index is not a number',
+      { ...ANSWER, results: [{ index: '0', result: 'applied' }] },
+    ],
+    [
+      'a row whose message is not text',
+      { ...ANSWER, results: [{ index: 0, result: 'invalid', message: 7 }] },
+    ],
+    ['no removed count', { reportId: 'rep_1', results: [] }],
+    ['no report id', { results: [], removedBySnapshot: 0 }],
+  ])('refuses a 200 answer with %s as an unexpected shape', async (_what, body) => {
+    const fake = new FakeIvWork().on('POST /v1/evidence', { status: 200, body });
+    const err = await client(fake)
+      .c.postEvidence(TEST_KEY, REPORT)
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(IvWorkHttpError);
+    expect(err).toMatchObject({ status: 200, code: 'unavailable' });
+    expect((err as Error).message).toBe('IV Work answered a report in an unexpected shape.');
+  });
+
   it('uses a fresh Idempotency-Key for each report', async () => {
     const fake = new FakeIvWork().on('POST /v1/evidence', { status: 200, body: ANSWER });
     const { c } = client(fake);
@@ -267,6 +290,19 @@ describe('IvWorkClient errors', () => {
     expect(err).toBeInstanceOf(IvWorkHttpError);
     expect(err).toMatchObject({ status, code, ref: 'err_1' });
     expect((err as Error).message).toContain('A sentence.');
+  });
+
+  it('takes the code from the status when the body names a code it does not know', async () => {
+    for (const code of ['teapot', 42, null]) {
+      const fake = new FakeIvWork().on('GET /v1/whoami', {
+        status: 403,
+        body: { error: { code, message: 'No.' } },
+      });
+      await expect(client(fake).c.whoami(TEST_KEY)).rejects.toMatchObject({
+        status: 403,
+        code: 'forbidden',
+      });
+    }
   });
 
   it('maps an unknown body to a code from the status, and a network failure to unavailable', async () => {

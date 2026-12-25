@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/commands/roadmap'
-sourceHash: 'daa0a534e5b082ac92de26b1d28e6ffa39d7eec6041f0f09fcbcc7492635045e'
+sourceHash: 'ecc70fd5fb754c53f12ba1a740a7a25b472e0df76a657d883d324046842ac45a'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -18,6 +18,7 @@ members:
     'reconcile.test.ts',
     'referenced-issues.test.ts',
     'regen.test.ts',
+    'report-command.test.ts',
     'report.test.ts',
     'shard-io.test.ts',
     'shard-roundtrip.e2e.test.ts',
@@ -47,7 +48,7 @@ import { acquireMigrateLock, isPidAlive, isRefusal } from '../../../src/commands
 import { createRoadmapReconcileCommand, runRoadmapReconcile } from '../../../src/commands/roadmap/reconcile'
 import { runReferencedIssues } from '../../../src/commands/roadmap/referenced-issues'
 import { ALLOW_UNREADABLE_HISTORY_ENV, runRoadmapRegen } from '../../../src/commands/roadmap/regen'
-import { formatReportTable, runRoadmapReport } from '../../../src/commands/roadmap/report'
+import { createRoadmapReportCommand, formatReportTable, runRoadmapReport } from '../../../src/commands/roadmap/report'
 import { runRoadmapShard } from '../../../src/commands/roadmap/shard'
 import { createNodeShardIO } from '../../../src/commands/roadmap/shard-io'
 import { buildSyncOptions, createRoadmapSyncCommand, runRoadmapSync } from '../../../src/commands/roadmap/sync'

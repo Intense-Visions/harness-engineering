@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/mcp/tools'
-sourceHash: '7157af6de6e6ff6d7332d3aeb81c61009cbe54c28421766e644b32252c248e94'
+sourceHash: 'e48cce07f6b90494408b44fbcd9974dffb252a78027ff873ec20ac331af2e885'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -101,6 +101,7 @@ members:
     'roadmap.file-less-pnyon.test.ts',
     'roadmap.file-less-stub.test.ts',
     'roadmap.file-less.test.ts',
+    'roadmap.initiative-link-timeout.test.ts',
     'roadmap.initiative-link.test.ts',
     'roadmap.initiative.test.ts',
     'roadmap.sharded.test.ts',

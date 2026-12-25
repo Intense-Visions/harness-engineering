@@ -45,13 +45,14 @@ export const EVIDENCE_LIMITS = Object.freeze({
 // ---- Credentials (mirrors the public token formats) ----
 
 const ID_TAIL = '[0-9a-z]{26}';
-const SECRET = '[A-Za-z0-9_-]{43}';
+/** The 43-character random part of every token. */
+const RANDOM_PART = '[A-Za-z0-9_-]{43}';
 /** A device-login access token (1 hour). */
-export const IVWORK_ACCESS_TOKEN_RE = new RegExp(`^ivwa_${ID_TAIL}_${SECRET}$`);
+export const IVWORK_ACCESS_TOKEN_RE = new RegExp(`^ivwa_${ID_TAIL}_${RANDOM_PART}$`);
 /** A device-login refresh token (rotated on every use). */
-export const IVWORK_REFRESH_TOKEN_RE = new RegExp(`^ivwr_${ID_TAIL}_${SECRET}$`);
+export const IVWORK_REFRESH_TOKEN_RE = new RegExp(`^ivwr_${ID_TAIL}_${RANDOM_PART}$`);
 /** A named integration key (for unattended jobs; `IVWORK_KEY`). */
-export const IVWORK_KEY_RE = new RegExp(`^ivwk_${ID_TAIL}_${SECRET}$`);
+export const IVWORK_KEY_RE = new RegExp(`^ivwk_${ID_TAIL}_${RANDOM_PART}$`);
 
 /** RFC 8628's grant type, and RFC 6749's refresh. */
 export const IVWORK_DEVICE_GRANT_TYPE = 'urn:ietf:params:oauth:grant-type:device_code';
