@@ -65,7 +65,8 @@ export interface IvWorkClientOptions {
   fetchFn?: typeof fetch;
   /** `harness-engineering/<version>`; also sent as the device login's client name. */
   userAgent?: string;
-  sleep?: (ms: number) => Promise<void>;
+  /** Waits between 429 retries; given the report's signal, it should end early on abort. */
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
   ulid?: () => string;
   /** Where a once-only notice goes (the expiring-key warning). */
   warn?: (message: string) => void;
@@ -157,8 +158,21 @@ function retryAfterOf(res: Response, body: unknown): number | undefined {
   return typeof inner === 'number' && Number.isFinite(inner) && inner >= 0 ? inner : undefined;
 }
 
-function defaultSleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+/** A wait that ends early, and holds no timer, once `signal` aborts. */
+function defaultSleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal?.aborted) {
+      resolve();
+      return;
+    }
+    const done = (): void => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    signal?.addEventListener('abort', done, { once: true });
+  });
 }
 
 function defaultWarn(message: string): void {
@@ -186,7 +200,7 @@ export class IvWorkClient {
   private readonly base: string;
   private readonly fetchFn: typeof fetch;
   private readonly userAgent: string;
-  private readonly sleep: (ms: number) => Promise<void>;
+  private readonly sleep: (ms: number, signal?: AbortSignal) => Promise<void>;
   private readonly ulid: () => string;
   private readonly warn: (message: string) => void;
   private warnedExpiry = false;
@@ -300,8 +314,11 @@ export class IvWorkClient {
     };
   }
 
-  private async token(fields: Record<string, string>): Promise<TokenOutcome> {
-    const { res, body } = await this.call('POST', '/v1/device/token', this.form(fields));
+  private async token(fields: Record<string, string>, signal?: AbortSignal): Promise<TokenOutcome> {
+    const { res, body } = await this.call('POST', '/v1/device/token', {
+      ...this.form(fields),
+      signal,
+    });
     if (res.status === 400 && isRecord(body) && typeof body.error === 'string') {
       const code = body.error;
       if ((IVWORK_OAUTH_ERROR_CODES as readonly string[]).includes(code)) {
@@ -339,8 +356,11 @@ export class IvWorkClient {
   }
 
   /** `POST /v1/device/token`: refresh, rotating the refresh token. */
-  refresh(refreshToken: string): Promise<TokenOutcome> {
-    return this.token({ grant_type: IVWORK_REFRESH_GRANT_TYPE, refresh_token: refreshToken });
+  refresh(refreshToken: string, options: { signal?: AbortSignal } = {}): Promise<TokenOutcome> {
+    return this.token(
+      { grant_type: IVWORK_REFRESH_GRANT_TYPE, refresh_token: refreshToken },
+      options.signal
+    );
   }
 
   /** `POST /v1/device/revoke`: log out (also fine for a token IV Work no longer knows). */
@@ -353,10 +373,11 @@ export class IvWorkClient {
     if (res.status !== 200) this.fail(res, body);
   }
 
-  private async conditionalGet<T>(token: string, path: string): Promise<T> {
+  private async conditionalGet<T>(token: string, path: string, signal?: AbortSignal): Promise<T> {
     const cacheKey = `${token.slice(0, 31)}\u0000${path}`;
     const cached = this.etags.get(cacheKey);
     const { res, body } = await this.call('GET', path, {
+      signal,
       headers: {
         Authorization: `Bearer ${token}`,
         ...(cached ? { 'If-None-Match': cached.etag } : {}),
@@ -370,14 +391,18 @@ export class IvWorkClient {
   }
 
   /** `GET /v1/whoami`: which workspace and credential this token is. */
-  whoami(token: string): Promise<IvWorkWhoami> {
-    return this.conditionalGet<IvWorkWhoami>(token, '/v1/whoami');
+  whoami(token: string, options: { signal?: AbortSignal } = {}): Promise<IvWorkWhoami> {
+    return this.conditionalGet<IvWorkWhoami>(token, '/v1/whoami', options.signal);
   }
 
   /** `GET /v1/features/{ref}`: the link check (`F-12` or an issue key). */
-  async feature(token: string, ref: string): Promise<IvWorkFeatureRef> {
+  async feature(
+    token: string,
+    ref: string,
+    options: { signal?: AbortSignal } = {}
+  ): Promise<IvWorkFeatureRef> {
     const path = ivworkFeaturePath(ref);
-    return this.conditionalGet<IvWorkFeatureRef>(token, path);
+    return this.conditionalGet<IvWorkFeatureRef>(token, path, options.signal);
   }
 
   /**
@@ -408,7 +433,7 @@ export class IvWorkClient {
         const waitMs = (retryAfterOf(res, answer) ?? 1) * 1000;
         if (waited + waitMs <= RETRY_BUDGET_MS) {
           waited += waitMs;
-          await this.sleep(waitMs);
+          await this.sleep(waitMs, options.signal);
           continue;
         }
       }

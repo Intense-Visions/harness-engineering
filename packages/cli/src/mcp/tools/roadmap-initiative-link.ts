@@ -35,13 +35,21 @@ export type InitiativeLinkOutcome =
 
 const FEATURE_REF_RE = /^F-[1-9][0-9]{0,6}$/;
 
-function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+/**
+ * `work(signal)`, bounded by `ms`: at the limit the signal aborts (so the
+ * request is dropped and holds nothing open) and the call rejects.
+ */
+function withTimeout<T>(work: (signal: AbortSignal) => Promise<T>, ms: number): Promise<T> {
+  const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const limit = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error(`no answer within ${ms / 1000} s`)), ms);
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error(`no answer within ${ms / 1000} s`));
+    }, ms);
     timer.unref?.();
   });
-  return Promise.race([work, limit]).finally(() => clearTimeout(timer));
+  return Promise.race([work(controller.signal), limit]).finally(() => clearTimeout(timer));
 }
 
 function linkedNote(feature: IvWorkFeatureRef): string {
@@ -89,7 +97,11 @@ export async function resolveInitiativeLink(
 
   let feature: IvWorkFeatureRef | null;
   try {
-    feature = await withTimeout(ctx.value.sink.linkCheck(input), LINK_CHECK_TIMEOUT_MS);
+    const sink = ctx.value.sink;
+    feature = await withTimeout(
+      (signal) => sink.linkCheck(input, { signal }),
+      LINK_CHECK_TIMEOUT_MS
+    );
   } catch (err) {
     const why = err instanceof Error ? err.message : String(err);
     if (FEATURE_REF_RE.test(input)) {

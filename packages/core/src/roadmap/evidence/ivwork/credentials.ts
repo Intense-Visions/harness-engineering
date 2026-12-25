@@ -227,14 +227,25 @@ export class IvWorkCredentialStore {
     this.save(file);
   }
 
-  /** Run `fn` holding the lock file beside the credential file. */
-  async withLock<T>(fn: () => Promise<T>): Promise<T> {
+  /**
+   * Run `fn` holding the lock file beside the credential file. The wait for
+   * another process's lock ends early when `signal` aborts (a bounded send).
+   */
+  async withLock<T>(fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
     const lock = `${this.path}.lock`;
     fs.mkdirSync(path.dirname(this.path), { recursive: true, mode: 0o700 });
     const started = this.now();
     // Counted as well as clocked, so a clock that doesn't move still gives up.
     let waited = 0;
     for (;;) {
+      // Checked before every attempt, so a send that ran out of time never
+      // takes the lock (and refreshes) after it was given up on.
+      if (signal?.aborted) {
+        throw new IvWorkAuthError(
+          'unavailable',
+          'Stopped waiting for another process refreshing the IV Work sign-in'
+        );
+      }
       try {
         const fd = fs.openSync(lock, 'wx', 0o600);
         fs.writeSync(fd, `${process.pid}\n`);
@@ -325,12 +336,12 @@ export class IvWorkAuth {
   }
 
   /** A bearer token to send now, refreshing a device login when it is (nearly) out. */
-  async accessToken(): Promise<string> {
+  async accessToken(options: { signal?: AbortSignal } = {}): Promise<string> {
     if (this.key) return this.key;
     const login = this.store.read(this.url, this.workspace);
     if (!login) throw new IvWorkAuthError('not_signed_in', IVWORK_NOT_SIGNED_IN);
     if (login.accessExpiresAt - this.now() > EXPIRY_SKEW_MS) return login.accessToken;
-    return (await this.refresh(login.refreshToken, false)).accessToken;
+    return (await this.refresh(login.refreshToken, false, options.signal)).accessToken;
   }
 
   /**
@@ -338,7 +349,11 @@ export class IvWorkAuth {
    * saw: once holding the lock, a different stored token means another process
    * already rotated it, so that one is used instead of spending a stale token.
    */
-  private refresh(presented: string, force: boolean): Promise<StoredDeviceLogin> {
+  private refresh(
+    presented: string,
+    force: boolean,
+    signal?: AbortSignal
+  ): Promise<StoredDeviceLogin> {
     return this.store.withLock(async () => {
       const login = this.store.read(this.url, this.workspace);
       if (!login) throw new IvWorkAuthError('not_signed_in', IVWORK_NOT_SIGNED_IN);
@@ -346,7 +361,7 @@ export class IvWorkAuth {
       if (!force && login.accessExpiresAt - this.now() > EXPIRY_SKEW_MS) return login;
       let outcome;
       try {
-        outcome = await this.client.refresh(login.refreshToken);
+        outcome = await this.client.refresh(login.refreshToken, signal ? { signal } : {});
       } catch (err) {
         // IV Work accepted the refresh (200) but its answer can't be used: the
         // stored token is spent, and presenting it again would end the grant.
@@ -379,7 +394,7 @@ export class IvWorkAuth {
         'unavailable',
         `IV Work refused to refresh the sign-in (${outcome.error}); try again, or run \`harness login ivwork\``
       );
-    });
+    }, signal);
   }
 
   /**
@@ -409,8 +424,11 @@ export class IvWorkAuth {
    * server-side while the access token still looked live) is refreshed once and
    * `fn` retried; a refused integration key is not retried.
    */
-  async withToken<T>(fn: (token: string) => Promise<T>): Promise<T> {
-    const token = await this.accessToken();
+  async withToken<T>(
+    fn: (token: string) => Promise<T>,
+    options: { signal?: AbortSignal } = {}
+  ): Promise<T> {
+    const token = await this.accessToken(options);
     try {
       return await fn(token);
     } catch (err) {
@@ -419,7 +437,7 @@ export class IvWorkAuth {
       }
       const login = this.store.read(this.url, this.workspace);
       if (!login) throw new IvWorkAuthError('not_signed_in', IVWORK_NOT_SIGNED_IN);
-      const next = await this.refresh(login.refreshToken, true);
+      const next = await this.refresh(login.refreshToken, true, options.signal);
       return fn(next.accessToken);
     }
   }

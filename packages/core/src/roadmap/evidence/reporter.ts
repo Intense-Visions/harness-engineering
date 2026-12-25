@@ -56,6 +56,9 @@ function rowLabel(obs: EvidenceObservation): string {
   return obs.name !== undefined ? `"${obs.name}"` : `"${obs.key}"`;
 }
 
+/** The abort reason of a send stopped by a flush that ran out of time. */
+const FLUSH_ENDED = Symbol('flush ended');
+
 export class EvidenceReporter {
   readonly projectRoot: string;
   readonly source: string;
@@ -66,6 +69,8 @@ export class EvidenceReporter {
   private readonly now: () => Date;
   private readonly told = new Set<string>();
   private readonly pending = new Set<Promise<void>>();
+  /** One per pending send, so a flush that runs out of time can stop them. */
+  private readonly inFlight = new Set<AbortController>();
   private readonly failureLog: string[] = [];
   private disabledReason: string | null = null;
 
@@ -123,6 +128,7 @@ export class EvidenceReporter {
 
   private sendInBackground(report: EvidenceReport): void {
     const controller = new AbortController();
+    this.inFlight.add(controller);
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     timer.unref?.();
     const work = (async (): Promise<void> => {
@@ -131,10 +137,15 @@ export class EvidenceReporter {
         this.tellAnswer(report.observations, answer);
       } catch (err) {
         this.fail(
-          controller.signal.aborted ? new Error(`no answer within ${this.timeoutMs} ms`) : err
+          !controller.signal.aborted
+            ? err
+            : controller.signal.reason === FLUSH_ENDED
+              ? new Error('no answer before the run ended')
+              : new Error(`no answer within ${this.timeoutMs} ms`)
         );
       } finally {
         clearTimeout(timer);
+        this.inFlight.delete(controller);
       }
     })();
     this.pending.add(work);
@@ -163,16 +174,28 @@ export class EvidenceReporter {
     }
   }
 
-  /** Wait for pending sends, at most `timeoutMs`. Never rejects. */
+  /**
+   * Wait for pending sends, at most `timeoutMs`. Never rejects. A send still
+   * pending at the limit is aborted, so no request (or timer) it holds keeps the
+   * process alive after the flush, and its failure is recorded.
+   */
   async flush(timeoutMs: number): Promise<void> {
     if (this.pending.size === 0) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let timedOut = false;
     const limit = new Promise<void>((resolve) => {
-      timer = setTimeout(resolve, timeoutMs);
+      timer = setTimeout(() => {
+        timedOut = true;
+        resolve();
+      }, timeoutMs);
       timer.unref?.();
     });
     await Promise.race([Promise.allSettled([...this.pending]).then(() => undefined), limit]);
     if (timer) clearTimeout(timer);
+    if (!timedOut) return;
+    for (const controller of this.inFlight) controller.abort(FLUSH_ENDED);
+    // Let the aborted sends settle (and record their failures) before returning.
+    await new Promise<void>((resolve) => setImmediate(resolve));
   }
 }
 

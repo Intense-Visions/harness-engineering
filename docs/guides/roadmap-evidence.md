@@ -93,7 +93,7 @@ A row whose link is removed, or that is deleted, is sent as removed, by ref and 
 
 ## When reports go
 
-- **After every roadmap write**, when configured. That covers `manage_roadmap`, the `harness roadmap` commands, the roadmap auto-sync and tracker sync. Harness sends that write's changes to linked rows in the background, at most 500 rows a report, each with a 5-second timeout. The CLI waits at most 5 seconds for pending reports before it exits.
+- **After every roadmap write**, when configured. That covers `manage_roadmap`, the `harness roadmap` commands, the roadmap auto-sync and tracker sync. Harness sends that write's changes to linked rows in the background, at most 500 rows a report, each with a 5-second timeout that covers the whole send (the credential check, a token refresh and waiting for another process's refresh, not only the upload). The CLI waits at most 5 seconds for pending reports before it exits, and stops any still open, so none keeps the process running.
 - **`harness roadmap report`** sends a _snapshot_: every linked row. IV Work marks removed any row of this repository it holds that the snapshot lacks (among the features the credential may report on), so a missed write-time report, an offline laptop or a deleted roadmap file settles on the next run. It only reads the roadmap, so it works even where the single-file write guard refuses to rewrite a hand-edited `docs/roadmap.md`.
 
 ```bash

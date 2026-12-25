@@ -20,6 +20,24 @@ export interface IvWorkSinkOptions {
   workspace: string;
 }
 
+/**
+ * `work`, or a rejection as soon as `signal` aborts. The once-per-process
+ * whoami is shared between sends, so a send stops waiting for it at its own
+ * deadline even when an earlier caller started it.
+ */
+function untilAborted<T>(work: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  if (!signal) return work;
+  const stopped = (): IvWorkHttpError =>
+    new IvWorkHttpError('IV Work did not answer in time.', { status: null, code: 'unavailable' });
+  if (signal.aborted) return Promise.reject(stopped());
+  let onAbort = (): void => {};
+  const aborted = new Promise<never>((_resolve, reject) => {
+    onAbort = () => reject(stopped());
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+  return Promise.race([work, aborted]).finally(() => signal.removeEventListener('abort', onAbort));
+}
+
 export class IvWorkSink implements EvidenceSink {
   readonly kind = IVWORK_KIND;
   private readonly client: IvWorkClient;
@@ -37,10 +55,11 @@ export class IvWorkSink implements EvidenceSink {
    * `whoami`, once per process: refuses a credential for another workspace. A
    * passing failure (unreachable) isn't remembered, so the next call asks again.
    */
-  whoami(): Promise<IvWorkWhoami> {
+  whoami(options: { signal?: AbortSignal } = {}): Promise<IvWorkWhoami> {
     if (this.checked) return this.checked;
+    const signal = options.signal;
     const attempt = this.auth
-      .withToken((token) => this.client.whoami(token))
+      .withToken((token) => this.client.whoami(token, signal ? { signal } : {}), options)
       .then((who) => {
         if (who.workspace.key !== this.workspace) {
           throw new IvWorkAuthError(
@@ -65,9 +84,11 @@ export class IvWorkSink implements EvidenceSink {
     report: EvidenceReport,
     options: { signal?: AbortSignal } = {}
   ): Promise<EvidenceAnswer> {
-    await this.whoami();
-    return this.auth.withToken((token) =>
-      this.client.postEvidence(token, report, options.signal ? { signal: options.signal } : {})
+    await untilAborted(this.whoami(options), options.signal);
+    return this.auth.withToken(
+      (token) =>
+        this.client.postEvidence(token, report, options.signal ? { signal: options.signal } : {}),
+      options
     );
   }
 
@@ -76,14 +97,21 @@ export class IvWorkSink implements EvidenceSink {
    * `ivwork:`) → the feature, with its canonical ref. Null when IV Work has no
    * such feature this credential can see.
    */
-  async linkCheck(value: string): Promise<IvWorkFeatureRef | null> {
+  async linkCheck(
+    value: string,
+    options: { signal?: AbortSignal } = {}
+  ): Promise<IvWorkFeatureRef | null> {
     const input = ivworkLinkInput(value);
     if (input === null) {
       throw new RangeError('expected a feature ref (F-12) or an issue key (IV-123)');
     }
-    await this.whoami();
+    await untilAborted(this.whoami(options), options.signal);
+    const signal = options.signal;
     try {
-      return await this.auth.withToken((token) => this.client.feature(token, input));
+      return await this.auth.withToken(
+        (token) => this.client.feature(token, input, signal ? { signal } : {}),
+        options
+      );
     } catch (err) {
       if (err instanceof IvWorkHttpError && err.code === 'not_found') return null;
       throw err;

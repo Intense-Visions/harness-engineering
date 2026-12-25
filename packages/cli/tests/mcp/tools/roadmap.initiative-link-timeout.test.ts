@@ -44,6 +44,7 @@ last_manual_edit: 2026-12-24T00:00:00.000Z
 
 let dir: string;
 let lookups: number;
+let lookupAborted: boolean;
 const readRoadmap = () => fs.readFileSync(path.join(dir, 'docs', 'roadmap.md'), 'utf-8');
 
 beforeEach(() => {
@@ -65,14 +66,19 @@ beforeEach(() => {
     })
   );
   lookups = 0;
+  lookupAborted = false;
   vi.stubEnv('IVWORK_KEY', KEY);
   // The fake host is a non-default URL: the person confirms it, as they must.
   vi.stubEnv('IVWORK_URL', 'https://work.example.test');
-  vi.stubGlobal('fetch', async (input: string | URL | Request) => {
+  vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
     const p = new URL(String(input)).pathname;
     if (p.startsWith('/v1/features/')) {
       lookups += 1;
-      return new Promise<Response>(() => {}); // never answers
+      // Never answers; the limit must abort it so nothing is left open.
+      init?.signal?.addEventListener('abort', () => {
+        lookupAborted = true;
+      });
+      return new Promise<Response>(() => {});
     }
     const body =
       p === '/v1/whoami'
@@ -109,6 +115,7 @@ async function updateWithStalledLookup(initiative: string) {
   await vi.advanceTimersByTimeAsync(5000);
   const r = await pending;
   vi.useRealTimers();
+  expect(lookupAborted).toBe(true);
   return { r, text: r.content.map((c: { text: string }) => c.text).join('\n') };
 }
 

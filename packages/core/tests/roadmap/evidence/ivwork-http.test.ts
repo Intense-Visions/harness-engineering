@@ -257,6 +257,20 @@ describe('IvWorkClient routes', () => {
     expect((err as Error).message).toBe('IV Work answered a report in an unexpected shape.');
   });
 
+  it('stops a Retry-After wait when the report is aborted (the default wait holds no timer)', async () => {
+    const fake = new FakeIvWork().on('POST /v1/evidence', {
+      ...apiError(429, 'rate_limited', 'Slow down.'),
+      headers: { 'retry-after': '30' },
+    });
+    const c = new IvWorkClient({ url: FAKE_URL, fetchFn: fake.fetch, warn: vi.fn() });
+    const started = Date.now();
+    const err = await c
+      .postEvidence(TEST_KEY, REPORT, { signal: AbortSignal.timeout(50) })
+      .catch((e: unknown) => e);
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(err).toMatchObject({ code: 'unavailable' });
+  });
+
   it('uses a fresh Idempotency-Key for each report', async () => {
     const fake = new FakeIvWork().on('POST /v1/evidence', { status: 200, body: ANSWER });
     const { c } = client(fake);

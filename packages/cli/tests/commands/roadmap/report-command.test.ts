@@ -203,4 +203,39 @@ describe('the evidence POST time limit', () => {
     if (!r.ok)
       expect(r.error.message).toBe('IV Work evidence report failed: no answer within 60 s');
   });
+
+  it('aborts a stalled whoami at the same 60 s limit, leaving no request open', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    let asked = false;
+    let aborted = false;
+    const fetchFn = (async (_input: string | URL | Request, init?: RequestInit) => {
+      // whoami, the first call, never answers; only the abort signal ends it.
+      asked = true;
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          aborted = true;
+          reject(new Error('aborted'));
+        });
+      });
+    }) as typeof fetch;
+    const pending = runRoadmapReport({
+      cwd,
+      deps: {
+        fetchFn,
+        homeDir: home,
+        env: { IVWORK_KEY: KEY, IVWORK_URL: URL_ },
+        readEnvFile: () => undefined,
+        sleep: async () => {},
+        warn: () => {},
+      },
+    });
+    for (let i = 0; i < 500 && !asked; i++) await new Promise((r) => setImmediate(r));
+    expect(asked).toBe(true);
+    await vi.advanceTimersByTimeAsync(60_000);
+    const r = await pending;
+    expect(aborted).toBe(true);
+    expect(r.ok).toBe(false);
+    if (!r.ok)
+      expect(r.error.message).toBe('IV Work evidence report failed: no answer within 60 s');
+  });
 });

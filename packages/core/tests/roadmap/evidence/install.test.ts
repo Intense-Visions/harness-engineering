@@ -319,3 +319,140 @@ describe('ensureEvidenceReporter', () => {
     expect(warn.mock.calls[0]?.[0]).toMatch(/harness login ivwork.*IVWORK_KEY/);
   });
 });
+
+describe('a background send is bounded end to end (whoami, refresh and the lock wait too)', () => {
+  /**
+   * A fetch whose every call stalls until aborted, holding a timer for as long
+   * as it is open (as a real socket would hold the event loop).
+   */
+  function stallingFetch() {
+    const state = { open: 0, aborted: 0, paths: [] as string[] };
+    const fetchFn = ((input: string | URL | Request, init?: RequestInit) => {
+      state.paths.push(new URL(String(input)).pathname);
+      return new Promise<Response>((_resolve, reject) => {
+        state.open += 1;
+        const held = setTimeout(() => {}, 60_000);
+        init?.signal?.addEventListener('abort', () => {
+          clearTimeout(held);
+          state.open -= 1;
+          state.aborted += 1;
+          reject(new DOMException('aborted', 'AbortError'));
+        });
+      });
+    }) as typeof fetch;
+    return { fetchFn, state };
+  }
+  const linked = (status: FeatureStatus) => roadmap([row('A', status, 'ivwork:F-12')]);
+
+  it('aborts a stalled whoami at the send limit and records the failure before flush returns', async () => {
+    const { fetchFn, state } = stallingFetch();
+    const reporter = ensureEvidenceReporter(
+      '/repo',
+      deps(new FakeIvWork(), { fetchFn, env: KEY_ENV, timeoutMs: 50 })
+    );
+    noteRoadmapWrite(linked('planned'), linked('done'), '/repo');
+    const started = Date.now();
+    await flushEvidence(2000);
+    expect(Date.now() - started).toBeLessThan(1500);
+    expect(state.paths).toEqual(['/v1/whoami']);
+    expect(state.aborted).toBe(1);
+    expect(state.open).toBe(0);
+    expect(reporter?.failures).toEqual(['no answer within 50 ms']);
+  });
+
+  it('aborts what is still open when the flush limit comes first', async () => {
+    const { fetchFn, state } = stallingFetch();
+    const reporter = ensureEvidenceReporter(
+      '/repo',
+      deps(new FakeIvWork(), { fetchFn, env: KEY_ENV, timeoutMs: 60_000 })
+    );
+    noteRoadmapWrite(linked('planned'), linked('done'), '/repo');
+    const started = Date.now();
+    await flushEvidence(50);
+    expect(Date.now() - started).toBeLessThan(1500);
+    expect(state.open).toBe(0);
+    expect(reporter?.failures).toEqual(['no answer before the run ended']);
+  });
+
+  it('aborts a stalled token refresh', async () => {
+    const { fetchFn, state } = stallingFetch();
+    const s = new IvWorkCredentialStore({ homeDir: home });
+    s.write({
+      url: FAKE_URL,
+      workspace: 'acme',
+      accessToken: TEST_ACCESS,
+      accessExpiresAt: Date.now() - 1,
+      refreshToken: TEST_REFRESH,
+      savedAt: Date.now(),
+    });
+    const reporter = ensureEvidenceReporter(
+      '/repo',
+      deps(new FakeIvWork(), { fetchFn, timeoutMs: 50 })
+    );
+    noteRoadmapWrite(linked('planned'), linked('done'), '/repo');
+    await flushEvidence(2000);
+    expect(state.paths).toEqual(['/v1/device/token']);
+    expect(state.open).toBe(0);
+    expect(reporter?.failures).toEqual(['no answer within 50 ms']);
+    expect(fs.existsSync(`${s.path}.lock`)).toBe(false);
+  });
+
+  it('stops waiting for another process holding the credential lock', async () => {
+    const { fetchFn, state } = stallingFetch();
+    const s = new IvWorkCredentialStore({ homeDir: home });
+    s.write({
+      url: FAKE_URL,
+      workspace: 'acme',
+      accessToken: TEST_ACCESS,
+      accessExpiresAt: Date.now() - 1,
+      refreshToken: TEST_REFRESH,
+      savedAt: Date.now(),
+    });
+    fs.writeFileSync(`${s.path}.lock`, '99999\n'); // fresh: another process is refreshing
+    const reporter = ensureEvidenceReporter(
+      '/repo',
+      deps(new FakeIvWork(), { fetchFn, timeoutMs: 150 })
+    );
+    noteRoadmapWrite(linked('planned'), linked('done'), '/repo');
+    const started = Date.now();
+    await flushEvidence(5000);
+    // The lock wait alone would last 15 s.
+    expect(Date.now() - started).toBeLessThan(3000);
+    expect(state.paths).toEqual([]);
+    expect(reporter?.failures).toEqual(['no answer within 150 ms']);
+    expect(fs.existsSync(`${s.path}.lock`)).toBe(true); // never broken: it isn't stale
+    // The wait itself has ended, not just the send: once the other process
+    // lets go, the abandoned send must not take the lock and refresh.
+    fs.rmSync(`${s.path}.lock`);
+    await new Promise((r) => setTimeout(r, 400));
+    expect(state.paths).toEqual([]);
+    expect(fs.existsSync(`${s.path}.lock`)).toBe(false);
+  });
+});
+
+describe('IvWorkSink.send under a deadline', () => {
+  it('stops waiting for a whoami an unbounded caller started, at its own deadline', async () => {
+    let answer: ((r: Response) => void) | undefined;
+    const fetchFn = ((input: string | URL | Request) => {
+      if (new URL(String(input)).pathname === '/v1/whoami') {
+        return new Promise<Response>((resolve) => {
+          answer = resolve;
+        });
+      }
+      return Promise.resolve(new Response('{}', { status: 599 }));
+    }) as typeof fetch;
+    const ctx = createIvWorkContext('/repo', deps(new FakeIvWork(), { fetchFn, env: KEY_ENV }));
+    if (!ctx.ok || !ctx.value) throw new Error('no context');
+    const sink = ctx.value.sink;
+    const unbounded = sink.whoami(); // e.g. a link check with no deadline
+    const report = { source: 'github.com/acme/api', snapshot: false, observations: [] };
+    const started = Date.now();
+    await expect(sink.send(report, { signal: AbortSignal.timeout(50) })).rejects.toMatchObject({
+      code: 'unavailable',
+      message: 'IV Work did not answer in time.',
+    });
+    expect(Date.now() - started).toBeLessThan(1500);
+    answer?.(new Response(JSON.stringify(WHOAMI_KEY), { status: 200 }));
+    await unbounded;
+  });
+});
