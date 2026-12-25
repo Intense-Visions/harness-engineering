@@ -13,7 +13,7 @@
   },
   "packages/cli": {
     "lines": 92.18,
-    "branches": 83.12,
+    "branches": 83.24,
     "functions": 93.87,
     "statements": 90.96
   },
@@ -37,7 +37,7 @@
   },
   "packages/types": {
     "lines": 99.31,
-    "branches": 96.61,
+    "branches": 97.33,
     "functions": 100,
     "statements": 99.35
   }
