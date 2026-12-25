@@ -10,7 +10,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { Result } from '@harness-engineering/types';
-import { Ok, Err } from '@harness-engineering/types';
+import { Ok, Err, normalizeEvidenceUrl } from '@harness-engineering/types';
 import { deriveRepoFromGitRemote } from '../derive-repo';
 import { EVIDENCE_SOURCE_RE, IVWORK_DEFAULT_URL, IVWORK_WORKSPACE_RE } from './types';
 
@@ -46,20 +46,31 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 
 /** `https:` only, no credentials, query or fragment; a trailing slash dropped. */
 function checkUrl(raw: unknown): Result<string, Error> {
-  const bad = Err(
-    new Error('roadmap.evidence.url must be an https: URL with no user, query or fragment')
-  );
-  if (typeof raw !== 'string') return bad;
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    return bad;
+  const url = normalizeEvidenceUrl(raw);
+  if (url === null) {
+    return Err(
+      new Error('roadmap.evidence.url must be an https: URL with no user, query or fragment')
+    );
   }
-  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
-    return bad;
-  }
-  return Ok(`${url.origin}${url.pathname}`.replace(/\/+$/, ''));
+  return Ok(url);
+}
+
+/** The environment variable that confirms a non-default evidence API URL. */
+export const IVWORK_URL_ENV = 'IVWORK_URL';
+
+/**
+ * Whether a credential the PERSON holds (`IVWORK_KEY`, or a new device login)
+ * may go to `url`, a URL that came from the committed config, i.e. from
+ * whoever wrote the repository. IV Work's own API always may. Any other host
+ * may only when the person names it too: `IVWORK_URL` in the environment must
+ * be the same URL. A repository alone can never choose where a credential goes.
+ */
+export function isIvWorkUrlConfirmed(
+  url: string,
+  env: Record<string, string | undefined> = process.env
+): boolean {
+  if (url === IVWORK_DEFAULT_URL) return true;
+  return normalizeEvidenceUrl(env[IVWORK_URL_ENV]) === url;
 }
 
 function checkKeys(evidence: Record<string, unknown>): Error | null {

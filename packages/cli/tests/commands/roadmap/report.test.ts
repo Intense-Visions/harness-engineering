@@ -108,7 +108,10 @@ afterEach(() => {
   fs.rmSync(home, { recursive: true, force: true });
 });
 
-function deps(fetchFn: typeof fetch, env: Record<string, string> = { IVWORK_KEY: KEY }) {
+function deps(
+  fetchFn: typeof fetch,
+  env: Record<string, string> = { IVWORK_KEY: KEY, IVWORK_URL: URL_ }
+) {
   return {
     fetchFn,
     homeDir: home,

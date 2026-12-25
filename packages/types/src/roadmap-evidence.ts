@@ -16,6 +16,40 @@ export const ROADMAP_EVIDENCE_WORKSPACE_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
 export const ROADMAP_EVIDENCE_SOURCE_PATTERN =
   /^(?!\.+\/)[a-z0-9.-]{1,100}\/(?!\.+\/)[a-z0-9._-]{1,100}\/(?!\.+$)[a-z0-9._-]{1,100}$/;
 
+// This package compiles without DOM or Node typings; WHATWG `URL` is a global
+// in every runtime harness supports (Node 22+, browsers). Only what the check
+// reads is declared.
+interface ParsedUrl {
+  protocol: string;
+  username: string;
+  password: string;
+  search: string;
+  hash: string;
+  origin: string;
+  pathname: string;
+}
+declare const URL: new (input: string) => ParsedUrl;
+
+/**
+ * The evidence API base URL, normalised (origin + path, trailing slashes
+ * dropped), or null when it isn't one: `https:` only (any letter case), with no
+ * user, password, query or fragment. The one predicate both the schema
+ * (`harness validate`) and the runtime loader use, so they can't disagree.
+ */
+export function normalizeEvidenceUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  let url: ParsedUrl;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
+    return null;
+  }
+  return `${url.origin}${url.pathname}`.replace(/\/+$/, '');
+}
+
 export const RoadmapEvidenceConfigSchema = z
   .object({
     /** The sink kind. */
@@ -24,11 +58,13 @@ export const RoadmapEvidenceConfigSchema = z
     workspace: z.string().regex(ROADMAP_EVIDENCE_WORKSPACE_PATTERN),
     /** The source name; defaults to `github.com/<owner>/<repo>` from the git remote. */
     source: z.string().regex(ROADMAP_EVIDENCE_SOURCE_PATTERN).optional(),
-    /** The API base URL (`https:` only); defaults to the public host. */
+    /** The API base URL (see {@link normalizeEvidenceUrl}); defaults to the public host. */
     url: z
       .string()
-      .url()
-      .refine((u) => u.startsWith('https://'), 'must be an https: URL')
+      .refine(
+        (u) => normalizeEvidenceUrl(u) !== null,
+        'must be an https: URL with no user, query or fragment'
+      )
       .optional(),
   })
   .strict();

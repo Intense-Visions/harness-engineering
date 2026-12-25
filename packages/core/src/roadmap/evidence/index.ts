@@ -32,7 +32,12 @@ export { linkedRowDiff } from './diff';
 export { buildEvidenceSnapshot, buildEvidenceSnapshotReport } from './snapshot';
 export type { EvidenceSnapshotReport } from './snapshot';
 export type { EvidenceObserveOptions } from './observe';
-export { loadEvidenceConfig, EVIDENCE_FILE_LESS_REFUSAL } from './config';
+export {
+  loadEvidenceConfig,
+  EVIDENCE_FILE_LESS_REFUSAL,
+  isIvWorkUrlConfirmed,
+  IVWORK_URL_ENV,
+} from './config';
 export type { ResolvedEvidenceConfig, LoadEvidenceConfigDeps } from './config';
 export {
   EvidenceReporter,
@@ -47,6 +52,7 @@ export type { EvidenceReporterOptions } from './reporter';
 export {
   createIvWorkContext,
   ensureEvidenceReporter,
+  ivworkKeyHostRefusal,
   resetEnsuredEvidenceForTests,
 } from './install';
 export type { EvidenceDeps, IvWorkContext } from './install';

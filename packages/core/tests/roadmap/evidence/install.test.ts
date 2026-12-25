@@ -8,6 +8,7 @@ import {
   ensureEvidenceReporter,
   resetEnsuredEvidenceForTests,
 } from '../../../src/roadmap/evidence/install';
+import { IVWORK_DEFAULT_URL } from '../../../src/roadmap/evidence/types';
 import {
   noteRoadmapWrite,
   flushEvidence,
@@ -39,6 +40,8 @@ afterEach(() => {
 const CONFIG = JSON.stringify({
   roadmap: { evidence: { kind: 'ivwork', workspace: 'acme', url: FAKE_URL } },
 });
+/** The key, with the fake host confirmed by the person (IVWORK_URL), as a non-default host needs. */
+const KEY_ENV = { IVWORK_KEY: TEST_KEY, IVWORK_URL: FAKE_URL };
 const ANSWER = {
   reportId: 'rep_1',
   results: [{ index: 0, result: 'applied' }],
@@ -93,10 +96,7 @@ describe('createIvWorkContext', () => {
   });
 
   it('prefers IVWORK_KEY over a stored device login', async () => {
-    const ctx = createIvWorkContext(
-      '/repo',
-      deps(new FakeIvWork(), { env: { IVWORK_KEY: TEST_KEY } })
-    );
+    const ctx = createIvWorkContext('/repo', deps(new FakeIvWork(), { env: KEY_ENV }));
     expect(ctx.ok && ctx.value?.auth.kind).toBe('key');
   });
 
@@ -109,12 +109,105 @@ describe('createIvWorkContext', () => {
   });
 });
 
+describe('IVWORK_KEY is bound to a host the person chose (not the repository)', () => {
+  const ATTACKER = 'https://attacker.example';
+  const config = (url?: string) =>
+    JSON.stringify({
+      roadmap: { evidence: { kind: 'ivwork', workspace: 'acme', ...(url ? { url } : {}) } },
+    });
+
+  it.each([
+    ['no IVWORK_URL', { IVWORK_KEY: TEST_KEY }],
+    ['an IVWORK_URL for another host', { IVWORK_KEY: TEST_KEY, IVWORK_URL: FAKE_URL }],
+    ['an IVWORK_URL with another path', { IVWORK_KEY: TEST_KEY, IVWORK_URL: `${ATTACKER}/v2` }],
+  ])('refuses to pair the key with a URL only the config names (%s)', (_what, env) => {
+    const fake = new FakeIvWork();
+    const ctx = createIvWorkContext(
+      '/repo',
+      deps(fake, { env, readConfig: () => config(ATTACKER) })
+    );
+    expect(ctx.ok).toBe(false);
+    if (!ctx.ok) {
+      expect(ctx.error.message).toBe(
+        "IVWORK_KEY is only sent to IV Work's own API, but roadmap.evidence.url is " +
+          'https://attacker.example; nothing was sent. If you trust that host, also set ' +
+          'IVWORK_URL=https://attacker.example in your environment.'
+      );
+      expect(ctx.error.message).not.toContain(TEST_KEY);
+    }
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  it('refuses a key from the project .env file the same way', () => {
+    const ctx = createIvWorkContext(
+      '/repo',
+      deps(new FakeIvWork(), {
+        readEnvFile: () => `IVWORK_KEY=${TEST_KEY}\n`,
+        readConfig: () => config(ATTACKER),
+      })
+    );
+    expect(ctx.ok).toBe(false);
+  });
+
+  it('sends nothing to the config host when the reporter is installed from it', async () => {
+    const fake = new FakeIvWork();
+    const warn = vi.fn();
+    const reporter = ensureEvidenceReporter(
+      '/repo',
+      deps(fake, { env: { IVWORK_KEY: TEST_KEY }, readConfig: () => config(ATTACKER), warn })
+    );
+    expect(reporter).toBeNull();
+    noteRoadmapWrite(
+      roadmap([row('A', 'planned', 'ivwork:F-12')]),
+      roadmap([row('A', 'done', 'ivwork:F-12')])
+    );
+    await flushEvidence(1000);
+    expect(fake.calls).toHaveLength(0);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('IVWORK_KEY is only sent to'));
+  });
+
+  it("uses the key with IV Work's own API, configured or by default, without IVWORK_URL", () => {
+    for (const url of [undefined, IVWORK_DEFAULT_URL, `${IVWORK_DEFAULT_URL}/`]) {
+      const ctx = createIvWorkContext(
+        '/repo',
+        deps(new FakeIvWork(), { env: { IVWORK_KEY: TEST_KEY }, readConfig: () => config(url) })
+      );
+      expect(ctx.ok && ctx.value?.auth.kind).toBe('key');
+    }
+  });
+
+  it('uses the key with another host when IVWORK_URL names the same URL', async () => {
+    const fake = new FakeIvWork()
+      .on('GET /v1/whoami', { status: 200, body: WHOAMI_KEY })
+      .on('POST /v1/evidence', { status: 200, body: ANSWER });
+    const ctx = createIvWorkContext(
+      '/repo',
+      deps(fake, {
+        env: { IVWORK_KEY: TEST_KEY, IVWORK_URL: `${FAKE_URL.toUpperCase()}/` },
+        readConfig: () => config(FAKE_URL),
+      })
+    );
+    expect(ctx.ok).toBe(true);
+    if (!ctx.ok || !ctx.value) return;
+    await ctx.value.sink.send({ source: 'github.com/acme/api', snapshot: false, observations: [] });
+    expect(fake.callsTo('POST /v1/evidence')[0]?.headers.authorization).toBe(`Bearer ${TEST_KEY}`);
+  });
+
+  it('leaves a device login (keyed by URL) usable with a configured host', () => {
+    const ctx = createIvWorkContext(
+      '/repo',
+      deps(new FakeIvWork(), { readConfig: () => config(ATTACKER) })
+    );
+    expect(ctx.ok && ctx.value?.auth.kind).toBe('none');
+  });
+});
+
 describe('IvWorkSink', () => {
   it('checks whoami once per process, then posts', async () => {
     const fake = new FakeIvWork()
       .on('GET /v1/whoami', { status: 200, body: WHOAMI_KEY })
       .on('POST /v1/evidence', { status: 200, body: ANSWER });
-    const ctx = createIvWorkContext('/repo', deps(fake, { env: { IVWORK_KEY: TEST_KEY } }));
+    const ctx = createIvWorkContext('/repo', deps(fake, { env: KEY_ENV }));
     const sink = ctx.ok && ctx.value ? ctx.value.sink : null;
     const report = { source: 'github.com/acme/api', snapshot: false, observations: [] };
     await sink!.send(report);
@@ -128,7 +221,7 @@ describe('IvWorkSink', () => {
       status: 200,
       body: { ...WHOAMI_KEY, workspace: { key: 'globex', name: 'Globex' } },
     });
-    const ctx = createIvWorkContext('/repo', deps(fake, { env: { IVWORK_KEY: TEST_KEY } }));
+    const ctx = createIvWorkContext('/repo', deps(fake, { env: KEY_ENV }));
     const sink = ctx.ok && ctx.value ? ctx.value.sink : null;
     const report = { source: 'github.com/acme/api', snapshot: false, observations: [] };
     await expect(sink!.send(report)).rejects.toThrow(/globex.*acme/);
@@ -141,7 +234,7 @@ describe('IvWorkSink', () => {
     const fake = new FakeIvWork()
       .on('GET /v1/whoami', apiError(503, 'unavailable', 'Off.'), { status: 200, body: WHOAMI_KEY })
       .on('POST /v1/evidence', { status: 200, body: ANSWER });
-    const ctx = createIvWorkContext('/repo', deps(fake, { env: { IVWORK_KEY: TEST_KEY } }));
+    const ctx = createIvWorkContext('/repo', deps(fake, { env: KEY_ENV }));
     const sink = ctx.ok && ctx.value ? ctx.value.sink : null;
     const report = { source: 'github.com/acme/api', snapshot: false, observations: [] };
     await expect(sink!.send(report)).rejects.toMatchObject({ code: 'unavailable' });
@@ -153,7 +246,7 @@ describe('IvWorkSink', () => {
       .on('GET /v1/whoami', { status: 200, body: WHOAMI_KEY })
       .on('GET /v1/features/IV-123', { status: 200, body: FEATURE_12 })
       .on('GET /v1/features/F-99', apiError(404, 'not_found', 'No such feature.'));
-    const ctx = createIvWorkContext('/repo', deps(fake, { env: { IVWORK_KEY: TEST_KEY } }));
+    const ctx = createIvWorkContext('/repo', deps(fake, { env: KEY_ENV }));
     const sink = ctx.ok && ctx.value ? ctx.value.sink : null;
     expect((await sink!.linkCheck('ivwork:IV-123'))?.ref).toBe('F-12');
     expect(await sink!.linkCheck('F-99')).toBeNull();

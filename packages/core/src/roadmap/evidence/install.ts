@@ -8,6 +8,8 @@ import * as path from 'node:path';
 import type { Result } from '@harness-engineering/types';
 import { Ok, Err } from '@harness-engineering/types';
 import {
+  isIvWorkUrlConfirmed,
+  IVWORK_URL_ENV,
   loadEvidenceConfig,
   type LoadEvidenceConfigDeps,
   type ResolvedEvidenceConfig,
@@ -33,6 +35,14 @@ export interface EvidenceDeps extends LoadEvidenceConfigDeps {
   timeoutMs?: number;
 }
 
+/** Why `IVWORK_KEY` isn't sent to a URL only the repository named. */
+export function ivworkKeyHostRefusal(url: string): string {
+  return (
+    `IVWORK_KEY is only sent to IV Work's own API, but roadmap.evidence.url is ${url}; ` +
+    `nothing was sent. If you trust that host, also set ${IVWORK_URL_ENV}=${url} in your environment.`
+  );
+}
+
 /** Everything a command needs to talk to IV Work for one project. */
 export interface IvWorkContext {
   config: ResolvedEvidenceConfig;
@@ -54,8 +64,14 @@ export function createIvWorkContext(
   if (!loaded.ok) return loaded;
   const config = loaded.value;
   if (config === null) return Ok(null);
-  const key = resolveIvWorkKey(projectRoot, deps.env ?? process.env, deps.readEnvFile);
+  const env = deps.env ?? process.env;
+  const key = resolveIvWorkKey(projectRoot, env, deps.readEnvFile);
   if (!key.ok) return Err(key.error);
+  // The key is the person's; the URL is the repository's. Bind the key to a
+  // host the person chose (device logins are already keyed by URL).
+  if (key.value !== null && !isIvWorkUrlConfirmed(config.url, env)) {
+    return Err(new Error(ivworkKeyHostRefusal(config.url)));
+  }
   const client = new IvWorkClient({
     url: config.url,
     ...(deps.fetchFn ? { fetchFn: deps.fetchFn } : {}),

@@ -25,7 +25,11 @@ const skip = !isTierBEnabled() || Object.values(env).some((v) => !v);
 
 describe.skipIf(skip)('ivwork evidence (live)', () => {
   let dir: string;
-  const deps = () => ({ env: { IVWORK_KEY: env.key }, readEnvFile: () => undefined });
+  // IVWORK_URL confirms the configured host (a non-default URL needs it for the key).
+  const deps = () => ({
+    env: { IVWORK_KEY: env.key, IVWORK_URL: env.url },
+    readEnvFile: () => undefined,
+  });
 
   beforeAll(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ivwork-live-'));

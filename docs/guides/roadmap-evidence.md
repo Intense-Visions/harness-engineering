@@ -56,7 +56,7 @@ Without the config there is no link check, and the value is stored as given, if 
 | `kind`      | Yes      | —                                        | `"ivwork"`                                                                                                             |
 | `workspace` | Yes      | —                                        | The IV Work workspace key. A credential for another workspace is refused.                                              |
 | `source`    | No       | `github.com/<owner>/<repo>` (git remote) | Names this repository in IV Work: lower case, `host/owner/repo`, no part only dots. Set it when there's no git remote. |
-| `url`       | No       | `https://work-api.intensevisions.com`    | The API base. https only, with no user, query or fragment.                                                             |
+| `url`       | No       | `https://work-api.intensevisions.com`    | The API base. https only, with no user, query or fragment. Another host also needs `IVWORK_URL` (see below).           |
 
 The block is strict: an unknown key is an error, and so is a `token` or `key`, because `harness.config.json` is committed. Credentials never go in config (see below). Evidence needs a file-backed roadmap: file-less mode is refused for now.
 
@@ -72,6 +72,8 @@ harness login ivwork          # sign in (uses this project's roadmap.evidence ur
 harness login ivwork --no-browser
 harness logout ivwork         # revoke the session in IV Work, then delete it here
 ```
+
+**A repository can't choose where your credential goes.** `url` comes from committed config, so anyone who can change the repository could point it at their own server. Your credential is therefore sent only to IV Work's own API (`https://work-api.intensevisions.com`), unless you name the other host yourself: set `IVWORK_URL` in your environment to exactly the configured `url` (the letter case of the scheme and host, and a trailing slash, don't matter). Without it, `IVWORK_KEY` isn't sent and the reporter prints once _IVWORK_KEY is only sent to IV Work's own API, but roadmap.evidence.url is …; nothing was sent_, and `harness login ivwork` refuses to start a sign-in or open a page there. A device login is stored for the URL it was made at, so it is only ever sent back to that host. `harness logout ivwork` needs no confirmation: it only revokes tokens that host issued.
 
 If you have neither, the reporter prints once: _IV Work evidence isn't signed in: run `harness login ivwork` or set `IVWORK_KEY`_, and `harness roadmap report` exits non-zero.
 

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { RoadmapEvidenceConfigSchema } from '@harness-engineering/types';
 import { loadEvidenceConfig } from '../../../src/roadmap/evidence/config';
 
 function load(config: unknown, remote: string | null = 'Acme/Billing-App') {
@@ -83,6 +84,21 @@ describe('loadEvidenceConfig', () => {
     expect(
       errorOf(load({ roadmap: { evidence: { kind: 'ivwork', workspace: 'acme', url } } }))
     ).toContain('roadmap.evidence.url');
+  });
+
+  it.each([
+    'https://work.example.test',
+    'HTTPS://work.example.test',
+    'https://u:p@work.example.test',
+    'https://u@work.example.test',
+    'https://work.example.test/?k=1',
+    'https://work.example.test/#x',
+    'http://work.example.test',
+    'not a url',
+  ])('agrees with the config schema (harness validate) on the url %s', (url) => {
+    const evidence = { kind: 'ivwork', workspace: 'acme', source: 'github.com/acme/api', url };
+    const runtime = load({ roadmap: { evidence } }).ok;
+    expect(runtime).toBe(RoadmapEvidenceConfigSchema.safeParse(evidence).success);
   });
 
   it('refuses another kind, a bad workspace and a bad source', () => {

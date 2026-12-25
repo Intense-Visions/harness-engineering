@@ -66,6 +66,8 @@ beforeEach(() => {
   );
   lookups = 0;
   vi.stubEnv('IVWORK_KEY', KEY);
+  // The fake host is a non-default URL: the person confirms it, as they must.
+  vi.stubEnv('IVWORK_URL', 'https://work.example.test');
   vi.stubGlobal('fetch', async (input: string | URL | Request) => {
     const p = new URL(String(input)).pathname;
     if (p.startsWith('/v1/features/')) {

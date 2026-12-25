@@ -110,6 +110,8 @@ beforeEach(() => {
   seen = [];
   route = happy;
   vi.stubEnv('IVWORK_KEY', KEY);
+  // The fake host is a non-default URL: the person confirms it, as they must.
+  vi.stubEnv('IVWORK_URL', 'https://work.example.test');
   vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
     const u = new URL(String(input));
     seen.push({ method: init?.method ?? 'GET', path: u.pathname, body: String(init?.body ?? '') });

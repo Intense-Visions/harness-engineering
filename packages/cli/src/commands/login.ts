@@ -9,6 +9,8 @@ import {
   loginIvWork,
   logoutIvWork,
   IVWORK_DEFAULT_URL,
+  IVWORK_URL_ENV,
+  isIvWorkUrlConfirmed,
 } from '@harness-engineering/core';
 import type { Result, EvidenceDeps } from '@harness-engineering/core';
 import { logger } from '../output/logger';
@@ -100,6 +102,18 @@ export async function runLogin(
   const deps = opts.deps ?? {};
   const t = target(opts.cwd ?? process.cwd(), deps);
   if (!t.ok) return t;
+  // The URL came from the committed config: a repository must not be able to
+  // choose where a person signs in (or which login page is opened for them).
+  if (!isIvWorkUrlConfirmed(t.value.url, deps.env ?? process.env)) {
+    return Err(
+      new CLIError(
+        `This project's roadmap.evidence.url is ${t.value.url}, not IV Work's own API; ` +
+          `signing in there needs ${IVWORK_URL_ENV}=${t.value.url} set in your environment ` +
+          'too. Nothing was opened or sent.',
+        ExitCode.ERROR
+      )
+    );
+  }
   const print = opts.print ?? ((line: string) => process.stdout.write(`${line}\n`));
   try {
     const who = await loginIvWork({

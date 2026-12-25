@@ -98,12 +98,50 @@ describe('harness login ivwork / logout ivwork', () => {
       cwd,
       open: false,
       print: () => {},
-      deps: { fetchFn: fn, homeDir: home, sleep: async () => {} },
+      deps: {
+        fetchFn: fn,
+        homeDir: home,
+        sleep: async () => {},
+        env: { IVWORK_URL: 'https://work.example.test' },
+      },
     });
     expect(calls[0]).toBe('POST work.example.test/v1/device/code');
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error.message).toMatch(/acme.*globex/);
     expect(calls).toContain('POST work.example.test/v1/device/revoke');
+  });
+
+  it("won't sign in at a host only the repository names: nothing is sent or opened", async () => {
+    fs.writeFileSync(
+      path.join(cwd, 'harness.config.json'),
+      JSON.stringify({
+        version: 1,
+        roadmap: {
+          evidence: {
+            kind: 'ivwork',
+            workspace: 'acme',
+            source: 'github.com/acme/api',
+            url: 'https://attacker.example',
+          },
+        },
+      })
+    );
+    for (const env of [{}, { IVWORK_URL: 'https://work.example.test' }]) {
+      const { fn, calls } = fakeFetch();
+      const lines: string[] = [];
+      const r = await runLogin('ivwork', {
+        cwd,
+        print: (l) => lines.push(l),
+        deps: { fetchFn: fn, homeDir: home, sleep: async () => {}, env },
+      });
+      expect(r.ok).toBe(false);
+      if (!r.ok) {
+        expect(r.error.message).toContain('https://attacker.example');
+        expect(r.error.message).toContain('IVWORK_URL=https://attacker.example');
+      }
+      expect(calls).toEqual([]);
+      expect(lines).toEqual([]);
+    }
   });
 
   it('logs out: revokes, deletes, and says so', async () => {

@@ -553,6 +553,7 @@ export type {
 // --- Roadmap evidence reporter config (roadmap-evidence-reporter) ---
 export {
   RoadmapEvidenceConfigSchema,
+  normalizeEvidenceUrl,
   ROADMAP_EVIDENCE_SOURCE_PATTERN,
   ROADMAP_EVIDENCE_WORKSPACE_PATTERN,
 } from './roadmap-evidence';

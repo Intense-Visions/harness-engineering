@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/src/roadmap/evidence'
-sourceHash: 'd24665f3bb0b042a0139be7fc70e279baa8e4bb89585648f2ee1942d3b860ee8'
+sourceHash: 'fdcf6bfebf295015d5fd6aa4c309e3a2caccaa1ea91fa5e7100bb86fd7245fa3'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -42,6 +42,7 @@ export IVWORK_KEY_EXPIRES_HEADER
 export IVWORK_KIND
 export IVWORK_NOT_SIGNED_IN
 export IVWORK_OAUTH_ERROR_CODES
+export IVWORK_URL_ENV
 export IvWorkApiErrorCode
 export IvWorkAuth
 export IvWorkAuthError
@@ -74,7 +75,9 @@ export ensureEvidenceReporter
 export flushEvidence
 export getEvidenceReporter
 export installEvidenceReporter
+export isIvWorkUrlConfirmed
 export isIvworkFeatureRef
+export ivworkKeyHostRefusal
 export ivworkLinkInput
 export ivworkRefOf
 export ivworkSafeText
@@ -95,7 +98,7 @@ export uninstallEvidenceReporter
 ```
 import { deriveRepoFromGitRemote } from '../derive-repo'
 import { slugifyFeatureName } from '../store/monolith-store'
-import { LoadEvidenceConfigDeps, ResolvedEvidenceConfig, loadEvidenceConfig } from './config'
+import { IVWORK_URL_ENV, LoadEvidenceConfigDeps, ResolvedEvidenceConfig, isIvWorkUrlConfirmed, loadEvidenceConfig } from './config'
 import { linkedRowDiff } from './diff'
 import { IvWorkAuth, IvWorkCredentialStore, resolveIvWorkKey } from './ivwork/credentials'
 import { IvWorkClient } from './ivwork/http'
@@ -104,7 +107,7 @@ import { IvWorkSink } from './ivwork/sink'
 import { EvidenceObserveOptions, linkedRows, presentObservation, removedObservation } from './observe'
 import { EvidenceReporter, getEvidenceReporter, installEvidenceReporter } from './reporter'
 import { EVIDENCE_LIMITS, EVIDENCE_ROW_KEY_RE, EVIDENCE_SOURCE_RE, EvidenceAnswer, EvidenceObservation, EvidenceReport, EvidenceSink, EvidenceSkippedRow, IVWORK_DEFAULT_URL, IVWORK_WORKSPACE_RE, ObservationSet } from './types'
-import { Err, FeatureStatus, Ok, Result, Roadmap, RoadmapFeature } from '@harness-engineering/types'
+import { Err, FeatureStatus, Ok, Result, Roadmap, RoadmapFeature, normalizeEvidenceUrl } from '@harness-engineering/types'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 ```

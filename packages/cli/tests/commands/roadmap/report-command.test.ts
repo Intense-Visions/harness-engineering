@@ -88,6 +88,8 @@ beforeEach(() => {
   vi.stubEnv('HOME', home);
   vi.stubEnv('USERPROFILE', home);
   vi.stubEnv('IVWORK_KEY', '');
+  // The fake host is a non-default URL: the person confirms it, as they must.
+  vi.stubEnv('IVWORK_URL', URL_);
   stdout = [];
   vi.spyOn(process.stdout, 'write').mockImplementation((chunk: string | Uint8Array) => {
     stdout.push(String(chunk));
@@ -181,7 +183,7 @@ describe('the evidence POST time limit', () => {
       deps: {
         fetchFn,
         homeDir: home,
-        env: { IVWORK_KEY: KEY },
+        env: { IVWORK_KEY: KEY, IVWORK_URL: URL_ },
         readEnvFile: () => undefined,
         sleep: async () => {},
         warn: () => {},

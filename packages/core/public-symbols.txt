@@ -771,6 +771,7 @@ IVWORK_KEY_EXPIRES_HEADER
 IVWORK_KIND
 IVWORK_NOT_SIGNED_IN
 IVWORK_OAUTH_ERROR_CODES
+IVWORK_URL_ENV
 IdentityDomain
 Impact
 ImpactAnalyzer
@@ -2158,6 +2159,7 @@ isErr
 isExcluded
 isFleetAllocationExhausted
 isGlobalEnvelopeExhausted
+isIvWorkUrlConfirmed
 isIvworkFeatureRef
 isLeaseLive
 isMachineAssignee
@@ -2178,6 +2180,7 @@ isValidInitiative
 isValidUlid
 isWholeSnapshotContext
 isoWeek
+ivworkKeyHostRefusal
 ivworkLinkInput
 ivworkRefOf
 ivworkSafeText
@@ -2232,6 +2235,7 @@ netSaving
 networkRules
 nextNumber
 nodeRules
+normalizeEvidenceUrl
 normalizeLearningContent
 normalizeMarkdownTableRow
 normalizeRemoteFileConfig

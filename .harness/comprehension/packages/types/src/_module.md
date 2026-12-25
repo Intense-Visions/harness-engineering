@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/types/src'
-sourceHash: '533ff44935da5801e7f40e82ce5fc4d01baf410b9ebf2879e12e49acbef853e8'
+sourceHash: '17e96f41684e978b46e2042db9331f34128c0b111100799a32d1bbc3003deca4'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -536,6 +536,7 @@ export formatFindingsContract
 export isErr
 export isOk
 export migrateProposalRecord
+export normalizeEvidenceUrl
 export parseFindingsContract
 export parseFleetHandoffRecord
 export safeParseLeafContextEstimate
