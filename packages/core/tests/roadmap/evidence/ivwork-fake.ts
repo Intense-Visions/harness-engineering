@@ -16,6 +16,8 @@ export interface RecordedCall {
   path: string;
   headers: Record<string, string>;
   body: string | null;
+  /** The fetch `redirect` mode the client asked for. */
+  redirect: RequestRedirect | undefined;
 }
 
 export interface FakeAnswer {
@@ -56,6 +58,7 @@ export class FakeIvWork {
       path: url.pathname + url.search,
       headers,
       body: typeof init?.body === 'string' ? init.body : init?.body ? String(init.body) : null,
+      redirect: init?.redirect,
     };
     this.calls.push(call);
     if (init?.signal?.aborted) throw new DOMException('aborted', 'AbortError');

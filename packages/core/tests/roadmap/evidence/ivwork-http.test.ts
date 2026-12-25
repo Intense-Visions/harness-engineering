@@ -58,6 +58,22 @@ function client(
 }
 
 describe('IvWorkClient routes', () => {
+  it('never follows a redirect, on any call (a bearer must not reach another host)', async () => {
+    const fake = new FakeIvWork()
+      .on('GET /v1/whoami', { status: 200, body: WHOAMI_KEY })
+      .on('POST /v1/evidence', {
+        status: 200,
+        body: { reportId: 'r', results: [], removedBySnapshot: 0 },
+      })
+      .on('POST /v1/device/token', { status: 400, body: { error: 'invalid_grant' } });
+    const c = new IvWorkClient({ url: FAKE_URL, fetchFn: fake.fetch, warn: vi.fn() });
+    await c.whoami(TEST_KEY);
+    await c.postEvidence(TEST_KEY, REPORT);
+    await c.refresh('r'.repeat(43));
+    expect(fake.calls).toHaveLength(3);
+    for (const call of fake.calls) expect(call.redirect).toBe('error');
+  });
+
   it('starts a device login with a form body naming the client', async () => {
     const fake = new FakeIvWork().on('POST /v1/device/code', {
       status: 200,

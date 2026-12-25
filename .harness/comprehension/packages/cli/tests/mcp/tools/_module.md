@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/mcp/tools'
-sourceHash: 'e86bf991576992cbed5fd551fa79ca5e8953700e708bb420e01a058b00c61f2a'
+sourceHash: 'd479435fb45baf0a778e5af6b410d4468151d83d65854dfe9849720960551e49'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent

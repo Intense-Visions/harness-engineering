@@ -11,6 +11,7 @@ import {
   IVWORK_DEFAULT_URL,
   IVWORK_URL_ENV,
   isIvWorkUrlConfirmed,
+  ivworkSafeText,
 } from '@harness-engineering/core';
 import type { Result, EvidenceDeps } from '@harness-engineering/core';
 import { logger } from '../output/logger';
@@ -31,10 +32,12 @@ export interface LoginCommandOptions {
 /**
  * Only a plain https address with no shell metacharacters is handed to the
  * system opener (the address comes from the server, and `start` on Windows
- * goes through cmd.exe). Anything else is just printed.
+ * goes through cmd.exe). `%` is refused too: cmd.exe expands `%NAME%`, so an
+ * address could otherwise carry an environment variable to the server.
+ * Anything else is just printed.
  */
 export function safeToOpen(url: string): boolean {
-  return /^https:\/\/[A-Za-z0-9.-]+(?::\d+)?(?:\/[A-Za-z0-9/._~%=?-]*)?$/.test(url);
+  return /^https:\/\/[A-Za-z0-9.-]+(?::\d+)?(?:\/[A-Za-z0-9/._~=?-]*)?$/.test(url);
 }
 
 function openInBrowser(url: string): void {
@@ -125,7 +128,10 @@ export async function runLogin(
       ...(deps.sleep ? { sleep: deps.sleep } : {}),
       ...(deps.now ? { now: deps.now } : {}),
     });
-    const name = who.actor.kind === 'person' ? who.actor.email : who.actor.name;
+    // Server text: no control characters (terminal escapes) reach the terminal.
+    const name = ivworkSafeText(
+      String(who.actor.kind === 'person' ? who.actor.email : who.actor.name)
+    );
     print(`Signed in to IV Work as ${name}, workspace "${who.workspace.key}".`);
     return Ok({ workspace: who.workspace.key, who: name });
   } catch (err) {

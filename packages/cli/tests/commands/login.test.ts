@@ -20,7 +20,7 @@ const CODE = {
   interval: 5,
 };
 
-function fakeFetch() {
+function fakeFetch(who: unknown = WHOAMI) {
   const calls: string[] = [];
   const fn = (async (input: string | URL | Request, init?: RequestInit) => {
     const p = new URL(String(input)).pathname;
@@ -31,7 +31,7 @@ function fakeFetch() {
         : p === '/v1/device/token'
           ? { access_token: ACCESS, refresh_token: REFRESH, token_type: 'Bearer', expires_in: 3600 }
           : p === '/v1/whoami'
-            ? WHOAMI
+            ? who
             : {};
     return new Response(JSON.stringify(body), {
       status: 200,
@@ -76,6 +76,25 @@ describe('harness login ivwork / logout ivwork', () => {
     );
     expect(Object.values(file.logins)).toHaveLength(1);
     expect(lines.join('\n')).not.toContain(ACCESS);
+  });
+
+  it("strips control characters from the server's name before printing it", async () => {
+    const ESC = String.fromCharCode(27);
+    const { fn } = fakeFetch({
+      ...WHOAMI,
+      actor: { kind: 'person', email: `dev@example.test${ESC}]0;owned${ESC}\\` },
+    });
+    const lines: string[] = [];
+    const r = await runLogin('ivwork', {
+      cwd,
+      open: false,
+      print: (l) => lines.push(l),
+      deps: { fetchFn: fn, homeDir: home, sleep: async () => {} },
+    });
+    expect(r.ok).toBe(true);
+    const signedIn = lines.find((l) => l.startsWith('Signed in to IV Work as'));
+    expect(signedIn).toContain('dev@example.test');
+    expect(signedIn).not.toContain(ESC);
   });
 
   it("uses the project's configured URL and refuses a sign-in for another workspace", async () => {
@@ -167,5 +186,8 @@ describe('harness login ivwork / logout ivwork', () => {
     expect(safeToOpen('http://studio.example.test/device')).toBe(false);
     expect(safeToOpen('https://studio.example.test/device?a=1&calc')).toBe(false);
     expect(safeToOpen('file:///etc/passwd')).toBe(false);
+    // cmd.exe would expand %NAME% (the Windows opener runs through it).
+    expect(safeToOpen('https://evil.example/%IVWORK_KEY%')).toBe(false);
+    expect(safeToOpen('https://evil.example/?u=%USERNAME%')).toBe(false);
   });
 });

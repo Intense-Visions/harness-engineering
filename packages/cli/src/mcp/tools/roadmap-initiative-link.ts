@@ -18,6 +18,7 @@
  */
 import {
   createIvWorkContext,
+  isIvworkFeatureRef,
   ivworkLinkInput,
   ivworkSafeText,
   IVWORK_KIND,
@@ -126,6 +127,16 @@ export async function resolveInitiativeLink(
       note:
         `IV Work has no feature "${input}" that this credential can see, so the row was ` +
         'not linked; the rest of the change was saved.',
+    };
+  }
+  // The ref is the server's answer, and it lands in a committed file: store it
+  // only in the one form a row may hold (`ivwork:F-<n>`).
+  if (!isIvworkFeatureRef(feature.ref)) {
+    return {
+      kind: 'refuse',
+      message:
+        `Error: IV Work answered "${input}" with a feature ref that isn't F-<n> ` +
+        `("${ivworkSafeText(String(feature.ref)).slice(0, 40)}"); nothing written`,
     };
   }
   return { kind: 'write', initiative: `${IVWORK_KIND}:${feature.ref}`, note: linkedNote(feature) };

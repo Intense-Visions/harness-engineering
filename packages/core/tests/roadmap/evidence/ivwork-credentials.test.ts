@@ -414,6 +414,44 @@ describe('IvWorkAuth', () => {
     expect(seen).toEqual([TEST_ACCESS, TEST_ACCESS_2]);
   });
 
+  it('on a refused (401) token, takes the login another process rotated meanwhile instead of refreshing again', async () => {
+    const s = store();
+    saveLogin(s, clock + 3_600_000);
+    const fake = new FakeIvWork().on('POST /v1/device/token', { status: 200, body: tokens2 });
+    const auth = new IvWorkAuth({
+      client: client(fake),
+      store: s,
+      url: FAKE_URL,
+      workspace: 'acme',
+      key: null,
+      now,
+    });
+    // Another process rotates the login while this one waits for the lock.
+    const original = s.withLock.bind(s);
+    vi.spyOn(s, 'withLock').mockImplementation(async (fn, signal) => {
+      s.write({
+        ...s.read(FAKE_URL, 'acme')!,
+        accessToken: TEST_ACCESS_2,
+        accessExpiresAt: clock + 3_600_000,
+        refreshToken: TEST_REFRESH_2,
+      });
+      return original(fn, signal);
+    });
+    const seen: string[] = [];
+    const out = await auth.withToken(async (token) => {
+      seen.push(token);
+      if (token === TEST_ACCESS) {
+        const { IvWorkHttpError } = await import('../../../src/roadmap/evidence/ivwork/http');
+        throw new IvWorkHttpError('No.', { status: 401, code: 'unauthenticated' });
+      }
+      return 'ok';
+    });
+    expect(out).toBe('ok');
+    expect(seen).toEqual([TEST_ACCESS, TEST_ACCESS_2]);
+    // The forced refresh would otherwise spend the rotated refresh token.
+    expect(fake.callsTo('POST /v1/device/token')).toHaveLength(0);
+  });
+
   it('does not retry a key that is refused', async () => {
     const auth = new IvWorkAuth({
       client: client(new FakeIvWork()),
@@ -517,6 +555,26 @@ describe('device login', () => {
       email: 'dev@example.test',
     });
   });
+
+  it.each(['../../x', 'ACME CORP', ''])(
+    'loginIvWork refuses (and revokes) a whoami workspace key %j that is not well formed',
+    async (key) => {
+      const fake = new FakeIvWork()
+        .on('POST /v1/device/code', { status: 200, body: CODE })
+        .on('POST /v1/device/token', { status: 200, body: tokens2 })
+        .on('GET /v1/whoami', {
+          status: 200,
+          body: { ...WHOAMI_PERSON, workspace: { ...WHOAMI_PERSON.workspace, key } },
+        })
+        .on('POST /v1/device/revoke', { status: 200, body: {} });
+      const s = store();
+      await expect(
+        loginIvWork({ client: client(fake), store: s, print: () => {}, sleep: async () => {}, now })
+      ).rejects.toThrow(/workspace key that is not well formed/);
+      expect(fake.callsTo('POST /v1/device/revoke')).toHaveLength(1);
+      expect(fs.existsSync(s.path)).toBe(false);
+    }
+  );
 
   it('loginIvWork refuses (and revokes) a login for another workspace than the config names', async () => {
     const fake = new FakeIvWork()

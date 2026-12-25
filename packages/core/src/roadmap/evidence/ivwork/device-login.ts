@@ -3,6 +3,7 @@
  * against the IV Work evidence API, and logging out (revoke on the server, then
  * delete the stored entry).
  */
+import { IVWORK_WORKSPACE_RE } from '../types';
 import type { IvWorkDeviceCode, IvWorkTokens, IvWorkWhoami } from '../types';
 import type { IvWorkClient } from './http';
 import { IvWorkAuthError, storedFromTokens, type IvWorkCredentialStore } from './credentials';
@@ -85,6 +86,15 @@ export async function loginIvWork(options: LoginOptions): Promise<IvWorkWhoami> 
   const tokens = await runDeviceLogin(options);
   const who = await options.client.whoami(tokens.access_token);
   const workspace = who.workspace.key;
+  // The key becomes part of the credential file's entry key: take only a
+  // well-formed one from the server.
+  if (typeof workspace !== 'string' || !IVWORK_WORKSPACE_RE.test(workspace)) {
+    await options.client.revoke(tokens.refresh_token).catch(() => undefined);
+    throw new IvWorkAuthError(
+      'unavailable',
+      'IV Work answered the sign-in with a workspace key that is not well formed. Nothing was saved.'
+    );
+  }
   if (options.workspace !== undefined && options.workspace !== workspace) {
     await options.client.revoke(tokens.refresh_token).catch(() => undefined);
     throw new IvWorkAuthError(

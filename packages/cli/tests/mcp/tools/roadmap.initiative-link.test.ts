@@ -160,6 +160,19 @@ describe('manage_roadmap: the IV Work link check', () => {
     }
   );
 
+  it.each(['../../etc', 'F-12/../../x', 'ZZ-0099', 'F-0'])(
+    'refuses a server answer whose ref is %s, writing nothing',
+    async (ref) => {
+      configure();
+      route = (p) => (p.startsWith('/v1/features/') ? json(200, { ...FEATURE, ref }) : happy(p));
+      const before = readRoadmap();
+      const r = await update({ initiative: 'IV-123', status: 'in-progress' });
+      expect(r.isError).toBe(true);
+      expect(text(r)).toMatch(/feature ref that isn't F-<n>.*nothing written/);
+      expect(readRoadmap()).toBe(before);
+    }
+  );
+
   it('leaves the link unset, but saves the rest, when the feature is not visible', async () => {
     configure();
     const r = await update({ initiative: 'IV-999', status: 'in-progress' });
