@@ -1,13 +1,14 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/registry'
-sourceHash: '7c5bf8181844e0951f7e076bcbbb542264e7281e6c3d94fb6675691330bd1ea2'
+sourceHash: '123fe2ca82efc6320bbee6e97f50ccfc6adcbd7ec79b45b92a1bd14d3f167417'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
 members:
   [
     'bundled-skills.test.ts',
+    'freshness-checker-child-env.test.ts',
     'freshness-checker.test.ts',
     'install-uninstall-roundtrip.test.ts',
     'lockfile.test.ts',
@@ -38,9 +39,10 @@ import { findDependentsOf, resolveVersion } from '../../src/registry/resolver'
 import { cleanupTempDir, extractTarball, placeSkillContent } from '../../src/registry/tarball'
 import { ValidationResult, validateForPublish } from '../../src/registry/validator'
 import { SPAWN_BOUND } from '../e2e/support/spawn-bound'
-import { execFileSync } from 'child_process'
+import { ChildProcess, SpawnOptions, execFileSync, realSpawn } from 'child_process'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
+import { pathToFileURL } from 'url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 ```

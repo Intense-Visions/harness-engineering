@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands'
-sourceHash: '8f215182a462f3fbd9cfedf81cbd6423658932ff6f30addd5abfa4c7a0664e95'
+sourceHash: '657c39b8477793f4f4aef461f87f82b458593dfc5bf44c64e96f86881a695ec0'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -485,6 +485,7 @@ import { toSerializableResult } from '../design-pipeline/serialize.js'
 import { DocsCraftInput, DocsCraftOutput, runDocsCraft } from '../docs-craft/index.js'
 import { DriftFinding } from '../drift/findings/finding'
 import { DriftStrictness } from '../drift/findings/finding.js'
+import { loadDotenvWithNotice } from '../env/project-dotenv'
 import { runComprehensionMergeDriver } from '../git/comprehension-merge-driver'
 import { configureComprehensionMergeDriver, configureMergeOursDriver } from '../git/merge-driver-setup'
 import { PrRead, defaultPrReader, listPrComments, resolvePrNumber } from '../github/pr'

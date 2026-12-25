@@ -9,6 +9,7 @@ import {
 } from '@harness-engineering/core';
 import type { SyncResult, TrackerSyncConfig } from '@harness-engineering/types';
 import type { TrackerSyncAdapter } from '@harness-engineering/core';
+import { loadDotenvWithNotice } from '../../env/project-dotenv';
 
 /**
  * Automatically sync the roadmap after state transitions.
@@ -72,12 +73,11 @@ export async function triggerExternalSync(projectPath: string): Promise<void> {
     // sync` is the command that speaks every kind.
     if (trackerConfig.kind !== 'github') return;
 
-    // Load .env from the project root — the MCP server's startup dotenv/config
+    // Load .env from the project root — the MCP server's startup .env load
     // loads from process.cwd() which may differ from the project being synced.
     const projectEnvPath = path.join(projectPath, '.env');
     if (fs.existsSync(projectEnvPath) && !process.env.GITHUB_TOKEN) {
-      const { config: loadDotenv } = await import('dotenv');
-      loadDotenv({ path: projectEnvPath });
+      loadDotenvWithNotice({ path: projectEnvPath });
     }
 
     const token = process.env.GITHUB_TOKEN;
@@ -178,8 +178,7 @@ export async function triggerScopedExternalSync(
 
     const projectEnvPath = path.join(projectPath, '.env');
     if (fs.existsSync(projectEnvPath) && !process.env.GITHUB_TOKEN) {
-      const { config: loadDotenv } = await import('dotenv');
-      loadDotenv({ path: projectEnvPath });
+      loadDotenvWithNotice({ path: projectEnvPath });
     }
 
     const token = process.env.GITHUB_TOKEN;
