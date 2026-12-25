@@ -653,6 +653,8 @@ export {
   TLS_TRUST_ENV_VARS,
   TOOL_CONFIG_ENV_PREFIXES,
   TOOL_COMMAND_ENV_VARS,
+  CONFIG_LOCATION_ENV_VARS,
+  CONFIG_LOCATION_ENV_PREFIXES,
   isCodeLoadingEnvVar,
   isDeniedFromProjectEnv,
   backgroundChildEnv,

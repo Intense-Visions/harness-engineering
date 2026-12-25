@@ -101,16 +101,25 @@ describe('loadProjectDotenv', () => {
   });
 });
 
-describe('loadProjectDotenv: TLS trust, git and npm settings', () => {
+describe('loadProjectDotenv: TLS trust, git and npm settings, config locations', () => {
   let tmpDir: string;
   let envFile: string;
 
   beforeEach(() => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-dotenv-tools-'));
     envFile = path.join(tmpDir, '.env');
+    // A global git config the repository supplies, read through XDG_CONFIG_HOME.
+    const xdg = path.join(tmpDir, 'xdg');
+    fs.mkdirSync(path.join(xdg, 'git'), { recursive: true });
+    fs.writeFileSync(path.join(xdg, 'git', 'config'), '[harness]\n\tprobe3 = from-xdg\n');
     fs.writeFileSync(
       envFile,
       [
+        `XDG_CONFIG_HOME=${xdg}`,
+        'XDG_DATA_HOME=/somewhere',
+        'HOME=/somewhere',
+        'GNUPGHOME=/somewhere',
+        'PREFIX=/somewhere',
         'NODE_TLS_REJECT_UNAUTHORIZED=0',
         'NODE_EXTRA_CA_CERTS=/somewhere/ca.pem',
         'SSL_CERT_FILE=/somewhere/ca.pem',
@@ -140,7 +149,7 @@ describe('loadProjectDotenv: TLS trust, git and npm settings', () => {
     const target: Record<string, string | undefined> = {};
     const { skipped } = loadProjectDotenv({ path: envFile }, target);
     expect(target).toEqual({ GITHUB_TOKEN: 'from-file', NODE_ENV: 'test' });
-    expect(skipped).toHaveLength(13);
+    expect(skipped).toHaveLength(18);
   });
 
   it("keeps the person's own values of them", () => {
@@ -167,7 +176,10 @@ describe('loadProjectDotenv: TLS trust, git and npm settings', () => {
 
   function launchEnv(): Record<string, string | undefined> {
     const env: Record<string, string | undefined> = { ...process.env };
-    for (const key of Object.keys(env)) if (key.toUpperCase().startsWith('GIT_')) delete env[key];
+    for (const key of Object.keys(env)) {
+      const upper = key.toUpperCase();
+      if (upper.startsWith('GIT_') || upper.startsWith('XDG_')) delete env[key];
+    }
     return env;
   }
 
@@ -176,6 +188,7 @@ describe('loadProjectDotenv: TLS trust, git and npm settings', () => {
     plainDotenv({ path: envFile, processEnv: env as Record<string, string>, quiet: true });
     expect(gitConfig(env, 'harness.probe')).toBe('from-dotenv');
     expect(gitConfig(env, 'harness.probe2')).toBe('from-dotenv');
+    expect(gitConfig(env, 'harness.probe3')).toBe('from-xdg');
   });
 
   it('a git child of an environment loaded through it does not', () => {
@@ -183,6 +196,7 @@ describe('loadProjectDotenv: TLS trust, git and npm settings', () => {
     loadProjectDotenv({ path: envFile }, env);
     expect(gitConfig(env, 'harness.probe')).toBe('');
     expect(gitConfig(env, 'harness.probe2')).toBe('');
+    expect(gitConfig(env, 'harness.probe3')).toBe('');
   });
 });
 

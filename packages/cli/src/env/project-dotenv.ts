@@ -6,8 +6,9 @@
  * NODE_ENV), but some act on the programs harness runs with the person's
  * credentials, or on harness itself: they load code (NODE_OPTIONS,
  * LD_PRELOAD, ...), change TLS trust (NODE_TLS_REJECT_UNAUTHORIZED,
- * NODE_EXTRA_CA_CERTS, ...), or configure git or npm (GIT_*, npm_config_*,
- * SSH_ASKPASS). Those are never taken from a `.env`
+ * NODE_EXTRA_CA_CERTS, ...), configure git or npm (GIT_*, npm_config_*,
+ * SSH_ASKPASS), or move where tools read their configuration (XDG_*, HOME,
+ * GNUPGHOME, PREFIX). Those are never taken from a `.env`
  * (`isDeniedFromProjectEnv`): they apply only when the person set them in their
  * own environment. Every other variable loads as `dotenv` loads it (an existing
  * value wins unless `override` is set).
@@ -54,7 +55,8 @@ export function skippedDotenvNotice(skipped: readonly string[]): string | null {
   if (skipped.length === 0) return null;
   return (
     `harness: did not load ${skipped.join(', ')} from .env; ` +
-    'variables that load code, change TLS trust or configure git or npm are taken only ' +
+    'variables that load code, change TLS trust, configure git or npm, or move where tools ' +
+    'read their configuration are taken only ' +
     'from your own environment.\n'
   );
 }

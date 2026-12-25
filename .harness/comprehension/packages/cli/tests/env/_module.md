@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/env'
-sourceHash: '13c297355787a86e80ea75519dff7d58cef0d69b07233d67cdb45765fe943d57'
+sourceHash: '6881f860f84f31bcf7bf0725dd8ba749b898754419774bc66a49b456a5e5a912'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent

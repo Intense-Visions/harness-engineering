@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/types/src'
-sourceHash: 'e8409ae8bea093f72fc691cfb8758f380081efd7d91561ca9e3926b6954af6d5'
+sourceHash: 'ef3b981197259cc3cb431904225f0fa691b565d0f2f3cac0e95cc00646486612'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -119,6 +119,8 @@ export CINotifyTarget
 export CIPlatform
 export CODE_LOADING_ENV_VARS
 export CONDITIONAL_REVIEWER_IDS
+export CONFIG_LOCATION_ENV_PREFIXES
+export CONFIG_LOCATION_ENV_VARS
 export CapabilityTier
 export CheckScriptDefinition
 export Choice

@@ -59,17 +59,51 @@ export const TOOL_CONFIG_ENV_PREFIXES: readonly string[] = ['GIT_', 'NPM_CONFIG_
 /** Single variables that, like the prefixes above, name a command a tool runs. */
 export const TOOL_COMMAND_ENV_VARS: readonly string[] = ['SSH_ASKPASS'];
 
+/**
+ * Variables that choose WHERE tools look for their configuration, so a `.env`
+ * that sets one points a tool at config files the repository supplies:
+ * - `HOME`, and on Windows `USERPROFILE`, `HOMEDRIVE`, `HOMEPATH`: the home
+ *   directory, which holds `~/.gitconfig`, `~/.npmrc`, `~/.ssh/config` and
+ *   harness's own `~/.harness/config.json` (the autonomy trust root). A `.env`
+ *   never overrides a value already set, so this matters when one is unset.
+ * - `GNUPGHOME`: gpg's directory, whose config is used when git signs.
+ * - `PREFIX`: npm's default global prefix, used by `harness update`.
+ */
+export const CONFIG_LOCATION_ENV_VARS: readonly string[] = [
+  'HOME',
+  'USERPROFILE',
+  'HOMEDRIVE',
+  'HOMEPATH',
+  'GNUPGHOME',
+  'PREFIX',
+];
+
+/**
+ * Prefixes of location variables: `XDG_` (the XDG base directories). git reads
+ * `$XDG_CONFIG_HOME/git/config` as global configuration, and other tools read
+ * their config, data and cache from the XDG directories.
+ */
+export const CONFIG_LOCATION_ENV_PREFIXES: readonly string[] = ['XDG_'];
+
 const NOT_FROM_PROJECT_ENV = new Set([
   ...CODE_LOADING_ENV_VARS,
   ...TLS_TRUST_ENV_VARS,
   ...TOOL_COMMAND_ENV_VARS,
+  ...CONFIG_LOCATION_ENV_VARS,
 ]);
+
+const NOT_FROM_PROJECT_ENV_PREFIXES: readonly string[] = [
+  ...TOOL_CONFIG_ENV_PREFIXES,
+  ...CONFIG_LOCATION_ENV_PREFIXES,
+];
 
 /**
  * Whether a variable must never be taken from a project's `.env`: it loads
  * code ({@link CODE_LOADING_ENV_VARS}), changes TLS trust
- * ({@link TLS_TRUST_ENV_VARS}), or configures git or npm
- * ({@link TOOL_CONFIG_ENV_PREFIXES}, {@link TOOL_COMMAND_ENV_VARS}). A `.env`
+ * ({@link TLS_TRUST_ENV_VARS}), configures git or npm
+ * ({@link TOOL_CONFIG_ENV_PREFIXES}, {@link TOOL_COMMAND_ENV_VARS}), or moves
+ * where tools read their configuration ({@link CONFIG_LOCATION_ENV_VARS},
+ * {@link CONFIG_LOCATION_ENV_PREFIXES}). A `.env`
  * is a file in the repository, while these act on programs harness runs with
  * the person's credentials; the person can still set any of them in their own
  * environment. Case-insensitive, because Windows environment names (and npm's
@@ -79,7 +113,7 @@ export function isDeniedFromProjectEnv(name: string): boolean {
   const upper = name.toUpperCase();
   return (
     NOT_FROM_PROJECT_ENV.has(upper) ||
-    TOOL_CONFIG_ENV_PREFIXES.some((prefix) => upper.startsWith(prefix))
+    NOT_FROM_PROJECT_ENV_PREFIXES.some((prefix) => upper.startsWith(prefix))
   );
 }
 

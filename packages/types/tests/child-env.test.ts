@@ -63,7 +63,7 @@ describe('backgroundChildEnv', () => {
 });
 
 describe('isDeniedFromProjectEnv', () => {
-  it('denies loader, TLS-trust, git and npm variables, in any case', () => {
+  it('denies loader, TLS-trust, git, npm and config-location variables, in any case', () => {
     for (const name of [
       'NODE_OPTIONS',
       'ld_preload',
@@ -79,6 +79,16 @@ describe('isDeniedFromProjectEnv', () => {
       'SSH_ASKPASS',
       'npm_config_registry',
       'NPM_CONFIG_USERCONFIG',
+      'XDG_CONFIG_HOME',
+      'xdg_data_home',
+      'XDG_CACHE_HOME',
+      'XDG_STATE_HOME',
+      'HOME',
+      'UserProfile',
+      'HOMEDRIVE',
+      'HOMEPATH',
+      'GNUPGHOME',
+      'PREFIX',
     ]) {
       expect(isDeniedFromProjectEnv(name), name).toBe(true);
     }
@@ -92,6 +102,8 @@ describe('isDeniedFromProjectEnv', () => {
       'PATH',
       'GITHUB_REPOSITORY',
       'NPM_TOKEN',
+      'HOMEBREW_NO_ANALYTICS',
+      'HTTPS_PROXY',
     ]) {
       expect(isDeniedFromProjectEnv(name), name).toBe(false);
     }
