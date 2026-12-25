@@ -248,6 +248,7 @@ CLAIM_LABEL
 CLAIM_MARKER
 CLASS_TO_BUDGET_CATEGORY
 CODEBOOK_SCHEMA_VERSION
+CODE_LOADING_ENV_VARS
 COMPILER_VERSION
 COMPLIANCE_DESCRIPTOR
 COMPREHENSION_ROOT
@@ -1850,6 +1851,7 @@ attributionStampState
 auditStaleReferences
 autoDecisionLogPath
 autonomyAuditLogPath
+backgroundChildEnv
 bestEffortScrub
 boundItems
 buildAttributionRecords
@@ -2154,6 +2156,7 @@ invalidateCheckState
 isAbandonedMidWorkflow
 isBadPort
 isClaimableBy
+isCodeLoadingEnvVar
 isComprehensionReentrant
 isDuplicateFinding
 isEligibleFile
