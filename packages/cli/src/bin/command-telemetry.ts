@@ -26,6 +26,7 @@ import {
 import { dirname, join, parse as parsePath, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
+import { backgroundChildEnv } from '@harness-engineering/types';
 import { tmpdir } from 'node:os';
 import type { Command } from 'commander';
 
@@ -268,19 +269,13 @@ function resolvePackagedReporter(): string | null {
 }
 
 /**
- * The environment for the spawned reporter: the CLI's own env minus every
- * `NODE_*` variable, plus the project root. `harness.ts` loads the project's
- * `.env` via `dotenv/config` before this runs, so an untrusted repo could
- * otherwise set e.g. `NODE_OPTIONS=--import=data:...` and run code inside the
- * `node` child. Matched case-insensitively (Windows env names are), and every
- * other variable — PATH, HOME, SystemRoot, PATHEXT, telemetry opt-outs — is kept.
+ * The environment for the spawned reporter: the CLI's own env without any
+ * `NODE_*` or other code-loading variable (`backgroundChildEnv`), plus the
+ * project root. The reporter runs only harness's own code and needs none of
+ * them, and `process.env` may hold values from the project's `.env`.
  */
 function reporterEnv(cwd: string): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = {};
-  for (const [key, value] of Object.entries(process.env)) {
-    if (key.toUpperCase().startsWith('NODE_')) continue;
-    env[key] = value;
-  }
+  const env: NodeJS.ProcessEnv = backgroundChildEnv(process.env);
   env.HARNESS_TELEMETRY_PROJECT_ROOT = cwd;
   return env;
 }

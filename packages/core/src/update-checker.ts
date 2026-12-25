@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { spawn } from 'child_process';
+import { backgroundChildEnv } from '@harness-engineering/types';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -147,6 +148,8 @@ try {
       // left in the project would block deleting or renaming it (EBUSY) for
       // as long as `npm view` runs (#2652). The script only uses absolute paths.
       cwd: os.tmpdir(),
+      // No NODE_* or loader variable: it runs only harness's own script.
+      env: backgroundChildEnv(process.env),
     });
     child.unref();
   } catch {

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/src'
-sourceHash: '75f18908239134c4d14eee413c1081fd97c6f4e78e28fef6218d6e5ed114509c'
+sourceHash: '7f81a494079397df94e3b6165153afa0fa1cd86594dcaf516c602d963f59cf08'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -89,6 +89,7 @@ export validatePlanTasks
 ## Dependency Slice
 
 ```
+import { backgroundChildEnv } from '@harness-engineering/types'
 import { spawn } from 'child_process'
 import * as fs from 'fs'
 import * as os from 'os'

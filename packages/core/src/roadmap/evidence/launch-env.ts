@@ -5,10 +5,10 @@
  *
  * `IVWORK_URL` confirms that a credential may go to a non-default host. A
  * repository must never be able to give that confirmation, but the CLI bins
- * load the project's `.env` (`dotenv/config`) and roadmap auto-sync loads it
+ * load the project's `.env` (`load-project-env`) and roadmap auto-sync loads it
  * again at runtime, so `process.env.IVWORK_URL` may have been written by the
  * repository. The bins record this snapshot first (`bin/launch-env.ts` in the
- * CLI, before `dotenv/config`); any other host records it when this module
+ * CLI, before `load-project-env`); any other host records it when this module
  * loads, which is before it could load a `.env` through harness.
  */
 

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/mcp/tools'
-sourceHash: '3ecbcf7e3af5dc373458960b13df95dbd98c60c4eb421b94830c6de686e77dc8'
+sourceHash: '380fcf0c54d5d5c3c30ba00ffd4c7986a3aab3fe578d8428b004bc8db4aa484c'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -503,6 +503,7 @@ import { toSerializableResult } from '../../design-pipeline/serialize.js'
 import { CollectPromptsOutput, DocsCraftInput, DocsCraftMode, DocsCraftOutput, FinalizeDocsCraftInput, collectDocsCraftPrompts, finalizeDocsCraft, runDocsCraft } from '../../docs-craft/index.js'
 import { AttachMediaInput, DocsPublishConnector, DraftInput, PageTreeInput, PageTreeNode, VerifyRenderInput, resolveDocsPublishConnector } from '../../docs-publish/index.js'
 import { DetectDriftInput, DetectDriftOutput, runDetectDrift } from '../../drift/index.js'
+import { loadDotenvWithNotice } from '../../env/project-dotenv'
 import { CollectPromptsOutput, FinalizeKnowledgeCraftInput, KnowledgeCraftInput, KnowledgeCraftMode, KnowledgeCraftOutput, collectKnowledgeCraftPrompts, finalizeKnowledgeCraft, runKnowledgeCraft } from '../../knowledge-craft/index.js'
 import { CollectPromptsOutput, FinalizeNamingCraftInput, NamingCraftInput, NamingCraftMode, NamingCraftOutput, collectNamingCraftPrompts, finalizeNamingCraft, runNamingCraft } from '../../naming-craft/index.js'
 import '../../persona/constants.js'
@@ -601,7 +602,6 @@ import '@harness-engineering/orchestrator'
 import { INDEXED_FILE_KINDS, INSIGHTS_KEYS, IndexedFileKind, InsightsKey, Ok, Result, Roadmap, RoadmapFeature, SessionsConfig, SyncResult, TrackerSyncConfig } from '@harness-engineering/types'
 import { execSync } from 'child_process'
 import { randomUUID } from 'crypto'
-import 'dotenv'
 import * as fs from 'fs'
 import 'fs/promises'
 import 'glob'

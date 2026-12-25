@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // First: snapshot the launch environment before a repository's .env is loaded.
 import './launch-env';
-import 'dotenv/config';
+// Then the project's .env, without its code-loading variables (NODE_OPTIONS, ...).
+import './load-project-env';
 import { createProgram, handleError } from '../index';
 import { runUpdateCheckAtStartup, printUpdateNotification } from './update-check-hooks';
 import { runFreshnessCheckAtStartup, printFreshnessNotification } from './freshness-check-hooks';

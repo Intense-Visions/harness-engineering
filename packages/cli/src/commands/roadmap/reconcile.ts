@@ -22,6 +22,7 @@ import type {
 import { logger } from '../../output/logger';
 import { CLIError, ExitCode } from '../../utils/errors';
 import { parseIntegerValue } from '../../utils/flag-parsers';
+import { loadDotenvWithNotice } from '../../env/project-dotenv';
 
 /** The minimal adapter surface the offline reconciler needs. */
 interface ClosedIssueAdapter {
@@ -222,8 +223,7 @@ async function resolveAdapter(
   // Load .env from the project root if GITHUB_TOKEN is not already present.
   const envPath = path.join(cwd, '.env');
   if (fs.existsSync(envPath) && !process.env.GITHUB_TOKEN) {
-    const { config: loadDotenv } = await import('dotenv');
-    loadDotenv({ path: envPath });
+    loadDotenvWithNotice({ path: envPath });
   }
 
   const token = process.env.GITHUB_TOKEN;

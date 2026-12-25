@@ -1,5 +1,7 @@
-// The bins must snapshot the launch environment BEFORE `dotenv/config` loads a
-// repository's `.env` into `process.env` (IV Work host confirmation, #2841).
+// The bins must snapshot the launch environment BEFORE `./load-project-env`
+// loads a repository's `.env` into `process.env` (IV Work host confirmation,
+// #2841), and must load it only through that module, which never takes a
+// code-loading variable (NODE_OPTIONS, ...) from it.
 // The bundle happens to evaluate core before dotenv today, so the spawned e2e
 // (tests/integration/ivwork-dotenv-host.e2e.test.ts) cannot tell whether the
 // bins' own snapshot is there; this pins the order the guarantee rests on.
@@ -16,7 +18,7 @@ describe('bins snapshot the launch environment before loading .env', () => {
       .split('\n')
       .filter((l) => /^import\b/.test(l));
     expect(imports[0]).toBe("import './launch-env';");
-    expect(imports[1]).toBe("import 'dotenv/config';");
+    expect(imports[1]).toBe("import './load-project-env';");
   });
 
   it('launch-env.ts imports nothing, so nothing can run before it', () => {

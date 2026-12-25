@@ -10,6 +10,7 @@ import {
 } from '@harness-engineering/core';
 import type { TrackerComment, GitHubTrackerSyncConfig } from '@harness-engineering/types';
 import type { AnalysisRecord } from '@harness-engineering/orchestrator';
+import { loadDotenvWithNotice } from '../env/project-dotenv';
 
 function isValidRecord(record: Record<string, unknown>): boolean {
   return (
@@ -78,8 +79,7 @@ function bootstrapTrackerCommand(opts: { dir: string }, verb: string): Bootstrap
 
   const projectEnvPath = path.join(projectPath, '.env');
   if (fs.existsSync(projectEnvPath) && !process.env.GITHUB_TOKEN) {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    require('dotenv').config({ path: projectEnvPath });
+    loadDotenvWithNotice({ path: projectEnvPath });
   }
 
   const token = process.env.GITHUB_TOKEN;

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/types/src'
-sourceHash: '17e96f41684e978b46e2042db9331f34128c0b111100799a32d1bbc3003deca4'
+sourceHash: '0d0470e3d57bd2fbe1eb003197af96fed224330f51f4793e71c3d638a34229f2'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -11,6 +11,7 @@ members:
     'auth.ts',
     'autonomy.ts',
     'caching.ts',
+    'child-env.ts',
     'ci-notify.ts',
     'ci.ts',
     'container.ts',
@@ -116,6 +117,7 @@ export CIInitOptions
 export CINotifyOptions
 export CINotifyTarget
 export CIPlatform
+export CODE_LOADING_ENV_VARS
 export CONDITIONAL_REVIEWER_IDS
 export CapabilityTier
 export CheckScriptDefinition
@@ -532,7 +534,9 @@ export WorkflowStep
 export WorkflowStepResult
 export WorkspaceConfig
 export ZERO_DENOMINATOR_EXIT_CODE
+export backgroundChildEnv
 export formatFindingsContract
+export isCodeLoadingEnvVar
 export isErr
 export isOk
 export migrateProposalRecord

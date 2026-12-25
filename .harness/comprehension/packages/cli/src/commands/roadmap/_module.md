@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands/roadmap'
-sourceHash: '4a310fe942c2f05683c103efb6e03eedada883e6d9891a806884d26d7e7c3eb2'
+sourceHash: 'bb3632a97ff9c848b86c0882cf68c6c6c80158fdfacd9ee523042de2742320a6'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -45,6 +45,7 @@ export createRoadmapCommand
 
 ```
 import { resolveConfig, resolveProject } from '../../config/loader'
+import { loadDotenvWithNotice } from '../../env/project-dotenv'
 import { loadGraphStore } from '../../mcp/utils/graph-loader'
 import { logger } from '../../output/logger'
 import { envEnabled } from '../../utils/env-flag'
@@ -78,7 +79,6 @@ import { BrainstormWiringDeps, PoolState, PoolStateStore, RankProfile, RankableC
 import { Issue, Roadmap, RoadmapFeature, ScopeTier, SkippedCreate } from '@harness-engineering/types'
 import chalk from 'chalk'
 import { Command } from 'commander'
-import 'dotenv'
 import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as fsp from 'node:fs/promises'

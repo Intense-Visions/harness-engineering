@@ -12,6 +12,7 @@ import {
 } from '@harness-engineering/core';
 import type { Result, TrackerSyncConfig, TrackerSyncAdapter } from '@harness-engineering/core';
 import { CLIError, ExitCode } from '../../utils/errors';
+import { loadDotenvWithNotice } from '../../env/project-dotenv';
 
 /**
  * Resolving what `harness roadmap sync` needs from its environment: the tracker
@@ -76,8 +77,7 @@ export function resolveConfig(
 async function loadProjectEnv(cwd: string, tokenVar: string): Promise<void> {
   const envPath = path.join(cwd, '.env');
   if (!fs.existsSync(envPath) || process.env[tokenVar]) return;
-  const { config: loadDotenv } = await import('dotenv');
-  loadDotenv({ path: envPath });
+  loadDotenvWithNotice({ path: envPath });
 }
 
 /**

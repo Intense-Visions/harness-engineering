@@ -4,6 +4,7 @@ import * as os from 'os';
 import * as crypto from 'crypto';
 import { spawn } from 'child_process';
 import { isUpdateCheckEnabled } from '@harness-engineering/core';
+import { backgroundChildEnv } from '@harness-engineering/types';
 import type { SkillSource } from './lockfile';
 
 // ---------------------------------------------------------------------------
@@ -306,6 +307,9 @@ export function spawnBackgroundFreshnessCheck(lockfilePaths: string[]): void {
       // detached probe would hold the directory open, so it could not be
       // deleted or renamed while the probe runs (#2652). Paths are absolute.
       cwd: os.tmpdir(),
+      // No NODE_* or other loader variable: the probe runs only harness's own
+      // script, and process.env may hold values from the project's .env.
+      env: backgroundChildEnv(process.env),
     });
     child.unref();
   } catch {
