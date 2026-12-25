@@ -852,8 +852,9 @@ resolves craft only for a run that owns its review (a standalone `/harness:code-
 for a reviewer autopilot dispatched and not when autopilot runs the mechanical phase itself.
 Configured `skillHooks` entries for `after:mechanical` run in every case.
 
-(Canary's deterministic test detectors auto-wire the same way at autopilot's two review
-events. That layer is documented in `harness-autopilot`'s SKILL.md rather than here, so
+(Canary's deterministic test detectors auto-wire at the same events, under the same
+one-host-per-review rule. They block at autopilot's two review events and are advisory at
+`harness-code-review`'s `after:mechanical`. Each host's SKILL.md documents that layer, so
 this is the first auto-wire note on this page rather than a second one.)
 
 - **Activation reads the DIFF, never a discovery walk.** A domain activates when the

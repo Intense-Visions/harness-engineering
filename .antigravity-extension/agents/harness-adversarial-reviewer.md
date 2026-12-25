@@ -318,10 +318,41 @@ for the `{ wired, skipped, expected, files }` split. The full contract lives in 
   well would critique the same diff twice. The project's configured `skillHooks` for
   `after:mechanical` (the paragraph above) still run in both cases, run by the session that
   orchestrates the review: a dispatched reviewer cannot dispatch, so in dispatched mode you run
-  none of them. Only the craft auto-wiring moves to the host.
+  none of them. Only the craft auto-wiring moves to the host, and the canary auto-wiring with it.
 - **Report the denominator, including skips** — "craft domains: 2/3 activated, 1 skipped:
   unsupported-language" — in the same report as the hook denominator. A surprising `0/M` renders
   as `0/M`, never as silence.
+
+**Canary detectors auto-wire at `after:mechanical` (default, zero-config, forward-wired, ADVISORY).**
+Canary's deterministic test detectors, the ones autopilot runs at its review moments, run here too.
+Resolve them with
+`resolveReviewHooksWithCanary(config, "harness-code-review", "after:mechanical", { canaryPresent: true, availableSkills, changedFiles })`
+(from `@harness-engineering/core`), with
+`planCanaryReviewDetectors(true, "after:mechanical", availableSkills, changedFiles)` for the
+`{ wired, skipped, skipReason, expected }` split. Core holds the detector list, the name matching
+and the dedup against `skillHooks`; do not restate them here. This resolver and craft's each return
+the configured hooks as well: run those once.
+
+- **The skill catalog decides presence.** Build `availableSkills` from the skills you can dispatch,
+  names as listed (`canary:<name>` is fine), and always pass `canaryPresent: true`. Do not call
+  `canary_probe` for this: it checks the canary CLI on PATH, which is a separate install from the
+  plugin that ships the detectors.
+- **ADVISORY.** Give the detectors' findings to the Phase 4 reviewers as context and report them in
+  their own section. As with craft, they never enter the mechanical exclusion set, never count
+  toward severity and never change the Assessment. A reviewer that agrees with one raises it as
+  its own finding. Write each detector's result to `hook-<name>.json` in the review directory.
+- **A detector that does not run is recorded, never a halt.** Not installed, failed or abstained:
+  name it in the denominator and carry on. A detector the project declares in `skillHooks` is a
+  configured hook and keeps the hard-halt rule above.
+- **A review changes no tracked file.** Run each detector read-only over the reviewed diff.
+  `canary-katana` appends to its ledger by default, so pass `--no-write`; a tracked ledger would
+  otherwise fail the receipt gate (`WORKTREE_DIRTY`).
+- **Only a run that owns its review resolves the detectors here**, as for craft. With a
+  `review-dir` in your brief, or when harness-autopilot runs this Phase 2 in its own session, do
+  not: autopilot runs them at `after:REVIEW` or `after:FINAL_REVIEW`, and they would run twice.
+- **Report the denominator** in one line, naming what was skipped and why: "canary detectors: 4/4
+  ran", or "canary detectors: 0/4 ran, 4 skipped: no-test-files". Count a detector as run only when
+  it returned a result.
 
 ---
 

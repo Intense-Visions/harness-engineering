@@ -9,6 +9,7 @@
 - When you want fast feedback without a full code review cycle
 - NOT as a replacement for full peer review (use `harness-code-review` for that)
 - NOT for commits that only update documentation or configuration (fast path skips AI review)
+- NOT for canary's test detectors: leaving them to `harness-code-review` is deliberate, so this check stays fast
 
 ## Process
 

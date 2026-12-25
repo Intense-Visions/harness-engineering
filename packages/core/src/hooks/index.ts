@@ -12,12 +12,17 @@ export type { HookContext } from './hook-context';
 export {
   CANARY_REVIEW_DETECTORS,
   CANARY_REVIEW_EVENTS,
+  CANARY_REVIEW_EVENTS_BY_HOST,
   CANARY_REVIEW_HOST_SKILL,
   planCanaryReviewDetectors,
   resolveCanaryReviewHooks,
   resolveReviewHooksWithCanary,
 } from './canary-review-hooks';
-export type { SkillAvailability, CanaryReviewDetectorPlan } from './canary-review-hooks';
+export type {
+  SkillAvailability,
+  CanaryReviewDetectorPlan,
+  CanarySkipReason,
+} from './canary-review-hooks';
 export {
   CRAFT_ANY_LANGUAGE,
   CRAFT_REVIEW_DOMAINS,

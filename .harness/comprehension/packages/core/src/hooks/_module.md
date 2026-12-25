@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/src/hooks'
-sourceHash: '2a84f34501b64c31b35dc9769d2bb29f466f81afe59c752976410e526d2a84cc'
+sourceHash: '14ee63ed68c01ffd57ead6591a95012a44add3d24c0b4a63bc3439f24f688e36'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -21,12 +21,14 @@ members:
 ```ts
 export CANARY_REVIEW_DETECTORS
 export CANARY_REVIEW_EVENTS
+export CANARY_REVIEW_EVENTS_BY_HOST
 export CANARY_REVIEW_HOST_SKILL
 export CRAFT_ANY_LANGUAGE
 export CRAFT_DOMAINS_NOT_ACTIVATED_V1
 export CRAFT_REVIEW_DOMAINS
 export CRAFT_REVIEW_EVENTS_BY_HOST
 export CanaryReviewDetectorPlan
+export CanarySkipReason
 export CraftDomainRule
 export CraftReviewHostSkill
 export CraftReviewOptions
