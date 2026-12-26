@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-25T20:12:27.086Z",
-  "updatedFrom": "51e11b0",
+  "updatedAt": "2026-12-26T14:48:12.091Z",
+  "updatedFrom": "4e39325",
   "metrics": {
     "circular-deps": {
       "value": 0,
@@ -12,7 +12,7 @@
       "violationIds": []
     },
     "complexity": {
-      "value": 286,
+      "value": 287,
       "violationIds": [
         "007f01231e26e527dfaa5a251c21e9a18b0abc300ad8d49258b910f878f23cdf",
         "015dadca6008b916e11c3fc7d66f1420c0baa06f714552b7ad770d761fd7ec25",
@@ -40,6 +40,7 @@
         "10c0ba3fbb2645161e7d15d9f1fd16cf86f039c27f3c795a8bbf728147f79123",
         "1116656b2b9abe1d74bf4e74c9ced0ed12e1e3bfdedcd6706289d340e52cff4d",
         "114bd932c887767a4d7a0483bac85352941ed0b2c6c9fa599dd391a4889425a8",
+        "120830dda88694198e9eea5ff7b9ed9039ddf8cb262983055c76f68225621e98",
         "12281e69a90033d00338d518196375fbeda588e0354cf862294b550b27f8116b",
         "150e259ac1b2bd098c2da05822c67132b5671a41ce323c57b077fdba44ae8bef",
         "153bbb10bea72f7b16745baa3e3568d398c1c71ecc3871cade95791b68e2e2cb",
@@ -802,7 +803,7 @@
       "violationIds": []
     },
     "module-size": {
-      "value": 309534,
+      "value": 309616,
       "violationIds": [
         "14c3c7cf4350a3212158ff69554ef83629eb26d75ffaf4d24bbded2841aa58ad",
         "437c6eb4373d8364bad6b657c69c6c24f217186e2539bff92a73b928ef3c1304",
