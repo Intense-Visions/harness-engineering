@@ -1,6 +1,9 @@
 import type { ContextBundle, ReviewFinding, ReviewAgentDescriptor } from '../types';
 import { makeFindingId } from '../constants';
-import { isReferenceOnlySecretValue } from '../../security/secret-reference';
+import {
+  isReferenceOnlySecretValue,
+  quoteClosesEnclosingString,
+} from '../../security/secret-reference';
 import { secretRules } from '../../security/rules/secrets';
 
 export const SECURITY_DESCRIPTOR: ReviewAgentDescriptor = {
@@ -27,8 +30,8 @@ const EVAL_PATTERN = /\beval\s*\(|new\s+Function\s*\(/;
  * `isReferenceOnlySecretValue`.
  */
 const SECRET_PATTERNS = [
-  /(?:api[_-]?key|secret|password|token|private[_-]?key)\s*=\s*(?:"((?:\\.|[^"\\]){8,})|'((?:\\.|[^'\\]){8,}))/i,
-  /["']((?:sk|pk|api|key|secret|token|password)[-_][a-zA-Z0-9]{10,})["']/i,
+  /(?:api[_-]?key|secret|password|token|private[_-]?key)\s*=\s*(?:"((?:\\.|[^"\\]){8,})|'((?:\\.|[^'\\]){8,}))/gi,
+  /["']((?:sk|pk|api|key|secret|token|password)[-_][a-zA-Z0-9]{10,})["']/gi,
 ];
 
 /**
@@ -44,15 +47,48 @@ const SECRET_PATTERNS = [
  * was reported as a hardcoded secret (capwell#1372). Two branches means two
  * groups, hence the `m[1] ?? m[2]` — only one can be defined per match.
  *
- * The closing quote stays optional, as before, so an unterminated string is
- * still scanned rather than silently skipped.
+ * The closing quote stays optional, so an unterminated string is still
+ * scanned. A match whose quote merely closes an enclosing string
+ * (`grep '^API_KEY=' .env`, capwell#3311) is skipped, and the line is
+ * rescanned just past its start so a later real literal is still found.
+ *
+ * Pattern 2 also skips a value that is a prefix plus ONE plain word
+ * (`'key-unavailable'`, `'token_expired'`, `'API_UNAVAILABLE'`): see
+ * `isPrefixedPlainWord`.
  */
 function matchSecretValue(text: string): string | null {
   for (const pattern of SECRET_PATTERNS) {
-    const m = pattern.exec(text);
-    if (m) return m[1] ?? m[2] ?? '';
+    pattern.lastIndex = 0;
+    for (let m = pattern.exec(text); m; m = pattern.exec(text)) {
+      const valueQuote = m[1] !== undefined ? '"' : m[2] !== undefined ? "'" : undefined;
+      // Pattern 2 opens with its quote, so `valueQuote` is undefined there.
+      const skip =
+        pattern === SECRET_PATTERNS[0]
+          ? quoteClosesEnclosingString(text, m.index, valueQuote)
+          : isPrefixedPlainWord(m[1] ?? '');
+      if (!skip) return m[1] ?? m[2] ?? '';
+      pattern.lastIndex = m.index + 1;
+    }
   }
   return null;
+}
+
+/** Pattern 2's prefix, split from the rest of the captured value. */
+const PREFIXED_VALUE = /^(?:sk|pk|api|key|secret|token|password)[-_]([a-zA-Z0-9]+)$/i;
+
+/**
+ * True when pattern 2's value is its prefix plus a single plain word — all
+ * lowercase or all uppercase letters, no digits — which is an identifier, not
+ * a key. `'key-unavailable'` (an error-mode name in a Neo DAG edge) matched
+ * `key` + `-` + 11 letters and was reported as a critical CWE-798 secret,
+ * hard-blocking a PR whose JSON had to quote that edge verbatim
+ * (empower-plus#6319). Generated keys (`sk-…`, `pk_…`) mix case and digits, so
+ * a one-word suffix carries no key-like entropy and is skipped. A mixed-case or
+ * digit-bearing suffix is still reported.
+ */
+function isPrefixedPlainWord(value: string): boolean {
+  const rest = PREFIXED_VALUE.exec(value)?.[1];
+  return rest !== undefined && /^(?:[a-z]+|[A-Z]+)$/.test(rest);
 }
 
 /**
