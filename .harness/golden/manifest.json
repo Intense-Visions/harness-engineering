@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "promotedAt": "2026-11-17T14:26:56.973Z",
-  "commit": "04c9aa6",
+  "promotedAt": "2026-12-26T14:45:49.998Z",
+  "commit": "4e39325",
   "branch": "main",
   "files": [
     {
       "path": ".harness/arch/baselines.json",
-      "sha256": "9b0daba620242f9d1451a376056f47af9dcb1037bc85a3f4ddaa85128d9bb323"
+      "sha256": "1113da0aa7135d88ef5959654713068dadefbb271a08eaf493591050ecf807ae"
     },
     {
       "path": "benchmark-baselines.json",
@@ -14,7 +14,7 @@
     },
     {
       "path": "coverage-baselines.json",
-      "sha256": "13ed609a2de68be4a8b2fcccfab4cf69892b548f6c4e53c1ec75ecc760d22a40"
+      "sha256": "2f97e53e4ab335787b3dc661fd8b041e1cc2e5b5236a4602cf6e2e8e2e73ea70"
     },
     {
       "path": "harness.config.json",
@@ -22,11 +22,11 @@
     },
     {
       "path": "package.json",
-      "sha256": "ffaaa90cbb30790a16738f6831ef408d57a573ca510a2cdb3d79c16d68f6d0fd"
+      "sha256": "4c2aa70c24cee1d029bf99a90f09a263c164e48a085190df23ff0c4528c6252f"
     },
     {
       "path": "pnpm-lock.yaml",
-      "sha256": "20ae16b587e41c3d3bc1f66f83aa1096a2df24b0ed9a5cb6a80df3fff3c6ce43"
+      "sha256": "c4ddefdd8f216e743645022b39c982ba5eb288868d7b7d452d126e339117cb3e"
     }
   ]
 }
