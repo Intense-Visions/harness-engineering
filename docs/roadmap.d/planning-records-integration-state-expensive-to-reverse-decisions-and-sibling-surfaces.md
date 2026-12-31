@@ -1,0 +1,16 @@
+---
+slug: "planning-records-integration-state-expensive-to-reverse-decisions-and-sibling-surfaces"
+milestone: "Planning & Process"
+order: 19
+---
+
+### Planning records integration state, expensive-to-reverse decisions and sibling surfaces
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Three planning omissions cost one eight-month project more time than any missing gate. First, features were built against mocked backends and called done; when the mocks were removed four months in, the fix-to-feature commit ratio went from under 1 to above 4 and stayed there, and "tests passed against a fixture that differs from the live system" was the most common stated reason a bug escaped (about 46 of 212). Second, decisions that are cheap on day one and expensive later (identity and tenancy model, time and day-boundary handling, money and idempotency, the authorisation default, the branching and environment model, a threat model) were settled late, and each became a recurring bug class. Third, work was planned for one surface while a sibling (another platform, a copied module) was left to drift. Add three things to brainstorming and planning: an integration-state field per spec and task (`mocked`, `recorded`, `live`), where `mocked` carries an expiry and blocks a done status past it; a short expensive-to-reverse checklist the spec must answer or explicitly defer with an owner; and a declared sibling-surface list that every later plan and review reads. Done when a spec cannot reach approved with an unanswered checklist item, a mocked integration past expiry fails the phase gate, and plans list the sibling surfaces they touch or skip.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2884
