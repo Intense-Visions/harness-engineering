@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/graph/tests/ingest'
-sourceHash: '4f14ce8425bfa73209a3152bd81853af596f16d2a3910765b4176fae39f2e789'
+sourceHash: '04b7d70c3930298bef152eb8a44605e73ae5a1b9b9b8f0b28221a598875e8fb0'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -77,4 +77,5 @@ import { join } from 'node:path'
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 ```

@@ -1,3 +1,6 @@
+import * as fs from 'node:fs/promises';
+import * as path from 'node:path';
+import { z } from 'zod';
 import type { GraphStore } from '../store/GraphStore.js';
 import type { IngestResult } from '../types.js';
 import { hash } from './ingestUtils.js';
@@ -5,12 +8,22 @@ import { hash } from './ingestUtils.js';
 // Re-declare minimal AnalysisProvider interface to avoid cross-layer dependency
 // on @harness-engineering/intelligence.
 
+type ImageMediaType = 'image/png' | 'image/jpeg' | 'image/webp';
+
+const MEDIA_TYPES: Readonly<Record<string, ImageMediaType>> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+};
+
 export interface AnalysisRequest {
   prompt: string;
   systemPrompt?: string;
   responseSchema: unknown; // Zod schema passed through
   model?: string;
   maxTokens?: number;
+  images?: Array<{ base64: string; mediaType: ImageMediaType }>;
 }
 
 export interface AnalysisResponse<T> {
@@ -38,19 +51,35 @@ export interface ImageAnalysisResult {
   readonly accessibilityNotes: readonly string[];
 }
 
+/** Shape the provider must return. Passed as a real schema: providers convert and enforce it. */
+const IMAGE_ANALYSIS_SCHEMA = z.object({
+  description: z.string(),
+  detectedElements: z.array(
+    z.object({ type: z.string(), label: z.string(), confidence: z.number() })
+  ),
+  extractedText: z.array(z.string()),
+  designPatterns: z.array(z.string()),
+  accessibilityNotes: z.array(z.string()),
+});
+
 export interface ImageAnalysisExtractorOptions {
   readonly analysisProvider: AnalysisProvider;
   readonly maxFileSizeMB?: number;
+  /** Directory that relative image paths are resolved against. Defaults to the current one. */
+  readonly rootDir?: string;
 }
 
 export class ImageAnalysisExtractor {
   private readonly provider: AnalysisProvider;
 
-  /** Maximum file size in bytes. Reserved for future file-size filtering. */
+  private readonly rootDir: string;
+
+  /** Maximum file size in bytes. Larger images are reported as errors, not sent. */
   readonly maxFileSizeBytes: number;
 
   constructor(options: ImageAnalysisExtractorOptions) {
     this.provider = options.analysisProvider;
+    this.rootDir = options.rootDir ?? process.cwd();
     this.maxFileSizeBytes = (options.maxFileSizeMB ?? 10) * 1024 * 1024;
   }
 
@@ -82,17 +111,35 @@ export class ImageAnalysisExtractor {
     };
   }
 
+  /** Read an image for the provider, refusing types it cannot take and oversized files. */
+  private async loadImage(
+    imagePath: string
+  ): Promise<{ base64: string; mediaType: ImageMediaType }> {
+    const extension = path.extname(imagePath).toLowerCase();
+    const mediaType = MEDIA_TYPES[extension];
+    if (!mediaType) {
+      throw new Error(`unsupported image type "${extension}" (use png, jpg, jpeg or webp)`);
+    }
+    const file = path.resolve(this.rootDir, imagePath);
+    const { size } = await fs.stat(file);
+    if (size > this.maxFileSizeBytes) {
+      throw new Error(`file is ${size} bytes, over the ${this.maxFileSizeBytes}-byte limit`);
+    }
+    return { base64: (await fs.readFile(file)).toString('base64'), mediaType };
+  }
+
   /** Analyze a single image and add annotation + concept nodes to the store. */
   private async processImage(
     store: GraphStore,
     imagePath: string
   ): Promise<{ nodes: number; edges: number }> {
+    const image = await this.loadImage(imagePath);
     const response = await this.provider.analyze<ImageAnalysisResult>({
       prompt: 'Analyze this image and provide a structured description of its visual contents.',
       systemPrompt:
         'You are an image analysis assistant. Describe the image contents, detect UI elements, extract visible text, identify design patterns, and note accessibility concerns.',
-      responseSchema: {} as unknown, // Schema handled by provider
-      maxTokens: 1000,
+      responseSchema: IMAGE_ANALYSIS_SCHEMA,
+      images: [image],
     });
 
     const result = response.result;

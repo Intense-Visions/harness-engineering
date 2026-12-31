@@ -1080,10 +1080,10 @@ export interface AgentConfig {
   approvalPolicy?: string;
   /** Policy for execution environment isolation */
   sandboxPolicy?: string;
-  /** Timeout for a single turn */
-  turnTimeoutMs: number;
-  /** Timeout for reading from the agent */
-  readTimeoutMs: number;
+  /** @deprecated Has no effect: nothing reads it. Still accepted so existing configs load. */
+  turnTimeoutMs?: number;
+  /** @deprecated Has no effect: nothing reads it. Still accepted so existing configs load. */
+  readTimeoutMs?: number;
   /** Timeout for agent inactivity */
   stallTimeoutMs: number;
   /** Local backend type */

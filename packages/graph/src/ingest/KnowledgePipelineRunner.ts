@@ -311,7 +311,8 @@ export class KnowledgePipelineRunner {
 
       // Re-run extraction and detection with proper pre/post snapshot separation
       const preSnapshot = this.buildSnapshot(options.domain);
-      const reExtract = await this.extract(options);
+      // Images do not change between passes, and analyzing them costs a model call each.
+      const reExtract = await this.extract({ ...options, analyzeImages: false });
       ingestErrors.push(...reExtract.errors);
       const postSnapshot = this.buildSnapshot(options.domain);
       currentDrift = this.reconcile(preSnapshot, postSnapshot);
@@ -377,13 +378,16 @@ export class KnowledgePipelineRunner {
 
     // Image analysis (when enabled, provider supplied, and paths non-empty)
     let imageCount = 0;
+    let imageErrors: readonly string[] = [];
     const imagePaths = options.imagePaths ?? [];
     if (options.analyzeImages && options.analysisProvider && imagePaths.length > 0) {
       const imageExtractor = new ImageAnalysisExtractor({
         analysisProvider: options.analysisProvider,
+        rootDir: options.projectDir,
       });
       const imageResult = await imageExtractor.analyze(this.store, imagePaths);
       imageCount = imageResult.nodesAdded;
+      imageErrors = imageResult.errors;
     }
 
     // Documentation directories, derived from configured docsDir/adrDir (#1330).
@@ -467,7 +471,7 @@ export class KnowledgePipelineRunner {
         decisions: decisionResult.nodesAdded,
         images: imageCount,
       },
-      errors: [...bkResult.errors, ...decisionResult.errors],
+      errors: [...bkResult.errors, ...decisionResult.errors, ...imageErrors],
     };
   }
 
