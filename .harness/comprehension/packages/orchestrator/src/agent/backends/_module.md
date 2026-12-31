@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/orchestrator/src/agent/backends'
-sourceHash: '54b0ee03bcec8e6f4ae66f71cb6bcf7b01a562a609095e51dcc6a2da109b399e'
+sourceHash: '2b89d41176a6abd5724000ca67bd3e704224c2a528cf7010fa761166ab43e7b6'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -66,7 +66,7 @@ import { ClaudeBackend, PolicyAuditRecord } from './claude'
 import { PolicyAuditSink } from './claude.js'
 import { CodexBackend, buildMcpConfigArgs, extractCodexAgentMessage } from './codex'
 import Anthropic from '@anthropic-ai/sdk'
-import { TextBlockParam } from '@anthropic-ai/sdk/resources/messages/messages'
+import { ContentBlock, MessageParam, TextBlockParam } from '@anthropic-ai/sdk/resources/messages/messages'
 import '@earendil-works/pi-coding-agent'
 import { GoogleGenAI } from '@google/genai'
 import { AnthropicCacheAdapter, CacheMetricsRecorder, GeminiCacheAdapter, OpenAICacheAdapter } from '@harness-engineering/core'

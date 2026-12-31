@@ -1,5 +1,9 @@
 import Anthropic from '@anthropic-ai/sdk';
-import type { TextBlockParam } from '@anthropic-ai/sdk/resources/messages/messages';
+import type {
+  ContentBlock,
+  MessageParam,
+  TextBlockParam,
+} from '@anthropic-ai/sdk/resources/messages/messages';
 import {
   AgentBackend,
   SessionStartParams,
@@ -25,6 +29,36 @@ export interface AnthropicBackendConfig {
 
 export interface AnthropicSession extends AgentSession {
   systemPrompt?: string;
+  /** The conversation so far. The API keeps none, so every turn sends all of it. */
+  messages: MessageParam[];
+}
+
+/** Why a reply that ended with this stop reason is not a finished turn, or null if it is. */
+function unfinishedReason(stopReason: string | null): { error: string; retryable: boolean } | null {
+  switch (stopReason) {
+    case 'refusal':
+      return {
+        error: 'Anthropic declined the request (stop_reason: refusal)',
+        retryable: false,
+      };
+    case 'model_context_window_exceeded':
+      return {
+        error: 'The conversation no longer fits the model context window',
+        retryable: false,
+      };
+    case 'max_tokens':
+      return {
+        error: 'The reply was cut off at the output token limit (stop_reason: max_tokens)',
+        retryable: true,
+      };
+    default:
+      return null;
+  }
+}
+
+/** Drop a thinking block that was cut off before its signature: the API rejects it. */
+function replayable(content: ContentBlock[]): ContentBlock[] {
+  return content.filter((block) => block.type !== 'thinking' || Boolean(block.signature));
 }
 
 export class AnthropicBackend implements AgentBackend {
@@ -56,6 +90,7 @@ export class AnthropicBackend implements AgentBackend {
       workspacePath: params.workspacePath,
       backendName: this.name,
       startedAt: new Date().toISOString(),
+      messages: [],
       ...(params.systemPrompt !== undefined && { systemPrompt: params.systemPrompt }),
     };
     return Ok(session);
@@ -78,12 +113,15 @@ export class AnthropicBackend implements AgentBackend {
         ]
       : undefined;
 
+    anthropicSession.messages.push({ role: 'user', content: params.prompt });
+
     try {
       const stream = this.client.messages.stream({
         model: this.config.model,
         max_tokens: this.config.maxTokens,
         ...(systemBlocks && { system: systemBlocks }),
-        messages: [{ role: 'user', content: params.prompt }],
+        // A copy, so a later turn cannot change a request already in flight.
+        messages: [...anthropicSession.messages],
       });
 
       for await (const event of stream) {
@@ -99,8 +137,10 @@ export class AnthropicBackend implements AgentBackend {
 
       // Extract final usage from the stream — use SDK's typed usage object directly
       const finalMessage = await stream.finalMessage();
-      if (finalMessage.stop_reason === 'refusal') {
-        throw new Error('Anthropic declined the request (stop_reason: refusal)');
+      const unfinished = unfinishedReason(finalMessage.stop_reason);
+      const reply = replayable(finalMessage.content);
+      if (unfinished?.retryable !== false && reply.length > 0) {
+        anthropicSession.messages.push({ role: 'assistant', content: reply });
       }
       const { input_tokens, output_tokens } = finalMessage.usage;
       const cacheUsage = this.cacheAdapter.parseCacheUsage(finalMessage);
@@ -122,6 +162,16 @@ export class AnthropicBackend implements AgentBackend {
         sessionId: session.sessionId,
         usage,
       };
+
+      if (unfinished) {
+        yield {
+          type: 'error',
+          timestamp: new Date().toISOString(),
+          content: unfinished.error,
+          sessionId: session.sessionId,
+        };
+        return { success: false, sessionId: session.sessionId, usage, ...unfinished };
+      }
 
       return {
         success: true,
