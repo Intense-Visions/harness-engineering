@@ -36,7 +36,7 @@ Instead of relying on prompts and conventions, harness encodes your architectura
 
 ## Case Study: Built Twice
 
-A consumer engagement platform in a regulated industry was built in 2024 by a conventional engineering team (9.8 months to launch), then rebuilt in 2026 inside a harness-engineered repository with AI agents writing nearly all of the code (8.4 months to launch).
+A consumer engagement platform in a regulated industry was built in 2024 by a conventional engineering team (9.8 months to launch), then rebuilt in 2026 inside a harness-engineered repository with AI agents writing nearly all of the code (8.4 months to launch). The rebuild was carried out by an enterprise engineering team using Harness Engineering—not by Intense Visions as a client project; Harness Engineering creator Chad Warner participated on the AI-build team and contributed 52% of its weighted engineering work.
 
 | Metric                      | Conventional |   AI build | Change            |
 | --------------------------- | -----------: | ---------: | ----------------- |

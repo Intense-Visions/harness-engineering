@@ -9,6 +9,10 @@ A consumer engagement platform in a regulated industry was built in 2024 by a co
 - **Conventional build:** 2024 · 9.8 months to launch
 - **AI build:** 2026 · 8.4 months to launch
 
+### Attribution & disclosure
+
+> This product was built by an enterprise engineering team using the open-source Harness Engineering toolkit—not by Intense Visions as a client project. Harness Engineering creator Chad Warner participated on the AI-build team and contributed **52%** of its weighted engineering work (63% of code still in use at launch, 57% of pull requests authored, 27% of pull request reviews, and 47% of commits, weighted 40/25/20/15 across those four measures).
+
 ## Headline Numbers
 
 | Metric                       | Conventional |   AI build | Result                   |
@@ -286,7 +290,7 @@ Two parts involve judgment: merging each person's identities, and the file rules
 ## About This Case Study: What Was Anonymized
 
 - Company, product, client and repository names are removed. The builds are called "conventional" and "AI build".
-- People are not named, and the per-person contributor ranking from the original analysis is left out.
+- Other contributors are not named, and the per-person contributor ranking from the original analysis is left out. Chad Warner's own 52% contribution share is noted solely to disclose his direct participation.
 - Feature names, screen and file counts and the technology stack are generalized.
 - Exact dates are reduced to months; commit hashes, issue-tracker keys and platform-specific product names are removed.
 - Security findings are given as counts only, without where they were found.

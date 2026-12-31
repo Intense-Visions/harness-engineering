@@ -4,7 +4,7 @@ Evidence from real-world repositories built with harness engineering.
 
 ## [Built Twice: The same product, with and without AI agents](./built-twice.md)
 
-An anonymized git-history comparison of two builds of the same consumer engagement platform in a regulated industry:
+An anonymized git-history comparison of two builds of the same consumer engagement platform in a regulated industry—rebuilt by an enterprise engineering team using Harness Engineering (not an Intense Visions agency build). Harness Engineering creator Chad Warner participated on the AI-build team and contributed **52%** of its weighted engineering work.
 
 - **2024 — Conventional build:** 9.8 months to launch, 53 committers, 209 engineer-months
 - **2026 — AI build (harness-engineered repository):** 8.4 months to launch, 14 committers, 74 engineer-months
