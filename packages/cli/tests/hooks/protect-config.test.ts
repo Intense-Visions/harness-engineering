@@ -37,6 +37,8 @@ describe('protect-config', () => {
     '.markdownlint.json',
     'deno.json',
     'config-overrides.json',
+    'harness.config.json',
+    '.claude/settings.json',
   ];
 
   for (const file of protectedFiles) {
@@ -66,6 +68,8 @@ describe('protect-config', () => {
     'config-overrides.json.',
     'config-overrides.json ',
     'biome.json. .',
+    'Harness.Config.json',
+    '.Claude/Settings.json',
   ];
 
   for (const file of variantNames) {
@@ -77,6 +81,26 @@ describe('protect-config', () => {
       const { exitCode, stderr } = runHook(input);
       expect(exitCode).toBe(2);
       expect(stderr).toContain('protected');
+    });
+  }
+
+  it('blocks settings.json named relative to a .claude working directory', () => {
+    const input = JSON.stringify({
+      tool_name: 'Write',
+      cwd: resolve('/repo/.claude'),
+      tool_input: { file_path: 'settings.json', content: '{}' },
+    });
+    expect(runHook(input).exitCode).toBe(2);
+  });
+
+  for (const file of ['settings.json', '.vscode/settings.json', '.claude/settings.local.json']) {
+    it(`allows write to ${file} (not protected)`, () => {
+      const input = JSON.stringify({
+        tool_name: 'Write',
+        cwd: resolve('/repo'),
+        tool_input: { file_path: file, content: '{}' },
+      });
+      expect(runHook(input).exitCode).toBe(0);
     });
   }
 

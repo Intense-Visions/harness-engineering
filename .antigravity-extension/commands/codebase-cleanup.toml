@@ -108,6 +108,10 @@ Run `detect_stale_constraints` to find architectural constraints referencing rem
 
 **Only runs when `--fix` flag is set.** Without `--fix`, skip to Phase 5 (REPORT).
 
+**Start from a clean working tree.** Run `git status --porcelain`. If it prints anything, change nothing: list the files and ask the user to commit or stash them (with `--ci`, skip to Phase 5 and give this as the reason). A failed batch is undone by restoring files, which would also wipe uncommitted work.
+
+**Commit each batch that passes verification**, so undoing a later batch cannot undo an earlier one. If the current branch is the default branch, create a branch first. Never push.
+
 ```
 findings = classified findings from Phase 3
 previousCount = findings.length
@@ -118,7 +122,7 @@ while iteration < 5:
 
   # Batch 1: Apply safe fixes silently
   safeFixes = findings.filter(f => f.safety === 'safe')
-  apply(safeFixes)
+  applyVerified(safeFixes)
 
   # Batch 2: Present probably-safe fixes
   if --ci mode:
@@ -126,15 +130,7 @@ while iteration < 5:
   else:
     probablySafeFixes = findings.filter(f => f.safety === 'probably-safe')
     presentAsDiffs(probablySafeFixes)
-    apply(approved fixes)
-
-  # Verify: lint + typecheck + test
-  verifyResult = run("pnpm lint && pnpm tsc --noEmit && pnpm test")
-
-  if verifyResult.failed:
-    revertBatch()
-    reclassify failed fixes as unsafe
-    continue
+    applyVerified(approved fixes)
 
   # Re-detect both concerns
   newFindings = runDetection()  # Phase 2 again
@@ -145,11 +141,21 @@ while iteration < 5:
 
   previousCount = newFindings.length
   findings = newFindings
+
+applyVerified(batch):
+  if batch is empty: return
+  apply(batch)
+  # Verify: lint + typecheck + test
+  if run("pnpm lint && pnpm tsc --noEmit && pnpm test") passes:
+    commit only the files the batch changed
+  else:
+    revertBatch()
+    reclassify the batch as unsafe  # stays unsafe when re-detected
 ```
 
 **Verification gate:** Every fix batch must pass lint + typecheck + test. If verification fails:
 
-1. Revert the entire batch (use git: `git checkout -- .`)
+1. Revert the entire batch: `git restore --staged --worktree -- .`, then delete any file the batch created. Earlier batches are already committed, so they stay
 2. Reclassify all findings in the batch as `unsafe`
 3. Continue the loop with remaining findings
 
@@ -247,6 +253,7 @@ After removing the `legacy-auth` module:
 - Probably-safe fixes are presented as diffs for approval (or skipped in CI mode)
 - Unsafe findings are never auto-fixed
 - Convergence loop catches cross-concern cascades
+- Each verified batch is its own commit, and nothing the user had uncommitted is touched
 - Report includes actionable guidance for every remaining finding
 - `harness validate` passes after cleanup
 

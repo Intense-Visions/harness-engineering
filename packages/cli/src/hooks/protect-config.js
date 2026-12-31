@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // protect-config.js — PreToolUse:Write/Edit hook
-// Blocks modifications to linter/formatter config files, unless a human has
-// recorded a decision for that file in the override ledger (see below).
+// Blocks modifications to linter/formatter config files, harness.config.json and
+// .claude/settings.json, unless a human has recorded a decision for that file in
+// the override ledger (see below).
 // Fail policy is split by failure mode:
 //   - Stdin present but empty, or not parseable as JSON: fail-OPEN (exit 0), logged
 //     to stderr. These are the partial-stdin glitches issue #619 documents;
@@ -52,9 +53,14 @@ const PROTECTED_PATTERNS = [
   /^\.stylelintrc/,
   /^\.markdownlint/,
   /^deno\.json$/,
+  /^harness\.config\.json$/,
   // The override ledger. Protecting it keeps the allow path from unlocking itself.
   /^config-overrides\.json$/,
 ];
+
+// Protected only inside the named folder, because the bare name is common
+// (.vscode/settings.json is not guarded). Same lower-case rule.
+const PROTECTED_IN_FOLDER = [{ folder: '.claude', name: 'settings.json' }];
 
 /**
  * The file name as the filesystem resolves it, for matching. Default APFS
@@ -69,9 +75,11 @@ function matchName(filePath) {
     .toLowerCase();
 }
 
-function isProtected(filePath) {
-  const name = matchName(filePath);
-  return PROTECTED_PATTERNS.some((pattern) => pattern.test(name));
+function isProtected(absPath) {
+  const name = matchName(absPath);
+  if (PROTECTED_PATTERNS.some((pattern) => pattern.test(name))) return true;
+  const folder = matchName(dirname(absPath));
+  return PROTECTED_IN_FOLDER.some((entry) => entry.name === name && entry.folder === folder);
 }
 
 function isLedgerFile(filePath) {
@@ -217,7 +225,10 @@ function main() {
       process.exit(2);
     }
 
-    if (!isProtected(filePath)) process.exit(0);
+    const cwd = typeof input?.cwd === 'string' && input.cwd ? input.cwd : process.cwd();
+    const absPath = isAbsolute(filePath) ? resolve(filePath) : resolve(cwd, filePath);
+
+    if (!isProtected(absPath)) process.exit(0);
 
     if (isLedgerFile(filePath)) {
       process.stderr.write(
@@ -227,8 +238,6 @@ function main() {
       process.exit(2);
     }
 
-    const cwd = typeof input?.cwd === 'string' && input.cwd ? input.cwd : process.cwd();
-    const absPath = isAbsolute(filePath) ? resolve(filePath) : resolve(cwd, filePath);
     const override = findOverride(absPath);
 
     if (override.allowed) {
@@ -241,7 +250,7 @@ function main() {
     }
 
     process.stderr.write(
-      `BLOCKED: Modification to protected config file: ${basename(filePath)}. Linter/formatter configs must not be weakened. ` +
+      `BLOCKED: Modification to protected config file: ${basename(filePath)}. An agent must not change the project's checks or permissions on its own. ` +
         `To allow a reviewed change, a human adds an entry for this file to ${LEDGER_RELATIVE_PATH} ` +
         '(file, reason, decision, approvedBy, expires YYYY-MM-DD). ' +
         `Not allowed now: ${override.reason}.\n`

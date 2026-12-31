@@ -89,7 +89,7 @@ Apply these steps before running validation. Record decisions in AGENTS.md as yo
 
    Document the chosen layout in AGENTS.md with a directory tree.
 
-2. **Define the layer model.** Two variants — pick the one matching Phase 2.
+2. **Define the layer model.** Two variants — pick the one matching Phase 2. If the `protect-config` hook blocks the edit, show the user the exact change and ask them to apply it; do not work around the block.
 
    **Variant A — self-contained test suite.** Record in `harness.config.json`:
    - `utils` → helpers, date/string/id utilities (no internal deps)

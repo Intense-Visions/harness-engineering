@@ -10,7 +10,7 @@ The standard hook profile (shipped with the harness plugin) wires several pre- a
 | Hook | Event | What it blocks |
 | --- | --- | --- |
 | `block-no-verify` | PreToolUse:Bash | Any command containing `--no-verify` (or equivalent skip flags) |
-| `protect-config` | PreToolUse:Write/Edit | Edits to harness/git/CI config without explicit human approval |
+| `protect-config` | PreToolUse:Write/Edit | Edits to linter and formatter configs, `harness.config.json` and `.claude/settings.json` |
 | `quality-gate` | PostToolUse:Edit/Write | Files left in failing-validation state |
 | `pre-compact-state` | PreCompact | Loss of session state during context compaction |
 | `adoption-tracker` / `telemetry-reporter` | Stop | (log-only — never block) |
@@ -21,7 +21,7 @@ These hooks are not noise. Each was added in response to a specific failure mode
 
 - **Never propose `git commit --no-verify`.** `block-no-verify` will reject it, and proposing it anyway tells the human you didn't read the rule.
 - **Never propose modifying or removing hook scripts** without the human asking explicitly. If a hook is firing too often, the right fix is calibration (in the hook's own rules file or `harness.config.json`), not deletion.
-- **Never bypass `protect-config` by suggesting a manual override.** If `harness.config.json` or `.claude/settings.json` legitimately needs editing, do so directly via the Edit tool — the hook will surface for approval, which is the intended flow.
+- **Never bypass `protect-config` by suggesting a manual override.** If `harness.config.json` or `.claude/settings.json` legitimately needs editing, show the human the exact change and let them make it. They can also allow it by adding an entry to `.harness/config-overrides.json`; never add that entry yourself.
 - **Never silence `quality-gate` after a failed edit.** Fix the file so validation passes, or revert the edit.
 
 ## When a hook misfires
