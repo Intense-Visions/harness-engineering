@@ -352,7 +352,7 @@ interface MarkdownLink {
  * two structure-drift passes agree on what is quoted illustration.
  */
 function blankFencedRegions(content: string): string {
-  const lines = content.split('\n');
+  const lines = content.split(/\r?\n/);
   let fence: { char: string; len: number } | null = null;
 
   return lines
