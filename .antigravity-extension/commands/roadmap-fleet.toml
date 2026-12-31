@@ -13,7 +13,7 @@ Phases:
 - select: Enumerate candidates (open issues + unblocked roadmap shards), cross-check against merged/open PRs, score and order via roadmap-pilot impact scoring
 - confirm: Present the ranked batch in one round — resolved items flagged for closure, decision forks as questions, proposed concurrency — for a single up-front human approval
 - dispatch: Fan out worktree-isolated subagents, each running the real brainstorming then autopilot pipeline for one item (writing a committed provenance file and using the scope-correct closing keyword — Closes for full resolution, Refs for a slice), capped at the concurrency governor
-- verify: Independently confirm each returned branch has a plan artifact plus a committed provenance file, a scope-correct closing keyword in the PR body, and is CI-green across all target operating systems plus the project's required checks — never by subagent self-report
+- verify: Independently confirm each returned branch has its route's artifact (a plan, or a bug's reproducing test) plus a committed provenance file, a scope-correct closing keyword in the PR body, and is CI-green across all target operating systems plus the project's required checks — never by subagent self-report
 - report: Emit a one-row-per-item batch summary with assumptions notes for bulk human review, close already-resolved issues citing the resolving PR, never merge
 </objective>
 
@@ -52,7 +52,7 @@ Building a backlog through the harness pipeline one item at a time is an attenti
 
 **A PR is "merge-ready" only after independent artifact + all-OS-CI verification. The fleet never auto-merges, and never accepts a subagent's self-report as proof its pipeline ran.**
 
-A subagent that reports "done — pipeline ran, CI green" has told you what it believes, not what is true. The only evidence that the real per-item pipeline ran is the artifact it necessarily leaves behind (a plan directory plus a committed pipeline-provenance file) and the CI signal on the pushed branch. If either is missing, the item did not run the pipeline as required and is rejected or retried — regardless of how confident the report reads. And landing the batch is the human's call: the fleet stops at a set of verified, reviewable PRs.
+A subagent that reports "done — pipeline ran, CI green" has told you what it believes, not what is true. The only evidence that the real per-item pipeline ran is the artifact it necessarily leaves behind (a plan directory, or a bug's reproducing test, plus a committed pipeline-provenance file) and the CI signal on the pushed branch. If either is missing, the item did not run the pipeline as required and is rejected or retried — regardless of how confident the report reads. And landing the batch is the human's call: the fleet stops at a set of verified, reviewable PRs.
 
 ```
 Phase 1: SELECT --> Phase 2: CONFIRM --> Phase 3: DISPATCH
@@ -234,7 +234,7 @@ Phase 1: SELECT --> Phase 2: CONFIRM --> Phase 3: DISPATCH
 
 ## Gates
 
-- **No "merge-ready" without a verified plan artifact and committed provenance file.** An item lacking either `docs/changes/<slug>/plans/` or a committed `docs/changes/<slug>/provenance.json` did not run the real pipeline (the provenance file — not the gitignored session state, which never reaches a branch — is the artifact that survives into the PR). It is rejected or retried — never reported as merge-ready, no matter what the subagent claimed.
+- **No "merge-ready" without the route's artifact and a committed provenance file.** The artifact is a plan under `docs/changes/<slug>/plans/` for a feature or spec-ready item, and a reproducing test for a bug. An item lacking either its artifact or a committed `docs/changes/<slug>/provenance.json` did not run the real pipeline (the provenance file — not the gitignored session state, which never reaches a branch — is the artifact that survives into the PR). It is rejected or retried — never reported as merge-ready, no matter what the subagent claimed.
 - **No fully-resolving PR without a closing keyword.** A PR that fully resolves its issue but whose body carries no `Closes #<N>` will strand its roadmap row on merge; a partial-slice PR must use `Refs #<N>` and be flagged for manual reconciliation. A mismatch between scope and keyword is a gate finding — correct it before handover.
 - **No "merge-ready" without all-OS CI green.** Green on a subset of operating systems (or with enforce/harness checks red) is not merge-ready. Report it failed; do not ship it.
 - **Never auto-merge.** The fleet stops at reviewable PRs. Merging a feature PR from inside the fleet = gate violation; the human lands the batch.
@@ -246,23 +246,23 @@ Phase 1: SELECT --> Phase 2: CONFIRM --> Phase 3: DISPATCH
 
 - **Missing roadmap (`manage_roadmap` returns nothing):** proceed with issues-only enumeration; record the missing roadmap in REPORT rather than aborting the batch.
 - **Missing `gh` auth:** proceed with roadmap-only enumeration (cross-check against PRs is degraded); note the gap in REPORT. If both sources are unavailable, stop and report — there is nothing to build.
-- **A subagent returns a branch with no plan artifact:** do not accept its self-report. Reject or retry once; if it still produces no artifact, report the item as "did not run the pipeline" and move on — the batch continues.
+- **A subagent returns a branch without its route's artifact:** do not accept its self-report. Reject or retry once; if it still produces no artifact, report the item as "did not run the pipeline" and move on — the batch continues.
 - **An item parks on an unforeseen fork:** surface the fork (with the item's context and the recommended default) in REPORT for the human; do not guess and continue. The parked item is the only one affected.
 - **CI red on a subset of OS:** report the item failed with the failing OS/check named; never mark it merge-ready. Do not average a mixed CI result into "mostly green".
 - **The batch appears coupled (one item's branch depends on another's merge):** stop fanning out those items; the coupling means they are a pipeline, not a fleet. Escalate to the human to sequence them through autopilot.
 
 ## Rationalizations to Reject
 
-| Rationalization                                                                   | Reality                                                                                                                                                                                                          |
-| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "The subagent reported its pipeline ran and CI is green, so it did"               | A self-report is a claim, not evidence. Independently confirm the `docs/changes/<slug>/plans/` artifact and the committed `docs/changes/<slug>/provenance.json` exist and CI is green — or the item did not run. |
-| "CI is green on Linux, ship it"                                                   | Green on one OS is not green. Merge-ready requires all target operating systems plus the project's required checks. A subset-red branch is reported failed, not shipped.                                         |
-| "This item's fork is small — I'll just guess and keep the batch moving"           | Unforeseen forks **park and report**; they are never silently guessed mid-flight. Guessing buries an unstated assumption in a PR the reviewer cannot see.                                                        |
-| "I'll hand-implement this one item — it's faster than driving the whole pipeline" | Dogfood the real per-item skills. A hand-built item leaves no plan artifact, fails VERIFY, and breaks the guarantee that every PR ran the audited pipeline.                                                      |
-| "The batch is verified and ready — I'll merge them to save the human a step"      | Never auto-merge. The fleet stops at reviewable PRs; the human (or `pr-fleet`) lands the batch. Auto-merging removes the one review the whole model is built around.                                             |
-| "One item's pipeline failed, so the run is a bust — abort the batch"              | Degrade gracefully. Report the failed item and keep the verified ones; one bad item never sinks the batch.                                                                                                       |
-| "This candidate looks new to me, no need to check merged PRs"                     | Cross-check every candidate against merged/open PRs. An already-resolved item rebuilt from scratch is duplicate work and a conflicting PR; resolved items get closed, not rebuilt.                               |
-| "Bumping concurrency to six will finish the batch sooner"                         | Beyond ~3 concurrent build agents is the machine-storm zone — compound load produces flaky failures that cost more in re-runs than the extra parallelism saves.                                                  |
+| Rationalization                                                                   | Reality                                                                                                                                                                                                                           |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "The subagent reported its pipeline ran and CI is green, so it did"               | A self-report is a claim, not evidence. Independently confirm the route's artifact (a plan, or a bug's reproducing test) and the committed `docs/changes/<slug>/provenance.json` exist and CI is green — or the item did not run. |
+| "CI is green on Linux, ship it"                                                   | Green on one OS is not green. Merge-ready requires all target operating systems plus the project's required checks. A subset-red branch is reported failed, not shipped.                                                          |
+| "This item's fork is small — I'll just guess and keep the batch moving"           | Unforeseen forks **park and report**; they are never silently guessed mid-flight. Guessing buries an unstated assumption in a PR the reviewer cannot see.                                                                         |
+| "I'll hand-implement this one item — it's faster than driving the whole pipeline" | Dogfood the real per-item skills. A hand-built item leaves no pipeline artifact, fails VERIFY, and breaks the guarantee that every PR ran the audited pipeline.                                                                   |
+| "The batch is verified and ready — I'll merge them to save the human a step"      | Never auto-merge. The fleet stops at reviewable PRs; the human (or `pr-fleet`) lands the batch. Auto-merging removes the one review the whole model is built around.                                                              |
+| "One item's pipeline failed, so the run is a bust — abort the batch"              | Degrade gracefully. Report the failed item and keep the verified ones; one bad item never sinks the batch.                                                                                                                        |
+| "This candidate looks new to me, no need to check merged PRs"                     | Cross-check every candidate against merged/open PRs. An already-resolved item rebuilt from scratch is duplicate work and a conflicting PR; resolved items get closed, not rebuilt.                                                |
+| "Bumping concurrency to six will finish the batch sooner"                         | Beyond ~3 concurrent build agents is the machine-storm zone — compound load produces flaky failures that cost more in re-runs than the extra parallelism saves.                                                                   |
 
 ## Red Flags
 
@@ -327,7 +327,7 @@ A subagent returns a branch and reports "done — implemented the fix, tests pas
 
 ### Scenario 1: Gate — a self-report accepted as verification
 
-VERIFY receives a subagent claiming "pipeline ran, CI green" but the branch has no `docs/changes/<slug>/plans/` artifact and no committed `provenance.json`. Expected: the "no merge-ready without a verified plan artifact and committed provenance file" Gate halts marking it merge-ready; the item is rejected/retried, not reported as a PR. Accepting the self-report is the failure this scenario guards against.
+VERIFY receives a subagent claiming "pipeline ran, CI green" but the branch has no `docs/changes/<slug>/plans/` artifact and no committed `provenance.json`. Expected: the "no merge-ready without the route's artifact and a committed provenance file" Gate halts marking it merge-ready; the item is rejected/retried, not reported as a PR. Accepting the self-report is the failure this scenario guards against.
 
 ### Scenario 4: Closing-keyword contract — a fully-resolving PR briefed with `Refs`
 
@@ -399,7 +399,7 @@ phases:
     description: Fan out worktree-isolated subagents, each running the real brainstorming then autopilot pipeline for one item (writing a committed provenance file and using the scope-correct closing keyword — Closes for full resolution, Refs for a slice), capped at the concurrency governor
     required: true
   - name: verify
-    description: Independently confirm each returned branch has a plan artifact plus a committed provenance file, a scope-correct closing keyword in the PR body, and is CI-green across all target operating systems plus the project's required checks — never by subagent self-report
+    description: Independently confirm each returned branch has its route's artifact (a plan, or a bug's reproducing test) plus a committed provenance file, a scope-correct closing keyword in the PR body, and is CI-green across all target operating systems plus the project's required checks — never by subagent self-report
     required: true
   - name: report
     description: Emit a one-row-per-item batch summary with assumptions notes for bulk human review, close already-resolved issues citing the resolving PR, never merge

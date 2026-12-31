@@ -388,7 +388,7 @@ _Pause point (gate): resolve per the Pause Protocol._ <!-- pause: gate -->
   prompt: "Phase {N}: {name}. Session: {sessionSlug}. Rigor: {rigorLevel}. Verify and report pass/fail with findings."
   ```
   _Pause point (gate): resolve per the Pause Protocol._ <!-- pause: gate -->
-  Pass → INTEGRATE. Fail → ask "fix / skip verification / stop." `fix`: re-enter EXECUTE (retry budget resets).
+  Pass → INTEGRATE. Fail → ask "fix / stop." Verification is never skipped. `fix`: re-enter EXECUTE (retry budget resets).
 
 ---
 

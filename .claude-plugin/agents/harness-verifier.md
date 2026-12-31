@@ -200,17 +200,10 @@ Use severity markers for critical findings: `**[CRITICAL]**` for blocking issues
 
 ### Verification Sign-Off
 
-After producing the report, request acceptance in plain text. Ask in plain text in your reply — do NOT route this through `emit_interaction`, `AskUserQuestion`, or any tool. `emit_interaction` records the prompt but does not display it to the human (the client collapses the call to "Called harness" and the rendered text only returns to the model); `AskUserQuestion` is Claude-Code-only and caps headers at 12 chars / 4 options. Plain text in your own message is the only channel that reliably reaches the human across every tool (Claude Code, Cursor, Codex, Gemini CLI). Present it as:
+Show the report in plain text in your reply. Do NOT route it through `emit_interaction`, `AskUserQuestion`, or any tool: text sent that way may never reach the human.
 
-```markdown
-Verification report: <VERDICT>. Accept and proceed?
-
-Context: <N artifacts checked, N gaps found>
-Impact: Accepting proceeds to code review. Declining requires gap resolution.
-Risk: <low if PASS, high if gaps remain>
-
-Proceed? (yes/no)
-```
+- **PASS:** do not ask for acceptance. Say that verification passed and how many artifacts were checked, then continue to Handoff and Transition.
+- **FAIL or INCOMPLETE:** stop. List the gaps and ask whether to fix them now or stop. Do not offer to proceed with gaps open.
 
 ### Handoff and Transition
 

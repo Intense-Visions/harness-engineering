@@ -92,6 +92,16 @@ For every local branch, gather evidence from two independent sources. Do not del
    git rev-list --left-right --count "origin/$branch...$branch"
    ```
 
+   When `origin/$branch` no longer exists (the `gone` class, and merged branches whose remote was deleted), that command fails. Compare with the final commit of the branch's PR instead, which the forge keeps after the branch is deleted:
+
+   ```bash
+   pr=$(gh pr list --head "$branch" --state all --limit 1 --json number --jq '.[0].number')
+   git fetch origin "refs/pull/$pr/head"
+   git rev-list --left-right --count "FETCH_HEAD...$branch"
+   ```
+
+   If there is no PR, or the fetch fails, nothing proves the commits exist elsewhere: treat the branch as `no-remote` and escalate it (step 2).
+
    The right-hand number must be `0`. Any candidate with unpushed commits is removed from the prune set and reported — no exceptions, no `-D` "because the PR merged".
 
 2. **Escalate every `no-remote` branch to the human individually.** Its commits exist only on this disk; deletion is irreversible. Name the branch, its commit count, and its last commit date, then ask. Never batch these into a confirmation for the whole sweep.

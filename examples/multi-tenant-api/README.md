@@ -88,7 +88,6 @@ Checks that specs in `docs/changes/` align with the implementation. If the spec 
 This project uses the `docs/changes/` convention:
 
 - `docs/changes/` — Specs and proposals organized by feature
-- `docs/changes/` — Proposals for new features (empty now, ready for use)
 
 When planning a new feature, create `docs/changes/<feature>/proposal.md` with your design.
 

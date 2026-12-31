@@ -21,7 +21,7 @@ Autonomous decide-stage orchestrator — sweep the backlog of pending architectu
 
 Phases:
 
-- select: Enumerate the pending-decision queue (undocumented decision points, decision-blocked work, parked forks), cross-check against existing ADRs, score and order via roadmap-pilot impact scoring, and pre-allocate a contiguous block of ADR numbers
+- select: Enumerate the pending-decision queue (undocumented decision points, decision-blocked work, parked forks), cross-check against existing ADRs, and score and order via roadmap-pilot impact scoring
 - confirm: Present the ranked batch in one round — already-decided points flagged for closure, each decision's key trade-off question as a fork, proposed concurrency — for a single up-front human approval
 - dispatch: Fan out worktree-isolated subagents, each running the real architecture-advisor pipeline for one decision and drafting docs/knowledge/decisions/NNNN-slug.md at status proposed, capped at the concurrency governor
 - verify: Independently confirm each returned branch has a well-formed drafted ADR (required frontmatter, unique sequential number, status proposed, Context/Decision/Consequences) and is CI-green across all target operating systems plus the project's required checks — never by subagent self-report

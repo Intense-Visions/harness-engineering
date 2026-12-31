@@ -236,7 +236,7 @@ const PINNED_CLASSES: Array<[string, string, string]> = [
   ['harness-code-review', 'If user confirms: proceed to create PR or merge.', 'irreversible'],
   ['harness-code-review', '"suggestedNext": "merge"', 'irreversible'],
   // N2: fix / override / skip after a failed check is a gate (D-G)
-  ['harness-autopilot', 'Fail → ask "fix / skip verification / stop."', 'gate'],
+  ['harness-autopilot', 'Fail → ask "fix / stop."', 'gate'],
   ['harness-autopilot', 'Ask "fix / skip integration / stop"', 'gate'],
   ['harness-autopilot', 'Blocking → ask "fix / override / stop."', 'gate'],
   ['harness-autopilot', '5. Blocking: ask "fix / override / stop."', 'gate'],

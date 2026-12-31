@@ -71,7 +71,7 @@
 3. **Assess password handling.** If password authentication exists:
    - Hashing algorithm: bcrypt, scrypt, or argon2 (not MD5, SHA-1, or SHA-256 without salt)
    - Salt: unique per user, generated with cryptographic RNG
-   - Password policy: minimum length, complexity requirements, breach database check
+   - Password policy: minimum length (15 characters, or 8 when a second factor is required), at least 64 allowed, and a breach database check. Do not require character types or periodic changes
    - Rate limiting on login attempts (brute force protection)
    - Account lockout or CAPTCHA after failed attempts
 
