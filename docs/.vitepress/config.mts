@@ -14,6 +14,7 @@ export default defineConfig({
       { text: 'Home', link: '/' },
       { text: 'Standard', link: '/standard/' },
       { text: 'Guides', link: '/guides/' },
+      { text: 'Case Studies', link: '/case-studies/' },
       { text: 'Reference', link: '/reference/' },
       { text: 'API', link: '/api/' }
     ],
@@ -38,6 +39,15 @@ export default defineConfig({
             { text: 'Comprehension Substrate', link: '/guides/comprehension-substrate' },
             { text: 'Trusted Autonomy', link: '/guides/trusted-autonomy' },
             { text: 'Review Provenance', link: '/guides/review-provenance' }
+          ]
+        }
+      ],
+      '/case-studies/': [
+        {
+          text: 'Case Studies',
+          items: [
+            { text: 'Overview', link: '/case-studies/' },
+            { text: 'Built Twice', link: '/case-studies/built-twice' }
           ]
         }
       ],
