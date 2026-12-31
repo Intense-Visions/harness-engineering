@@ -1,0 +1,12 @@
+diff --git a/packages/intelligence/src/outcome-eval/prompts.ts b/packages/intelligence/src/outcome-eval/prompts.ts
+--- a/packages/intelligence/src/outcome-eval/prompts.ts
++++ b/packages/intelligence/src/outcome-eval/prompts.ts
+@@ -45,7 +45,7 @@
+ - "unmetCriteria" lists the section criteria the change failed to meet; it is empty when the verdict is SATISFIED.
+ - Do NOT emit an "authority" field. Authority is computed downstream in TypeScript from (verdict, confidence) and must never come from you.
+ 
+-Return your judgment using the structured_output tool.`;
++Return your judgment as JSON that matches the required schema.`;
+ 
+ /**
+  * Per-field character cap for the diff and test-output blocks in the user

@@ -81,3 +81,7 @@ packages/graph/tests/fixtures/solutions/**
 # already deterministic, so keep prettier out of them entirely.
 .harness/comprehension/**
 .changeset/main-health-d4-ansi-grep-no-release.md
+
+# Prompt eval inputs and results: the runner checks a sha256 over these files, so
+# reformatting them would make it refuse to run.
+.claude/hillclimb/**

@@ -1,0 +1,65 @@
+{
+  "metrics": [
+    {
+      "id": "correct",
+      "label": "Correct",
+      "kind": "binary"
+    },
+    {
+      "id": "caught",
+      "label": "Bad caught",
+      "kind": "binary"
+    },
+    {
+      "id": "blocked",
+      "label": "Bad blocked",
+      "kind": "binary"
+    },
+    {
+      "id": "right_reason",
+      "label": "Right reason",
+      "kind": "binary"
+    },
+    {
+      "id": "passed_good",
+      "label": "Good passed",
+      "kind": "binary"
+    },
+    {
+      "id": "false_block",
+      "label": "Wrongly blocked",
+      "kind": "binary"
+    }
+  ],
+  "harness_paths": [
+    ".claude/hillclimb/outcome-eval/cases.json",
+    ".claude/hillclimb/outcome-eval/grading.mjs",
+    ".claude/hillclimb/outcome-eval/claude-isolated.mjs",
+    ".claude/hillclimb/outcome-eval/v1/change.patch",
+    "packages/intelligence/src/outcome-eval/evaluator.ts",
+    "packages/intelligence/src/outcome-eval/prompts.ts",
+    "packages/intelligence/src/outcome-eval/authority.ts",
+    "packages/intelligence/src/analysis-provider/claude-cli.ts",
+    "packages/intelligence/src/analysis-provider/structured-output.ts",
+    "packages/intelligence/src/analysis-provider/schema.ts"
+  ],
+  "perf_fields": [
+    {
+      "id": "latency_s",
+      "label": "Seconds"
+    },
+    {
+      "id": "in_tokens",
+      "label": "In tokens"
+    },
+    {
+      "id": "out_tokens",
+      "label": "Out tokens"
+    },
+    {
+      "id": "cli_calls",
+      "label": "CLI calls"
+    }
+  ],
+  "harness_sha": "0fd7de72b0b55496ec6a8aaf5d83bc9e27a2ce6d4fda132a1ca96623676d89c6"
+}

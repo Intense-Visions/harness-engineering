@@ -136,3 +136,10 @@ tmp-plugin-*-agents/
 # (it does not read .gitignore, so it is ALSO excluded via
 # architecture.excludePatterns in harness.config.json).
 _wt/
+
+# Prompt eval output: transcripts, the built report and run-loop scratch. Inputs,
+# scores and frozen reference answers are committed.
+.claude/hillclimb/**/traces/
+.claude/hillclimb/**/trajectory/
+.claude/hillclimb/**/report.html
+.claude/hillclimb/**/state.json
