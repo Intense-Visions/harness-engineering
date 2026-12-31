@@ -40,7 +40,7 @@ Phase 1: SELECT --> Phase 2: CONFIRM --> Phase 3: DISPATCH
 
 | Phase                | Purpose                                                                          | Exit Condition                                                            |
 | -------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| 1. SELECT            | Enumerate + cross-check the pending-decision queue, score, pre-allocate numbers  | Ranked `DecisionCandidate[]` with cross-check verdicts and detected forks |
+| 1. SELECT            | Enumerate + cross-check the pending-decision queue, score                        | Ranked `DecisionCandidate[]` with cross-check verdicts and detected forks |
 | 2. CONFIRM           | One up-front human round: approve/trim, answer forks, set concurrency            | Human-approved batch with answered forks and agreed concurrency           |
 | 3. DISPATCH          | Worktree-isolated subagents run the real advisor pipeline and draft one ADR each | Every confirmed decision returned a drafted ADR, parked, or failed        |
 | 4. VERIFY            | Independent drafted-ADR + all-OS-CI confirmation, never self-report              | Each returned draft marked verified / rejected / retry                    |
@@ -48,7 +48,7 @@ Phase 1: SELECT --> Phase 2: CONFIRM --> Phase 3: DISPATCH
 
 The five-phase spine, the concurrency governor, the artifact + all-OS-CI verification discipline, the worktree fan-out with its push-path caveat, and the never-silent invariant are the family-shared scaffolding — stated once in `docs/reference/fleet-family.md`. This skill states only what is specific to the **decide** stage: the pending-decision queue, advisor-drafting, and the human batch sign-off gate.
 
-### Phase 1: SELECT — Enumerate, Cross-Check, Score, Pre-Allocate
+### Phase 1: SELECT — Enumerate, Cross-Check, Score
 
 1. **Enumerate the pending-decision queue from a wide net.** Gather candidates from three sources and let the ranker judge:
    - **Undocumented decision points** — specs/proposals under `docs/changes/*/proposal.md` whose "Decisions made" / "Architectural Decisions" section names a decision with no matching ADR in `docs/knowledge/decisions/`.
@@ -61,7 +61,7 @@ The five-phase spine, the concurrency governor, the artifact + all-OS-CI verific
 
 3. **Score and order via `roadmap-pilot` impact scoring.** Do not rank ad-hoc. Reuse `harness-roadmap-pilot`'s impact scoring so selection is principled and reproducible; order the batch highest-impact first.
 
-4. **Pre-allocate a contiguous block of ADR numbers.** Scan `docs/knowledge/decisions/` for the highest existing number and assign each confirmed candidate the next sequential number. Pre-allocation by the orchestrator (not scan-and-increment inside each subagent) is what prevents the number collision when N subagents draft concurrently.
+4. **Do not assign ADR numbers here.** `manage_adr` assigns each number when the draft is written. Worktrees that start from the same base get the same number, so the orchestrator resolves duplicates in VERIFY.
 
 5. **Detect decision forks up front.** For each candidate, capture the decision's **key trade-off question** — the question the advisor's DISCOVER phase would otherwise ask interactively (e.g. "store as UTC or local?", "extend the existing table or add a new one?"). These _known_ forks are surfaced in CONFIRM. Do not attempt to answer them here.
 
@@ -75,7 +75,6 @@ The five-phase spine, the concurrency governor, the artifact + all-OS-CI verific
      score,              // roadmap-pilot impact score
      crossCheck,         // "novel" | "already-decided"
      existingAdr,        // set when crossCheck = already-decided
-     allocatedAdrNumber, // pre-allocated NNNN for the draft
      forks,              // the advisor's key trade-off question(s) (may be empty)
    }
    ```
@@ -94,9 +93,9 @@ The five-phase spine, the concurrency governor, the artifact + all-OS-CI verific
 
 ### Phase 3: DISPATCH — Worktree Advisor Fan-Out With a Concurrency Governor
 
-1. **One worktree-isolated subagent per confirmed decision.** Each subagent is briefed to run the **real** per-item decide pipeline for its one decision: `harness-architecture-advisor` in autonomous mode (ANALYZE the codebase → PROPOSE options with trade-offs → DOCUMENT the chosen option as an ADR, persisted through the `manage_adr` tool — see step 2). It does not hand-write the ADR to skip the advisor, and it does not accept the decision — the drafted ADR the advisor leaves behind is what VERIFY checks for. Feed the decision's answered forks from CONFIRM and its pre-allocated ADR number into the brief.
+1. **One worktree-isolated subagent per confirmed decision.** Each subagent is briefed to run the **real** per-item decide pipeline for its one decision: `harness-architecture-advisor` in autonomous mode (ANALYZE the codebase → PROPOSE options with trade-offs → DOCUMENT the chosen option as an ADR, persisted through the `manage_adr` tool — see step 2). It does not hand-write the ADR to skip the advisor, and it does not accept the decision — the drafted ADR the advisor leaves behind is what VERIFY checks for. Feed the decision's answered forks from CONFIRM into the brief.
 
-2. **Draft to the canonical decisions directory at `status: proposed` via `manage_adr`.** The subagent persists the drafted record with the `mcp__harness__manage_adr` tool (`action: "create"`, passing `title`, `context`, `decision`, `consequences`, and the decision's `tier`/`source`), **not** by hand-writing the markdown. `manage_adr` is the canonical write mechanism: it allocates the next collision-free number (`max(existing) + 1`, zero-padded per #1323 — never re-minting a number even across the on-disk gaps and duplicates), emits the repo's required frontmatter and the Context/Decision/Consequences sections, and defaults `status` to `proposed` — the explicit never-auto-accept marker that distinguishes a fleet draft from an accepted decision. The orchestrator's pre-allocated number from SELECT is the _expected_ value VERIFY reconciles against the number the tool actually minted (per-worktree `max+1` from a shared base plus the merge order the orchestrator plans); writing through `manage_adr` in the canonical location makes the batch reviewable as ordinary ADR diffs. The subagent still owns the drafting and verification — the advisor decides _what_ the record says; `manage_adr` is only _how_ it is written.
+2. **Draft to the canonical decisions directory at `status: proposed` via `manage_adr`.** The subagent persists the drafted record with the `mcp__harness__manage_adr` tool (`action: "create"`, passing `title`, `context`, `decision`, `consequences`, and the decision's `tier`/`source`), **not** by hand-writing the markdown. `manage_adr` is the canonical write mechanism: it allocates the next collision-free number (`max(existing) + 1`, zero-padded per #1323 — never re-minting a number even across the on-disk gaps and duplicates), emits the repo's required frontmatter and the Context/Decision/Consequences sections, and defaults `status` to `proposed` — the explicit never-auto-accept marker that distinguishes a fleet draft from an accepted decision. The number is provisional until VERIFY, because each worktree counts from its own base; writing through `manage_adr` in the canonical location makes the batch reviewable as ordinary ADR diffs. The subagent still owns the drafting and verification — the advisor decides _what_ the record says; `manage_adr` is only _how_ it is written.
 
 3. **Cap concurrency at the governor (default 2, max ~3).** This is the machine-storm limit: beyond roughly three concurrent draft agents the compound load produces flaky failures that are indistinguishable from real ones. Never exceed the confirmed concurrency to "go faster" — a stormed batch is slower once you account for re-runs.
 
@@ -112,9 +111,10 @@ The five-phase spine, the concurrency governor, the artifact + all-OS-CI verific
 
 1. **Never accept a subagent's self-report as verification.** "The advisor ran and the ADR is drafted" is a claim to be checked, not a result. For each returned branch, the orchestrator independently confirms the evidence itself.
 
-2. **Require the drafted-ADR artifact.** Confirm the branch carries a **well-formed** ADR at its pre-allocated `docs/knowledge/decisions/NNNN-<slug>.md`:
-   - Required frontmatter (`number`, `title`, `date`, `status: proposed`, `tier`, `source`) with a **unique** number matching its pre-allocation.
+2. **Require the drafted-ADR artifact.** Confirm the branch carries a **well-formed** ADR at `docs/knowledge/decisions/NNNN-<slug>.md`:
+   - Required frontmatter (`number`, `title`, `date`, `status: proposed`, `tier`, `source`) with a number that matches the filename.
    - The three required sections — Context, Decision, Consequences — each non-empty.
+   - A **unique** number: no other draft in the batch, no open PR and nothing on current `main` uses it. Drafts written in parallel often share one, and that is not the subagent's fault. Keep the number on the highest-ranked draft and give each other one the next free number: rename the file, change `number` in its frontmatter and any mention of its own number, and push. Do this before the CI check, so CI runs on the final number.
 
    A branch with **no drafted ADR, a malformed one, or one already flipped to `accepted`** did not run the real pipeline as required — regardless of what the subagent reported. Reject it (or retry once); it is never carried into sign-off as-is.
 
@@ -185,13 +185,13 @@ The five-phase spine, the concurrency governor, the artifact + all-OS-CI verific
 
 | Rationalization                                                                            | Reality                                                                                                                                                                                  |
 | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "The subagent reported the advisor ran and the ADR is drafted, so it did"                  | A self-report is a claim, not evidence. Independently confirm a well-formed `proposed` ADR exists at its pre-allocated number and CI is green — or the decision did not run.             |
+| "The subagent reported the advisor ran and the ADR is drafted, so it did"                  | A self-report is a claim, not evidence. Independently confirm a well-formed `proposed` ADR exists with a unique number and CI is green — or the decision did not run.                    |
 | "The draft passed VERIFY and reads well — I'll mark it accepted and save the human a step" | Never auto-accept. VERIFY proves the draft is well-formed, not that the decision is right. The `proposed` → `accepted` flip requires an explicit human sign-off.                         |
 | "CI is green on Linux, this draft is ready"                                                | Green on one OS is not green. Sign-off-ready requires all target operating systems plus the project's required checks. A subset-red branch is reported failed, not carried.              |
 | "This decision's fork is small — I'll just guess and keep the batch moving"                | Unforeseen questions **park and report**; they are never silently guessed mid-flight. Guessing buries an unstated assumption in an ADR the reviewer cannot see.                          |
 | "I'll hand-write this ADR — it's faster than running the advisor"                          | Dogfood the real advisor pipeline. A hand-written ADR skips the ANALYZE/PROPOSE trade-off surfacing the drafts depend on, leaves no evidence the pipeline ran, and fails VERIFY.         |
 | "This decision looks new to me, no need to check existing ADRs"                            | Cross-check every candidate against `docs/knowledge/decisions/`. An already-decided point re-drafted is duplicate work and a conflicting ADR; decided points get closed, not re-drafted. |
-| "Each subagent can just scan-and-increment for its ADR number"                             | Under concurrent fan-out, scan-and-increment collides — two subagents claim the same number. Numbers are **pre-allocated by the orchestrator** in SELECT, one per decision.              |
+| "`manage_adr` picked the number, so it must be unique"                                     | It is unique only within one worktree. Drafts written in parallel can share a number. The orchestrator checks the whole batch in VERIFY and renumbers duplicates.                        |
 | "Bumping concurrency to six will finish the batch sooner"                                  | Beyond ~3 concurrent draft agents is the machine-storm zone — compound load produces flaky failures that cost more in re-runs than the extra parallelism saves.                          |
 
 ## Red Flags
@@ -217,7 +217,6 @@ Phase 1: SELECT
   Cross-check vs docs/knowledge/decisions/:
     - "token store: UTC vs local"  -> already-decided (existing ADR) -> flag for closure
   Scored 5 survivors via roadmap-pilot impact scoring; ordered highest-first.
-  Pre-allocated the next five free ADR numbers N..N+4 (one per survivor).
   Detected forks: 2
     - "audit log": extend existing table vs new table?
     - "retry policy": fixed backoff vs exponential?
@@ -229,14 +228,14 @@ Phase 2: CONFIRM  [checkpoint:human-verify]
 
 Phase 3: DISPATCH (governor = 2)
   4 worktree-isolated subagents, 2 at a time, each running the real
-  architecture-advisor for its one decision; answered forks + allocated numbers fed in.
+  architecture-advisor for its one decision; answered forks fed in.
   Each drafts docs/knowledge/decisions/NNNN-slug.md at status: proposed.
   Decision "cache strategy" hits an UNFORESEEN question (per-tenant vs global cache)
     -> parks and reports; the other 3 continue.
 
 Phase 4: VERIFY (independent — no self-report)
   decision A: well-formed proposed ADR N present, CI green all 3 OS + enforce + harness -> verified
-  decision B: well-formed proposed ADR N+1 present, CI green all 3 OS -> verified
+  decision B: also drafted as N -> renumbered to N+1; well-formed, CI green all 3 OS -> verified
   decision C: NO ADR on the branch (self-reported "drafted") -> REJECTED (hand-waved, not piped)
   decision D: parked in DISPATCH -> not verified (question awaits human)
 
@@ -255,7 +254,7 @@ Phase 5: SIGN-OFF + REPORT
 
 ### Example: Rejecting a hand-waved ADR
 
-A subagent returns a branch and reports "done — advised the decision, ADR drafted, CI green." VERIFY looks for the pre-allocated `docs/knowledge/decisions/NNNN-<slug>.md` and finds nothing (or finds a stub with an empty Decision section): there is no well-formed `proposed` ADR. The decision was hand-waved, short-cutting the real advisor pipeline. Per the Iron Law it is **rejected** (retried once, still no well-formed draft → reported as "did not run the advisor pipeline"), never carried into sign-off. The batch's other verified drafts proceed to the sign-off pass unaffected.
+A subagent returns a branch and reports "done — advised the decision, ADR drafted, CI green." VERIFY looks for the drafted `docs/knowledge/decisions/NNNN-<slug>.md` and finds nothing (or finds a stub with an empty Decision section): there is no well-formed `proposed` ADR. The decision was hand-waved, short-cutting the real advisor pipeline. Per the Iron Law it is **rejected** (retried once, still no well-formed draft → reported as "did not run the advisor pipeline"), never carried into sign-off. The batch's other verified drafts proceed to the sign-off pass unaffected.
 
 ## Test Scenarios
 

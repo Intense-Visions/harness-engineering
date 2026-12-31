@@ -898,7 +898,7 @@ Tier 1 violations are non-negotiable blockers. If a Tier 1 violation is detected
 
 4. **Classify violations by tier:**
    - **Tier 1 (error, block commit):** Cyclomatic complexity > 15, circular dependencies, hotspot in top 5%
-   - **Tier 2 (warning, block merge):** Complexity > 10, nesting > 4, fan-out > 10, size budget exceeded
+   - **Tier 2 (warning, block merge):** Complexity > 10, nesting > 4, size budget exceeded. Fan-out > 15 is also a Tier 2 warning, but it does not block merge
    - **Tier 3 (info, no gate):** File length > 300, fan-in > 20, transitive depth > 30
 
 5. **If Tier 1 violations found,** report them immediately and STOP. Do not proceed to benchmarks. The violations must be fixed first.
@@ -998,7 +998,7 @@ This phase runs only when `.bench.ts` files exist in the project. If none are fo
 
 1. **Tier 1 violations present** — FAIL. Block commit and merge. List all Tier 1 violations with their locations and values. The developer must fix these before proceeding.
 
-2. **Tier 2 violations present, no Tier 1** — WARN. Allow commit but block merge until addressed. List all Tier 2 violations. These must be resolved before the PR can be merged.
+2. **Tier 2 violations present, no Tier 1** — WARN. Allow commit but block merge until addressed. List all Tier 2 violations. These must be resolved before the PR can be merged, except fan-out, which is reported but never blocks.
 
 3. **Only Tier 3 or no violations** — PASS. Proceed normally. Log Tier 3 violations as informational notes.
 
@@ -1035,11 +1035,11 @@ This phase runs only when `.bench.ts` files exist in the project. If none are fo
 
 ## Tier Classification
 
-| Tier | Severity | Gate         | Examples                                                                                            |
-| ---- | -------- | ------------ | --------------------------------------------------------------------------------------------------- |
-| 1    | error    | Block commit | Cyclomatic complexity > 15, >5% regression on critical path, hotspot in top 5%, circular dependency |
-| 2    | warning  | Block merge  | Complexity > 10, nesting > 4, >10% regression elsewhere, fan-out > 10, size budget exceeded         |
-| 3    | info     | None         | File length > 300 lines, fan-in > 20, transitive depth > 30, >5% non-critical regression            |
+| Tier | Severity | Gate         | Examples                                                                                                     |
+| ---- | -------- | ------------ | ------------------------------------------------------------------------------------------------------------ |
+| 1    | error    | Block commit | Cyclomatic complexity > 15, >5% regression on critical path, hotspot in top 5%, circular dependency          |
+| 2    | warning  | Block merge  | Complexity > 10, nesting > 4, >10% regression elsewhere, size budget exceeded; fan-out > 15 (does not block) |
+| 3    | info     | None         | File length > 300 lines, fan-in > 20, transitive depth > 30, >5% non-critical regression                     |
 
 ## Success Criteria
 

@@ -48,7 +48,7 @@ phases:
     description: Fan out worktree-isolated subagents for FIX-tier findings that re-confirm the evidence in their own worktree, run the real brainstorming then autopilot pipeline, add a regression test that fails before the fix where the finding is code-side, and self-review their own diff with the OWASP and CWE security reviewer; FILE-tier findings produce evidence packets instead of branches, and any item that proves structural mid-flight re-tiers to FILE and parks
     required: true
   - name: verify
-    description: Independently confirm each returned FIX-tier branch has a plan artifact plus autopilot-state, that the original evidence no longer reproduces, that the branch introduces no new security finding, and that CI is green across all OS; confirm each FILE-tier item exists with a named evidence class and trace and is not a duplicate — never by subagent self-report
+    description: Independently confirm each returned FIX-tier branch has its route's pipeline artifact, that the original evidence no longer reproduces, that the branch introduces no new security finding, and that CI is green across all OS; confirm each FILE-tier item exists with a named evidence class and trace and is not a duplicate — never by subagent self-report
     required: true
   - name: report
     description: Emit a one-row-per-item batch summary with evidence class, tier, verdict, PR or issue link, assumptions, and parked or re-tiered items, plus the aggregate evidence-gate discard count, reporting any secret by location and type only, and never merge

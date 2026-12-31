@@ -39,7 +39,7 @@ type: rigid
 tier: 2
 phases:
   - name: select
-    description: Enumerate the pending-decision queue (undocumented decision points, decision-blocked work, parked forks), cross-check against existing ADRs, score and order via roadmap-pilot impact scoring, and pre-allocate a contiguous block of ADR numbers
+    description: Enumerate the pending-decision queue (undocumented decision points, decision-blocked work, parked forks), cross-check against existing ADRs, and score and order via roadmap-pilot impact scoring
     required: true
   - name: confirm
     description: Present the ranked batch in one round — already-decided points flagged for closure, each decision's key trade-off question as a fork, proposed concurrency — for a single up-front human approval

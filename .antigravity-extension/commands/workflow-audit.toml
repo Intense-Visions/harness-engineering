@@ -180,7 +180,7 @@ Proceed to REPORT.
 - **No "healthy" verdict without resolving every path filter.** M1 must run against the real `git ls-files` output for every glob. A filter you did not resolve is a filter you did not audit.
 - **No skipping Phase 3 on a clean Phase 2.** The costliest defects (documented-but-unwired gates, injection) are judgment checks. Mechanical-clean is not audit-clean.
 - **No finding without file:line and a suggested patch.** A finding the user cannot act on in one step is not done.
-- **Do not modify workflow files.** This skill audits and proposes patches; applying them is the user's decision. Auto-applying CI changes from an audit is how gates get broken twice.
+- **Do not modify workflow files.** This skill audits and proposes patches; applying them is the user's decision. `cicd-fleet` applies a proposed patch only for an item the user confirmed in its batch, as a separate step after this audit. Auto-applying CI changes from an audit is how gates get broken twice.
 
 ## Harness Integration
 

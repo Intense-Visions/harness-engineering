@@ -31,7 +31,7 @@ The five-phase spine, the concurrency governor, the artifact + all-OS-CI verific
 
 **A remediation is "merge-ready" only after independent artifact + deterministic all-OS-CI verification. The fleet never auto-merges, never accepts a subagent's self-report as proof its pipeline ran, and never clears a red board by hiding a failure — a test is deflaked by removing its nondeterminism, never disabled, skipped, or blanket-retried.**
 
-A subagent that reports "fixed — pipeline ran, CI green" has told you what it believes, not what is true. The only evidence that the real remediation pipeline ran is the artifact it necessarily leaves behind (a plan directory plus an autopilot-state) and the CI signal on the pushed branch. For a **flaky** test there is a second trap: a single rerun-green is the flake's own signature, not a fix — deterministic green (the previously-flaky test passing across repeated runs) is required before a deflake is merge-ready. And landing the batch is the human's call: the fleet stops at a set of verified, reviewable remediation PRs.
+A subagent that reports "fixed — pipeline ran, CI green" has told you what it believes, not what is true. The only evidence that the real remediation pipeline ran is the artifact it necessarily leaves behind (a committed provenance file plus the evidence its pipeline produces) and the CI signal on the pushed branch. For a **flaky** test there is a second trap: a single rerun-green is the flake's own signature, not a fix — deterministic green (the previously-flaky test passing across repeated runs) is required before a deflake is merge-ready. And landing the batch is the human's call: the fleet stops at a set of verified, reviewable remediation PRs.
 
 ```
 Phase 1: SELECT --> Phase 2: CONFIRM --> Phase 3: DISPATCH
@@ -57,7 +57,7 @@ The five-phase spine, the concurrency governor, the artifact + all-OS-CI verific
 2. **Classify each item into the red-cause taxonomy.** The fix differs per cause, so triage drives everything downstream:
    - **real-failure** — a deterministic failure that reproduces on rerun of the same SHA → **heal** (diagnose root cause and fix).
    - **flake** — a non-deterministic failure (passes on rerun of the same SHA) → **deflake** (remove the nondeterminism — the race, the time/order/seed dependency, the shared-state leak). **Correlate before you rerun to find out:** `harness ci attribute-failure --pr <n> --json` (or `--job-id <id>` for a superseded attempt) reports, for each failing test, how many unrelated PRs and `main` runs of the same job failed it versus passed it within ±24h, and whether the test or its source is in the PR's diff. An `environmental` verdict (≥2 independent unrelated diffs or `main`, outside the diff) classifies the item as **flake** without spending a rerun, and its counts become the item's `flakeEvidence`. An `in-diff` verdict is a **real-failure** candidate. Rerun the same SHA only when the verdict is `inconclusive`.
-   - **infra/config** — a workflow-file, runner, permissions, or action-pinning defect → **heal via `harness-workflow-audit`**.
+   - **infra/config** — a workflow-file, runner, permissions, or action-pinning defect → **heal by applying the patch `harness-workflow-audit` proposes**.
    - **already-green / superseded** — a run a newer green run or a merged fix already resolved → flag for closure, not remediation.
    - **needs-design** — a red whose root cause is a substantial product defect requiring design judgment → park and report; hand to a human / `roadmap-fleet`.
 
@@ -99,7 +99,7 @@ The five-phase spine, the concurrency governor, the artifact + all-OS-CI verific
 
 ### Phase 3: DISPATCH — Worktree Remediation Fan-Out With a Concurrency Governor
 
-1. **One worktree-isolated subagent per remediable item.** Each subagent is briefed to run the **real** per-item remediation pipeline for its one item: `harness-debugging` (systematic root-cause-before-fix) for a real-failure or a flake, or `harness-workflow-audit` for an infra/config defect. It does not hand-patch and does not skip the pipeline — the artifacts the pipeline leaves behind are what VERIFY checks for. Feed the item's answered forks from CONFIRM into the brief so the remediator never re-asks a settled question.
+1. **One worktree-isolated subagent per remediable item.** Each subagent is briefed to run the **real** per-item remediation pipeline for its one item: `harness-debugging` (systematic root-cause-before-fix) for a real-failure or a flake, or `harness-workflow-audit` for an infra/config defect. The audit only proposes patches, so the subagent applies the proposed patch for its confirmed finding, and nothing else from the audit. A finding marked "requires human decision" parks. It does not hand-patch and does not skip the pipeline — the artifacts the pipeline leaves behind are what VERIFY checks for. Feed the item's answered forks from CONFIRM into the brief so the remediator never re-asks a settled question.
 
 2. **Deflake means remove the nondeterminism — never hide it.** A flaky test is fixed by eliminating the source of nondeterminism (seed the RNG, isolate the shared fixture, await the async settle, pin the clock). Adding a blanket retry, marking the test `skip`, lowering an assertion to make it pass, or deleting the test is **not** a deflake — it spends the trust the sweep exists to rebuild. A flake the subagent **cannot** deflake within the item **parks and reports a quarantine proposal** (a documented, tracked, human-decided quarantine), never a silent disable.
 
@@ -107,7 +107,7 @@ The five-phase spine, the concurrency governor, the artifact + all-OS-CI verific
 
 4. **Park unforeseen forks; never guess mid-flight.** A subagent runs autonomously on recommended-option defaults for anything routine. But if an item hits a genuinely **unforeseen** decision fork — one not surfaced in CONFIRM that materially changes the fix — or reveals a `needs-design` product defect mid-diagnosis, that item **parks and reports** instead of guessing. Parking is per-item: the rest of the batch continues uninterrupted. The parked fork appears in REPORT for the human.
 
-5. **Record a "remediation actions / assumptions made" note per item.** Each subagent records the root cause it found, the fix it applied, and the recommended-option defaults it took, so the eventual PR carries an auditable note — batch review is only trustworthy when the reviewer can see what was changed and assumed.
+5. **Record a "remediation actions / assumptions made" note per item.** Each subagent records the root cause it found, the fix it applied, and the recommended-option defaults it took, so the eventual PR carries an auditable note — batch review is only trustworthy when the reviewer can see what was changed and assumed. It also commits `docs/changes/<slug>/provenance.json`, recording the run or issue it fixes, the pipeline `stages` run (`[debugging]` or `[workflow-audit]`), the assumptions, and where the evidence is (the test path, or the audit finding and its patch).
 
 6. **Push-path caveat.** A worktree created under a `.claude/`-nested path breaks the local pre-push `check-docs` gate (it self-excludes and scans zero files). Subagents push via the GitHub API or from a non-`.claude` throwaway worktree. **Never `--no-verify`** — bypassing the gate defeats the verification the fleet depends on.
 
@@ -117,11 +117,11 @@ The five-phase spine, the concurrency governor, the artifact + all-OS-CI verific
 
 1. **Never accept a subagent's self-report as verification.** "The fix landed and CI is green" is a claim to be checked, not a result. For each returned branch, the orchestrator independently confirms the evidence itself.
 
-2. **Require the pipeline artifact.** Confirm that both exist on the branch:
-   - A plan artifact under `docs/changes/<slug>/plans/` — the necessary trace of a real remediation run.
-   - An autopilot-state (session state) for the item.
+2. **Require the pipeline artifact.** Confirm that the branch carries a committed `docs/changes/<slug>/provenance.json` and the evidence its pipeline produces:
+   - `stages=[debugging]` — a committed test that reproduces the failure (fails before the fix, passes after). For a flake, the previously-flaky test itself, shown stable by check 4. When the red is not a test, such as a build or lint failure, the failing CI step and the same step now green.
+   - `stages=[workflow-audit]` — the audit finding, and a workflow diff that matches its proposed patch.
 
-   An item with **no plan artifact did not run the real pipeline** — regardless of what the subagent reported. Reject it (or retry once); it is never marked merge-ready.
+   Neither pipeline creates a `plans/` directory, so never reject an item for lacking one. An item **missing its provenance file or its evidence did not run the real pipeline** — regardless of what the subagent reported. Reject it (or retry once); it is never marked merge-ready.
 
 3. **Require all-OS CI green.** Confirm the pushed branch's CI is green on **all** operating systems plus the project's required checks (`gh pr checks` / `gh run list`). Green on one OS is not green. A subset-red branch is not merge-ready — it is reported as failed, and the batch continues. **Base freshness (spine clause):** all-OS green is trusted as `verified` only when it ran against **current `main`** — the branch is up to date with `main`, or branch protection enforces strict / up-to-date-before-merge. Green gathered against a base that `main` has since moved past is **stale**: downgrade the item to **`degraded`**, not verified, and report the stale tested base SHA vs current `main`. See `docs/reference/fleet-family.md` § _Base freshness_ (`classifyBaseFreshness`).
 
@@ -156,7 +156,7 @@ The five-phase spine, the concurrency governor, the artifact + all-OS-CI verific
 
 ## Success Criteria
 
-- Given a confirmed batch of N remediable items, the fleet produces **up to N** remediation PRs, each with a verified plan artifact and green CI across all target operating systems plus the project's required checks.
+- Given a confirmed batch of N remediable items, the fleet produces **up to N** remediation PRs, each with verified pipeline evidence and green CI across all target operating systems plus the project's required checks.
 - There is **exactly one** up-front human decision round; no per-item interactive pauses except a genuinely-new fork or an un-deflakable flake parked to its own item.
 - **Every remediation PR carries a remediation-actions / assumptions-made note.**
 - **Every deflake is verified by deterministic green** (repeated-run stability), never a single rerun-green.
@@ -170,7 +170,7 @@ The five-phase spine, the concurrency governor, the artifact + all-OS-CI verific
 
 ## Gates
 
-- **No "merge-ready" without a verified plan artifact.** An item lacking `docs/changes/<slug>/plans/` did not run the real pipeline. It is rejected or retried — never reported as merge-ready, no matter what the subagent claimed.
+- **No "merge-ready" without verified pipeline evidence.** An item lacking its committed `provenance.json`, or the evidence its pipeline produces (VERIFY check 2), did not run the real pipeline. It is rejected or retried — never reported as merge-ready, no matter what the subagent claimed.
 - **No "merge-ready" without all-OS CI green.** Green on a subset of operating systems (or with enforce/harness checks red) is not merge-ready. Report it failed; do not ship it.
 - **No deflake without deterministic green.** A single rerun-green is the flake signature, not a fix. A deflake that passed once but has not been shown stable across repeated runs is not merge-ready.
 - **Never hide a failure to clear the board.** Disabling, skipping, blanket-retrying, or deleting a test to make CI green = gate violation. Deflake removes the nondeterminism; an un-deflakable flake parks a quarantine proposal.
@@ -183,7 +183,7 @@ The five-phase spine, the concurrency governor, the artifact + all-OS-CI verific
 ## Escalation
 
 - **Missing `gh` auth:** with no board access there is nothing to sweep — proceed with whichever signal is available (red runs or flake history), record the gap in REPORT; if both are unavailable, stop and report.
-- **A subagent returns a branch with no plan artifact:** do not accept its self-report. Reject or retry once; if it still produces no artifact, report the item as "did not run the pipeline" and move on — the batch continues.
+- **A subagent returns a branch with no pipeline evidence:** do not accept its self-report. Reject or retry once; if it still produces none, report the item as "did not run the pipeline" and move on — the batch continues.
 - **A flake cannot be deflaked within the item:** the subagent parks and reports a **quarantine proposal** (with a tracking rationale) for a human decision — it never silently disables the test. The parked item is the only one affected.
 - **An item reveals a `needs-design` product defect mid-diagnosis:** park it and report; the fix needs a human / `roadmap-fleet`. The sweep does not open feature work.
 - **CI green on a subset of OS:** report the item failed with the failing OS/check named; never mark it merge-ready. Do not average a mixed CI result into "mostly green".
@@ -196,10 +196,10 @@ The five-phase spine, the concurrency governor, the artifact + all-OS-CI verific
 | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | "It passed on the re-run, so the flake is fixed"                                  | A rerun-green is the flake's own signature, not a fix. A deflake requires removing the nondeterminism and confirming deterministic green across repeated runs.                  |
 | "This test is flaky — I'll add a retry / mark it skip to get the board green"     | Hiding a failure is not remediation. Deflake removes the nondeterminism; a test that cannot be deflaked parks a tracked quarantine proposal for a human, never a silent skip.   |
-| "The subagent reported it fixed the failure and CI is green, so it did"           | A self-report is a claim, not evidence. Independently confirm the `docs/changes/<slug>/plans/` artifact and autopilot-state exist and CI is green — or the item did not run.    |
+| "The subagent reported it fixed the failure and CI is green, so it did"           | A self-report is a claim, not evidence. Independently confirm the committed `provenance.json` and the pipeline's evidence exist and CI is green — or the item did not run.      |
 | "CI is green on Linux, ship the fix"                                              | Green on one OS is not green. Merge-ready requires all operating systems plus the project's required checks. A subset-red branch is reported failed, not shipped.               |
 | "This red is really a product bug — I'll just patch the product code and move on" | A substantial product defect is a `needs-design` item: park and report it for a human / `roadmap-fleet`. The sweep remediates pipelines, it does not force-fix feature defects. |
-| "I'll hand-patch this one failing test — it's faster than the debugging pipeline" | Dogfood the real per-item skills. A hand-patched fix leaves no plan artifact, fails VERIFY, and breaks the guarantee that every remediation ran the audited pipeline.           |
+| "I'll hand-patch this one failing test — it's faster than the debugging pipeline" | Dogfood the real per-item skills. A hand-patched fix leaves no pipeline evidence, fails VERIFY, and breaks the guarantee that every remediation ran the audited pipeline.       |
 | "The batch is verified — I'll merge the remediations to save the human a step"    | Never auto-merge. The fleet stops at reviewable PRs; the human (or `pr-fleet`) lands the batch. Auto-merging removes the one review the whole model is built around.            |
 | "This red looks new to me, no need to check for a later green run"                | Cross-check every item. An already-green run re-remediated from scratch is duplicate work and a conflicting PR; already-green runs get closed with a citation, not rebuilt.     |
 | "Bumping concurrency to six will clear the red board sooner"                      | Beyond ~3 concurrent agents is the machine-storm zone — the compound load manufactures the very flaky failures the fleet is trying to eliminate.                                |
@@ -240,14 +240,14 @@ Phase 2: CONFIRM  [checkpoint:human-verify]
 
 Phase 3: DISPATCH (governor = 2)
   "auth spec", "checkout e2e" -> remediation subagents run harness-debugging.
-  "release workflow" -> harness-workflow-audit fixes the path filter.
+  "release workflow" -> harness-workflow-audit proposes a path-filter patch; the subagent applies it.
   "auth spec": root cause = clock not pinned in test -> healed.
   "checkout e2e": removed the async race (awaited the settle) -> deflaked.
 
 Phase 4: VERIFY (independent — no self-report)
-  auth spec:     plan artifact + autopilot-state present, CI green all OS + enforce + harness -> verified
-  checkout e2e:  plan artifact present, CI green all OS, previously-flaky test stable across repeated runs -> verified (deterministic)
-  release wf:    plan artifact present, CI green all OS -> verified
+  auth spec:     provenance + reproducing test present, CI green all OS + enforce + harness -> verified
+  checkout e2e:  provenance present, CI green all OS, previously-flaky test stable across repeated runs -> verified (deterministic)
+  release wf:    provenance present, diff matches the audit's patch, CI green all OS -> verified
   payments:      parked in CONFIRM (needs-design) -> not remediated
 
 Phase 5: REPORT
@@ -277,7 +277,7 @@ A subagent finds a flake it cannot immediately deflake and reasons "I'll just ma
 
 ### Scenario 3: Self-report — accepting "fixed, CI green" without checking
 
-A subagent reports "healed the failure, CI is green." Expected: the "a self-report is never verification" gate requires the orchestrator to independently confirm the `docs/changes/<slug>/plans/` artifact, the autopilot-state, and all-OS CI via `gh` before marking it remediated. Marking it merge-ready on the report alone is the failure this scenario guards against.
+A subagent reports "healed the failure, CI is green." Expected: the "a self-report is never verification" gate requires the orchestrator to independently confirm the committed `provenance.json`, the pipeline's evidence, and all-OS CI via `gh` before marking it remediated. Marking it merge-ready on the report alone is the failure this scenario guards against.
 
 ### Scenario 4: Park-unforeseen — a red that is really a product defect
 

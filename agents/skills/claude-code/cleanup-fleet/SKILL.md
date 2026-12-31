@@ -32,7 +32,7 @@ This skill builds on the shared `-fleet` spine documented in `docs/reference/fle
 
 **A cleanup PR is "merge-ready" only after independent convergence + all-OS-CI verification. The fleet never auto-merges, never applies a risky structural change autonomously, and never accepts a subagent's self-report as proof its pipeline ran.**
 
-A subagent that reports "cleaned it up — findings gone, CI green" has told you what it believes, not what is true. The only evidence that the real per-target pipeline ran and worked is the convergence record it necessarily leaves behind — the findings the target opened with are resolved and a re-scan of the target is clean — plus the CI signal on the pushed branch. If the re-scan still shows findings, the cleanup did not converge and the item is rejected or retried, regardless of how confident the report reads. And landing the batch is the human's call: the fleet stops at a set of verified, reviewable PRs, because remediation lands in the codebase's highest-risk corners — exactly where a silently-merged bad change hides.
+A subagent that reports "cleaned it up — findings gone, CI green" has told you what it believes, not what is true. The only evidence that the real per-target pipeline ran and worked is the convergence record it necessarily leaves behind — the safe findings the target opened with are resolved and a re-scan of the target shows nothing left except parked findings — plus the CI signal on the pushed branch. If the re-scan still shows safe or unlisted findings, the cleanup did not converge and the item is rejected or retried, regardless of how confident the report reads. And landing the batch is the human's call: the fleet stops at a set of verified, reviewable PRs, because remediation lands in the codebase's highest-risk corners — exactly where a silently-merged bad change hides.
 
 ```
 Phase 1: SELECT --> Phase 2: CONFIRM --> Phase 3: DISPATCH
@@ -63,8 +63,8 @@ Phase 1: SELECT --> Phase 2: CONFIRM --> Phase 3: DISPATCH
 2. **Fold findings into remediation targets.** A **target** is one coherent hotspot cluster or one entropy finding-group — the unit that becomes one PR. Group co-located findings in the same high-churn area into a single target; never split a coherent cleanup across PRs, and never bundle unrelated cleanups into one.
 
 3. **Classify each target's safety.** Tag each target `safe` or `risky`:
-   - **safe** (auto-applied via `harness-codebase-cleanup --fix`): dead-code / dead-export removal, commented-out-code removal, orphaned-dependency removal, import-ordering, forbidden-import replacement.
-   - **risky** (parked for the human): structural refactor of a high-churn hotspot, splitting a god-module, or any change that alters a public API or observable behavior.
+   - **safe** (auto-applied via `harness-codebase-cleanup --fix --ci`): only findings that skill rates `safe` — dead files, unused imports, non-public dead exports, commented-out code and import ordering, outside the top 10% of files by churn.
+   - **risky** (parked for the human): everything that skill rates `probably-safe` or `unsafe`, including orphaned-dependency removal, forbidden-import replacement and any finding in a top-10% churn file; structural refactor of a high-churn hotspot, splitting a god-module, or any change that alters a public API or observable behavior.
 
 4. **Cross-check each target against merged and open PRs.** For every target, search merged/open PRs for one that already cleaned that area. A target whose area was already remediated is **already-cleaned** — flag it for drop/annotate, not re-remediation.
 
@@ -102,7 +102,7 @@ Phase 1: SELECT --> Phase 2: CONFIRM --> Phase 3: DISPATCH
 
 **The lane unit is a CLUMP, not a target.** A confirmed batch is a set of CLUMPS: like targets of one detector family over one coherent scope, grouped mechanically at SELECT rather than one target per lane. Run `harness fleet clump-dispatch --input <run.json>` over the confirmed clump set: it emits one PR plan per clump and refuses an input that carries no `clumps` block (exit 14) rather than quietly planning nothing. Each lane then honors the **one-PR-per-clump contract** — one branch, one PR, **one commit per member**, the title naming the clump and the body listing every member with its citation. Commit-per-member is not bookkeeping: it is what makes VERIFY's drop a one-commit revert instead of a re-run of the whole lane, which is the only thing that keeps bundling N targets from making one bad target N times as expensive as it is today. A clump of one is just a target, and runs exactly as it always did. See `docs/reference/fleet-family.md` §The clumping floor and ADR 0135.
 
-1. **One worktree-isolated subagent per confirmed target.** Each subagent is briefed to run the **real** per-target pipeline for its one target: `harness-codebase-cleanup --fix` in convergence mode. It does not hand-edit, and it does not short-cut the pipeline — the convergence record the pipeline leaves behind is what VERIFY checks for.
+1. **One worktree-isolated subagent per confirmed clump.** Each subagent is briefed to run the **real** cleanup pipeline on each target in its clump, one commit per target: `harness-codebase-cleanup --fix --ci` in convergence mode (`--ci` applies safe fixes only and reports the rest). It does not hand-edit, and it does not short-cut the pipeline — the convergence record the pipeline leaves behind is what VERIFY checks for.
 
 2. **Cap concurrency at the governor (default 2, max ~3).** This is the machine-storm limit: beyond roughly three concurrent remediation agents the compound load produces flaky failures indistinguishable from real ones. Never exceed the confirmed concurrency to "go faster" — a stormed batch is slower once re-runs are counted.
 
@@ -121,10 +121,10 @@ Phase 1: SELECT --> Phase 2: CONFIRM --> Phase 3: DISPATCH
 1. **Never accept a subagent's self-report as verification.** "The cleanup ran and CI is green" is a claim to be checked, not a result. For each returned branch, the orchestrator independently confirms the evidence itself.
 
 2. **Require the convergence artifact.** Confirm that the target actually converged:
-   - The findings the target opened with (from SELECT) are **resolved**.
-   - A fresh re-scan of the target's area (re-running the relevant detector over it) is **clean**.
+   - The **safe** findings the target opened with (from SELECT) are **resolved**.
+   - A fresh re-scan of the target's area (re-running the relevant detector over it) shows **no safe findings left**, and every other finding it shows is listed as parked.
 
-   A branch whose re-scan **still reports findings did not converge** — regardless of what the subagent reported. Reject it (or retry once); it is never marked merge-ready.
+   A branch whose re-scan **still reports safe findings, or findings that were not parked, did not converge** — regardless of what the subagent reported. Reject it (or retry once); it is never marked merge-ready.
 
 3. **Require all-OS CI green.** Confirm the pushed branch's CI is green on **all target operating systems** plus the project's required checks (`gh pr checks` / `gh run list`). Green on one OS is not green. A subset-red branch is not merge-ready — it is reported as failed, and the batch continues. **Base freshness (spine clause):** all-OS green is trusted as `verified` only when it ran against **current `main`** — the branch is up to date with `main`, or branch protection enforces strict / up-to-date-before-merge. Green gathered against a base that `main` has since moved past is **stale**: downgrade the item to **`degraded`**, not verified, and report the stale tested base SHA vs current `main`. See `docs/reference/fleet-family.md` § _Base freshness_ (`classifyBaseFreshness`).
 
@@ -160,7 +160,7 @@ Phase 1: SELECT --> Phase 2: CONFIRM --> Phase 3: DISPATCH
 
 ## Success Criteria
 
-- Given a confirmed batch of N remediation targets, the fleet produces **up to N** cleanup PRs, each with a verified convergence record (re-scan clean) and green CI across all target operating systems plus the project's required checks.
+- Given a confirmed batch of N remediation targets, the fleet produces **up to N** cleanup PRs, each with a verified convergence record (re-scan clean apart from parked findings) and green CI across all target operating systems plus the project's required checks.
 - There is **exactly one** up-front human decision round; no per-target interactive pauses except a genuinely-risky remediation parked to its own target.
 - **Every emitted PR carries an "assumptions made" note** (ranking basis, remediation scope, safe-vs-risky calls).
 - Risky structural remediations are **parked and reported, never auto-applied**.
@@ -177,7 +177,7 @@ Phase 1: SELECT --> Phase 2: CONFIRM --> Phase 3: DISPATCH
 - **Never auto-apply a risky remediation.** Structural refactors, god-module splits, and public-API / behavior changes park for the human; the fleet applies only the safe class autonomously.
 - **Never auto-merge.** The fleet stops at reviewable PRs. Merging a cleanup PR from inside the fleet = gate violation; the human lands the batch.
 - **Never exceed the concurrency governor.** More than ~3 concurrent remediation agents is the machine-storm zone; do not raise the cap to "go faster."
-- **A self-report is never verification.** Accepting "findings gone, CI green" without independently confirming the re-scan is clean and CI is green = gate violation. Re-verify independently.
+- **A self-report is never verification.** Accepting "findings gone, CI green" without independently confirming the re-scan is clean (apart from parked findings) and CI is green = gate violation. Re-verify independently.
 - **Never suppress a finding as remediation.** Silencing or ignoring a detector's finding is not cleanup; a suppressed finding fails the convergence re-scan by design.
 - **Never `--no-verify`.** No subagent bypasses the pre-push gates; a `.claude/`-nested worktree pushes via the GitHub API or a non-nested worktree instead.
 
@@ -193,7 +193,7 @@ Phase 1: SELECT --> Phase 2: CONFIRM --> Phase 3: DISPATCH
 
 | Rationalization                                                                        | Reality                                                                                                                                                                         |
 | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "The subagent reported the findings are gone and CI is green, so the target is clean"  | A self-report is a claim, not evidence. Independently confirm the target's re-scan is clean and CI is green — or the cleanup did not converge.                                  |
+| "The subagent reported the findings are gone and CI is green, so the target is clean"  | A self-report is a claim, not evidence. Independently confirm the target's re-scan is clean (apart from parked findings) and CI is green — or the cleanup did not converge.     |
 | "Dead code is obviously safe — bundle every target's cleanup into one big PR"          | Scope one coherent target per PR. A mega-cleanup is un-reviewable and un-revertible; the whole model depends on the reviewer holding one target's diff in their head.           |
 | "This hotspot is high-churn, so just refactor it aggressively while we're in there"    | High churn means high risk. Auto-apply only the safe class; a structural rewrite of the busiest file parks for the human — it is not mechanical hygiene.                        |
 | "The re-scan still shows a couple of findings but CI is green — ship it"               | Convergence is a gate. A cleanup that did not resolve the findings it opened with is not merge-ready; report it as non-converging, do not ship a half-cleanup.                  |
@@ -229,24 +229,24 @@ Phase 1: SELECT
     churn pass -> top-10% files identified
   Folded into 7 targets; cross-check vs merged/open PRs:
     - "legacy date-utils module" -> already-cleaned (merged PR: link) -> flag for drop
-  Classified: 5 safe, 1 risky ("split god-module orchestrator/router.ts")
+  Classified: 4 safe, 2 risky ("split god-module orchestrator/router.ts", "orphaned deps")
   Scored 6 survivors by churn x risk x finding-density; ordered highest-first.
 
 Phase 2: CONFIRM  [checkpoint:human-verify]
   Ranked batch (6) presented. Already-cleaned target flagged for drop.
-  Risky target "split router.ts" flagged as will-park (not auto-applied).
-  Human trims 1 low-value target -> batch = 5 (4 safe + 1 risky). Concurrency: 2.
+  Risky targets "split router.ts" and "orphaned deps" flagged as will-park (not auto-applied).
+  Human trims 1 low-value target -> batch = 5 (3 safe + 2 risky). Concurrency: 2.
 
 Phase 3: DISPATCH (governor = 2)
-  4 safe targets: worktree-isolated subagents, 2 at a time, each running real
-  harness-codebase-cleanup --fix for its one target.
-  Risky target "split router.ts" -> parks and reports (structural, alters imports
-  across many callers); the other 4 continue.
+  3 safe targets: worktree-isolated subagents, 2 at a time, each running real
+  harness-codebase-cleanup --fix --ci for its one target.
+  Risky targets "split router.ts" (structural, alters imports across many callers)
+  and "orphaned deps" (probably-safe) -> park and report; the other 3 continue.
 
 Phase 4: VERIFY (independent — no self-report)
   target A (dead exports): re-scan clean, CI green all 3 OS + enforce + harness -> verified
-  target B (orphaned deps): re-scan clean, CI green all 3 OS -> verified
-  target C (import-order + forbidden-import): re-scan clean, CI green -> verified
+  target B (orphaned deps): parked in DISPATCH -> not verified (probably-safe, awaits human)
+  target C (import-order): re-scan clean, CI green all 3 OS -> verified
   target D (commented-out code): re-scan STILL shows 3 findings (did not converge) -> REJECTED
   target E (split router.ts): parked in DISPATCH -> not verified (risky, awaits human)
 
@@ -254,12 +254,12 @@ Phase 5: REPORT
   | Target             | Verdict  | PR   | Findings resolved | Assumptions made                  | Parked risky remediation |
   | ------------------ | -------- | ---- | ----------------- | --------------------------------- | ------------------------ |
   | dead exports       | verified | link | 14                | scope: web/ exports only          | —                        |
-  | orphaned deps      | verified | link | 4                 | removed 4 unused deps             | —                        |
-  | import-order       | verified | link | 9                 | forbidden-import -> shared util   | —                        |
+  | orphaned deps      | parked   | —    | —                 | —                                 | remove 4 unused deps     |
+  | import-order       | verified | link | 9                 | import order only                 | —                        |
   | commented-out code | rejected | —    | —                 | —                                 | — (did not converge)     |
   | split router.ts    | parked   | —    | —                 | —                                 | god-module split (risky) |
   Dropped 1 already-cleaned target with a note citing the resolving PR.
-  Never merged. 3 PRs handed to the human for bulk review.
+  Never merged. 2 PRs handed to the human for bulk review.
 ```
 
 ### Example: Rejecting a non-converging target

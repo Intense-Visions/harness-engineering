@@ -126,13 +126,13 @@ git diff --cached --name-only | grep -v -E '\.(md|yml|yaml|json|toml|ini|cfg|con
 
 #### Fast Path: Skip AI Review
 
-If ALL staged files match these patterns, skip AI review and approve:
+If ALL staged files match these patterns, run Phase 3 (Security Scan), then skip Phase 4 (AI review). Approve only if the scan has no error findings:
 
 - `*.md` (documentation)
 - `*.yml`, `*.yaml` (configuration)
 - `*.json` (configuration — unless in `src/`)
 - `*.toml`, `*.ini`, `*.cfg` (configuration)
-- `.env*` (environment — but warn about secrets)
+- `.env*` (environment)
 - `LICENSE`, `CODEOWNERS`, `.gitignore`
 
 **Output for fast path:**
@@ -145,23 +145,24 @@ Mechanical Checks:
 - Types: PASS
 - Tests: PASS (12/12)
 
+Security Scan: PASS (0 errors, 0 warnings)
+
 AI Review: SKIPPED (docs/config only)
 ```
 
 #### Standard Path: Proceed to AI Review
 
-If any staged file contains code changes, proceed to Phase 3.
+If any staged file contains code changes, run Phase 3, then Phase 4.
 
 ### Phase 3: Security Scan
 
-Run the built-in security scanner against staged files. This is a mechanical check — no AI judgment involved.
+Run the built-in security scanner on every commit, docs and config included: secrets are often committed in config files. This is a mechanical check — no AI judgment involved.
 
 ```bash
-# Get list of staged source files
-git diff --cached --name-only --diff-filter=d | grep -E '\.(ts|tsx|js|jsx|go|py)$'
+harness check-security --changed-only
 ```
 
-Run `harness check-security --changed-only` on the staged files. Report any findings:
+It scans every file that differs from the previous commit, whatever its type. If it reports `ABSTAINED: 0 files scanned`, nothing was checked: say so in the report, and do not record a pass. Report any findings:
 
 - **Error findings (blocking):** Hardcoded secrets, eval/injection, weak crypto — these block the commit just like lint failures.
 - **Warning/info findings (advisory):** CORS wildcards, HTTP URLs, disabled TLS — reported but do not block.
@@ -171,8 +172,6 @@ Include security scan results in the report output:
 ```
 Security Scan: [PASS/WARN/FAIL] (N errors, N warnings)
 ```
-
-If no source files are staged, skip the security scan.
 
 ### Phase 4: AI Review (Lightweight)
 
@@ -279,7 +278,7 @@ fi
 | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | "The lint errors are just warnings, I can proceed to AI review"                   | STOP. The gate is absolute. Any mechanical check failure means STOP. Warnings configured as errors are failures.                                              |
 | "I'll run the full test suite later in CI"                                        | STOP. Pre-commit checks include tests. The purpose is to catch failures BEFORE they reach CI — not to defer them.                                             |
-| "This is just a config change, skip the security scan"                            | STOP. Phase 3 runs against all staged source files regardless of change type. Config files can contain hardcoded secrets.                                     |
+| "This is just a config change, skip the security scan"                            | STOP. Phase 3 runs on every commit, whatever type of file changed. Config files can contain hardcoded secrets.                                                |
 | `// quick fix, will clean up before PR` or `// TODO: handle error` in staged code | STOP. Pre-commit is the last line of defense before code enters the repository. Code committed with cleanup TODOs gets merged with cleanup TODOs. Fix it now. |
 
 **Review-never-fixes:** Pre-commit review identifies observations. It never modifies staged code. AI review findings are reported for the author to decide — not applied automatically. A review that silently modifies code is not a review.
@@ -317,7 +316,7 @@ ai|debug-artifacts|no|No console.log, debugger statements, or TODO without issue
 ## Gates
 
 - **Mechanical checks must pass before AI review.** Do not run AI review if lint/typecheck/tests fail.
-- **Fast path is mandatory.** If only docs/config changed, skip AI review — do not waste tokens.
+- **Fast path is mandatory.** If only docs/config changed, skip AI review — do not waste tokens. The security scan still runs.
 - **AI review is advisory only.** Observations do not block the commit. Only mechanical failures block.
 
 ## Harness Integration
@@ -343,7 +342,7 @@ ai|debug-artifacts|no|No console.log, debugger statements, or TODO without issue
 | "The lint errors are just warnings, so I can proceed to AI review"            | The gate is absolute: any mechanical check failure means STOP. AI review does not run until lint, typecheck, and tests all pass.                                                                                       |
 | "This is a docs-only change but let me run AI review anyway for thoroughness" | The fast path is mandatory. If only docs/config files changed, AI review is skipped. Running it anyway wastes tokens.                                                                                                  |
 | "The AI found a style issue, so I should block the commit"                    | AI review observations are advisory only. Only mechanical check failures block the commit.                                                                                                                             |
-| "I will skip the security scan since this is an internal endpoint"            | Phase 3 runs the security scanner against all staged source files regardless of exposure. Hardcoded secrets and injection are blocking even in internal code.                                                          |
+| "I will skip the security scan since this is an internal endpoint"            | Phase 3 runs the security scanner on every commit regardless of exposure. Hardcoded secrets and injection are blocking even in internal code.                                                                          |
 | "The AI found an issue so I should fix it before reporting"                   | Pre-commit review reports findings — it does not apply fixes. The author decides what to act on. A review that silently modifies code is editing, not reviewing.                                                       |
 | "The mechanical checks passed so the code is ready — skip the AI review"      | If source files are staged (not docs/config only), AI review runs. Mechanical checks catch syntax and type errors; AI review catches semantic issues like null dereference and resource leaks. Both layers have value. |
 
@@ -376,6 +375,8 @@ Mechanical Checks:
 - Lint: PASS
 - Types: PASS
 - Tests: PASS (12/12)
+
+Security Scan: PASS (0 errors, 0 warnings)
 
 AI Review: SKIPPED (docs/config only)
 ```
