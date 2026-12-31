@@ -559,6 +559,10 @@ export interface ClaudeBackendDef {
   type: 'claude';
   /** Override for the `claude` CLI binary path. */
   command?: string;
+  /** Passed as `--model`: an alias (`opus`) or a full model id. Unset: the CLI's own default. */
+  model?: string;
+  /** Passed as `--effort`. Unset: the CLI's own default. */
+  effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
   /** Native isolation tier this backend provides. Defaults to `'none'`. */
   isolation?: IsolationTier;
   /** AMR Phase 1 (D1): optional capability block for tier selection. */

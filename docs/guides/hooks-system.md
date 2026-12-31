@@ -112,14 +112,12 @@ This prevents an AI agent from weakening linting rules to make code pass.
 
 **Event:** `PreCompact:*` | **Profile:** standard | **Can block:** No
 
-Saves a session summary to `.harness/state/pre-compact-summary.json` before Claude Code compacts the context window. The summary includes:
+Prints where harness work stands before Claude Code compacts the context window. Claude Code adds the output to the instructions for its compaction summary, so the summary keeps:
 
-- Current session ID and active stream
-- Last 5 decisions from `.harness/state.json`
-- Open questions and blockers
-- Current phase
+- Each unfinished autopilot session, its phase and the path of its state file
+- The recorded position, last 5 decisions and open blockers from `.harness/state.snapshot.json`
 
-This ensures critical context survives compaction. The agent can read the summary after compaction to recover its position.
+The hook cannot tell which autopilot session is compacting, so it lists every unfinished one. It ignores finished sessions and state untouched for 24 hours, prints nothing when nothing is in progress, and writes no files.
 
 ### cost-tracker.js
 

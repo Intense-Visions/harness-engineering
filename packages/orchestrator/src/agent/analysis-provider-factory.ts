@@ -218,9 +218,10 @@ function buildClaudeCliProvider(
   args: BuildAnalysisProviderArgs,
   layerModel: string | undefined
 ): AnalysisProvider {
+  const model = layerModel ?? def.model;
   return new ClaudeCliAnalysisProvider({
     ...(def.command !== undefined && { command: def.command }),
-    ...(layerModel !== undefined && { defaultModel: layerModel }),
+    ...(model !== undefined && { defaultModel: model }),
     ...(args.intelligence?.requestTimeoutMs !== undefined && {
       timeoutMs: args.intelligence.requestTimeoutMs,
     }),

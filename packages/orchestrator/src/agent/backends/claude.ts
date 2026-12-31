@@ -14,6 +14,7 @@ import {
   AgentError,
 } from '@harness-engineering/types';
 import type {
+  ClaudeBackendDef,
   PolicyMetadata,
   PolicySandboxMode,
   PolicyNetworkMode,
@@ -415,6 +416,10 @@ function mapClaudeEvent(rawEvent: any, sessionId: string): AgentEvent[] {
 export interface ClaudeBackendOptions {
   /** Path to the `claude` CLI binary. Defaults to `'claude'`. */
   command?: string;
+  /** Passed as `--model` on every turn. Unset: the CLI's own default. */
+  model?: string;
+  /** Passed as `--effort` on every turn. Unset: the CLI's own default. */
+  effort?: ClaudeBackendDef['effort'];
   /**
    * Optional prompt-cache hit/miss recorder. When provided, the backend
    * invokes `record('anthropic', hit, cacheCreation, cacheRead)` once per
@@ -456,6 +461,7 @@ export interface ClaudeBackendOptions {
 export class ClaudeBackend implements AgentBackend {
   readonly name = 'claude';
   private command: string;
+  private modelArgs: readonly string[];
   private cacheMetrics?: CacheMetricsRecorder;
   private sandboxMode: PolicySandboxMode;
   private networkMode: PolicyNetworkMode;
@@ -467,6 +473,10 @@ export class ClaudeBackend implements AgentBackend {
 
   constructor(command = 'claude', options: ClaudeBackendOptions = {}) {
     this.command = options.command ?? command;
+    this.modelArgs = [
+      ...(options.model ? ['--model', options.model] : []),
+      ...(options.effort ? ['--effort', options.effort] : []),
+    ];
     if (options.cacheMetrics) this.cacheMetrics = options.cacheMetrics;
     this.sandboxMode = options.sandboxMode ?? 'none';
     this.networkMode = options.networkMode ?? 'unrestricted';
@@ -501,6 +511,7 @@ export class ClaudeBackend implements AgentBackend {
       '--verbose',
       '--permission-mode',
       'bypassPermissions',
+      ...this.modelArgs,
     ];
 
     if (params.isContinuation) {

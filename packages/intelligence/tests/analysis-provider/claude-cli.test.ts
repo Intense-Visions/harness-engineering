@@ -185,6 +185,28 @@ describe('ClaudeCliAnalysisProvider', () => {
       expect(args).toContain('--json-schema');
     });
 
+    it.each([
+      ['text', undefined],
+      ['image', [{ base64: 'AAAA', mediaType: 'image/png' as const }]],
+    ])('keeps project settings, MCP servers and tools out of %s calls', async (_kind, images) => {
+      const child = setupChild(
+        JSON.stringify({ type: 'result', structured_output: { summary: 'ok', score: 1 } }),
+        0
+      );
+      Object.assign(child.stdin, { write: vi.fn() });
+
+      await provider.analyze({
+        prompt: 'test',
+        responseSchema: testSchema,
+        ...(images ? { images } : {}),
+      });
+
+      const args = mockSpawn.mock.calls[0][1] as string[];
+      expect(args).toContain('--strict-mcp-config');
+      expect(args[args.indexOf('--setting-sources') + 1]).toBe('user');
+      expect(args[args.indexOf('--tools') + 1]).toBe('');
+    });
+
     it('combines system prompt with user prompt', async () => {
       const cliOutput = JSON.stringify({
         result: { summary: 'ok', score: 1 },

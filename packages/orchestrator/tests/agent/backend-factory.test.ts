@@ -21,6 +21,11 @@ describe('createBackend', () => {
     expect(createBackend(def)).toBeInstanceOf(ClaudeBackend);
   });
 
+  it('hands the configured model and effort to ClaudeBackend', () => {
+    const backend = createBackend({ type: 'claude', model: 'opus', effort: 'high' });
+    expect(backend).toMatchObject({ modelArgs: ['--model', 'opus', '--effort', 'high'] });
+  });
+
   it('builds ClaudeBackend honoring command override', () => {
     const def: BackendDef = { type: 'claude', command: 'claude-cli' };
     expect(createBackend(def)).toBeInstanceOf(ClaudeBackend);

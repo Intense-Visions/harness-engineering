@@ -611,7 +611,7 @@ _Notable single commands:_
 - `sentinel-post.js` — PostToolUse hook that scans outputs for injection patterns and sets taint
 - `quality-gate.js` — PostToolUse hook that runs formatter/linter checks after edits
 - `protect-config.js` — PreToolUse hook that blocks modifications to linter and formatter config files
-- `pre-compact-state.js` — PreCompact hook that saves a compact session summary before context compaction
+- `pre-compact-state.js` — PreCompact hook that prints current harness state for the compaction summary
 - `cost-tracker.js` — Stop hook that appends token usage to `.harness/metrics/costs.jsonl`
 - `block-no-verify.js` — PreToolUse hook that blocks git commands using `--no-verify` flag
 - `adoption-tracker.js` — Stop hook that reads Claude Code events.jsonl, extracts skill invocations, and appends SkillInvocationRecords to `.harness/metrics/adoption.jsonl`
