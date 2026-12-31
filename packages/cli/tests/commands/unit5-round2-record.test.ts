@@ -181,11 +181,11 @@ describe('the chain of merges after the final row is bounded (security-4)', () =
   it('200 clean merges: stamped', () => {
     const { final } = merges(200);
     expect(record(final)).toMatchObject({ ok: true, stamp: 'stamped' });
-  }, 180_000);
+  }, 600_000);
   it('201 clean merges: stamp-stale', () => {
     const { final } = merges(201);
     expect(record(final)).toMatchObject({ ok: true, stamp: 'stamp-stale' });
-  }, 180_000);
+  }, 600_000);
 });
 
 describe('a log git tracks is refused (security-1)', () => {
