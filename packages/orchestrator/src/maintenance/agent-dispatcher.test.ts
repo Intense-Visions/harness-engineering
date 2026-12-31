@@ -56,6 +56,28 @@ describe('createAgentDispatcher', () => {
     expect(git).not.toHaveBeenCalledWith(expect.arrayContaining(['rev-list']), expect.anything());
   });
 
+  it('throws when the session failed and produced no commits', async () => {
+    const backend = new MockBackend();
+    backend.runTurn = async function* (session) {
+      yield { type: 'turn_start', timestamp: '', sessionId: session.sessionId };
+      return {
+        success: false,
+        sessionId: session.sessionId,
+        usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+        error: 'backend refused',
+      };
+    };
+    const dispatcher = createAgentDispatcher({
+      resolveBackend: () => backend,
+      git: vi.fn(() => 'sha-same'),
+      logger,
+    });
+
+    await expect(dispatcher.dispatch('skill', 'b', 'mock', '/repo')).rejects.toThrow(
+      /agent session did not succeed: .*backend refused/
+    );
+  });
+
   it('counts the first commit when the repo had no prior HEAD', async () => {
     let call = 0;
     const git = vi.fn((args: string[]) => {

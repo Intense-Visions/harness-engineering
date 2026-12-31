@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/orchestrator/src'
-sourceHash: '0c476f834c3cd2d7bcf88e46474731c792f4350232e18430688d535bd6c233e6'
+sourceHash: '12d12196da2d841bf20f4555ce0956624cc780363f317981ef090d39e97834b0'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -291,7 +291,7 @@ import { CacheMetricsRecorder, GitHubIssuesSyncAdapter, HARNESS_VERSION, Issue, 
 import { GraphStore } from '@harness-engineering/graph'
 import { AnalysisProvider, EnrichedSpec, IntelligencePipeline, OpenAICompatibleAnalysisProvider, OutcomeEvaluator, RetrospectiveComparison, TriagePrediction } from '@harness-engineering/intelligence'
 import { DEFAULT_HARNESS_FIT_TASKS, DedupPair, DedupPairs, DiscoverCandidatesOptions, DiscoverCandidatesResult, FrozenCandidate, HardwareDetector, HardwareProfile, HarnessFitCacheFileStore, HarnessFitProbeDeps, HarnessFitProbeTask, InstallAdapter, OllamaInstallAdapter, PoolManager, PoolStateProvider, PoolStateStore, RankerCandidate, RefreshScheduler, SchedulerTimerHandle, createBuildQualityReRanker, createNativeRecommender, curationFromCandidates, loadFrozenCandidates, probeToolCalling, runRefreshTick, selectCandidates } from '@harness-engineering/local-models'
-import { AgentBackend, BackendDef, IntelligenceConfig, Issue, IssueTrackerClient, LeafContextSource, ModelProposalRecord, Ok, RoutingDecision, RoutingError, RoutingPolicy, RoutingRequest, RoutingStatus, RoutingTelemetry, StageRun, WorkflowConfig, WorkflowExecutionPlan } from '@harness-engineering/types'
+import { AgentBackend, BackendDef, IntelligenceConfig, Issue, IssueTrackerClient, LeafContextSource, ModelProposalRecord, Ok, RoutingDecision, RoutingError, RoutingPolicy, RoutingRequest, RoutingStatus, RoutingTelemetry, StageRun, TurnResult, WorkflowConfig, WorkflowExecutionPlan } from '@harness-engineering/types'
 import { execFile, execFileSync, execSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
