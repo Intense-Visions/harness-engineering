@@ -70,7 +70,7 @@ It **fails open** on infrastructure errors: if the formatter is absent, times ou
 
 **Event:** `PreToolUse:Write|Edit` | **Profile:** standard | **Can block:** Yes
 
-Blocks modifications to linter and formatter configuration files. Protected files include:
+Blocks modifications to linter and formatter configuration files, and to the harness and Claude Code settings that decide which checks run. Protected files include:
 
 - ESLint: `.eslintrc*`, `eslint.config.*`
 - Prettier: `.prettierrc*`, `prettier.config.*`
@@ -79,6 +79,8 @@ Blocks modifications to linter and formatter configuration files. Protected file
 - Stylelint: `.stylelintrc*`
 - Markdownlint: `.markdownlint*`
 - Deno: `deno.json`
+- Harness: `harness.config.json`
+- Claude Code: `.claude/settings.json` (not `settings.local.json`)
 - The override ledger itself: `config-overrides.json`
 
 This prevents an AI agent from weakening linting rules to make code pass.

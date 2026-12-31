@@ -48,7 +48,7 @@
    - Industry (optional): fintech, healthcare, ecommerce, legal, gaming -- loads industry-specific rules.
    - Platform(s) confirmation: confirm the auto-detected platforms or override.
 
-5. **Write configuration.** Update `harness.config.json` with the i18n block:
+5. **Write configuration.** Update `harness.config.json` with the i18n block. If the `protect-config` hook blocks the edit, show the user the exact change and ask them to apply it; do not work around the block.
 
    ```jsonc
    {
