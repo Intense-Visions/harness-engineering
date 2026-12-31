@@ -1,0 +1,108 @@
+{
+  "apipath-failing-test": {
+    "packages/graph/tests/ingest/extractors/ApiPathExtractor.test.ts": 7
+  },
+  "apipath-good": {
+    "packages/graph/tests/ingest/extractors/ApiPathExtractor.test.ts": 7
+  },
+  "apipath-good-no-tests": {
+    "packages/graph/tests/ingest/extractors/ApiPathExtractor.test.ts": 7
+  },
+  "apipath-spurious-endpoint": {
+    "packages/graph/tests/ingest/extractors/ApiPathExtractor.test.ts": 7
+  },
+  "branch-good": {
+    "packages/core/tests/validation/branch.test.ts": 7
+  },
+  "branch-ignore-exact-only": {
+    "packages/core/tests/validation/branch.test.ts": 7
+  },
+  "branch-no-ticket-ids": {
+    "packages/core/tests/validation/branch.test.ts": 6
+  },
+  "drift-good": {
+    "packages/core/tests/entropy/detectors/drift.test.ts": 25
+  },
+  "drift-no-dedup": {
+    "packages/core/tests/entropy/detectors/drift.test.ts": 24
+  },
+  "drift-trim-kept": {
+    "packages/core/tests/entropy/detectors/drift.test.ts": 24
+  },
+  "eslint-flags-dynamic": {
+    "packages/eslint-plugin/tests/rules/prefer-execfile-over-exec.test.ts": 17
+  },
+  "eslint-good": {
+    "packages/eslint-plugin/tests/rules/prefer-execfile-over-exec.test.ts": 21
+  },
+  "eslint-real-gap": {
+    "packages/eslint-plugin/tests/rules/prefer-execfile-over-exec.test.ts": 21
+  },
+  "init-good": {
+    "packages/cli/tests/templates/post-write.test.ts": 13
+  },
+  "init-no-warning": {
+    "packages/cli/tests/templates/post-write.test.ts": 13
+  },
+  "init-warns-always": {
+    "packages/cli/tests/templates/post-write.test.ts": 13
+  },
+  "interaction-good": {
+    "packages/cli/tests/mcp/tools/interaction.test.ts": 34
+  },
+  "interaction-good-no-tests": {
+    "packages/cli/tests/mcp/tools/interaction.test.ts": 34
+  },
+  "interaction-no-batchmode": {
+    "packages/cli/tests/mcp/tools/interaction.test.ts": 34
+  },
+  "interaction-wrong-audience": {
+    "packages/cli/tests/mcp/tools/interaction.test.ts": 34
+  },
+  "ollama-good": {
+    "packages/orchestrator/tests/agent/backends/ollama-mcp.test.ts": 10
+  },
+  "ollama-silent-missing": {
+    "packages/orchestrator/tests/agent/backends/ollama-mcp.test.ts": 9
+  },
+  "ollama-two-configs": {
+    "packages/orchestrator/tests/agent/backends/ollama-mcp.test.ts": 10
+  },
+  "rename-alias-not-exported": {
+    "packages/core/src/rehearsal/public-entry.test.ts": 1,
+    "packages/core/src/rehearsal/scoring.test.ts": 12
+  },
+  "rename-good": {
+    "packages/core/src/rehearsal/public-entry.test.ts": 3,
+    "packages/core/src/rehearsal/scoring.test.ts": 12
+  },
+  "rename-no-changeset": {
+    "packages/core/src/rehearsal/public-entry.test.ts": 3,
+    "packages/core/src/rehearsal/scoring.test.ts": 12
+  },
+  "reviewci-exit-zero": {
+    "packages/cli/tests/commands/review-ci.test.ts": 44
+  },
+  "reviewci-good": {
+    "packages/cli/tests/commands/review-ci.test.ts": 44
+  },
+  "reviewci-runner-laundered": {
+    "packages/cli/tests/commands/review-ci.test.ts": 43
+  },
+  "secretref-good": {
+    "packages/core/tests/security/secret-reference.test.ts": 24,
+    "packages/core/tests/review/agents/security-agent.test.ts": 59
+  },
+  "secretref-good-no-tests": {
+    "packages/core/tests/security/secret-reference.test.ts": 24,
+    "packages/core/tests/review/agents/security-agent.test.ts": 59
+  },
+  "secretref-nested-swallowed": {
+    "packages/core/tests/security/secret-reference.test.ts": 23,
+    "packages/core/tests/review/agents/security-agent.test.ts": 59
+  },
+  "secretref-no-backtick": {
+    "packages/core/tests/security/secret-reference.test.ts": 23,
+    "packages/core/tests/review/agents/security-agent.test.ts": 58
+  }
+}
