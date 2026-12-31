@@ -85,7 +85,7 @@ Emit `SpecCraftOutput`:
     sectionsScanned: number;
     // Set when the run examined nothing: report it as abstained, never as clean.
     abstention?: { reason: 'no-candidate-files' | 'no-analyzable-files'; message: string };
-    // Candidates that could not be read or parsed, with the reason (#2765). They
+    // Candidates that could not be read or parsed, with the reason. They
     // were not critiqued, so the run is not a clean result for them.
     unanalyzable?: Array<{ file: string; reason: string }>;
     runId: string;
@@ -96,7 +96,7 @@ Emit `SpecCraftOutput`:
 ## Harness Integration
 
 - **`harness spec-craft`** — CLI entry. `--files <glob>` / `--kinds proposal,adr` / `--sections decisions,scope` / `--max-files <n>` / `--max-sections-per-file <n>` / `--json` / `--verbose`.
-- **`mcp__harness__spec_craft`** — MCP tool. Same input/output. Consumed by agents.
+- **`mcp__harness__spec_craft`** — MCP tool. By default (in-session) it returns prompts and a `runId`, not findings: answer each prompt, then call `mcp__harness__spec_craft_finalize({ path, runId, responses: [{ promptId, raw }] })` to get the findings. If `status` is `budget-exceeded`, narrow the scope. Consumed by agents.
 - **Cross-cutting API:** `critiqueSpecFile(file, opts)` exported from `packages/cli/src/spec-craft/index.ts`. Future craft skills (or `harness-brainstorming`) can call this when they have a doc in hand without re-walking the project.
 - **Shared craft infrastructure (extracted on this PR):** `LlmProvider`, `MockLlmProvider`, `derivePriority`, 3-axis types all live in `packages/cli/src/shared/craft/`. design-craft + naming-craft + spec-craft import from there; design-craft + naming-craft keep their old import paths via re-export shims.
 
@@ -222,10 +222,10 @@ Summary: 0 findings across 0 docs (0 sections, 7 rubrics, 0 LLM calls, $0.0000, 
 
 ## Status
 
-**v1 — in implementation.** See:
+**v1 — shipped.** See:
 
 - Spec: `docs/changes/craft-pipeline/spec-craft/proposal.md`
 - Roadmap entry: part of the `craft-pipeline` initiative (the highest-leverage craft skill)
 - Sibling craft skills: `harness-design-craft` (design-pipeline), `naming-craft` (craft-pipeline)
 - Shared infrastructure: `packages/cli/src/shared/craft/` (extracted on this PR)
-- Future: `align-spec` (FIX side), docs-craft, test-craft, code-craft — each can call `critiqueSpecFile` if they want spec-level critique for a doc they're already processing.
+- Future: `align-spec` (FIX side). Sibling skills: docs-craft, test-craft, code-craft — each can call `critiqueSpecFile` if they want spec-level critique for a doc they're already processing.

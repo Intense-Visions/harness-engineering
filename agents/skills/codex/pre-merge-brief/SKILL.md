@@ -5,7 +5,7 @@
 ## When to Use
 
 - On every PR, so the senior engineer who merges sees "you are pushing this — here's what deserves your eyes" before they click merge.
-- `on_pr` (dogfooded via the `required-review` workflow, reusing that run's `review-ci --json` artifact) and `manual` (a senior running it locally against the current branch's PR).
+- `on_pr` (dogfooded via the `required-review` workflow, reusing that run's `review-ci --out` artifact) and `manual` (a senior running it locally against the current branch's PR).
 - NOT as a merge gate — the acknowledgment gate is deliberately deferred (spec D3). The brief is advisory; the review gate's exit code is what blocks.
 - NOT a replacement for `review-ci` — this skill CONSUMES the review verdict, it does not re-run the review (spec D1).
 - NOT for recomputing signals a different way — signals come from `@harness-engineering/signals` via the command (spec D2/D6).
@@ -14,7 +14,7 @@
 
 ### Phase 1: GATHER — Resolve inputs
 
-1. Locate the `review-ci --json` artifact for this run and record its path for `--from`. In CI it is the JSON the `required-review` workflow's `review-ci` step wrote (e.g. `/tmp/review.json`); locally, run `harness review-ci --json <path>` first if a verdict is wanted. Absent `--from` is tolerated — the review section degrades to "unavailable".
+1. Locate the `review-ci --out` artifact for this run and record its path for `--from`. In CI it is the JSON the `required-review` workflow's `review-ci` step wrote (e.g. `/tmp/review.json`); locally, the human can run `harness review-ci --out <path>` first if a verdict is wanted. Absent `--from` is tolerated — the review section degrades to "unavailable".
 2. Resolve the diff range for `--diff` (default `origin/<base>...HEAD` via the command's own resolver). Override only when the base is non-standard.
 3. Resolve the head sha for `--head` (default `git rev-parse HEAD`) — used for the `execution_outcome` graph lookup. Pre-merge the node is commonly absent, which is the documented degradation path, not an error.
 4. If posting (`--comment`), confirm `gh` is authenticated. Delivery failure never crashes the command (spec S1): it prints the brief and warns, still exiting 0.
@@ -50,7 +50,7 @@ Emit the transition via `emit_interaction`. The brief is advisory and non-blocki
 
 ## Gates
 
-- **Never re-run the review.** Consume `review-ci --json`; do not invoke the review pipeline from this skill (D1).
+- **Never re-run the review.** Consume the `review-ci --out` file; do not invoke the review pipeline from this skill (D1).
 - **Never block the merge.** The brief is advisory; the review gate's exit code is authoritative. No acknowledgment gate in v1 (D3).
 - **Never crash `--comment`.** A `gh`/PR delivery failure prints the brief and warns, still exiting 0 (S1).
 - **Thin wrapper only.** No brief composition, signal computation, or union logic in the skill — all of it lives in the command.
@@ -63,18 +63,18 @@ Maps to spec `docs/changes/senior-accountability-surface/proposal.md`. This skil
 
 These are common rationalizations that sound reasonable but lead to incorrect results. When you catch yourself thinking any of these, stop and follow the documented process instead.
 
-| Rationalization                                                                                                      | Why It Is Wrong                                                                                                                                                                                                                                                               |
-| -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "The `review-ci --json` artifact is missing, so I'll re-run the review pipeline myself to fill the verdict section." | This skill CONSUMES the review verdict via `--from`; it never re-runs the review. `review-ci` is the single source of review truth. Absent `--from`, the review section degrades to "unavailable" — that is the correct outcome, not a reason to re-run.                      |
-| "The outcome section says 'not yet evaluated', so I'll write in a plausible verdict so the brief looks complete."    | Each input degrades independently to an explicit "unavailable / not yet evaluated" line. Pre-merge the `execution_outcome` node is commonly absent by design. Fabricating a section defeats the accountability the brief exists to provide — report the degradation honestly. |
-| "`gh` posting failed, so I'll exit non-zero so CI notices."                                                          | Delivery must fail soft: print the brief, warn on one line, and exit 0 (S1). The brief step is `continue-on-error` and must never fail the PR or flip the review gate.                                                                                                        |
-| "A senior asked for the brief to block merges, so I'll add an acknowledgment gate."                                  | The acknowledgment gate is deliberately deferred (D3). The brief is advisory; the review gate's exit code is authoritative. Keep it non-blocking and point them at the follow-up.                                                                                             |
-| "I'll compute the signal snapshot inline here — it's cleaner than routing through the command."                      | Thin wrapper only: all composition, signal computation (from `@harness-engineering/signals`), and the "Worth your eyes" union logic live in the command. The skill orchestrates invocation and reports coverage — it recomputes nothing.                                      |
+| Rationalization                                                                                                     | Why It Is Wrong                                                                                                                                                                                                                                                               |
+| ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "The `review-ci --out` artifact is missing, so I'll re-run the review pipeline myself to fill the verdict section." | This skill CONSUMES the review verdict via `--from`; it never re-runs the review. `review-ci` is the single source of review truth. Absent `--from`, the review section degrades to "unavailable" — that is the correct outcome, not a reason to re-run.                      |
+| "The outcome section says 'not yet evaluated', so I'll write in a plausible verdict so the brief looks complete."   | Each input degrades independently to an explicit "unavailable / not yet evaluated" line. Pre-merge the `execution_outcome` node is commonly absent by design. Fabricating a section defeats the accountability the brief exists to provide — report the degradation honestly. |
+| "`gh` posting failed, so I'll exit non-zero so CI notices."                                                         | Delivery must fail soft: print the brief, warn on one line, and exit 0 (S1). The brief step is `continue-on-error` and must never fail the PR or flip the review gate.                                                                                                        |
+| "A senior asked for the brief to block merges, so I'll add an acknowledgment gate."                                 | The acknowledgment gate is deliberately deferred (D3). The brief is advisory; the review gate's exit code is authoritative. Keep it non-blocking and point them at the follow-up.                                                                                             |
+| "I'll compute the signal snapshot inline here — it's cleaner than routing through the command."                     | Thin wrapper only: all composition, signal computation (from `@harness-engineering/signals`), and the "Worth your eyes" union logic live in the command. The skill orchestrates invocation and reports coverage — it recomputes nothing.                                      |
 
 ## Escalation
 
 - **No PR for the current branch (`--comment`).** The command warns and prints the brief to stdout instead of posting, still exiting 0. Surface the warning; do not treat it as a failure.
-- **No review artifact (`--from` missing/absent).** The review-verdict section degrades to "unavailable". If a verdict is wanted, run `harness review-ci --json <path>` first and pass it.
+- **No review artifact (`--from` missing/absent).** The review-verdict section degrades to "unavailable". If a verdict is wanted, tell the human to run `harness review-ci --out <path>` and re-invoke this skill with `--from <path>`; do not run it from here.
 - **`gh` unauthenticated or API error while posting.** Delivery fails soft (brief printed, one-line stderr warning, exit 0). Fix `gh auth` and re-run; nothing is lost.
 - **Signals or outcome-eval unavailable.** Each degrades independently to its "unavailable"/"not yet evaluated" line — expected pre-merge, not an error. Do not block the brief on them.
 - **Someone asks to make the brief block merges.** That is the deferred acknowledgment gate (spec D3), a separate future spec. Keep the brief advisory; point them at the follow-up roadmap row.
@@ -83,7 +83,7 @@ These are common rationalizations that sound reasonable but lead to incorrect re
 
 ### Example: brief on a PR in CI (dogfood)
 
-The `required-review.yml` workflow runs `review-ci --json /tmp/review.json`, then this skill's command:
+The `required-review.yml` workflow runs `review-ci --out /tmp/review.json`, then this skill's command:
 
 ```bash
 harness pre-merge-brief --from /tmp/review.json --diff "origin/main...HEAD" --comment

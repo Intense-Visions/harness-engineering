@@ -165,7 +165,7 @@
 
 - **`harness skill run harness-auth`** -- Primary CLI entry point. Runs all four phases.
 - **`harness validate`** -- Run after implementing auth changes to verify project integrity.
-- **`harness check-deps`** -- Verify auth library dependencies are properly declared and up to date.
+- **`harness check-deps`** -- Run after changes to confirm they add no layer violations or circular imports. It does not check installed packages or `package.json`.
 - **`emit_interaction`** -- Used at permission model design (checkpoint:decision) when choosing between RBAC and ABAC, and before recommending OAuth2 provider changes.
 - **`Glob`** -- Discover auth middleware, guard files, policy definitions, and session configurations.
 - **`Grep`** -- Search for JWT signing, password hashing, token validation, and authorization checks.

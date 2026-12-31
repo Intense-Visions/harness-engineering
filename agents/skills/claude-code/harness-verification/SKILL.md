@@ -137,7 +137,7 @@ Code: () => {}, return null (sole body), pass, raise NotImplementedError
 Tests: .skip, xit, xdescribe, @pytest.mark.skip, pending
 ```
 
-Any match is a verification failure. Fix it or document why it is acceptable (e.g., "TODO tracked in issue #123, out of scope").
+Any match is a verification failure. Record it as a FAIL with evidence, or document why it is acceptable (e.g., "TODO tracked in issue #123, out of scope").
 
 ---
 
@@ -208,7 +208,7 @@ Write handoff to the session-scoped path when session slug is known, otherwise f
   "type": "transition",
   "transition": {
     "completedPhase": "verification",
-    "suggestedNext": "review",
+    "suggestedNext": "integration",
     "reason": "Verification passed at all 3 levels",
     "artifacts": ["<verified file paths>"],
     "requiresConfirmation": false,
@@ -227,7 +227,7 @@ Write handoff to the session-scoped path when session slug is known, otherwise f
 }
 ```
 
-Immediately invoke harness-code-review without waiting for user input.
+When invoked standalone, immediately invoke harness-integration without waiting for user input. When dispatched by autopilot, return the verdict and stop; autopilot owns the next step.
 
 **If verdict is FAIL or INCOMPLETE:** Do NOT emit a transition. Surface gaps for resolution. Handoff records gaps for future reference.
 
@@ -378,7 +378,7 @@ Task: "Create UserService with CRUD operations."
 - **Test runner** -- Must be run fresh (not cached) during Level 3. Read actual output, check exit codes.
 - **`check_traceability`** -- Run during Level 3 (WIRED) to verify every requirement in the spec maps to at least one implemented artifact and test.
 - **`validate_cross_check`** -- Run after Level 3 against the plan to verify implementation matches planned file map and task descriptions.
-- **`check_phase_gate`** -- Run before producing the verification report to validate the current phase meets all gate criteria before marking complete.
+- **`check_phase_gate`** -- Run before producing the verification report to verify that each implementation file maps to a spec document (it does not check the phase's other gate criteria).
 - **`detect_anomalies`** -- Run during the Anti-Pattern Scan to identify structural inconsistencies (orphaned files, missing tests, unusual coupling) introduced during execution.
 - **`emit_interaction`** -- Auto-transition to harness-code-review on PASS verdict only.
 - **Session directory** -- `.harness/sessions/<slug>/` contains `handoff.json`, `state.json`, `artifacts.json` (spec path, plan path, file lists from execution). Do not write to global `.harness/handoff.json` when session slug is known.

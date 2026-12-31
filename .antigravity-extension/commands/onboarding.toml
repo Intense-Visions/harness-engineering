@@ -47,7 +47,7 @@ Onboard a new developer to a harness-managed project
 
 3. **Read `.harness/learnings.md`** if it exists. This contains hard-won insights from previous sessions — decisions made, gotchas discovered, patterns that worked or failed. Summarize the most recent and most important entries.
 
-4. **Read `.harness/state.json`** if it exists. This reveals what was happening in the last session — current phase, active task, any blockers that were recorded.
+4. **Run `harness state show`** (or `manage_state` with `action: "show"`). This reveals what was happening in the last session — current phase, active task, any blockers that were recorded.
 
 5. **Detect the roadmap layout.** If `docs/roadmap.d/` exists the project uses the **sharded** roadmap: per-row shards `docs/roadmap.d/<slug>.md` (plus `_meta.md`) are canonical and `docs/roadmap.md` is a **generated** `merge=ours` aggregate (do not hand-edit it). New contributors must run the one-time per-clone setup so generated-file merges behave: `git config merge.ours.driver true` (the `.gitattributes merge=ours` entry is inert without it — `harness validate` warns clones that have not run it). Surface this in "Getting Started". If only `docs/roadmap.md` exists, the project is monolith; if neither, it is file-less or uninitialized. See the adoption guide `docs/guides/roadmap-sharding.md`.
 
@@ -97,7 +97,7 @@ Use `code_outline` to get structural overviews of key modules (functions, classe
 6. **Map the concerns.** Identify areas that need attention:
    - Are there TODOs or FIXMEs in the code?
    - Does `harness validate` pass cleanly, or are there warnings?
-   - Are there known blockers in `.harness/state.json`?
+   - Does `harness state show` list known blockers?
    - Is documentation up to date with the code?
    - Are there tests? What is the approximate coverage?
 
@@ -209,7 +209,7 @@ When deep-diving into specific modules to explain architecture, use `code_unfold
 
 ## Success Criteria
 
-- All four configuration sources were read (`AGENTS.md`, `harness.config.json`, `.harness/learnings.md`, `.harness/state.json`)
+- All four configuration sources were read (`AGENTS.md`, `harness.config.json`, `.harness/learnings.md`, `harness state show`)
 - Technology stack is accurately identified (language, framework, test runner, build tool)
 - Architecture is mapped with correct layer boundaries and dependency directions
 - Conventions are identified from actual code patterns, not assumed
@@ -248,7 +248,7 @@ Read .harness/learnings.md:
   - "Date comparison needs UTC normalization — use Date.now()"
   - "The notifications table has a unique constraint on (userId, type) — upsert, don't insert"
 
-Read .harness/state.json:
+Run harness state show:
   - Position: Phase execute, Task 4 of 6
   - Blocker: none
 ```
@@ -288,7 +288,7 @@ Produce orientation with all sections. Getting Started for this context:
 Read AGENTS.md — exists, minimal content
 Read harness.config.json — level: basic, no layers defined
 No .harness/learnings.md
-No .harness/state.json
+No recorded state
 ```
 
 **MAP and SUMMARIZE:**

@@ -35,15 +35,16 @@ interface ToolResponse {
 export const securityCraftDefinition = {
   name: 'security_craft',
   description:
-    'LLM-judgment critique of security posture (TS/JS source). Sixth non-design ' +
-    'craft-pipeline ceiling skill; the final sub-project (#10 of 10). 8 seed rubrics: ' +
+    'LLM-judgment critique of security posture (TS/JS source). 8 seed rubrics: ' +
     'trust-boundary-respected, least-authority-honored, defense-in-depth, ' +
     'assumed-adversary-realistic, data-flow-annotated, fail-closed-not-open, ' +
     'secret-handling-shape, authz-before-action. AST-driven signal detection (only ' +
     'files with security-relevant constructs are critiqued — http handlers, middleware, ' +
     'auth APIs, child_process/eval, fs writes, raw queries, network egress, secret ' +
     'handling). Conservative confidence defaults manage the FP risk inherent in ' +
-    'judgment-based security. Emits 3-axis findings (tier x impact x confidence per ADR 0019).',
+    'judgment-based security. Emits 3-axis findings (tier x impact x confidence per ADR 0019). ' +
+    'In-session mode (default in Claude Code) returns prompts for the calling agent to answer; ' +
+    'call security_craft_finalize with the responses to get findings.',
   inputSchema: {
     type: 'object' as const,
     properties: {

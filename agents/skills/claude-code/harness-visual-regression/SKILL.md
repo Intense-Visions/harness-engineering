@@ -126,13 +126,13 @@
 If a knowledge graph exists at `.harness/graph/`, refresh it after code changes to keep graph queries accurate:
 
 ```
-harness scan [path]
+harness graph scan [path]
 ```
 
 ## Harness Integration
 
 - **`harness validate`** -- Run in REPORT phase after visual testing infrastructure is complete. Confirms project health.
-- **`harness check-deps`** -- Run after BASELINE phase to verify visual testing dependencies are in devDependencies.
+- **`harness check-deps`** -- Run after changes to confirm they add no layer violations or circular imports. It does not check installed packages or `package.json`.
 - **`emit_interaction`** -- Used to present visual diff results and request human approval for baseline updates.
 - **Glob** -- Used in DETECT phase to find Storybook stories, existing screenshots, and component files.
 - **Grep** -- Used to search for CSS animation properties, dynamic content patterns, and non-deterministic rendering.
@@ -220,7 +220,7 @@ Components without stories: Modal, Toast, DatePicker (3 gaps)
 ```
 
 ```typescript
-// .storybook/preview.ts -- stabilize rendering
+// .storybook/preview.tsx -- stabilize rendering
 import { Preview } from '@storybook/react';
 
 const preview: Preview = {

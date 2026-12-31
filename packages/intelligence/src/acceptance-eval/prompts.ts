@@ -58,7 +58,7 @@ Rules:
 - "criteriaFindings" holds advisory (a) observations; "coverageFindings" holds advisory (b) observations; both may be empty.
 - Do NOT emit an "authority" field. Authority is computed downstream in TypeScript from (measurability, confidence) and must never come from you.
 
-Return your judgment using the structured_output tool.`;
+Return your judgment as JSON that matches the required schema.`;
 
 /** Per-field character cap for the test-content block in the user prompt. */
 export const PROMPT_FIELD_MAX_CHARS = 12_000;

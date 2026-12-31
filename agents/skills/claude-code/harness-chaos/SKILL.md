@@ -152,13 +152,13 @@
 If a knowledge graph exists at `.harness/graph/`, refresh it after code changes to keep graph queries accurate:
 
 ```
-harness scan [path]
+harness graph scan [path]
 ```
 
 ## Harness Integration
 
 - **`harness validate`** -- Run in IMPROVE phase after resilience changes are implemented. Confirms project health.
-- **`harness check-deps`** -- Run after INJECT phase setup to verify chaos tooling dependencies do not leak into production bundles.
+- **`harness check-deps`** -- Run after changes to confirm they add no layer violations or circular imports. It does not check installed packages or `package.json`.
 - **`emit_interaction`** -- Used at checkpoints to present experiment plans for human approval before fault injection, and to present findings for prioritization.
 - **Grep** -- Used in PLAN phase to find circuit breaker configurations, retry policies, timeout settings, and fallback implementations.
 - **Glob** -- Used to locate infrastructure configuration files, Kubernetes manifests, and Docker Compose definitions.
@@ -225,7 +225,7 @@ harness scan [path]
       "provider": {
         "type": "process",
         "path": "toxiproxy-cli",
-        "arguments": "toxic remove -n inject-db-latency_latency_downstream postgresql"
+        "arguments": "toxic remove -n latency_downstream postgresql"
       }
     }
   ]

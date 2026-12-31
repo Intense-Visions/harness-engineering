@@ -55,7 +55,7 @@ Rules:
 - Each "note" briefly cites the output; never include secrets or stack traces.
 - Do NOT emit a numeric score or an "authority" field. Both are computed downstream in TypeScript and must never come from you.
 
-Return your rulings using the structured_output tool.`;
+Return your rulings as JSON that matches the required schema.`;
 
 /** Per-field character cap for the candidate output block. */
 export const PROMPT_FIELD_MAX_CHARS = 12_000;

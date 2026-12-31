@@ -15,11 +15,11 @@ import {
 import { AnthropicCacheAdapter } from '@harness-engineering/core';
 
 export interface AnthropicBackendConfig {
-  /** Anthropic model to use. Defaults to 'claude-sonnet-4-20250514'. */
+  /** Anthropic model to use. Defaults to 'claude-sonnet-5-6'. */
   model?: string;
   /** API key. Defaults to process.env.ANTHROPIC_API_KEY. */
   apiKey?: string;
-  /** Maximum output tokens. Defaults to 4096. */
+  /** Maximum output tokens, thinking included. Defaults to 16000. */
   maxTokens?: number;
 }
 
@@ -35,9 +35,9 @@ export class AnthropicBackend implements AgentBackend {
 
   constructor(config: AnthropicBackendConfig = {}) {
     this.config = {
-      model: config.model ?? 'claude-sonnet-4-20250514',
+      model: config.model ?? 'claude-sonnet-5-6',
       apiKey: config.apiKey ?? process.env.ANTHROPIC_API_KEY ?? '',
-      maxTokens: config.maxTokens ?? 4096,
+      maxTokens: config.maxTokens ?? 16000,
     };
     this.client = new Anthropic({ apiKey: this.config.apiKey });
     this.cacheAdapter = new AnthropicCacheAdapter();
@@ -99,6 +99,9 @@ export class AnthropicBackend implements AgentBackend {
 
       // Extract final usage from the stream — use SDK's typed usage object directly
       const finalMessage = await stream.finalMessage();
+      if (finalMessage.stop_reason === 'refusal') {
+        throw new Error('Anthropic declined the request (stop_reason: refusal)');
+      }
       const { input_tokens, output_tokens } = finalMessage.usage;
       const cacheUsage = this.cacheAdapter.parseCacheUsage(finalMessage);
 

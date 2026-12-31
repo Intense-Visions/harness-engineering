@@ -52,7 +52,7 @@ describe('AnthropicBackend', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    backend = new AnthropicBackend({ model: 'claude-sonnet-4-20250514', apiKey: 'test-key' });
+    backend = new AnthropicBackend({ model: 'claude-sonnet-5-6', apiKey: 'test-key' });
   });
 
   describe('startSession', () => {

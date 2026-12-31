@@ -124,13 +124,13 @@
 If a knowledge graph exists at `.harness/graph/`, refresh it after code changes to keep graph queries accurate:
 
 ```
-harness scan [path]
+harness graph scan [path]
 ```
 
 ## Harness Integration
 
 - **`harness validate`** -- Run in VALIDATE phase after all integration tests are implemented. Confirms project-wide health.
-- **`harness check-deps`** -- Run after MOCK phase to verify test infrastructure dependencies do not leak into production bundles.
+- **`harness check-deps`** -- Run after changes to confirm they add no layer violations or circular imports. It does not check installed packages or `package.json`.
 - **`emit_interaction`** -- Used at checkpoints to present contract verification results and coverage gaps to the human.
 - **Grep** -- Used in DISCOVER phase to find route definitions, HTTP client usage, and service boundary patterns.
 - **Glob** -- Used to catalog existing integration tests and contract files.

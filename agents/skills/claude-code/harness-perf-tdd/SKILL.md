@@ -180,7 +180,7 @@ Each benchmark file should:
 
 ```typescript
 // src/parser/json-stream.test.ts
-it('parses 1MB JSON in under 50ms', () => {
+it('parses a 1MB JSON payload', () => {
   const result = parseStream(largeMbPayload);
   expect(result).toEqual(expectedOutput);
 });

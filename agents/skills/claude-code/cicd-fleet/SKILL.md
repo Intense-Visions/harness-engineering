@@ -220,7 +220,7 @@ The five-phase spine, the concurrency governor, the artifact + all-OS-CI verific
 ### Example: A red board with a chronic flake
 
 ```
-$ harness skill run cicd-fleet --concurrency 2
+/harness:cicd-fleet --concurrency 2
 
 Phase 1: SELECT
   Enumerated: 5 red runs (gh run list --status failure) + 2 flaky-test signals (rerun history).

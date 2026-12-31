@@ -45,7 +45,7 @@
 
 1. **Generate schema changes.** Based on the feature requirements and phase 2 analysis, produce the schema modifications. For Prisma, write the `schema.prisma` model additions. For Drizzle, write the table definition. For Knex, write the migration `up` and `down` functions. Match the project's existing conventions.
 
-2. **Write migration files.** Generate the migration in the ORM's native format. For Prisma: `npx prisma migrate dev --name <name>`. For Drizzle: `npx drizzle-kit generate`. For Knex: `npx knex migrate:make <name>`. Include both `up` (apply) and `down` (rollback) logic.
+2. **Write migration files.** Generate the migration in the ORM's native format. For Prisma: `npx prisma migrate dev --create-only --name <name>`. For Drizzle: `npx drizzle-kit generate`. For Knex: `npx knex migrate:make <name>`. Include both `up` (apply) and `down` (rollback) logic.
 
 3. **Add indexes for the new schema.** For every foreign key in the new schema, include an index. For columns that will be used in filters or sorting (based on the feature requirements), include a covering index. Justify each index with the expected query pattern.
 
@@ -68,7 +68,7 @@
 ## Harness Integration
 
 - **`harness validate`** -- Run after generating migrations to confirm project health
-- **`harness scan`** -- Refresh the knowledge graph after adding new model files
+- **`harness graph scan`** -- Refresh the knowledge graph after adding new model files
 - **`query_graph`** -- Trace which services depend on a table before modifying it
 - **`get_impact`** -- Understand blast radius when modifying a shared schema table
 
@@ -230,7 +230,7 @@ export const users = pgTable(
   },
   (table) => ({
     tenantIdx: index('users_tenant_id_idx').on(table.tenantId),
-    emailTenantUnique: index('users_email_tenant_unique').on(table.email, table.tenantId).unique(),
+    emailTenantUnique: uniqueIndex('users_email_tenant_unique').on(table.email, table.tenantId),
   })
 );
 ```
@@ -246,7 +246,7 @@ CREATE POLICY tenant_isolation ON users
 ## Gates
 
 - **Destructive migrations must not proceed without flagging.** WHERE a migration drops a column, drops a table, renames a column, or changes a column type, THEN the skill must halt and present a safe multi-step alternative. Silently executing destructive DDL against production is not recoverable.
-- **Every foreign key must have an ON DELETE action.** No foreign key may be created without an explicit `onDelete` (CASCADE, SET NULL, or RESTRICT). The database default (NO ACTION) creates orphan rows and constraint violation errors during deletes.
+- **Every foreign key must have an ON DELETE action.** No foreign key may be created without an explicit `onDelete` (CASCADE, SET NULL, or RESTRICT). The database default (NO ACTION) blocks deleting a referenced parent row; make the intended behavior explicit.
 - **Migration files must include rollback logic.** Every `up` function must have a corresponding `down` function. WHERE a migration is irreversible (data loss on rollback), THEN it must be explicitly marked as such with a comment explaining why.
 - **No migrations that lock large tables without warning.** WHERE a migration performs an ALTER TABLE that acquires an ACCESS EXCLUSIVE lock on a table estimated to have more than 10,000 rows, THEN the skill must flag the lock risk and suggest a non-locking alternative.
 

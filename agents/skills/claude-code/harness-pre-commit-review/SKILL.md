@@ -88,7 +88,7 @@ Action: Fix lint errors before committing.
 
 ### Graph Freshness Check
 
-If a knowledge graph exists at `.harness/graph/` and code files have changed since the last scan, run `harness scan` before proceeding. The AI review phase uses graph-enhanced MCP tools (impact analysis, harness checks) that return stale results with an outdated graph.
+If a knowledge graph exists at `.harness/graph/` and code files have changed since the last scan, run `harness graph scan` before proceeding. The AI review phase uses graph-enhanced MCP tools (impact analysis, harness checks) that return stale results with an outdated graph.
 
 If no graph exists, skip this step — the tools fall back to non-graph behavior.
 
@@ -257,15 +257,15 @@ Action: Review observations above. Commit anyway if intentional, or fix first.
 
 ## Git Hook Installation
 
-To use as an automatic pre-commit hook, add to `.git/hooks/pre-commit` or configure via your git hooks manager (husky, lefthook, etc.):
+The AI review runs only inside an agent session. A git hook can run the mechanical checks; replace the commands below with your project's own and add to `.git/hooks/pre-commit` or configure via your git hooks manager (husky, lefthook, etc.):
 
 ```bash
 #!/bin/bash
 # .git/hooks/pre-commit
-harness skill run harness-pre-commit-review
+pnpm lint && pnpm typecheck && pnpm test && harness check-security --changed-only --severity error
 exit_code=$?
 if [ $exit_code -ne 0 ]; then
-  echo "Pre-commit review failed. Fix issues before committing."
+  echo "Pre-commit checks failed. Fix issues before committing."
   exit 1
 fi
 ```

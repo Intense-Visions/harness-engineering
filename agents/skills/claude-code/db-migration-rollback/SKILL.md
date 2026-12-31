@@ -101,8 +101,9 @@ BEGIN
       AND priority IS NULL;
     GET DIAGNOSTICS rows_updated = ROW_COUNT;
     batch_start := batch_end;
-    EXIT WHEN rows_updated = 0;
     COMMIT;
+    -- Stop at the last id, not at the first batch that updates no rows
+    EXIT WHEN batch_start >= (SELECT COALESCE(max(id), 0) FROM orders);
     PERFORM pg_sleep(0.1);  -- brief pause to reduce load
   END LOOP;
 END $$;
@@ -162,7 +163,7 @@ ALTER TABLE orders DROP COLUMN status_v2;
 - Transactional DDL means a migration that fails partway through is fully rolled back. This is a significant safety advantage over MySQL.
 - `pg_dump --schema-only` captures a point-in-time schema snapshot. Take one before every risky migration as a last-resort recovery option.
 - `pg_stat_progress_copy` and `pg_stat_progress_create_index` provide real-time progress for long-running operations.
-- Advisory locks can prevent concurrent migration execution: `SELECT pg_advisory_lock(12345)` at migration start, released on commit.
+- Advisory locks can prevent concurrent migration execution: `SELECT pg_advisory_xact_lock(12345)` at migration start, released on commit.
 
 ## Details
 

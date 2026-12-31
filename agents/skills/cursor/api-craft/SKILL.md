@@ -86,7 +86,7 @@ Emit `ApiCraftOutput`:
     counts: { filesScanned, filesSkipped };
     // Set when the run examined nothing: report it as abstained, never as clean.
     abstention?: { reason: 'no-candidate-files' | 'no-analyzable-files'; message: string };
-    // Candidates that could not be read or parsed, with the reason (#2765). They
+    // Candidates that could not be read or parsed, with the reason. They
     // were not critiqued, so the run is not a clean result for them.
     unanalyzable?: Array<{ file: string; reason: string }>;
     runId: string;
@@ -214,6 +214,6 @@ Summary: 0 findings across 1 API surfaces (0 skipped, 8 rubrics, 5 exemplars, 8 
 
 - Spec: `docs/changes/api-craft/proposal.md`
 - Roadmap entry: part of the `craft-pipeline` initiative
-- Sibling craft skills: `harness-cli-ergonomics-craft` (the structural twin), `harness-docs-craft`, `harness-code-craft`, `harness-design-craft`, `naming-craft`, `spec-craft`, `copy-craft`, `test-craft`, `knowledge-craft`, `security-craft`
+- Sibling craft skills: `cli-ergonomics-craft` (the structural twin), `docs-craft`, `code-craft`, `harness-design-craft`, `naming-craft`, `spec-craft`, `copy-craft`, `test-craft`, `knowledge-craft`, `security-craft`
 - Shared infrastructure: `packages/cli/src/shared/craft/`
 - Future: a BENCHMARK phase scoring against the exemplar corpus, a runtime probe against a live API, and a per-rubric disable configuration

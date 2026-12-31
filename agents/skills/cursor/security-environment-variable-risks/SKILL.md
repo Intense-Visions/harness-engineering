@@ -48,7 +48,7 @@ industry.
 3. **If you must use env vars, limit exposure.** Read the env var once at startup, store
    it in application memory, and unset the env var immediately
    (`delete process.env.DATABASE_URL` in Node.js, `os.environ.pop('DATABASE_URL')` in
-   Python). This limits the window during which the secret is visible in `/proc/environ`.
+   Python). This stops later child processes from inheriting it, but does not remove it from `/proc/<pid>/environ`, which keeps the values passed at exec.
    However, this does not prevent inheritance by child processes started during the window,
    and the string may persist in the process heap even after unsetting.
 

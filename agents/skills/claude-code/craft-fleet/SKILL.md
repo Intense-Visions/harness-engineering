@@ -338,7 +338,7 @@ Four of eleven domains clear the bar. The other seven are file-only, and each fo
 ### Example: A thirty-eight-target ceiling sweep
 
 ```
-$ harness skill run craft-fleet --concurrency 2
+/harness:craft-fleet --concurrency 2
 
 Phase 1: SELECT
   Craft domains enabled: 11 of 11 (all available, none errored)

@@ -322,7 +322,7 @@ describe('factory helpers', () => {
     const provider = adaptAnthropic(fake as never);
 
     expect(provider.providerId).toBe('anthropic');
-    expect(provider.model).toBe('claude-sonnet-4-20250514');
+    expect(provider.model).toBe('claude-sonnet-5-6');
   });
 
   it('adaptOpenAICompatible sets provider id and default model', () => {

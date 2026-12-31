@@ -5,8 +5,8 @@
 ## When to Use
 
 - Manually, after solving a non-trivial problem (a bug fix that took >1 commit, a debugging session, an architectural decision worth preserving)
-- When the orchestrator's step 6b mechanical triggers fire (deferred until Phase 7 wires it)
-- When the weekly `compound-candidates` scanner surfaces a candidate (deferred until Phase 5)
+- When the orchestrator's step 6b mechanical triggers fire
+- When the weekly `compound-candidates` scanner surfaces a candidate
 - NOT for trivial fixes (typos, lint, one-line obvious)
 - NOT for facts that belong in `docs/knowledge/` (use `harness-knowledge-pipeline`; the boundary is: knowledge-pipeline extracts structural facts FROM CODE; compound captures post-mortem playbooks WRITTEN AFTER A FIX)
 - NOT for ephemeral session notes (`.harness/learnings.md` still exists for that)

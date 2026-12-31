@@ -1,6 +1,6 @@
 # CLI Ergonomics Craft
 
-> LLM-judgment critique of command-line ergonomics quality — the ceiling counterpart to mechanical CLI checks. The direct structural twin of harness-docs-craft, but with no rule-based floor twin: a mechanical linter can confirm a flag is documented, but only judgment can tell whether the name is predictable, whether the help teaches, and whether the error says what to do next. Emits 3-axis findings (tier × impact × confidence per ADR 0019).
+> LLM-judgment critique of command-line ergonomics quality — the ceiling counterpart to mechanical CLI checks. The direct structural twin of docs-craft, but with no rule-based floor twin: a mechanical linter can confirm a flag is documented, but only judgment can tell whether the name is predictable, whether the help teaches, and whether the error says what to do next. Emits 3-axis findings (tier × impact × confidence per ADR 0019).
 
 ## When to Use
 
@@ -82,7 +82,7 @@ Emit `CliErgonomicsCraftOutput`:
     counts: { filesScanned, filesSkipped };
     // Set when the run examined nothing: report it as abstained, never as clean.
     abstention?: { reason: 'no-candidate-files' | 'no-analyzable-files'; message: string };
-    // Candidates that could not be read or parsed, with the reason (#2765). They
+    // Candidates that could not be read or parsed, with the reason. They
     // were not critiqued, so the run is not a clean result for them.
     unanalyzable?: Array<{ file: string; reason: string }>;
     runId: string;
@@ -223,6 +223,6 @@ Summary: 0 findings across 1 commands (0 skipped, 7 rubrics, 5 exemplars, 7 LLM 
 
 - Spec: `docs/changes/cli-ergonomics-craft/proposal.md`
 - Roadmap entry: part of the `craft-pipeline` initiative
-- Sibling craft skills: `harness-docs-craft` (the structural twin), `harness-design-craft`, `naming-craft`, `spec-craft`, `copy-craft`, `test-craft`, `knowledge-craft`, `security-craft`
+- Sibling craft skills: `docs-craft` (the structural twin), `harness-design-craft`, `naming-craft`, `spec-craft`, `copy-craft`, `test-craft`, `knowledge-craft`, `security-craft`
 - Shared infrastructure: `packages/cli/src/shared/craft/`
 - Future: a BENCHMARK phase scoring against the exemplar corpus, a runtime `--help` probe, and a per-rubric disable configuration

@@ -48,14 +48,14 @@
 ### Phase 3: ADD — Create the Component
 
 1. **Run `harness add` with appropriate arguments:**
-   - Layer: `harness add layer <name> --dirs <dir1,dir2> --imports <allowed-layers>`
-   - Document: `harness add doc <path> --tracks <related-code-paths>`
-   - Component: `harness add component <name> --layer <layer-name>`
-   - Skill: `harness add skill <name> --type <rigid|flexible>`
+   - Layer: `harness add layer <name>`
+   - Document: `harness add doc <name>` (a name, not a path)
+   - Module: `harness add module <name>`
+   - Skill: `harness add skill <name>`
 
-2. **Review generated files and configuration changes.** `harness add` modifies `harness.config.json` and may generate template files. Check that the changes look correct.
+2. **Review generated files and configuration changes.** `harness add` only creates template files. Register a new layer yourself by adding `{ name, pattern, allowedDependencies }` to `layers` in `harness.config.json`.
 
-3. **Create the actual code or content.** `harness add` creates the configuration entry but not necessarily the implementation. Create the directories, files, and initial code as needed.
+3. **Create the actual code or content.** `harness add` creates a stub, not the implementation or the configuration entry. Create the directories, files, and initial code as needed.
 
 ### Phase 4: WIRE — Integrate into Architecture
 
@@ -78,7 +78,7 @@
 If a knowledge graph exists at `.harness/graph/`, refresh it after code changes to keep graph queries accurate:
 
 ```
-harness scan [path]
+harness graph scan [path]
 ```
 
 Skipping this step means subsequent graph queries (impact analysis, dependency health, test advisor) may return stale results.
@@ -93,10 +93,10 @@ Skipping this step means subsequent graph queries (impact analysis, dependency h
 
 ## Harness Integration
 
-- **`harness add layer <name>`** — Register a new architectural layer with directory mappings and import rules.
-- **`harness add doc <path>`** — Register a documentation file for drift tracking.
-- **`harness add component <name> --layer <layer>`** — Register a new code component within an existing layer.
-- **`harness add skill <name> --type <type>`** — Scaffold a new skill definition.
+- **`harness add layer <name>`** — Create the template files for a new layer. Register it in `harness.config.json` yourself.
+- **`harness add doc <name>`** — Create a documentation file in the docs directory.
+- **`harness add module <name>`** — Create a new module stub.
+- **`harness add skill <name>`** — Scaffold a new skill definition.
 - **`harness validate`** — Verify project configuration after the addition.
 - **`harness check-deps`** — Verify dependency constraints are respected after the addition.
 
@@ -136,7 +136,8 @@ VALIDATE:
   Run: harness check-deps — passes (clean baseline).
 
 ADD:
-  harness add layer infrastructure --dirs src/infrastructure --imports none
+  harness add layer infrastructure
+  (then add the layer to harness.config.json with an empty allowedDependencies)
   mkdir -p src/infrastructure
 
 WIRE:
@@ -159,7 +160,7 @@ DETERMINE: Adding a document. Path: docs/api-spec.md.
   Tracks: src/routes/, src/models/response.ts.
 
 ADD:
-  harness add doc docs/api-spec.md --tracks src/routes,src/models/response.ts
+  harness add doc api-spec
 
 WIRE:
   Update AGENTS.md: note that docs/api-spec.md is tracked for drift.
@@ -185,7 +186,7 @@ VALIDATE:
   Run: harness check-deps — passes.
 
 ADD:
-  harness add component notification-service --layer business
+  harness add module notification-service
   Create src/services/notification-service.ts
   Create src/services/notification-service.test.ts
 

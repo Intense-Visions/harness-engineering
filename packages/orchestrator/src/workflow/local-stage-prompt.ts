@@ -38,7 +38,7 @@ Run the "{{ skill }}" harness skill over bash and follow its output VERBATIM:
 harness skill run {{ skill }} --autonomous --path .
 \`\`\`
 
-\`harness skill run\` prints the skill's full instructions to stdout; \`--autonomous\` means YOU decide every fork at full rigor and never pause for a human. Whenever the skill's output tells you to run \`/harness:X\`, run \`harness skill run harness-X --autonomous\` instead.
+\`harness skill run\` prints the skill's full instructions to stdout; \`--autonomous\` means YOU decide every fork at full rigor and never pause for a human. Whenever the skill's output tells you to run \`/harness:X\`, run \`harness skill run harness-X --autonomous\` instead. If that prints \`Skill not found\`, run it again without the \`harness-\` prefix (\`cleanup-dead-code\`, for example, is not \`harness-cleanup-dead-code\`).
 {% if documentPath != '' %}
 ## This stage produces a DOCUMENT — write it, do NOT write code
 Your output is **{{ produces }}**: a concise, concrete markdown document. Write it EXACTLY to \`{{ documentPath }}\` (create the directory if needed) — do NOT put it in \`tmp/\`, the package folder, or anywhere else — and register it on the roadmap via \`harness__manage_roadmap\` (the item's Spec/Plan field). Do NOT create or edit source, test, or implementation code in this stage — a later execution stage implements against your document. Make it genuinely useful:

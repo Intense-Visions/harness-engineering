@@ -743,9 +743,9 @@ Configures code review orchestration, including which AI models to use at differ
   "review": {
     "backend": "agent",
     "model_tiers": {
-      "fast": "claude-haiku-4",
-      "standard": "claude-sonnet-4",
-      "strong": "claude-opus-4"
+      "fast": "claude-haiku-5-5",
+      "standard": "claude-sonnet-5-6",
+      "strong": "claude-opus-5-6"
     }
   }
 }
@@ -1544,8 +1544,8 @@ A full `harness.config.json` for a layered API project:
   },
   "review": {
     "model_tiers": {
-      "fast": "claude-haiku-4",
-      "standard": "claude-sonnet-4"
+      "fast": "claude-haiku-5-5",
+      "standard": "claude-sonnet-5-6"
     }
   },
   "integrations": {

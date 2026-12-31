@@ -18,7 +18,7 @@ Phases:
 - scan: Parse roadmap, filter unblocked candidates, compute scores
 - recommend: AI reads top candidates specs and provides recommendation
 - confirm: Present recommendation to human for approval
-- assign: Update assignee, history, sync external, transition to next skill
+- transition: Hand off to the next skill; never writes assignee
   </objective>
 
 <execution_context>

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/intelligence/src/analysis-provider'
-sourceHash: '710e68617cf43c5fc247a4eaac2960df0ab22419d2c808adfd2bee154f0407ec'
+sourceHash: '8991b3663754c8ee30fb2c2833bf090db8c2c1d9389f46d639ec689c9f116984'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -47,6 +47,7 @@ import { AnalysisImage, AnalysisProvider, AnalysisRequest, AnalysisResponse } fr
 import { zodToJsonSchema } from './schema.js'
 import { buildCorrectionPrompt, coerceStructuredContent, extractEmbeddedJson } from './structured-output.js'
 import Anthropic from '@anthropic-ai/sdk'
+import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import { spawn } from 'node:child_process'
 import { Writable } from 'node:stream'
 import OpenAI from 'openai'

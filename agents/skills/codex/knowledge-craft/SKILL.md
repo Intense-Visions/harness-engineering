@@ -27,10 +27,10 @@
 
 ### Phase 1: DISCOVER — Find knowledge entries
 
-1. **Read project configuration.** Check `harness.config.json` for:
-   - `craft.knowledge.enabled` — gate (default `true`)
-   - `craft.knowledge.maxFiles` — entry count cap (default 50)
-   - `craft.knowledge.excludeDirs` — extra subdirs to skip
+1. **Take scope from the call, not from config.** `harness.config.json` `craft` holds only `craft.llm`:
+   - `--files` — limit the run to these files
+   - `--max-files` — entry count cap (default 50)
+   - `--exclude-dirs` — extra subdirs to skip
 
 2. **Walk `docs/knowledge/` recursively:**
    - Include `*.md` files (case-insensitive `README.md` excluded)
@@ -76,7 +76,7 @@ Emit `KnowledgeCraftOutput`:
     counts: { filesScanned, filesSkipped };
     // Set when the run examined nothing: report it as abstained, never as clean.
     abstention?: { reason: 'no-candidate-files' | 'no-analyzable-files'; message: string };
-    // Candidates that could not be read or parsed, with the reason (#2765). They
+    // Candidates that could not be read or parsed, with the reason. They
     // were not critiqued, so the run is not a clean result for them.
     unanalyzable?: Array<{ file: string; reason: string }>;
     runId: string;
@@ -87,7 +87,7 @@ Emit `KnowledgeCraftOutput`:
 ## Harness Integration
 
 - **`harness knowledge-craft`** — CLI entry. `--files <glob>` / `--exclude-dirs <dirs...>` / `--max-files <n>` / `--json` / `--verbose`.
-- **`mcp__harness__knowledge_craft`** — MCP tool. Same input/output. Consumed by agents.
+- **`mcp__harness__knowledge_craft`** — MCP tool. By default (in-session) it returns prompts and a `runId`, not findings: answer each prompt, then call `mcp__harness__knowledge_craft_finalize({ path, runId, responses: [{ promptId, raw }] })` to get the findings. If `status` is `budget-exceeded`, narrow the scope. Consumed by agents.
 - **Cross-cutting API:** `critiqueKnowledgeFile(file, opts)` exported from `packages/cli/src/knowledge-craft/index.ts`. Future craft skills (or `harness-knowledge-pipeline`) can call this on a single entry without re-walking the project.
 - **Shared craft infrastructure:** `LlmProvider`, `MockLlmProvider`, `derivePriority`, 3-axis types all live in `packages/cli/src/shared/craft/`.
 
@@ -218,7 +218,7 @@ Summary: 0 findings across 0 entries (0 skipped, 7 rubrics, 0 LLM calls, $0.0000
 
 ## Status
 
-**v1 — in implementation.** See:
+**v1 — shipped.** See:
 
 - Spec: `docs/changes/craft-pipeline/knowledge-craft/proposal.md`
 - Roadmap entry: part of the `craft-pipeline` initiative

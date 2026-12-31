@@ -35,8 +35,14 @@ const ConfigSchema = z.object({
   NOTIFICATION_SERVICE_URL: z.string().url(),
 
   // Feature flags (simple boolean env vars)
-  FEATURE_NEW_CHECKOUT: z.coerce.boolean().default(false),
-  FEATURE_LOYALTY_PROGRAM: z.coerce.boolean().default(false),
+  FEATURE_NEW_CHECKOUT: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  FEATURE_LOYALTY_PROGRAM: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
 });
 
 // Validate on startup — fail fast if config is missing

@@ -214,7 +214,7 @@ project-specific coverage that does not exist.
 3. **Adversarial verification** — delegated to `harness-code-review` for the
    findings it produced. For findings from project lenses, dispatch a second agent
    prompted to refute each `critical`/`important` one. Refuted findings, and any
-   below confidence 25, are suppressed.
+   at confidence 25, are suppressed.
 4. **Learnings filter** — suppress findings matching the Noise section of
    `learningsPath`, when configured.
 5. **Dedup and merge** — group by file plus overlapping line range, keep the
@@ -369,7 +369,7 @@ may be interrupted by a context limit, a crash, or a deliberate stop.
 ### Example A: a report-only pre-merge audit
 
 ```bash
-$ harness skill run harness-branch-buster --report-only
+/harness:branch-buster --report-only
 Phase 0 INTAKE     — branch feat/checkout-rewrite, base origin/main, depth: deep
 Phase 1 SYNC       — 14 commits incoming; 3 conflicts, resolved interactively
 Phase 2 MECHANICAL — 6 gates configured, 6 ran, 1 failed (typescript)

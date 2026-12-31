@@ -1,6 +1,6 @@
 # Code Craft
 
-> LLM-judgment critique of code quality / readability for TypeScript, JavaScript, Python, Go, Rust and Java source — the ceiling counterpart to the rule-based code floor (`harness-cleanup-dead-code` for dead code / drift, `harness-enforce-architecture` for layer boundaries + import direction, and complexity thresholds). The floor keeps code from being broken or forbidden; code-craft asks whether it is any good — does it reveal intent, is the control flow honest, does each abstraction earn its keep, would a senior nod or wince. Per-unit critique of functions, methods, and classes. The structural twin of `harness-security-craft` (both critique authored source per unit; they differ only in which AST constructs earn a critique). Emits 3-axis findings (tier × impact × confidence per ADR 0019).
+> LLM-judgment critique of code quality / readability for TypeScript, JavaScript, Python, Go, Rust and Java source — the ceiling counterpart to the rule-based code floor (`cleanup-dead-code` for dead code / drift, `enforce-architecture` for layer boundaries + import direction, and complexity thresholds). The floor keeps code from being broken or forbidden; code-craft asks whether it is any good — does it reveal intent, is the control flow honest, does each abstraction earn its keep, would a senior nod or wince. Per-unit critique of functions, methods, and classes. The structural twin of `security-craft` (both critique authored source per unit; they differ only in which AST constructs earn a critique). Emits 3-axis findings (tier × impact × confidence per ADR 0019).
 
 ## When to Use
 
@@ -9,12 +9,12 @@
 - When onboarding a new contributor (critique the readability of code they introduced)
 - Periodically (per-sprint or per-release) to catch craft drift the linters can't see
 - For the ceiling questions a complexity threshold can't ask (is this abstraction earned, is the control flow honest, is there an obvious-in-retrospect simplification)
-- NOT for dead code / drift / orphaned exports (use `harness-cleanup-dead-code` — the floor)
-- NOT for layer boundaries, circular deps, or import direction (use `harness-enforce-architecture`)
-- NOT for identifier-naming quality (use `harness-naming-craft` — code-craft delegates naming to it and fires CODE-R006 only when a signature's SHAPE misrepresents behavior)
-- NOT for security posture (use `harness-security-craft`)
-- NOT for test quality (use `harness-test-craft` — test files are excluded here)
-- NOT for prose-in-code — error messages, log lines, comments (use `harness-copy-craft`)
+- NOT for dead code / drift / orphaned exports (use `cleanup-dead-code` — the floor)
+- NOT for layer boundaries, circular deps, or import direction (use `enforce-architecture`)
+- NOT for identifier-naming quality (use `naming-craft` — code-craft delegates naming to it and fires CODE-R006 only when a signature's SHAPE misrepresents behavior)
+- NOT for security posture (use `security-craft`)
+- NOT for test quality (use `test-craft` — test files are excluded here)
+- NOT for prose-in-code — error messages, log lines, comments (use `copy-craft`)
 - NOT for autofix / refactoring (this is judgment-only; a future `align-code` sibling may add safe rewrites once signal warrants it)
 
 ## Capability Roles
@@ -30,7 +30,7 @@
 ### Phase 1: DISCOVER — Find source files
 
 1. Walk `packages/*/src/` recursively.
-2. Include `*.{ts,tsx,js,jsx,mjs,cjs}`; exclude test files (`*.test.*`, `*.spec.*`, `tests/`, `__tests__/`).
+2. Include every extension harness can parse (TS/JS, Python, Go, Rust, Java); exclude test files (`*.test.*`, `*.spec.*`, `tests/`, `__tests__/`).
 3. Exclude generated / build / coverage dirs (`node_modules`, `dist`, `build`, `coverage`, `.next`, `.turbo`, `__snapshots__`).
 4. Honor `--packages` for explicit package scoping; `--files` overrides discovery.
 
@@ -87,7 +87,7 @@ Emit `CodeCraftOutput`:
     counts: { filesScanned, filesSkippedNoUnit, unitsDetected };
     // Set when the run examined nothing: report it as abstained, never as clean.
     abstention?: { reason: 'no-candidate-files' | 'no-analyzable-files'; message: string };
-    // Candidates that could not be read or parsed, with the reason (#2765). They
+    // Candidates that could not be read or parsed, with the reason. They
     // were not critiqued, so the run is not a clean result for them.
     unanalyzable?: Array<{ file: string; reason: string }>;
     runId: string;
@@ -101,7 +101,7 @@ Emit `CodeCraftOutput`:
 - **`mcp__harness__code_craft`** — MCP tool. Two modes (see "In-session flow" below).
 - **`mcp__harness__code_craft_finalize`** — MCP tool that completes the in-session flow.
 - **Cross-cutting API:** `critiqueCodeInFile(file, opts)` exported from `packages/cli/src/code-craft/index.ts`. Returns `[]` for files with no substantive unit (consistent with the orchestrator's skip strategy).
-- **Naming reuse (not duplication):** identifier-level naming critique is `harness-naming-craft`'s territory. code-craft re-exports its single-file entry (`critiqueNamesInFile`) so a consumer that wants both structural and naming critique imports one module; CODE-R006 fires only on signature-shape dishonesty.
+- **Naming reuse (not duplication):** identifier-level naming critique is `naming-craft`'s territory. code-craft re-exports its single-file entry (`critiqueNamesInFile`) so a consumer that wants both structural and naming critique imports one module; CODE-R006 fires only on signature-shape dishonesty.
 - **Shared craft infrastructure:** `LlmProvider`, `MockLlmProvider`, `derivePriority`, and the 3-axis types all live in `packages/cli/src/shared/craft/`.
 - **LLM provider:** configured in `harness.config.json` under `craft.llm` (`{ "backend": "<name>" }` for one of `agent.backends`, or `{ "mode": "in-session" | "mock" }`). Default when nothing is set: `in-session` (host chat answers prompts via the two-step MCP flow). `HARNESS_CRAFT_LLM` overrides the file (`in-session`, `mock`, or a backend name).
 
@@ -249,7 +249,7 @@ The 12 files were scanned for units but skipped because none had a substantive f
 
 - Spec: `docs/changes/code-craft/proposal.md`
 - Roadmap entry: part of the `craft-pipeline` initiative
-- Sibling craft skills: `harness-security-craft` (the structural twin), `naming-craft`, `spec-craft`, `copy-craft`, `test-craft`, `knowledge-craft`, `docs-craft`, `harness-design-craft`
-- Rule-based floor: `harness-cleanup-dead-code`, `harness-enforce-architecture`
+- Sibling craft skills: `security-craft` (the structural twin), `naming-craft`, `spec-craft`, `copy-craft`, `test-craft`, `knowledge-craft`, `docs-craft`, `harness-design-craft`
+- Rule-based floor: `cleanup-dead-code`, `enforce-architecture`
 - Shared infrastructure: `packages/cli/src/shared/craft/`
 - Future: `align-code` (FIX side), a BENCHMARK phase scoring against the exemplar corpus, cross-file cohesion critique, and per-rubric disable config

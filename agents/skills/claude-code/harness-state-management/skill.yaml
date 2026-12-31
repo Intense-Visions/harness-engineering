@@ -1,5 +1,5 @@
 name: harness-state-management
-version: "1.0.0"
+version: '1.0.0'
 description: Manage persistent session state across harness agent sessions
 stability: static
 cognitive_mode: meticulous-implementer
@@ -32,7 +32,7 @@ internal: true
 state:
   persistent: true
   files:
-    - .harness/state.json
+    - .harness/state.events.jsonl
 depends_on: []
 related_skills:
   - state-zustand-store

@@ -75,7 +75,7 @@ This skill ORCHESTRATES `harness check-harness-strength`. It never re-greps conf
 ### Phase 3: SCORE/REPORT
 
 1. **Surface the score and tier.** The engine returns a 0-100 strength score and a tier label:
-   - `solid` — score >= 85
+   - `solid` — score >= 85 with every applicable pattern evaluated
    - `at-risk` — score 50-84
    - `theatre` — score < 50
 

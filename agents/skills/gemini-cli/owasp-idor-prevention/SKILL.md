@@ -125,13 +125,13 @@ model Order {
 }
 ```
 
-For extra security with internal sequential IDs, map them to tokens:
+For extra security with internal sequential IDs, expose a random public ID instead:
 
 ```typescript
-// Return opaque tokens instead of raw IDs
-function encodeResourceId(internalId: number, secret: string): string {
-  // Use a deterministic encryption (not hash) so you can decode
-  return Buffer.from(`${internalId}:${secret}`).toString('base64url');
+// publicId is a crypto.randomUUID() stored next to the internal ID
+async function findByPublicId(publicId: string) {
+  // Still check ownership on the row this returns
+  return db.order.findUnique({ where: { publicId } });
 }
 ```
 
