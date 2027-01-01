@@ -491,6 +491,78 @@ describe('initHooks ESM module marker (MODULE_TYPELESS_PACKAGE_JSON)', () => {
   });
 });
 
+describe('initHooks launcher', () => {
+  let tmpDir: string;
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-hooks-launcher-'));
+  });
+
+  afterEach(() => {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  const inHooks = (file: string) => path.join(tmpDir, '.harness', 'hooks', file);
+  const shipped = fs.readFileSync(
+    path.resolve(__dirname, '../../src/hooks/launch-hook.sh'),
+    'utf-8'
+  );
+
+  it.each(['minimal', 'standard', 'strict'] as const)(
+    'installs and hashes it for %s',
+    (profile) => {
+      initHooks({ profile, projectDir: tmpDir });
+      expect(fs.readFileSync(inHooks('launch-hook.sh'), 'utf-8')).toBe(shipped);
+      const { fileHashes } = JSON.parse(fs.readFileSync(inHooks('profile.json'), 'utf-8'));
+      expect(fileHashes['launch-hook.sh']).toMatch(/^[0-9a-f]{64}$/);
+    }
+  );
+
+  it('preserves a hand-edited launcher unless forced', () => {
+    initHooks({ profile: 'minimal', projectDir: tmpDir });
+    fs.appendFileSync(inHooks('launch-hook.sh'), '# mine\n');
+    const kept = initHooks({ profile: 'minimal', projectDir: tmpDir });
+    expect(kept.skippedModified).toEqual(['launch-hook.sh']);
+    expect(fs.readFileSync(inHooks('launch-hook.sh'), 'utf-8')).toBe(`${shipped}# mine\n`);
+    initHooks({ profile: 'minimal', projectDir: tmpDir, force: true });
+    expect(fs.readFileSync(inHooks('launch-hook.sh'), 'utf-8')).toBe(shipped);
+  });
+
+  it('repairs a launcher that a checkout gave CRLF line endings', () => {
+    initHooks({ profile: 'minimal', projectDir: tmpDir });
+    fs.writeFileSync(inHooks('launch-hook.sh'), shipped.replaceAll('\n', '\r\n'));
+    const result = initHooks({ profile: 'minimal', projectDir: tmpDir });
+    expect(result.skippedModified).toEqual([]);
+    expect(fs.readFileSync(inHooks('launch-hook.sh'), 'utf-8')).toBe(shipped);
+  });
+
+  it('keeps LF endings through .gitattributes and keeps lines already in it', () => {
+    fs.mkdirSync(path.join(tmpDir, '.harness', 'hooks'), { recursive: true });
+    fs.writeFileSync(inHooks('.gitattributes'), '*.js text');
+    initHooks({ profile: 'minimal', projectDir: tmpDir });
+    initHooks({ profile: 'minimal', projectDir: tmpDir });
+    expect(fs.readFileSync(inHooks('.gitattributes'), 'utf-8')).toBe(
+      '*.js text\n*.sh text eol=lf\n'
+    );
+  });
+
+  it('writes no machine path into any project file', () => {
+    for (const dir of ['.gemini', '.cursor', '.codex']) fs.mkdirSync(path.join(tmpDir, dir));
+    initHooks({ profile: 'strict', projectDir: tmpDir });
+    const files = fs
+      .readdirSync(tmpDir, { recursive: true, encoding: 'utf-8' })
+      .map((f) => path.join(tmpDir, f))
+      .filter((f) => fs.statSync(f).isFile());
+    expect(files.length).toBeGreaterThan(15);
+    for (const file of files) {
+      const text = fs.readFileSync(file, 'utf-8');
+      for (const machinePath of [process.execPath, os.homedir(), tmpDir]) {
+        expect(text, file).not.toContain(machinePath);
+      }
+    }
+  });
+});
+
 describe('listHooks', () => {
   let tmpDir: string;
 

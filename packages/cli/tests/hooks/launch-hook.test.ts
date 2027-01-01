@@ -1,0 +1,209 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { HOOK_SCRIPTS } from '../../src/hooks/profiles';
+import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
+import { createLaunchFixture, type LaunchFixture } from './launch-fixture';
+
+const RECOVERY = 'mkdir -p ~/.harness && node -p process.execPath > ~/.harness/node-path';
+const GUARDS = HOOK_SCRIPTS.filter((h) => h.event === 'PreToolUse').map((h) => h.name);
+const OTHERS = HOOK_SCRIPTS.filter((h) => h.event !== 'PreToolUse').map((h) => h.name);
+const ALL = HOOK_SCRIPTS.map((h) => h.name);
+
+// POSIX shell semantics: the generated commands need `sh`.
+describe.skipIf(process.platform === 'win32')('hook launch', () => {
+  let fx: LaunchFixture;
+  let commands: Record<string, string>;
+
+  beforeEach(() => {
+    fx = createLaunchFixture();
+    commands = fx.commands();
+  });
+  afterEach(() => fx.cleanup());
+
+  it('installs a command for every hook of the strict profile', () => {
+    expect(Object.keys(commands).sort()).toEqual([...ALL].sort());
+  });
+
+  it.each(ALL)('%s runs when node is not on PATH but ~/.harness/node-path names one', (name) => {
+    const node = path.join(fx.root, 'custom', 'node');
+    fx.linkNode(node);
+    fx.recordNode(node);
+    const res = fx.run(commands[name]!);
+    expect({ status: res.status, stdout: res.stdout }).toEqual({
+      status: 0,
+      stdout: `RAN:${name}:19\n`,
+    });
+  });
+
+  it.each(GUARDS)('%s blocks and says how to recover when there is no Node.js', (name) => {
+    const res = fx.run(commands[name]!);
+    expect(res.status, res.stderr).toBe(2);
+    expect(res.stderr).toContain(RECOVERY);
+    expect(res.stderr).toContain(name);
+  });
+
+  it.each(OTHERS)('%s lets the work continue when there is no Node.js', (name) => {
+    const res = fx.run(commands[name]!);
+    expect(res.status, res.stderr).toBe(0);
+  });
+
+  describe('finding Node.js', () => {
+    const payload = `{"session_id":"s1","pad":"${'x'.repeat(200_000)}"}`;
+    const ran = `RAN:block-no-verify:${payload.length}\n`;
+
+    it.each([
+      ['nvm', '.nvm/versions/node/v22.1.0/bin/node'],
+      ['fnm', '.local/share/fnm/node-versions/v22.1.0/installation/bin/node'],
+      ['asdf', '.asdf/installs/nodejs/22.1.0/bin/node'],
+      ['mise', '.local/share/mise/installs/node/22.1.0/bin/node'],
+      ['nodenv', '.nodenv/versions/22.1.0/bin/node'],
+      ['volta', '.volta/bin/node'],
+    ])('uses a Node.js that only %s provides', (_manager, file) => {
+      fx.linkNode(path.join(fx.home, file));
+      expect(fx.run(commands['block-no-verify']!, payload).stdout).toBe(ran);
+    });
+
+    it('prefers the highest major version, comparing numbers', () => {
+      const nvm = path.join(fx.home, '.nvm/versions/node');
+      fx.brokenNode(path.join(nvm, 'v9.9.9/bin/node'));
+      fx.linkNode(path.join(nvm, 'v22.1.0/bin/node'));
+      expect(fx.run(commands['block-no-verify']!, payload).stdout).toBe(ran);
+    });
+
+    it('skips a recorded path that is gone', () => {
+      fx.recordNode(path.join(fx.root, 'gone', 'node'));
+      fx.linkNode(path.join(fx.bin, 'node'));
+      expect(fx.run(commands['block-no-verify']!, payload).stdout).toBe(ran);
+    });
+
+    it('skips shims that exit 1, and the script still gets its full stdin', () => {
+      const shim = path.join(fx.root, 'shims', 'node');
+      fx.brokenNode(shim);
+      fx.recordNode(shim);
+      fx.brokenNode(path.join(fx.bin, 'node'));
+      fx.linkNode(path.join(fx.home, '.nvm/versions/node/v22.1.0/bin/node'));
+      expect(fx.run(commands['block-no-verify']!, payload).stdout).toBe(ran);
+    });
+
+    it('does not run a recorded program that is not named node', () => {
+      const other = path.join(fx.root, 'other');
+      fs.writeFileSync(other, '#!/bin/sh\necho OTHER\n', { mode: 0o755 });
+      fx.recordNode(other);
+      const res = fx.run(commands['block-no-verify']!);
+      expect(res.status).toBe(2);
+      expect(res.stdout).toBe('');
+    });
+
+    it.each(['2', '7'])('keeps exit code %s of a hook that ran', (code) => {
+      fx.linkNode(path.join(fx.bin, 'node'));
+      const res = fx.run(commands['block-no-verify']!, '{}', { STUB_EXIT: code });
+      expect(res.status).toBe(Number(code));
+      expect(res.stdout).toBe('RAN:block-no-verify:2\n');
+    });
+
+    it('runs again on the next call once the recovery command was followed', () => {
+      expect(fx.run(commands['block-no-verify']!).status).toBe(2);
+      const recovery = /^ {2}(mkdir .*)$/m.exec(fx.run(commands['block-no-verify']!).stderr)![1]!;
+      const terminal = path.join(fx.root, 'terminal');
+      fx.linkNode(path.join(terminal, 'node'));
+      const fixed = fx.run(recovery, '', { PATH: `${terminal}:${fx.bin}` });
+      expect(fixed.status, fixed.stderr).toBe(0);
+      expect(fx.run(commands['block-no-verify']!).status).toBe(0);
+    });
+  });
+
+  describe('when no Node.js works', () => {
+    const log = () => path.join(fx.repo, '.harness', 'metrics', 'hook-launch-failures.jsonl');
+    const records = () =>
+      fs
+        .readFileSync(log(), 'utf-8')
+        .trim()
+        .split('\n')
+        .map((l) => JSON.parse(l) as Record<string, string>);
+
+    it('tells the user once per session, also when hooks run in parallel', async () => {
+      const notify = ['quality-warner', 'sentinel-post', 'adoption-tracker', 'cost-tracker'];
+      const fire = async (session: string) => {
+        const input = JSON.stringify({ session_id: session });
+        const out = await Promise.all(notify.map((n) => fx.start(commands[n]!, input)));
+        return out.filter((o) => o !== '');
+      };
+      const first = await fire('one');
+      expect(first).toHaveLength(1);
+      expect((JSON.parse(first[0]!) as { systemMessage: string }).systemMessage).toContain(
+        RECOVERY
+      );
+      expect(await fire('one')).toHaveLength(0);
+      expect(await fire('two')).toHaveLength(1);
+    });
+
+    it('a PreCompact hook prints nothing and leaves the notice to the next hook', () => {
+      expect(fx.run(commands['pre-compact-state']!).stdout).toBe('');
+      expect(fx.run(commands['quality-warner']!).stdout).toContain('systemMessage');
+    });
+
+    it('records every failure as one parseable line with a reduced session id', () => {
+      fx.run(commands['block-no-verify']!, '{"session_id":"../a\\"b$(x)"}');
+      fx.run(commands['quality-warner']!, `{"session_id": "${'y'.repeat(100)}"}`);
+      fx.run(commands['pre-compact-state']!, 'not json');
+      const at = expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/) as string;
+      expect(records()).toEqual([
+        { at, hook: 'block-no-verify', kind: 'block', session: 'a' },
+        { at, hook: 'quality-warner', kind: 'notify', session: 'y'.repeat(64) },
+        { at, hook: 'pre-compact-state', kind: 'record', session: '' },
+      ]);
+    });
+
+    it('does not write through a symbolic link, and the exit code stays the same', () => {
+      const outside = path.join(fx.root, 'outside');
+      fs.mkdirSync(outside);
+      fs.symlinkSync(outside, path.join(fx.repo, '.harness', 'metrics'));
+      fs.symlinkSync(outside, path.join(fx.repo, '.harness', 'cache'));
+      expect(fx.run(commands['block-no-verify']!).status).toBe(2);
+      expect(fx.run(commands['quality-warner']!).status).toBe(0);
+      expect(fs.readdirSync(outside)).toEqual([]);
+    });
+
+    it('does not write through a symbolic link at the log itself', () => {
+      const outside = path.join(fx.root, 'outside.txt');
+      fs.writeFileSync(outside, '');
+      fs.mkdirSync(path.dirname(log()));
+      fs.symlinkSync(outside, log());
+      expect(fx.run(commands['block-no-verify']!).status).toBe(2);
+      expect(fs.readFileSync(outside, 'utf-8')).toBe('');
+    });
+
+    it('stops appending when the log is over 1 MB', () => {
+      fs.mkdirSync(path.dirname(log()));
+      fs.writeFileSync(log(), 'x'.repeat(1_048_577));
+      expect(fx.run(commands['block-no-verify']!).status).toBe(2);
+      expect(fs.statSync(log()).size).toBe(1_048_577);
+    });
+
+    it('a guard still blocks when the launcher file is missing', () => {
+      fs.rmSync(path.join(fx.hooksDir, 'launch-hook.sh'));
+      const res = fx.run(commands['block-no-verify']!);
+      expect(res.status).toBe(2);
+      expect(res.stderr).toContain('run harness setup');
+    });
+  });
+});
+
+describe('launch-hook.sh source', () => {
+  const source = fs.readFileSync(
+    path.resolve(__dirname, '../../src/hooks/launch-hook.sh'),
+    'utf-8'
+  );
+
+  it('has LF line endings', () => {
+    expect(source).not.toContain('\r');
+  });
+
+  // dash and bash 3.2 are the two shells found as /bin/sh.
+  it.each(['/bin/dash', '/bin/bash'].filter((sh) => fs.existsSync(sh)))('parses in %s', (sh) => {
+    const res = spawnSync(sh, ['-n'], { ...SPAWN_BOUND, input: source, encoding: 'utf-8' });
+    expect({ status: res.status, stderr: res.stderr }).toEqual({ status: 0, stderr: '' });
+  });
+});

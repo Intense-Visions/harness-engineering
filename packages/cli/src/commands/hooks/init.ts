@@ -7,8 +7,8 @@ import {
   installAgentRetrospectHooks,
   type AgentRetrospectResult,
 } from '../../hooks/agent-retrospect';
-import { HOOK_SCRIPTS, PROFILES, type HookProfile } from '../../hooks/profiles';
-import { supportFilesFor } from '../../hooks/support-files';
+import { HOOK_SCRIPTS, PROFILES, hookLaunchKind, type HookProfile } from '../../hooks/profiles';
+import { HOOK_LAUNCHER_FILE, supportFilesFor } from '../../hooks/support-files';
 import { logger } from '../../output/logger';
 import { stripHarnessHooks } from './owned-entries';
 
@@ -63,6 +63,30 @@ export function writeHooksModuleMarker(hooksDestDir: string): void {
   );
 }
 
+const HOOKS_GITATTRIBUTES_LINE = '*.sh text eol=lf';
+
+/**
+ * Keep the launcher's line endings LF in every checkout of `.harness/hooks/`.
+ * With CRLF endings `sh` reports a syntax error as exit 2, which would block
+ * every tool call. Lines an adopter added to the file are kept.
+ */
+export function writeHooksGitattributes(hooksDestDir: string): void {
+  const file = path.join(hooksDestDir, '.gitattributes');
+  const existing = fs.existsSync(file) ? fs.readFileSync(file, 'utf-8') : '';
+  if (existing.split(/\r?\n/).includes(HOOKS_GITATTRIBUTES_LINE)) return;
+  const separator = existing === '' || existing.endsWith('\n') ? '' : '\n';
+  fs.writeFileSync(file, `${existing}${separator}${HOOKS_GITATTRIBUTES_LINE}\n`);
+}
+
+/** The start of every generated command: find the script, and do nothing when there is none. */
+function hookCommandGuards(name: string): string {
+  return (
+    `g="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || exit 0; ` +
+    `f="$(dirname "$g")/.harness/hooks/${name}.js"; ` +
+    `[ -f "$f" ] || exit 0; `
+  );
+}
+
 /**
  * Build the settings.json `command` for a hook script.
  *
@@ -87,16 +111,37 @@ export function writeHooksModuleMarker(hooksDestDir: string): void {
  *     (and protect) in worktrees against the main repo's `.harness`.
  *   - `|| exit 0` and `[ -f "$f" ] || exit 0` make the hook a silent no-op
  *     outside a repo, or on a machine without `.harness`, instead of spamming.
- *   - `exec node` replaces the shell so the hook's blocking exit code (2) still
+ *   - `exec` replaces the shell so the hook's blocking exit code (2) still
  *     propagates to Claude Code.
+ *
+ * The hook starts through `launch-hook.sh`, which finds a Node.js that is not on
+ * the host's PATH and applies the hook's launch kind when there is none. Without
+ * the launcher file the command runs `node` directly, and a guard blocks when
+ * that is not possible either. No machine path may appear here: the settings
+ * file is committed and shared.
  */
 export function buildHookCommand(name: string): string {
+  const kind = hookLaunchKind(name);
+  const blockWithoutNode =
+    `command -v node >/dev/null 2>&1 || { echo "harness: this call was blocked because the ` +
+    `${name} guard could not start: .harness/hooks/${HOOK_LAUNCHER_FILE} is missing and node is ` +
+    `not on PATH. To restore it, run harness setup in your own terminal." >&2; exit 2; }; `;
   return (
-    `g="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || exit 0; ` +
-    `f="$(dirname "$g")/.harness/hooks/${name}.js"; ` +
-    `[ -f "$f" ] || exit 0; ` +
+    hookCommandGuards(name) +
+    `l="\${f%/*}/${HOOK_LAUNCHER_FILE}"; ` +
+    `[ -f "$l" ] && exec /bin/sh "$l" ${kind} "$f"; ` +
+    (kind === 'block' ? blockWithoutNode : '') +
     `exec node "$f"`
   );
+}
+
+/** The commands earlier CLI versions generated for a hook script, newest first. */
+export function outdatedHookCommands(name: string): string[] {
+  return [
+    `${hookCommandGuards(name)}exec node "$f"`,
+    `node "$(git rev-parse --show-toplevel)/.harness/hooks/${name}.js"`,
+    `node .harness/hooks/${name}.js`,
+  ];
 }
 
 /**
@@ -159,7 +204,7 @@ export function mergeSettings(
  * file whose current hash no longer matches its recorded hash was hand-edited
  * by the adopter and must not be silently clobbered on regeneration (#902).
  */
-function hashHookContent(content: Buffer | string): string {
+export function hashHookContent(content: Buffer | string): string {
   return crypto.createHash('sha256').update(content).digest('hex');
 }
 
@@ -167,7 +212,7 @@ function hashHookContent(content: Buffer | string): string {
  * Read the recorded install-time hashes from profile.json, if present.
  * Installs made before hash recording existed return an empty record.
  */
-function readRecordedHashes(profilePath: string): Record<string, string> {
+export function readRecordedHashes(profilePath: string): Record<string, string> {
   try {
     const data = JSON.parse(fs.readFileSync(profilePath, 'utf-8'));
     if (data && typeof data.fileHashes === 'object' && data.fileHashes !== null) {
@@ -177,6 +222,25 @@ function readRecordedHashes(profilePath: string): Record<string, string> {
     // Missing or malformed profile.json — no recorded hashes.
   }
   return {};
+}
+
+/**
+ * True when an installed file differs from the content harness installed. A file
+ * with no recorded hash cannot be checked and counts as unmodified. The launcher
+ * is compared with LF endings: a checkout that turned them into CRLF broke it,
+ * and re-installing has to repair that.
+ */
+export function isLocallyModified(
+  fileName: string,
+  filePath: string,
+  recordedHashes: Record<string, string>
+): boolean {
+  const recorded = recordedHashes[fileName];
+  if (!recorded) return false;
+  const content = fs.readFileSync(filePath);
+  if (hashHookContent(content) === recorded) return false;
+  if (fileName !== HOOK_LAUNCHER_FILE) return true;
+  return hashHookContent(content.toString('utf-8').replaceAll('\r\n', '\n')) !== recorded;
 }
 
 /**
@@ -203,24 +267,19 @@ export function initHooks(options: { profile: HookProfile; projectDir: string; f
   // Declare the hooks dir as ESM so Node doesn't reparse each copied .js hook
   // and warn (MODULE_TYPELESS_PACKAGE_JSON) in CommonJS-default adopters.
   writeHooksModuleMarker(hooksDestDir);
+  writeHooksGitattributes(hooksDestDir);
 
   const profilePath = path.join(hooksDestDir, 'profile.json');
   const recordedHashes = readRecordedHashes(profilePath);
   const skippedModified: string[] = [];
 
-  const isLocallyModified = (fileName: string, filePath: string): boolean => {
-    const recorded = recordedHashes[fileName];
-    if (!recorded) return false; // pre-hash install — cannot verify, keep legacy refresh behavior
-    return hashHookContent(fs.readFileSync(filePath)) !== recorded;
-  };
-
   // Clean stale scripts before copying (handles profile downgrade), preserving
   // any file the adopter hand-edited since install.
   if (fs.existsSync(hooksDestDir)) {
     for (const entry of fs.readdirSync(hooksDestDir)) {
-      if (!entry.endsWith('.js')) continue;
+      if (!entry.endsWith('.js') && entry !== HOOK_LAUNCHER_FILE) continue;
       const entryPath = path.join(hooksDestDir, entry);
-      if (!force && isLocallyModified(entry, entryPath)) {
+      if (!force && isLocallyModified(entry, entryPath, recordedHashes)) {
         skippedModified.push(entry);
         continue;
       }
@@ -264,6 +323,7 @@ export function initHooks(options: { profile: HookProfile; projectDir: string; f
   for (const supportFile of supportFilesFor(activeNames)) {
     installFile(path.join(sourceDir, supportFile), supportFile);
   }
+  installFile(path.join(sourceDir, HOOK_LAUNCHER_FILE), HOOK_LAUNCHER_FILE);
 
   // Carry forward recorded hashes for preserved hand-edited files that are no
   // longer in the active set, so they stay flagged (and preserved) next run.
