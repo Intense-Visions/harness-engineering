@@ -149,8 +149,9 @@ function checkCommands(
   if (failing === null) return info('Hook launch not tested: git did not run under a minimal PATH');
   if (failing.length > 0) {
     const message = `Hooks that cannot start when node is not on the host's PATH: ${failing.join(', ')}`;
-    const onlyOutdated = failing.every((name) => outdated.includes(name));
-    return result('fail', message, onlyOutdated ? reinit : `Run: ${NODE_PATH_RECOVERY}`);
+    // Only the launcher reads the recorded path, so without it recording one does not help.
+    const needsInit = launcher === 'missing' || failing.every((name) => outdated.includes(name));
+    return result('fail', message, needsInit ? reinit : `Run: ${NODE_PATH_RECOVERY}`);
   }
   if (launcher === 'crlf') {
     const message = `.harness/hooks/${HOOK_LAUNCHER_FILE} has CRLF line endings: sh cannot run it, and every guard blocks every call`;

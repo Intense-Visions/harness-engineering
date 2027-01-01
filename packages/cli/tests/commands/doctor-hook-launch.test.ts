@@ -96,6 +96,15 @@ describe.skipIf(process.platform === 'win32')('checkHookLaunch', () => {
     expect(fs.existsSync(path.join(fx.home, 'ran'))).toBe(false);
   });
 
+  it('names the re-init command when the launcher is missing and node is not on PATH', () => {
+    recordWorkingNode(); // only the launcher reads the record, so recording again cannot help
+    fs.rmSync(launcherFile());
+    expect(check()[0]).toMatchObject({
+      status: 'fail',
+      fix: 'Run: harness hooks init --profile minimal',
+    });
+  });
+
   it('never runs a custom command or a real hook script', () => {
     recordWorkingNode();
     const ran = path.join(fx.root, 'ran');
