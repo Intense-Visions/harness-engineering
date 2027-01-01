@@ -79,6 +79,7 @@ Every decision below is a default taken under the operator's standing instructio
 | `core/roadmap/tracker/adapters/github-issues.ts` `fetchAll`, `fetchHistory`     | 100 a page                      | Paged, fails on a cut-off page                                                                                                                                              |
 | `core/roadmap/tracker/adapters/linear.ts` team states, user lookup              | 50 (API default)                | Complete in practice: workflow states of one team; first exact match                                                                                                        |
 | `core/roadmap/tracker/adapters/waypoint-http.ts` `listItems`, `listEvidence`    | none sent                       | Complete by that API's contract; `limit` is the caller's                                                                                                                    |
+| `core/comprehension/public-outposts.ts` `fetchPublicOutposts`                   | none sent                       | Complete by that API's contract; no verdict reads it                                                                                                                        |
 | `cli/github/pr.ts` comments                                                     | 100 a page                      | Paged (`--paginate`)                                                                                                                                                        |
 | `graph/connectors/ConfluenceConnector.ts` pages                                 | 25 a page                       | Paged (`_links.next`)                                                                                                                                                       |
 | `graph/connectors/JiraConnector.ts` issues                                      | 50 a page                       | Paged (`total`)                                                                                                                                                             |
@@ -157,5 +158,7 @@ The rows marked "Defect, left". Each loses evidence or coverage rather than repo
 Also left:
 
 - A sweep that stops on a failed evaluation does not print the line for the pull requests it already handled. Their breadcrumbs are written.
+- A sweep walks the later merges again for each pull request it forwards. A window of 100 pull requests can take over an hour, and a failed page ends the sweep. Reading the list once per sweep would fix both.
+- The open-revert lookup matches any mention of the pull request's number, so a revert of another pull request that mentions it can suppress the proposal, as before.
 - When a milestone page cannot be read, the ticket is created without its milestone, as before.
 - The rollback and issue-fleet skills do not describe the new refusal reason or the `truncated` field.

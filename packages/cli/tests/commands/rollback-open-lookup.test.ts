@@ -32,7 +32,7 @@ beforeEach(() => {
 describe('the open-revert lookup', () => {
   it('asks gh for an explicit limit, not its default of 30', async () => {
     execFileSync.mockReturnValue('[]');
-    await expect(createGhSeam().findOpenRevertPr(42, 'label')).resolves.toEqual({
+    await expect(createGhSeam().findOpenRevertPrs(42, 'label')).resolves.toEqual({
       complete: true,
       items: [],
     });
@@ -42,7 +42,7 @@ describe('the open-revert lookup', () => {
 
   it('finds a match past the thirtieth row', async () => {
     execFileSync.mockReturnValue(JSON.stringify([...others(40), revertOf42]));
-    await expect(createGhSeam().findOpenRevertPr(42, 'label')).resolves.toEqual({
+    await expect(createGhSeam().findOpenRevertPrs(42, 'label')).resolves.toEqual({
       complete: true,
       items: [{ number: 99, url: 'https://gh/pr/99' }],
     });
@@ -50,7 +50,7 @@ describe('the open-revert lookup', () => {
 
   it('is incomplete when the limit fills', async () => {
     execFileSync.mockReturnValue(JSON.stringify(others(1000)));
-    await expect(createGhSeam().findOpenRevertPr(42, 'label')).resolves.toMatchObject({
+    await expect(createGhSeam().findOpenRevertPrs(42, 'label')).resolves.toMatchObject({
       complete: false,
       items: [],
       reason: expect.stringContaining('limit of 1000'),
@@ -61,6 +61,6 @@ describe('the open-revert lookup', () => {
     execFileSync.mockImplementation(() => {
       throw new Error('HTTP 502');
     });
-    await expect(createGhSeam().findOpenRevertPr(42, 'label')).rejects.toThrow('HTTP 502');
+    await expect(createGhSeam().findOpenRevertPrs(42, 'label')).rejects.toThrow('HTTP 502');
   });
 });

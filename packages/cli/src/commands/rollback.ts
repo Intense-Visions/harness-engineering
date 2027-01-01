@@ -143,7 +143,7 @@ function findOpenRevertPrNodes(targetPr: number): BoundedList<{ number: number; 
  */
 export function createGhSeam(): ComposeGhSeam {
   return {
-    async findOpenRevertPr(targetPr) {
+    async findOpenRevertPrs(targetPr) {
       return findOpenRevertPrNodes(targetPr);
     },
     async openPr({ title, body, label }) {

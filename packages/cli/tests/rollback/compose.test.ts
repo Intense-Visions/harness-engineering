@@ -16,7 +16,7 @@ const baseDecision: RollbackDecision = {
 
 function fakeGh(existing: number[] = [], url = 'https://gh/pr/99') {
   return {
-    findOpenRevertPr: vi.fn(
+    findOpenRevertPrs: vi.fn(
       async (): Promise<BoundedList<{ number: number; url: string }>> => ({
         complete: true,
         items: existing.map((number) => ({ number, url })),
@@ -68,7 +68,7 @@ describe('composeRevertPr', () => {
 
   it('opens nothing when the lookup was cut off without a match: it could be a duplicate', async () => {
     const gh = fakeGh([]);
-    gh.findOpenRevertPr.mockResolvedValue({ complete: false, items: [], reason: 'limit reached' });
+    gh.findOpenRevertPrs.mockResolvedValue({ complete: false, items: [], reason: 'limit reached' });
     const res = await composeRevertPr(baseDecision, 'Add feature X', { gh });
     expect(gh.openPr).not.toHaveBeenCalled();
     expect(res.action).toBe('blocked');
@@ -78,7 +78,7 @@ describe('composeRevertPr', () => {
   it('skips on a match found in a lookup that was cut off', async () => {
     const gh = fakeGh([]);
     const items = [{ number: 99, url: 'https://gh/pr/99' }];
-    gh.findOpenRevertPr.mockResolvedValue({ complete: false, items, reason: 'limit reached' });
+    gh.findOpenRevertPrs.mockResolvedValue({ complete: false, items, reason: 'limit reached' });
     const res = await composeRevertPr(baseDecision, 'Add feature X', { gh });
     expect(gh.openPr).not.toHaveBeenCalled();
     expect(res).toMatchObject({ action: 'skipped', prUrl: 'https://gh/pr/99' });

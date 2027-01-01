@@ -57,7 +57,9 @@ project-wide invocation) and aborts launch on non-zero.
 
 Default: **fail-open**. Network failures emit a `[mcp-guard] OSV query failed`
 warning and return as if the package were clean. This keeps operators
-unblocked when OSV.dev or the network is unreachable.
+unblocked when OSV.dev or the network is unreachable. OSV answers in pages:
+a `MAL-*` advisory already read still counts as malicious when a later page
+fails, under either posture, and that partial answer is not cached.
 
 `--strict` reverses to **fail-closed**: any network failure or non-2xx
 response from OSV becomes a hard error and exits non-zero.

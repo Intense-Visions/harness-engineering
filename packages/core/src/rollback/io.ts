@@ -9,7 +9,7 @@ import type { BoundedList, LaterMerge } from './types';
 export interface ResolvedTarget {
   /** Merge commit sha of the target PR, fed to the scratch-index revert. */
   mergeSha: string;
-  /** Files the target PR changed. No items => classify returns `skipped`. */
+  /** Files the target PR changed. A complete list with no items => classify returns `skipped`. */
   changedFiles: BoundedList<string>;
   /** Original PR title, used to compose the revert PR title. */
   title: string;

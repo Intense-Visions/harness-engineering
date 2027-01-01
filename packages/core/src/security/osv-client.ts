@@ -158,7 +158,7 @@ const MAX_PAGES = 100;
 async function queryOsv(
   fetchFn: typeof fetch,
   pkg: OsvPackageRef
-): Promise<{ advisories: OsvAdvisory[]; error?: unknown }> {
+): Promise<{ advisories: OsvAdvisory[]; error?: Error }> {
   const advisories: OsvAdvisory[] = [];
   let pageToken: string | undefined;
   try {
@@ -169,8 +169,8 @@ async function queryOsv(
       if (!pageToken) return { advisories };
     }
     throw new Error(`OSV answer did not end after ${MAX_PAGES} pages`);
-  } catch (error) {
-    return { advisories, error };
+  } catch (err) {
+    return { advisories, error: err instanceof Error ? err : new Error(String(err)) };
   }
 }
 

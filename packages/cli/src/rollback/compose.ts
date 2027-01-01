@@ -9,7 +9,7 @@ export interface ComposeGhSeam {
    * whether every candidate was read. One lookup drives the idempotency skip. An
    * incomplete one without a match cannot rule out a duplicate.
    */
-  findOpenRevertPr(
+  findOpenRevertPrs(
     targetPr: number,
     label: string
   ): Promise<BoundedList<{ number: number; url: string }>>;
@@ -88,7 +88,7 @@ export async function composeRevertPr(
     return { action: 'proposed' };
   }
 
-  const open = await opts.gh.findOpenRevertPr(decision.targetPr, ROLLBACK_LABEL);
+  const open = await opts.gh.findOpenRevertPrs(decision.targetPr, ROLLBACK_LABEL);
   const existing = open.items[0];
   if (existing !== undefined) {
     return {

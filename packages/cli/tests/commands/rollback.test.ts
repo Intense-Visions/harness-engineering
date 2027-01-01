@@ -53,7 +53,7 @@ function fakeIo(
 }
 function fakeGh(existing: number[] = []) {
   return {
-    findOpenRevertPr: vi.fn(
+    findOpenRevertPrs: vi.fn(
       async (): Promise<BoundedList<{ number: number; url: string }>> => ({
         complete: true,
         items: existing.map((number) => ({ number, url: 'https://gh/pr/99' })),
@@ -170,7 +170,11 @@ describe('runRollbackEvaluate', () => {
     'is blocked and not revert-ready when the open-revert lookup was cut off',
     withRoot(async (root) => {
       const gh = fakeGh([]);
-      gh.findOpenRevertPr.mockResolvedValue({ complete: false, items: [], reason: 'limit filled' });
+      gh.findOpenRevertPrs.mockResolvedValue({
+        complete: false,
+        items: [],
+        reason: 'limit filled',
+      });
       const d = await runRollbackEvaluate(
         { pr: 42, trigger: 'signal' },
         { io: fakeIo(), gh, root }
