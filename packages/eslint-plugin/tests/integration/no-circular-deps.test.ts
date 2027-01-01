@@ -3,6 +3,8 @@
 // The rule against real files, through the real engine. Nothing here touches
 // the rule's internal state: a test that seeds the graph passes on a rule that
 // cannot build one.
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   createEngine,
@@ -136,5 +138,42 @@ describe('no-circular-deps through the ESLint engine', () => {
       'packages/a/src/data.json': '{}',
     });
     expect(messages).toEqual({ [x]: [] });
+  });
+
+  it.each([
+    ['a null byte', './\\0'],
+    ['a name too long for the file system', `./${'x'.repeat(5_000)}`],
+  ])('treats a specifier with %s as no edge', async (_name, specifier) => {
+    const x = 'packages/a/src/x.ts';
+    const y = 'packages/a/src/y.ts';
+    const messages = await lint({
+      [x]: `import '${specifier}';\nimport './y';\n`,
+      [y]: `import '${specifier}';\nimport './x';\n`,
+    });
+    expect(messages).toEqual({ [x]: [cycle(x, y, x)], [y]: [cycle(y, x, y)] });
+  });
+
+  it('treats a symbolic link to itself as no edge', async (context) => {
+    const x = 'packages/a/src/x.ts';
+    root = createWorkspace({ [x]: "import './loop';\n" });
+    const loop = path.join(root, 'packages', 'a', 'src', 'loop.ts');
+    try {
+      fs.symlinkSync(loop, loop);
+    } catch {
+      context.skip(); // Windows allows links only with a special privilege
+    }
+    const engine = createEngine(root, { '@harness-engineering/no-circular-deps': 'error' });
+    expect(messagesByFile(root, await engine.lintFiles([x]))).toEqual({ [x]: [] });
+  });
+
+  it('gives a file nested too deeply for the TypeScript parser no edges', async () => {
+    const x = 'packages/a/src/x.ts';
+    const depth = 100_000;
+    root = createWorkspace({
+      [x]: "import './deep';\n",
+      'packages/a/src/deep.ts': `import './x';\nexport const deep = ${'['.repeat(depth)}${']'.repeat(depth)};\n`,
+    });
+    const engine = createEngine(root, { '@harness-engineering/no-circular-deps': 'error' });
+    expect(messagesByFile(root, await engine.lintFiles([x]))).toEqual({ [x]: [] });
   });
 });

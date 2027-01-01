@@ -14,7 +14,10 @@ import type * as ts from 'typescript';
 import {
   clearWorkspaceCache,
   findWorkspaceRoot,
+  isFile,
   resolveWorkspaceImport,
+  SOURCE_EXTS,
+  statFile,
 } from './workspace-packages';
 
 /** How long a snapshot of the disk is trusted. An editor keeps one process for hours. */
@@ -26,8 +29,6 @@ const SNAPSHOT_TTL_MS = 5_000;
  * a graph that takes longer than that to read is rebuilt for every import.
  */
 const LIFETIME_PER_WORK = 10;
-
-const SOURCE_EXTS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'];
 
 /** The TypeScript sources a JavaScript extension in a specifier can stand for. */
 const TS_TWINS: Record<string, string[]> = {
@@ -84,10 +85,6 @@ function loadTypeScript(): typeof ts {
   return typescript;
 }
 
-function isFile(filePath: string): boolean {
-  return fs.statSync(filePath, { throwIfNoEntry: false })?.isFile() ?? false;
-}
-
 function relativeCandidates(specifier: string, fromFile: string): string[] {
   const base = path.resolve(path.dirname(fromFile), specifier);
   const indexFiles = SOURCE_EXTS.map((ext) => path.join(base, `index${ext}`));
@@ -142,9 +139,20 @@ function runtimeSpecifier(tsc: typeof ts, node: ts.Statement): string | null {
   return source && tsc.isStringLiteral(source) ? source.text : null;
 }
 
+/** Parse a file; `null` when it is nested too deeply for the parser's call stack. */
+function parseSource(tsc: typeof ts, filePath: string, text: string): ts.SourceFile | null {
+  try {
+    return tsc.createSourceFile(filePath, text, tsc.ScriptTarget.Latest);
+  } catch (error) {
+    if (error instanceof RangeError) return null;
+    throw error;
+  }
+}
+
 function parseSpecifiers(filePath: string, text: string): string[] {
-  const tsc = loadTypeScript();
-  const sourceFile = tsc.createSourceFile(filePath, text, tsc.ScriptTarget.Latest);
+  const tsc = loadTypeScript(); // outside any catch: without it the lint must fail
+  const sourceFile = parseSource(tsc, filePath, text);
+  if (!sourceFile) return [];
   const specifiers = new Set<string>();
   for (const statement of sourceFile.statements) {
     const specifier = runtimeSpecifier(tsc, statement);
@@ -161,10 +169,10 @@ function readText(filePath: string): string | null {
   }
 }
 
-/** Runtime specifiers of a file on disk; none when it cannot be read. */
+/** Runtime specifiers of a file on disk; none when it cannot be read or parsed. */
 function readSpecifiers(filePath: string): string[] {
-  const stat = fs.statSync(filePath, { throwIfNoEntry: false });
-  if (!stat?.isFile()) return [];
+  const stat = statFile(filePath);
+  if (!stat) return [];
   const cached = parseCache.get(filePath);
   if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
     return cached.specifiers;

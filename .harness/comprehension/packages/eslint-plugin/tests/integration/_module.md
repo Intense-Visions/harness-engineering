@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/eslint-plugin/tests/integration'
-sourceHash: 'eb73c5302fe74fbff380c73fe4edd9b9655875bc9c6d405614ef8fa9196f7c2d'
+sourceHash: '366842476dad912b637441d7458d251c62c807572745eb439c887f6c6f446068'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -38,6 +38,7 @@ import { BASE_WORKSPACE, CanFireFixture, DEFAULT_FILE, FixtureCase, canFireFixtu
 import { RuleTester } from '@typescript-eslint/rule-tester'
 import { ESLint, Rule } from 'eslint'
 import { readdirSync } from 'node:fs'
+import * as fs from 'node:fs'
 import { dirname, join } from 'node:path'
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'

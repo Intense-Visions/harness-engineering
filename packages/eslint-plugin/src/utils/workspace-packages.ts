@@ -39,7 +39,8 @@ interface PackageManifest {
   workspaces?: unknown;
 }
 
-const SOURCE_EXTS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'];
+/** Extensions of the files an import is followed to, in the order they are tried. */
+export const SOURCE_EXTS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'];
 /** Condition keys tried, in order, when an export entry is a conditions object. */
 const CONDITION_ORDER = ['source', 'development', 'import', 'default', 'require', 'node', 'types'];
 /** Build-output directories whose files are mapped back to `src/`. */
@@ -317,12 +318,21 @@ function candidateTargets(target: string): string[] {
   return candidates;
 }
 
-function isFile(p: string): boolean {
+/**
+ * The stats of a file, or `null` when the path is missing, is no file or cannot
+ * be read at all (no permission, a link to itself, an impossible name).
+ */
+export function statFile(p: string): fs.Stats | null {
   try {
-    return fs.statSync(p).isFile();
+    const stat = fs.statSync(p, { throwIfNoEntry: false });
+    return stat?.isFile() ? stat : null;
   } catch {
-    return false;
+    return null;
   }
+}
+
+export function isFile(p: string): boolean {
+  return statFile(p) !== null;
 }
 
 /**
