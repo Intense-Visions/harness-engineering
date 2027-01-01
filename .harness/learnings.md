@@ -97,3 +97,10 @@ misdirection was the most expensive part of the investigation.
 - [skill:harness-execution] [outcome:gotcha] `vi.advanceTimersByTime(n)` carries unconsumed time forward, so advancing by an interval's UPPER bound fires a shorter interval twice on some iterations. Advance by the exact period, never by a bound. Measured failure rate of the upper-bound form: 8/200 mounts (~4%).
 - [skill:harness-execution] [outcome:gotcha] `packages/dashboard`'s `typecheck` excludes `tests/` (`tsconfig.json` `include: src/**/*`, `exclude: [..., tests]`), so `pnpm --filter ... typecheck` does NOT cover a test-only change. Typecheck it with a throwaway tsconfig that includes the file, or the gate is hollow.
 - [skill:harness-execution] [outcome:decision] Test-only commits in this repo carry no changeset (15/15 of the most recent test-only commits have zero `.changeset/` files). Skipped it.
+
+## 2026-12-31 harness-autopilot: hook launch without node on PATH
+
+- [skill:harness-autopilot] [outcome:gotcha] "The guard ran" is not "the guard can block": an old Node.js starts a hook, the hook throws inside its own fail-open `catch`, and exits 0. Check the version before the hook starts, not after it fails.
+- [skill:harness-autopilot] [outcome:gotcha] `sh -n` accepts a script that was cut off after a complete statement. Put the whole body in one `{ ... }` group, so that every cut is a syntax error.
+- [skill:harness-autopilot] [outcome:gotcha] A test that asserts "X never ran" passes for free when the fixture's PATH has no `touch`. Use a shell builtin (`: > file`) and check that a mutant fails the test.
+- [skill:harness-autopilot] [outcome:gotcha] The first `harness update` to a release runs the hook writer of the version it replaces. A change to generated hook commands reaches a project through `harness setup`, and the changeset has to say so.
