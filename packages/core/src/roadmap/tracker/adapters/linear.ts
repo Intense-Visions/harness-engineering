@@ -34,6 +34,7 @@ import type {
   HistoryEventType,
 } from '../client';
 import { ConflictError } from '../client';
+import { TruncatedFetchError } from '../../../fleet/rate-budget';
 import { parseBodyBlock, serializeBodyBlock, type BodyMeta } from '../body-metadata';
 
 const LINEAR_ENDPOINT = 'https://api.linear.app/graphql';
@@ -59,6 +60,15 @@ interface LinearIssue {
   priority?: number | null;
   createdAt?: string | null;
   updatedAt?: string | null;
+}
+
+/** Most Linear serves in one page. */
+const PAGE_SIZE = 250;
+
+/** One page of a Linear connection. */
+interface LinearPage<N> {
+  nodes?: N[];
+  pageInfo?: { hasNextPage?: boolean; endCursor?: string | null };
 }
 
 const ISSUE_FIELDS = `
@@ -221,6 +231,32 @@ export class LinearTrackerAdapter implements RoadmapTrackerClient {
     return Ok((json.data ?? {}) as T);
   }
 
+  /**
+   * Every node of a connection, page by page. `query` takes the cursor as `$after`, and `pick`
+   * finds the connection in the reply. A page that claims a next one without a new cursor fails
+   * the read: what was collected so far is not the whole list.
+   */
+  private async collectPages<T, N>(
+    query: string,
+    variables: Record<string, unknown>,
+    pick: (data: T) => LinearPage<N> | undefined
+  ): Promise<Result<N[], Error>> {
+    const nodes: N[] = [];
+    let after: string | null = null;
+    for (;;) {
+      const r: Result<T, Error> = await this.gql<T>(query, { ...variables, after });
+      if (!r.ok) return r;
+      const page = pick(r.value);
+      nodes.push(...(page?.nodes ?? []));
+      if (!page?.pageInfo?.hasNextPage) return Ok(nodes);
+      const next = page.pageInfo.endCursor ?? null;
+      if (next === null || next === after) {
+        return Err(new TruncatedFetchError('linear', this.endpoint));
+      }
+      after = next;
+    }
+  }
+
   private toExternalId(id: string): string {
     return `${EXTERNAL_PREFIX}${id}`;
   }
@@ -282,12 +318,13 @@ export class LinearTrackerAdapter implements RoadmapTrackerClient {
   // ── Reads ──────────────────────────────────────────────────────────────
 
   async fetchAll(): Promise<Result<{ features: TrackedFeature[]; etag: string | null }, Error>> {
-    const r = await this.gql<{ team?: { issues?: { nodes?: LinearIssue[] } } }>(
-      `query($team:String!){ team(id:$team){ issues(first:250){ nodes { ${ISSUE_FIELDS} } } } }`,
-      { team: this.teamId }
+    const r = await this.collectPages(
+      `query($team:String!,$after:String){ team(id:$team){ issues(first:${PAGE_SIZE},after:$after){ pageInfo { hasNextPage endCursor } nodes { ${ISSUE_FIELDS} } } } }`,
+      { team: this.teamId },
+      (data: { team?: { issues?: LinearPage<LinearIssue> } }) => data.team?.issues
     );
     if (!r.ok) return r;
-    const features = (r.value.team?.issues?.nodes ?? []).map((i) => this.featureFromIssue(i));
+    const features = r.value.map((i) => this.featureFromIssue(i));
     return Ok({ features, etag: null });
   }
 
@@ -489,20 +526,21 @@ export class LinearTrackerAdapter implements RoadmapTrackerClient {
   }
 
   async fetchHistory(externalId: string, limit?: number): Promise<Result<HistoryEvent[], Error>> {
-    const r = await this.gql<{ issue?: { comments?: { nodes?: Array<{ body?: string }> } } }>(
-      `query($id:String!){ issue(id:$id){ comments(first:250){ nodes { body } } } }`,
-      { id: this.toIssueId(externalId) }
+    const r = await this.collectPages(
+      `query($id:String!,$after:String){ issue(id:$id){ comments(first:${PAGE_SIZE},after:$after){ pageInfo { hasNextPage endCursor } nodes { body } } } }`,
+      { id: this.toIssueId(externalId) },
+      (data: { issue?: { comments?: LinearPage<{ body?: string }> } }) => data.issue?.comments
     );
     if (!r.ok) return r;
-    const events = collectHistoryEvents(r.value.issue?.comments?.nodes);
+    const events = collectHistoryEvents(r.value);
     return Ok(typeof limit === 'number' ? events.slice(0, limit) : events);
   }
 }
 
 /** Parse each comment node into a HistoryEvent, dropping the ones that aren't history markers. */
-function collectHistoryEvents(nodes: Array<{ body?: string }> | undefined): HistoryEvent[] {
+function collectHistoryEvents(nodes: Array<{ body?: string }>): HistoryEvent[] {
   const events: HistoryEvent[] = [];
-  for (const c of nodes ?? []) {
+  for (const c of nodes) {
     const parsed = parseHistoryComment(c.body);
     if (parsed) events.push(parsed);
   }

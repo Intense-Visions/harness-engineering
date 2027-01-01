@@ -289,11 +289,29 @@ describe('GitHubHttp — rate-limit budget wiring (#1532)', () => {
 
   it('search returns items (no throw) when incomplete_results is false', async () => {
     const { fetchFn } = queuedFetch([
-      res(200, { total_count: 2, incomplete_results: false, items: [{ id: 1 }] }),
+      res(200, { total_count: 1, incomplete_results: false, items: [{ id: 1 }] }),
     ]);
     const out = await http(fetchFn).search<{ id: number }>(buildUrl, 2);
     expect(out.items).toEqual([{ id: 1 }]);
-    expect(out.totalCount).toBe(2);
+    expect(out.totalCount).toBe(1);
+  });
+
+  it('search throws when the API stops serving pages before total_count', async () => {
+    const page = (n: number) => Array.from({ length: 100 }, (_, i) => ({ id: n * 100 + i }));
+    const { fetchFn, count } = queuedFetch(
+      // Ten full pages, and no rel="next" on the tenth: how the 1,000-result cap looks.
+      Array.from({ length: 10 }, (_, n) =>
+        res(
+          200,
+          { total_count: 6909, incomplete_results: false, items: page(n) },
+          n < 9 ? { Link: '<https://api.github.com/search/issues?page=2>; rel="next"' } : {}
+        )
+      )
+    );
+    const walk = http(fetchFn).search(buildUrl, 100);
+    await expect(walk).rejects.toBeInstanceOf(TruncatedFetchError);
+    await expect(walk).rejects.toThrow('1000 of 6909');
+    expect(count()).toBe(10);
   });
 
   it('search behaves identically when incomplete_results is absent (byte-identical to false)', async () => {
