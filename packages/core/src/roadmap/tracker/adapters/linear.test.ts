@@ -88,6 +88,56 @@ describe('LinearTrackerAdapter — reads', () => {
   });
 });
 
+describe('LinearTrackerAdapter — lists longer than one page', () => {
+  /** Serves `nodes` under `wrap`, 250 a page, and records the cursor each request sent. */
+  function pagedFetch(nodes: unknown[], wrap: (connection: unknown) => unknown) {
+    const cursors: unknown[] = [];
+    const fetchFn = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+      const { after } = (JSON.parse(init?.body as string) as { variables: { after?: string } })
+        .variables;
+      cursors.push(after);
+      const end = Number(after ?? 0) + 250;
+      const pageInfo = { hasNextPage: end < nodes.length, endCursor: String(end) };
+      return jsonResponse(wrap({ nodes: nodes.slice(end - 250, end), pageInfo }));
+    });
+    return { fetchFn, cursors };
+  }
+
+  it('fetchAll reads the 251st issue', async () => {
+    const issues = Array.from({ length: 501 }, (_, i) => ({ ...ISSUE, id: `uuid-${i}` }));
+    const { fetchFn, cursors } = pagedFetch(issues, (c) => ({ team: { issues: c } }));
+    const r = await adapter(fetchFn).fetchAll();
+    expect(r.ok && r.value.features.map((f) => f.externalId)).toEqual(
+      issues.map((i) => `linear:${i.id}`)
+    );
+    expect(cursors).toEqual([null, '250', '500']);
+  });
+
+  it('fetchHistory reads an event behind 250 other comments', async () => {
+    const event = { type: 'claimed', actor: 'Ada', at: '2026-01-03T00:00:00Z' };
+    const marked = `<!-- harness-history -->\n\`\`\`json\n${JSON.stringify(event)}\n\`\`\``;
+    const comments = [...Array.from({ length: 250 }, () => ({ body: 'hi' })), { body: marked }];
+    const { fetchFn } = pagedFetch(comments, (c) => ({ issue: { comments: c } }));
+    const r = await adapter(fetchFn).fetchHistory('linear:uuid-1');
+    expect(r.ok && r.value).toEqual([event]);
+  });
+
+  it.each([null, undefined])('fails on a next page without a cursor (%s)', async (endCursor) => {
+    const issues = { nodes: [ISSUE], pageInfo: { hasNextPage: true, endCursor } };
+    const { fetchFn } = routedFetch([{ match: 'team(id:$team)', data: { team: { issues } } }]);
+    const r = await adapter(fetchFn).fetchAll();
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.name).toBe('TruncatedFetchError');
+  });
+
+  it('fails when the cursor does not advance', async () => {
+    const issues = { nodes: [ISSUE], pageInfo: { hasNextPage: true, endCursor: 'same' } };
+    const { fetchFn } = routedFetch([{ match: 'team(id:$team)', data: { team: { issues } } }]);
+    expect((await adapter(fetchFn).fetchAll()).ok).toBe(false);
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('LinearTrackerAdapter — writes', () => {
   it('create resolves a workflow state and posts issueCreate with a body-meta description', async () => {
     const { fetchFn, calls } = routedFetch([

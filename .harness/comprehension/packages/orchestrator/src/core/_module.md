@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/orchestrator/src/core'
-sourceHash: 'cdb219f4672cbd174f5e7f4595482f91fc8ccb8eb3ffcdcacce29d58db36e3ef'
+sourceHash: '7b5b0e58393b9500855f0ae3d5326da128c03a73ef28bdffc08eda71e780f0cf'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -29,6 +29,7 @@ members:
     'model-router.ts',
     'orchestrator-identity.ts',
     'pr-detector.external-id-1857.test.ts',
+    'pr-detector.open-pr-limit.test.ts',
     'pr-detector.ts',
     'published-index.ts',
     'rate-limit-events.ts',
@@ -136,7 +137,7 @@ import { FlightRecorder, RunRecord, gatherProvenance } from './flight-recorder'
 import { HandoffFs, readHumanDecisionBlockers } from './human-decision-blockers'
 import { InteractionQueue, PendingInteraction } from './interaction-queue'
 import { artifactPresenceFromIssue, detectScopeTier, routeIssue } from './model-router'
-import { PRDetector, PRDetectorLogger } from './pr-detector'
+import { ExecFileFn, PRDetector, PRDetectorLogger } from './pr-detector'
 import { extractRateLimitReset } from './rate-limit-events'
 import { reconcileRunningIssues } from './reconciliation'
 import { calculateRetryDelayMs } from './retry'

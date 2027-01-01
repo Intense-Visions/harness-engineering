@@ -119,7 +119,9 @@ export class GitHubIssuesSyncAdapter implements TrackerSyncAdapter {
   private readonly repo: string;
   private readonly retryOpts: { maxRetries: number; baseDelayMs: number };
   /** Cached GitHub milestone name -> ID mapping */
-  private milestoneCache: Map<string, number> | null = null;
+  private readonly milestones = new Map<string, number>();
+  /** Whether every page was read. Until then `milestones` holds only what was seen or created. */
+  private milestonesLoaded = false;
 
   constructor(options: GitHubAdapterOptions) {
     this.token = options.token;
@@ -137,26 +139,30 @@ export class GitHubIssuesSyncAdapter implements TrackerSyncAdapter {
   }
 
   /**
-   * Fetch all GitHub milestones and build the name -> ID cache.
+   * Fetch all GitHub milestones, every page, and build the name -> ID cache. A walk that
+   * fails is not taken as complete, so one bad response does not make milestones look absent for the
+   * rest of the run.
    */
   private async loadMilestones(): Promise<Map<string, number>> {
-    if (this.milestoneCache) return this.milestoneCache;
-    this.milestoneCache = new Map();
+    const { milestones } = this;
+    if (this.milestonesLoaded) return milestones;
+    const perPage = 100;
 
-    const response = await fetchWithRetry(
-      this.fetchFn,
-      `${this.apiBase}/repos/${this.owner}/${this.repo}/milestones?state=all&per_page=100`,
-      { method: 'GET', headers: this.headers() },
-      this.retryOpts
-    );
+    for (let page = 1; ; page++) {
+      const response = await fetchWithRetry(
+        this.fetchFn,
+        `${this.apiBase}/repos/${this.owner}/${this.repo}/milestones?state=all&per_page=${perPage}&page=${page}`,
+        { method: 'GET', headers: this.headers() },
+        this.retryOpts
+      );
+      if (!response.ok) return milestones;
 
-    if (response.ok) {
       const data = (await response.json()) as Array<{ number: number; title: string }>;
-      for (const m of data) {
-        this.milestoneCache.set(m.title, m.number);
-      }
+      for (const m of data) milestones.set(m.title, m.number);
+      if (data.length < perPage) break;
     }
-    return this.milestoneCache;
+    this.milestonesLoaded = true;
+    return milestones;
   }
 
   /**

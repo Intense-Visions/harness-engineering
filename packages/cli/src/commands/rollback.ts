@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { Command, Option } from 'commander';
 import { classifyRevert } from '@harness-engineering/core';
-import type { RollbackDecision, RollbackIO } from '@harness-engineering/core';
+import type { BoundedList, RollbackDecision, RollbackIO } from '@harness-engineering/core';
 import { composeRevertPr, ROLLBACK_LABEL, type ComposeGhSeam } from '../rollback/compose';
 import { appendRollbackEvent, linkRollbackEventToGraph } from '../rollback/breadcrumb';
 import { createNodeRollbackIO } from '../rollback/io';
@@ -57,10 +57,13 @@ export async function runRollbackEvaluate(
     ...(args.reason !== undefined ? { reason: args.reason } : {}),
   });
 
-  // Composer may downgrade proposed->skipped (idempotent existing PR); reflect it.
+  // Composer may downgrade proposed->skipped (a revert PR is already open) or
+  // proposed->blocked (it could not tell); reflect it, with its reason.
   const finalDecision: RollbackDecision = {
     ...decision,
     action: composed.action,
+    revertReady: decision.revertReady && composed.action !== 'blocked',
+    ...(composed.reason !== undefined ? { reasons: [...decision.reasons, composed.reason] } : {}),
     ...(composed.prUrl ? { prUrl: composed.prUrl } : {}),
   };
 
@@ -80,8 +83,9 @@ export async function runRollbackEvaluate(
   return finalDecision;
 }
 
-/** Trimmed stdout of `gh <args>` (no shell). */
-const gh = (args: string[]): string => execFileSync('gh', args, { encoding: 'utf-8' }).toString();
+/** Stdout of `gh <args>` (no shell). The buffer holds a full page cap of PR bodies. */
+const gh = (args: string[]): string =>
+  execFileSync('gh', args, { encoding: 'utf-8', maxBuffer: 256 * 1024 * 1024 }).toString();
 
 /**
  * Whether `text` references PR number `targetPr` on a non-digit boundary
@@ -96,47 +100,51 @@ export function referencesTargetPr(text: string | undefined, targetPr: number): 
   return new RegExp(`(?<!\\d)#${targetPr}(?!\\d)`).test(text);
 }
 
-/** A pre-existing OPEN revert PR labeled ROLLBACK_LABEL that references `targetPr`. */
-function findOpenRevertPrNode(targetPr: number): { number: number; url: string } | null {
-  try {
-    const raw = gh([
-      'pr',
-      'list',
-      '--state',
-      'open',
-      '--label',
-      ROLLBACK_LABEL,
-      '--search',
-      `#${targetPr}`,
-      '--json',
-      'number,url,body,title',
-    ]);
-    const list = JSON.parse(raw) as {
-      number: number;
-      url: string;
-      body: string;
-      title: string;
-    }[];
-    // finding #2: non-digit-boundary match so PR 42 does NOT match a revert PR
-    // whose body references 420, 421, or 4200.
-    const match = list.find(
-      (p) => referencesTargetPr(p.body, targetPr) || referencesTargetPr(p.title, targetPr)
-    );
-    return match ? { number: match.number, url: match.url } : null;
-  } catch {
-    return null; // gh unavailable / no match — treat as "no existing PR"
-  }
+/** Most the search API serves for one query. */
+const OPEN_REVERT_LIMIT = 1000;
+
+/**
+ * The OPEN revert PRs labeled ROLLBACK_LABEL that reference `targetPr`. Throws when gh fails: a
+ * failed lookup is not "no existing PR".
+ */
+function findOpenRevertPrNodes(targetPr: number): BoundedList<{ number: number; url: string }> {
+  const raw = gh([
+    'pr',
+    'list',
+    '--state',
+    'open',
+    '--label',
+    ROLLBACK_LABEL,
+    '--search',
+    `#${targetPr}`,
+    '--limit',
+    String(OPEN_REVERT_LIMIT),
+    '--json',
+    'number,url,body,title',
+  ]);
+  const list = JSON.parse(raw) as { number: number; url: string; body: string; title: string }[];
+  // finding #2: non-digit-boundary match so PR 42 does NOT match a revert PR
+  // whose body references 420, 421, or 4200.
+  const items = list
+    .filter((p) => referencesTargetPr(p.body, targetPr) || referencesTargetPr(p.title, targetPr))
+    .map(({ number, url }) => ({ number, url }));
+  if (list.length < OPEN_REVERT_LIMIT) return { complete: true, items };
+  return {
+    complete: false,
+    items,
+    reason: `the open-revert lookup stopped at its limit of ${OPEN_REVERT_LIMIT}`,
+  };
 }
 
 /**
- * Real gh seam for the composer. Untested-by-design (thin process shim); all
- * branching lives in the tested `composeRevertPr`. `openPr` shells `gh pr create`
+ * Real gh seam for the composer: what a found or cut-off lookup means is decided
+ * in `composeRevertPr`. `openPr` shells `gh pr create`
  * with the body on stdin (`--body-file -`) so long bodies never hit the arg limit.
  */
 export function createGhSeam(): ComposeGhSeam {
   return {
-    async findOpenRevertPr(targetPr) {
-      return findOpenRevertPrNode(targetPr);
+    async findOpenRevertPrs(targetPr) {
+      return findOpenRevertPrNodes(targetPr);
     },
     async openPr({ title, body, label }) {
       return execFileSync(
@@ -150,21 +158,30 @@ export function createGhSeam(): ComposeGhSeam {
   };
 }
 
+/** `#12 → blocked (url): why`, the outcome of one forwarded PR. */
+function summarizeForwarded(f: SweepSignalReport['forwarded'][number]): string {
+  const url = f.prUrl ? ` (${f.prUrl})` : '';
+  const why = f.reasons && f.reasons.length > 0 ? `: ${f.reasons.join('; ')}` : '';
+  return `#${f.pr} → ${f.action}${url}${why}`;
+}
+
 /**
  * One-line, human-readable summary of a single signal's sweep outcome (finding
  * S4). Non-crossings render "no crossing"; crossings list each forwarded PR and
- * its resulting action (and prUrl when a revert was proposed), so the hourly
- * Actions log shows exactly what the breaker did.
+ * its resulting action, with the prUrl when there is one and the reason when no
+ * revert was proposed. A lookup that failed or filled its cap says so, because
+ * the hourly Actions log is where that is read.
  */
 export function summarizeSweepReport(r: SweepSignalReport): string {
-  if (!r.crossed) {
-    return `rollback sweep: ${r.signal} (${r.window}) — no crossing`;
+  const head = `rollback sweep: ${r.signal} (${r.window}) — `;
+  if (!r.crossed) return `${head}no crossing`;
+  const parts: string[] = [];
+  if (r.forwarded.length > 0) {
+    parts.push(`forwarded ${r.forwarded.map(summarizeForwarded).join(', ')}`);
   }
-  if (r.forwarded.length === 0) {
-    return `rollback sweep: ${r.signal} (${r.window}) — crossed, no PRs in window`;
-  }
-  const parts = r.forwarded.map((f) => `#${f.pr} → ${f.action}${f.prUrl ? ` (${f.prUrl})` : ''}`);
-  return `rollback sweep: ${r.signal} (${r.window}) — crossed; forwarded ${parts.join(', ')}`;
+  if (r.lookupIncomplete !== undefined) parts.push(r.lookupIncomplete);
+  if (parts.length === 0) return `${head}crossed, no PRs in window`;
+  return `${head}crossed; ${parts.join('; ')}`;
 }
 
 /** Injectable seams for the sweep command action (finding I2/S4 testability). */

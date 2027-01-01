@@ -1,13 +1,16 @@
 import { execFileSync } from 'node:child_process';
 import { SignalTimelineStore, type SignalPoint } from '@harness-engineering/signals';
 import type { SignalId } from '@harness-engineering/signals';
-import type { RollbackDecision } from '@harness-engineering/core';
+import type { BoundedList, RollbackDecision } from '@harness-engineering/core';
 
 /** Reads stored daily points for a signal name (empty for unknown/absent). */
 export type TimelineReader = (signalName: string) => SignalPoint[];
 
-/** Resolves PR numbers merged within [startIso, nowIso] (inclusive). */
-export type PrResolver = (startIso: string, nowIso: string) => Promise<number[]>;
+/**
+ * Resolves PR numbers merged within [startIso, nowIso] (inclusive). Incomplete, with the reason,
+ * when the window holds more than the resolver reads or the lookup failed.
+ */
+export type PrResolver = (startIso: string, nowIso: string) => Promise<BoundedList<number>>;
 
 /** Injected clock for deterministic window math. */
 export type Clock = () => Date;
@@ -34,7 +37,11 @@ export interface SweepSignalReport {
     pr: number;
     action: RollbackDecision['action'];
     prUrl?: string;
+    /** Why no revert was proposed (absent when one was). */
+    reasons?: string[];
   }[];
+  /** Why the PR lookup is not the whole window (absent when it is). */
+  lookupIncomplete?: string;
 }
 
 /** Emits a concise per-signal summary line so the hourly sweep is auditable. */
@@ -136,18 +143,27 @@ export async function runRollbackSweep(
     const pts = pointsInWindow(deps.readTimeline(name), now, rule.window);
     const crossed = detectCrossing(pts, rule);
     const forwarded: SweepSignalReport['forwarded'] = [];
+    let lookupIncomplete: string | undefined;
     if (crossed) {
       const prs = await deps.resolveMergedPrs(windowStart(now, rule.window), now.toISOString());
-      for (const pr of prs) {
+      if (!prs.complete) lookupIncomplete = prs.reason;
+      for (const pr of prs.items) {
         const decision = await deps.evaluate(pr);
         forwarded.push({
           pr,
           action: decision.action,
           ...(decision.prUrl ? { prUrl: decision.prUrl } : {}),
+          ...(decision.action !== 'proposed' ? { reasons: decision.reasons } : {}),
         });
       }
     }
-    deps.report?.({ signal: name, window: rule.window, crossed, forwarded });
+    deps.report?.({
+      signal: name,
+      window: rule.window,
+      crossed,
+      forwarded,
+      ...(lookupIncomplete !== undefined ? { lookupIncomplete } : {}),
+    });
   }
 }
 
@@ -163,8 +179,21 @@ export function createTimelineReader(root: string): TimelineReader {
 }
 
 /**
- * Real PR resolver over `gh pr list` (no shell). Degrade-safe: any gh failure
- * yields `[]` so a missing/unauthenticated gh never crashes the sweep.
+ * Pull requests forwarded per crossing. Each one costs an evaluation and may open a revert PR,
+ * so a window that holds more is reported, not read further.
+ */
+const MAX_PRS_PER_CROSSING = 100;
+
+/** The first line gh printed about a failure, else the error's own first line. */
+function failureLine(err: unknown): string {
+  const { stderr, message } = err as { stderr?: string; message?: string };
+  const text = stderr?.trim() || message || String(err);
+  return text.split('\n')[0] ?? text;
+}
+
+/**
+ * Real PR resolver over `gh pr list` (no shell). Degrade-safe: a gh failure never
+ * crashes the sweep, and is reported as a failed lookup, not as an empty window.
  *
  * Honors BOTH ends of the `[startIso, nowIso]` contract with a bounded
  * `merged:<start>..<end>` range so out-of-window PRs are never forwarded to
@@ -189,13 +218,19 @@ export function createPrResolver(): PrResolver {
           '--json',
           'number',
           '--limit',
-          '100',
+          String(MAX_PRS_PER_CROSSING),
         ],
         { encoding: 'utf-8' }
       );
-      return (JSON.parse(raw) as { number: number }[]).map((p) => p.number);
-    } catch {
-      return [];
+      const items = (JSON.parse(raw) as { number: number }[]).map((p) => p.number);
+      if (items.length < MAX_PRS_PER_CROSSING) return { complete: true, items };
+      return {
+        complete: false,
+        items,
+        reason: `PR lookup stopped at its cap of ${MAX_PRS_PER_CROSSING}; any other PR in the window was not evaluated`,
+      };
+    } catch (err) {
+      return { complete: false, items: [], reason: `PR lookup failed: ${failureLine(err)}` };
     }
   };
 }

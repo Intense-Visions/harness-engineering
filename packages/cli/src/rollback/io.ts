@@ -1,5 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import type { RollbackIO, ResolvedTarget, LaterMerge } from '@harness-engineering/core';
+import type {
+  BoundedList,
+  LaterMerge,
+  ResolvedTarget,
+  RollbackIO,
+} from '@harness-engineering/core';
+import { parsePrFiles, prFilesArgs } from '../github/pr-files';
 
 /** Trimmed stdout of `git <args>` (no shell — args are an array). */
 const git = (args: string[]): string => execFileSync('git', args, { encoding: 'utf-8' }).toString();
@@ -32,8 +38,12 @@ const nodeGitSeam: GitSeam = {
   },
 };
 
-/** Trimmed stdout of `gh <args>` (no shell). */
-const gh = (args: string[]): string => execFileSync('gh', args, { encoding: 'utf-8' }).toString();
+/** 100 pull requests with 100 paths each can pass the 1 MB default. */
+const GH_MAX_BUFFER = 64 * 1024 * 1024;
+
+/** Stdout of `gh <args>` (no shell). Throws when gh fails: a failure is never an empty list. */
+const gh = (args: string[]): string =>
+  execFileSync('gh', args, { encoding: 'utf-8', maxBuffer: GH_MAX_BUFFER }).toString();
 
 /**
  * Parse `git merge-tree --write-tree` output. On CLEAN merges git prints only the
@@ -114,51 +124,183 @@ async function revertDryRun(
   return computeRevertDryRun(mergeSha, nodeGitSeam);
 }
 
+/** Where a pull request lives: what `gh api` needs to ask the repository `gh pr view` resolved. */
+interface RepoRef {
+  host: string;
+  owner: string;
+  name: string;
+}
+
+/** The repository of a PR URL (`https://<host>/<owner>/<name>/pull/<n>`). */
+function repoOfUrl(url: string): RepoRef {
+  const { host, pathname } = new URL(url);
+  const [, owner, name] = pathname.split('/');
+  if (!owner || !name) throw new Error(`not a pull request URL: ${url}`);
+  return { host, owner, name };
+}
+
+/**
+ * All the files of a pull request: the inline ones when they are all there, else the paginated
+ * list. Incomplete when that is still shorter than the pull request's own count.
+ */
+function completeFiles(
+  repo: RepoRef,
+  pr: number,
+  inline: string[],
+  changedFiles: number
+): BoundedList<string> {
+  if (inline.length >= changedFiles) return { complete: true, items: inline };
+  const items = parsePrFiles(gh(prFilesArgs(`${repo.owner}/${repo.name}`, pr, repo.host)));
+  if (items.length >= changedFiles) return { complete: true, items };
+  return {
+    complete: false,
+    items,
+    reason: `PR #${pr} changed ${changedFiles} files and only ${items.length} could be listed`,
+  };
+}
+
 /** Resolve a merged PR to its merge commit, changed files, and title via `gh`. */
 async function resolveTarget(pr: number): Promise<ResolvedTarget> {
-  const raw = gh(['pr', 'view', String(pr), '--json', 'mergeCommit,files,title']);
+  const raw = gh(['pr', 'view', String(pr), '--json', 'mergeCommit,files,title,changedFiles,url']);
   const parsed = JSON.parse(raw) as {
     mergeCommit: { oid: string } | null;
-    files: { path: string }[];
-    title: string;
+    files: { path: string }[] | null;
+    title: string | null;
+    changedFiles: number;
+    url: string;
   };
+  const inline = (parsed.files ?? []).map((f) => f.path);
   return {
     mergeSha: parsed.mergeCommit?.oid ?? '',
-    changedFiles: (parsed.files ?? []).map((f) => f.path),
+    changedFiles: completeFiles(repoOfUrl(parsed.url), pr, inline, parsed.changedFiles),
     title: parsed.title ?? `PR #${pr}`,
   };
 }
 
-/** PRs merged after the target (by mergedAt), with their changed-file sets. */
-async function listLaterMerges(pr: number): Promise<LaterMerge[]> {
-  // The target's mergedAt bounds "later"; fetch merged PRs and filter client-side.
-  const targetRaw = gh(['pr', 'view', String(pr), '--json', 'mergedAt']);
-  const targetMergedAt = (JSON.parse(targetRaw) as { mergedAt: string | null }).mergedAt;
-  if (!targetMergedAt) return [];
+/** Pages of 100 merged pull requests read before the walk gives up. */
+const MAX_PAGES = 20;
+
+/**
+ * Merged pull requests, last updated first. Merging updates a pull request, so `updatedAt` is
+ * never before `mergedAt`: past the first one last updated before a moment, nothing merged after
+ * that moment is left. Creation order, which `gh pr list` uses, has no such stopping point.
+ */
+const MERGED_PRS_QUERY = `query($owner:String!,$name:String!,$cursor:String){
+  repository(owner:$owner,name:$name){
+    pullRequests(states:MERGED,first:100,after:$cursor,orderBy:{field:UPDATED_AT,direction:DESC}){
+      pageInfo{hasNextPage endCursor}
+      nodes{number mergedAt updatedAt changedFiles files(first:100){nodes{path}}}
+    }
+  }
+}`;
+
+interface MergedPr {
+  number: number;
+  mergedAt: string;
+  updatedAt: string;
+  changedFiles: number;
+  files: { nodes: { path: string }[] } | null;
+}
+
+interface MergedPrPage {
+  pageInfo: { hasNextPage: boolean; endCursor: string | null };
+  nodes: MergedPr[];
+}
+
+function readMergedPage(repo: RepoRef, cursor: string | null): MergedPrPage {
   const raw = gh([
-    'pr',
-    'list',
-    '--state',
-    'merged',
-    '--limit',
-    '100',
-    '--json',
-    'number,files,mergedAt',
+    'api',
+    'graphql',
+    '--hostname',
+    repo.host,
+    '-f',
+    `owner=${repo.owner}`,
+    '-f',
+    `name=${repo.name}`,
+    ...(cursor !== null ? ['-f', `cursor=${cursor}`] : []),
+    '-f',
+    `query=${MERGED_PRS_QUERY}`,
   ]);
-  const list = JSON.parse(raw) as {
-    number: number;
-    files: { path: string }[];
-    mergedAt: string;
-  }[];
-  return list
-    .filter((p) => p.number !== pr && p.mergedAt > targetMergedAt)
-    .map((p) => ({ pr: p.number, changedFiles: (p.files ?? []).map((f) => f.path) }));
+  const reply = JSON.parse(raw) as { data: { repository: { pullRequests: MergedPrPage } } };
+  return reply.data.repository.pullRequests;
+}
+
+/** Merged pull requests from the last updated back to `moment`, and whether the read got there. */
+function readUpdatedSince(
+  repo: RepoRef,
+  moment: string
+): { nodes: MergedPr[]; pages: number; finished: boolean } {
+  const nodes: MergedPr[] = [];
+  let cursor: string | null = null;
+  let finished = false;
+  let pages = 0;
+  while (!finished && pages < MAX_PAGES) {
+    const page = readMergedPage(repo, cursor);
+    pages++;
+    nodes.push(...page.nodes);
+    cursor = page.pageInfo.endCursor;
+    finished = !page.pageInfo.hasNextPage || page.nodes.some((node) => node.updatedAt < moment);
+  }
+  return { nodes, pages, finished };
 }
 
 /**
- * Real RollbackIO binding git/gh via `execFileSync` (no shell). Untested-by-design:
- * all branching logic lives in the pure classifier/composer that ARE tested; this
- * adapter is a thin process seam exercised only through the fake in command tests.
+ * Every pull request merged at or after `since`, by number, and whether the walk got to the end.
+ * The same second counts: which of the two came first is not known, and blocking is the safe side.
+ */
+function walkMergedSince(
+  repo: RepoRef,
+  since: string
+): { merged: Map<number, MergedPr>; finished: boolean } {
+  const walk = readUpdatedSince(repo, since);
+  const newest = walk.nodes[0]?.updatedAt;
+  // A pull request updated during the walk moved to the front, past the pages already read: read
+  // again, back to where the walk began.
+  const moved =
+    walk.pages > 1 && newest !== undefined
+      ? readUpdatedSince(repo, newest)
+      : { nodes: [], finished: true };
+  const merged = new Map<number, MergedPr>();
+  for (const node of [...walk.nodes, ...moved.nodes]) {
+    if (node.mergedAt >= since) merged.set(node.number, node);
+  }
+  return { merged, finished: walk.finished && moved.finished };
+}
+
+/** PRs merged at or after the target (by mergedAt), with their changed-file sets. */
+async function listLaterMerges(pr: number): Promise<BoundedList<LaterMerge>> {
+  const target = JSON.parse(gh(['pr', 'view', String(pr), '--json', 'mergedAt,url'])) as {
+    mergedAt: string | null;
+    url: string;
+  };
+  // Not merged: nothing is later than it, and the classifier skips it on the empty merge sha.
+  if (!target.mergedAt) return { complete: true, items: [] };
+
+  const repo = repoOfUrl(target.url);
+  const { merged, finished } = walkMergedSince(repo, target.mergedAt);
+  merged.delete(pr);
+
+  const reasons: string[] = [];
+  if (!finished) {
+    reasons.push(
+      `stopped at the cap of ${MAX_PAGES * 100} merged pull requests before reaching the target's merge`
+    );
+  }
+  const items: LaterMerge[] = [];
+  for (const node of merged.values()) {
+    const inline = (node.files?.nodes ?? []).map((f) => f.path);
+    const files = completeFiles(repo, node.number, inline, node.changedFiles);
+    if (!files.complete) reasons.push(files.reason);
+    items.push({ pr: node.number, changedFiles: files.items });
+  }
+  return reasons.length === 0
+    ? { complete: true, items }
+    : { complete: false, items, reason: reasons.join('; ') };
+}
+
+/**
+ * Real RollbackIO binding git/gh via `execFileSync` (no shell). Every list it returns says
+ * whether it is the whole list; the classifier decides what an incomplete one means.
  */
 export function createNodeRollbackIO(): RollbackIO {
   return { revertDryRun, resolveTarget, listLaterMerges };

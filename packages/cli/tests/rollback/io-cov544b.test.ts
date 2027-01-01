@@ -80,55 +80,34 @@ describe('createNodeRollbackIO (cov544b)', () => {
           mergeCommit: { oid: 'deadbeef' },
           files: [{ path: 'a.ts' }, { path: 'b.ts' }],
           title: 'My PR',
+          changedFiles: 2,
+          url: 'https://github.com/acme/widgets/pull/42',
         })
       )
     );
     const io = createNodeRollbackIO();
     const t = await io.resolveTarget(42);
     expect(t.mergeSha).toBe('deadbeef');
-    expect(t.changedFiles).toEqual(['a.ts', 'b.ts']);
+    expect(t.changedFiles).toEqual({ complete: true, items: ['a.ts', 'b.ts'] });
     expect(t.title).toBe('My PR');
   });
 
   it('resolveTarget falls back for a null mergeCommit / missing fields', async () => {
     execFileSync.mockReturnValue(
-      Buffer.from(JSON.stringify({ mergeCommit: null, files: null, title: null }))
+      Buffer.from(
+        JSON.stringify({
+          mergeCommit: null,
+          files: null,
+          title: null,
+          changedFiles: 0,
+          url: 'https://github.com/acme/widgets/pull/7',
+        })
+      )
     );
     const io = createNodeRollbackIO();
     const t = await io.resolveTarget(7);
     expect(t.mergeSha).toBe('');
-    expect(t.changedFiles).toEqual([]);
+    expect(t.changedFiles).toEqual({ complete: true, items: [] });
     expect(t.title).toBe('PR #7');
-  });
-
-  it('listLaterMerges returns [] when the target has no mergedAt', async () => {
-    execFileSync.mockImplementation((_bin: string, args: string[]) => {
-      // pr view <n> --json mergedAt
-      if (args.includes('mergedAt')) return Buffer.from(JSON.stringify({ mergedAt: null }));
-      throw new Error('should not fetch the list');
-    });
-    const io = createNodeRollbackIO();
-    expect(await io.listLaterMerges(10)).toEqual([]);
-  });
-
-  it('listLaterMerges filters out the target and earlier merges', async () => {
-    execFileSync.mockImplementation((_bin: string, args: string[]) => {
-      if (args[1] === 'view') {
-        return Buffer.from(JSON.stringify({ mergedAt: '2026-05-01T00:00:00Z' }));
-      }
-      if (args[1] === 'list') {
-        return Buffer.from(
-          JSON.stringify([
-            { number: 10, files: [{ path: 'self.ts' }], mergedAt: '2026-06-01T00:00:00Z' },
-            { number: 11, files: [{ path: 'later.ts' }], mergedAt: '2026-06-01T00:00:00Z' },
-            { number: 12, files: null, mergedAt: '2026-04-01T00:00:00Z' },
-          ])
-        );
-      }
-      throw new Error('unexpected');
-    });
-    const io = createNodeRollbackIO();
-    const later = await io.listLaterMerges(10);
-    expect(later).toEqual([{ pr: 11, changedFiles: ['later.ts'] }]);
   });
 });

@@ -89,9 +89,16 @@ export function createOsvClient(options: OsvClientOptions = {}): OsvClient {
       }
 
       try {
-        const advisories = await queryOsv(fetchFn, pkg);
+        const { advisories, error } = await queryOsv(fetchFn, pkg);
         const result = classify(advisories);
-        await writeCache(cachePath, result);
+        if (error === undefined) {
+          await writeCache(cachePath, result);
+        } else if (result.malicious.length === 0) {
+          throw error;
+        } else {
+          // Malware already found stands, whatever the unread pages hold. Not cached: partial.
+          logger.warn(`OSV answer for ${pkg.name} was cut off: ${String(error)}`, { pkg });
+        }
         return { ...result, source: 'network' };
       } catch (err) {
         const message = `OSV query failed for ${pkg.name}@${pkg.version ?? 'latest'}: ${String(err)}`;
@@ -113,11 +120,21 @@ export function createOsvClient(options: OsvClientOptions = {}): OsvClient {
   };
 }
 
-async function queryOsv(fetchFn: typeof fetch, pkg: OsvPackageRef): Promise<OsvAdvisory[]> {
+interface OsvPage {
+  vulns?: OsvAdvisory[];
+  next_page_token?: string;
+}
+
+async function queryOsvPage(
+  fetchFn: typeof fetch,
+  pkg: OsvPackageRef,
+  pageToken: string | undefined
+): Promise<OsvPage> {
   const body: Record<string, unknown> = {
     package: { ecosystem: pkg.ecosystem, name: pkg.name },
   };
   if (pkg.version) body.version = pkg.version;
+  if (pageToken) body.page_token = pageToken;
 
   const response = await fetchFn(OSV_ENDPOINT, {
     method: 'POST',
@@ -127,8 +144,34 @@ async function queryOsv(fetchFn: typeof fetch, pkg: OsvPackageRef): Promise<OsvA
   if (!response.ok) {
     throw new Error(`OSV returned HTTP ${response.status}`);
   }
-  const json = (await response.json()) as { vulns?: OsvAdvisory[] };
-  return json.vulns ?? [];
+  return (await response.json()) as OsvPage;
+}
+
+/** Pages read for one package before giving up: far past any real answer, short of forever. */
+const MAX_PAGES = 100;
+
+/**
+ * Every advisory for a package. OSV cuts a long answer into pages and can even return an empty
+ * page with a `next_page_token`, so stopping at the first one could miss a `MAL-*` advisory.
+ * `error` is set when the answer was not read to its end; `advisories` then holds what was.
+ */
+async function queryOsv(
+  fetchFn: typeof fetch,
+  pkg: OsvPackageRef
+): Promise<{ advisories: OsvAdvisory[]; error?: Error }> {
+  const advisories: OsvAdvisory[] = [];
+  let pageToken: string | undefined;
+  try {
+    for (let pages = 0; pages < MAX_PAGES; pages++) {
+      const page = await queryOsvPage(fetchFn, pkg, pageToken);
+      advisories.push(...(page.vulns ?? []));
+      pageToken = page.next_page_token;
+      if (!pageToken) return { advisories };
+    }
+    throw new Error(`OSV answer did not end after ${MAX_PAGES} pages`);
+  } catch (err) {
+    return { advisories, error: err instanceof Error ? err : new Error(String(err)) };
+  }
 }
 
 function classify(advisories: OsvAdvisory[]): { malicious: OsvAdvisory[]; other: OsvAdvisory[] } {

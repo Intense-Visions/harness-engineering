@@ -62,6 +62,11 @@ export interface ClumpIssuesOptions {
   config?: string;
 }
 
+/** How many issues to ask `gh` for. */
+function issueLimit(options: ClumpIssuesOptions): number {
+  return options.limit ?? 1000;
+}
+
 /**
  * The `gh` argument vector.
  *
@@ -77,7 +82,7 @@ export function buildGhArgs(options: ClumpIssuesOptions): string[] {
     '--state',
     options.state ?? 'open',
     '--limit',
-    String(options.limit ?? 1000),
+    String(issueLimit(options)),
     '--json',
     'number,title,body,labels,url',
   ];
@@ -218,6 +223,14 @@ export function readBacklog(options: ClumpIssuesOptions): IntakeIssue[] | Backlo
   }
   if (!Array.isArray(parsed)) return { gap: 'backlog JSON is not an array of issues' };
   return backlogGap(parsed) ?? (parsed as IntakeIssue[]);
+}
+
+/**
+ * Did `gh` return as many issues as it was asked for, so there may be more? An `--input` dump
+ * is `false`: what limit it was taken with is not in it.
+ */
+function backlogTruncated(options: ClumpIssuesOptions, backlog: readonly IntakeIssue[]): boolean {
+  return !options.input && backlog.length >= issueLimit(options);
 }
 
 /** A partial clump policy from the flags. Absent flags ⇒ whatever is under them. */
@@ -415,6 +428,8 @@ export interface IntakeClumpDump {
   individual: readonly number[];
   /** Terminal `ungraded` issues (D8), as numbers. Report-only, as above. */
   ungraded: readonly number[];
+  /** Present when `gh` filled `--limit`: issues past it are in no list and no count above. */
+  truncated?: true;
 }
 
 /**
@@ -429,7 +444,8 @@ export interface IntakeClumpDump {
  */
 export function intakeClumpDump(
   outcome: ReturnType<typeof clumpIssues>,
-  conservation: ReturnType<typeof checkConservation>
+  conservation: ReturnType<typeof checkConservation>,
+  truncated = false
 ): IntakeClumpDump {
   const issueOf = (item: { ref?: unknown }): IntakeIssue => item.ref as IntakeIssue;
   return {
@@ -447,6 +463,7 @@ export function intakeClumpDump(
     })),
     individual: outcome.individual.map((item) => issueOf(item).number),
     ungraded: outcome.result.ungraded.map((item) => issueOf(item).number),
+    ...(truncated ? { truncated } : {}),
   };
 }
 
@@ -468,11 +485,20 @@ export function runClumpIssues(options: ClumpIssuesOptions, deps: ClumpIssuesDep
     return BACKLOG_UNAVAILABLE_EXIT_CODE;
   }
 
+  const truncated = backlogTruncated(options, backlog);
+  if (truncated) {
+    console.error(
+      chalk.yellow(
+        `clump-issues: the backlog filled --limit ${issueLimit(options)}; issues past it were not read. Raise --limit to cover them.`
+      )
+    );
+  }
+
   const outcome = (deps.clump ?? clumpIssues)(backlog, resolveIntakePolicy(options));
   const conservation = checkConservation(outcome.result.counts);
 
   if (options.json) {
-    console.log(JSON.stringify(intakeClumpDump(outcome, conservation)));
+    console.log(JSON.stringify(intakeClumpDump(outcome, conservation, truncated)));
   } else {
     console.log(renderHuman(outcome));
   }

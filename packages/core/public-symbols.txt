@@ -201,6 +201,7 @@ BoundaryValidation
 BoundaryValidator
 BoundaryViolation
 BoundedItems
+BoundedList
 BranchValidationResult
 BranchingConfig
 BridgeKind

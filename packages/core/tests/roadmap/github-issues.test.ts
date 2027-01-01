@@ -175,6 +175,77 @@ describe('GitHubIssuesSyncAdapter', () => {
       expect(body.milestone).toBe(5);
     });
 
+    it('resolves a milestone on the second page, and creates none', async () => {
+      const page1 = Array.from({ length: 100 }, (_, i) => ({ number: i + 1, title: `M${i + 1}` }));
+      const fetchFn = mockFetchSequence(
+        { status: 200, body: page1 },
+        { status: 200, body: [{ number: 101, title: 'MVP' }] },
+        { status: 201, body: { number: 43, html_url: 'https://github.com/owner/repo/issues/43' } }
+      );
+      const adapter = new GitHubIssuesSyncAdapter({
+        token: 'tok',
+        config: DEFAULT_CONFIG,
+        fetchFn,
+      });
+
+      const result = await adapter.createTicket(makeFeature(), 'MVP');
+      expect(result.ok).toBe(true);
+      const { calls } = (fetchFn as ReturnType<typeof vi.fn>).mock;
+      expect(calls.map(([url, opts]) => `${opts.method} ${new URL(url).search}`)).toEqual([
+        'GET ?state=all&per_page=100&page=1',
+        'GET ?state=all&per_page=100&page=2',
+        'POST ', // the issue; no milestone was created
+      ]);
+      expect(calls[2]![0]).toMatch(/\/issues$/);
+      expect(JSON.parse(calls[2]![1].body).milestone).toBe(101);
+    });
+
+    it('remembers a milestone it created while the milestone list could not be read', async () => {
+      const issue = { number: 43, html_url: 'https://github.com/owner/repo/issues/43' };
+      const fetchFn = mockFetchSequence(
+        { status: 403, body: {} },
+        { status: 201, body: { number: 7 } }, // the milestone is created
+        { status: 201, body: issue },
+        { status: 403, body: {} },
+        { status: 201, body: issue } // no second create: GitHub would refuse the title
+      );
+      const adapter = new GitHubIssuesSyncAdapter({
+        token: 'tok',
+        config: DEFAULT_CONFIG,
+        fetchFn,
+        maxRetries: 0,
+      });
+
+      await adapter.createTicket(makeFeature(), 'MVP');
+      await adapter.createTicket(makeFeature(), 'MVP');
+      const last = (fetchFn as ReturnType<typeof vi.fn>).mock.calls[4]!;
+      expect(last[0]).toMatch(/\/issues$/);
+      expect(JSON.parse(last[1].body).milestone).toBe(7);
+    });
+
+    it('reads the milestones again after a page failed', async () => {
+      const issue = { number: 43, html_url: 'https://github.com/owner/repo/issues/43' };
+      const fetchFn = mockFetchSequence(
+        // First create: the milestone read fails; GitHub refuses the duplicate title.
+        { status: 500, body: {} },
+        { status: 422, body: {} },
+        { status: 201, body: issue },
+        // Second create: the read is tried again, and resolves.
+        { status: 200, body: [{ number: 5, title: 'MVP' }] },
+        { status: 201, body: issue }
+      );
+      const adapter = new GitHubIssuesSyncAdapter({
+        token: 'tok',
+        config: DEFAULT_CONFIG,
+        fetchFn,
+      });
+
+      await adapter.createTicket(makeFeature(), 'MVP');
+      await adapter.createTicket(makeFeature(), 'MVP');
+      const last = (fetchFn as ReturnType<typeof vi.fn>).mock.calls[4]!;
+      expect(JSON.parse(last[1].body).milestone).toBe(5);
+    });
+
     it('returns Err on API failure', async () => {
       const fetchFn = mockFetchSequence(
         // loadMilestones

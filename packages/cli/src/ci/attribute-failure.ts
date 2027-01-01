@@ -20,6 +20,7 @@ import {
   type RunObservation,
   type RunOrigin,
 } from '@harness-engineering/core';
+import { parsePrFiles, prFilesArgs } from '../github/pr-files';
 
 export interface GhResult {
   code: number;
@@ -145,7 +146,9 @@ async function fetchLog(
 interface PrView {
   headRefName: string;
   headRefOid: string;
+  /** At most 100, whatever `changedFiles` says. */
   files?: Array<{ path: string }>;
+  changedFiles: number;
   statusCheckRollup?: Array<{
     __typename?: string;
     name?: string;
@@ -172,6 +175,33 @@ interface ApiRun {
   event: string;
   workflow_id: number;
   created_at?: string;
+}
+
+/**
+ * Every file the PR changed. Fails rather than return a short list: "the PR did not touch this
+ * test" is what excuses a failure as environmental, and it cannot be said of files not read.
+ */
+async function readPrFiles(
+  gh: GhRunner,
+  repo: string,
+  pr: number,
+  view: PrView
+): Promise<string[]> {
+  const inline = (view.files ?? []).map((f) => f.path);
+  if (inline.length >= view.changedFiles) return inline;
+  const res = await gh(prFilesArgs(repo, pr));
+  if (res.code !== 0) {
+    throw new AttributeFailureError(
+      `PR #${pr} file listing failed: ${res.stderr.trim() || `gh exited ${res.code}`}`
+    );
+  }
+  const files = parsePrFiles(res.stdout);
+  if (files.length < view.changedFiles) {
+    throw new AttributeFailureError(
+      `PR #${pr} changed ${view.changedFiles} files and only ${files.length} could be listed, so a failing test cannot be ruled out of its diff`
+    );
+  }
+  return files;
 }
 
 function jobIdFromUrl(url: string | undefined): number | null {
@@ -419,11 +449,11 @@ export async function attributePrFailure(
       '--repo',
       repo,
       '--json',
-      'headRefName,headRefOid,files,statusCheckRollup',
+      'headRefName,headRefOid,files,changedFiles,statusCheckRollup',
     ],
     `PR #${opts.pr} lookup`
   );
-  const prFiles = (pr.files ?? []).map((f) => f.path);
+  const prFiles = await readPrFiles(gh, repo, opts.pr, pr);
   const now = opts.now ?? new Date();
 
   let jobIds: number[];

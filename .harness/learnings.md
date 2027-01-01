@@ -97,3 +97,10 @@ misdirection was the most expensive part of the investigation.
 - [skill:harness-execution] [outcome:gotcha] `vi.advanceTimersByTime(n)` carries unconsumed time forward, so advancing by an interval's UPPER bound fires a shorter interval twice on some iterations. Advance by the exact period, never by a bound. Measured failure rate of the upper-bound form: 8/200 mounts (~4%).
 - [skill:harness-execution] [outcome:gotcha] `packages/dashboard`'s `typecheck` excludes `tests/` (`tsconfig.json` `include: src/**/*`, `exclude: [..., tests]`), so `pnpm --filter ... typecheck` does NOT cover a test-only change. Typecheck it with a throwaway tsconfig that includes the file, or the gate is hollow.
 - [skill:harness-execution] [outcome:decision] Test-only commits in this repo carry no changeset (15/15 of the most recent test-only commits have zero `.changeset/` files). Skipped it.
+
+## 2026-12-31 autopilot: bounded-remote-lists (session changes--bounded-remote-lists--proposal)
+
+- [skill:harness-code-review] [outcome:gotcha] Paging a fail-open check can weaken it: when one try/catch covers every page, a later page's failure throws away the bad news an earlier page already held. Decide what a partial answer means before adding the loop, and test "page 1 has the finding, page 2 fails".
+- [skill:harness-planning] [outcome:gotcha] `gh pr list` and `gh pr view` cut `--json files` at 100 per pull request with no marker; only `changedFiles` shows it. REST `pulls/N/files` pages to 3,000, and the search API stops at 1,000 while looking finished. Compare with a count, never with "no next page".
+- [skill:harness-tdd] [outcome:gotcha] A test for an endless loop over an already-resolved fake fetch hangs the worker when it is red, because the loop never yields to vitest's timer. Leave it out of the red run, or give the fake a call limit that throws.
+- [skill:harness-execution] [outcome:gotcha] A fresh worktree has no `.husky/_` (it is gitignored), so git skips every hook without a word and stale comprehension units reach the PR. Run `pnpm exec husky` in the worktree before the first commit, and check that a commit prints hook output.

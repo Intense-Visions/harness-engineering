@@ -181,8 +181,10 @@ export class GitHubHttp {
    * truncation — `incomplete_results` is the truncation signal. So rel="next" is
    * followed here rather than treated as a failure.
    *
-   * Byte-identical when `incomplete_results` is `false` or absent: the `=== true`
-   * guard is false, nothing throws, and accumulation proceeds unchanged.
+   * The Search API also serves at most 1,000 results and then looks finished: no
+   * `rel="next"`, `incomplete_results: false`, only `total_count` still telling the
+   * real number. Fewer items than the last `total_count` is that same under-fetch,
+   * so it throws too.
    */
   async search<T>(
     buildUrl: (page: number) => string,
@@ -192,10 +194,11 @@ export class GitHubHttp {
     const items: T[] = [];
     let page = 1;
     let totalCount = 0;
+    let url: string;
     for (;;) {
       const init: RequestInit & { extraHeaders?: Record<string, string> } = { method: 'GET' };
       if (extraHeaders) init.extraHeaders = extraHeaders;
-      const url = buildUrl(page);
+      url = buildUrl(page);
       const res = await this.request(url, init);
       if (!res.ok) {
         throw new Error(`GitHub ${res.status}: ${await res.text()}`);
@@ -217,6 +220,13 @@ export class GitHubHttp {
       if (pageItems.length < perPage) break;
       if (!hasNextLink(res.headers.get('Link'))) break;
       page++;
+    }
+    if (items.length < totalCount) {
+      throw new TruncatedFetchError(
+        this.resource,
+        url,
+        `Search on resource '${this.resource}' returned ${items.length} of ${totalCount} results; failing the leaf rather than returning partial data.`
+      );
     }
     return { items, totalCount };
   }

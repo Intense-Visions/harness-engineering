@@ -12,7 +12,12 @@ import {
 import { CLIError } from '../../src/utils/errors';
 import { ROLLBACK_EVENTS_FILE } from '../../src/rollback/breadcrumb';
 import type { HarnessConfig } from '../../src/config/schema';
-import type { RollbackDecision } from '@harness-engineering/core';
+import type {
+  BoundedList,
+  LaterMerge,
+  ResolvedTarget,
+  RollbackDecision,
+} from '@harness-engineering/core';
 import type { SweepSignalRule } from '../../src/rollback/sweep';
 
 function fakeIo(
@@ -20,7 +25,9 @@ function fakeIo(
     clean: boolean;
     conflictPaths: string[];
     changedFiles: string[];
-    later: { pr: number; changedFiles: string[] }[];
+    later: LaterMerge[];
+    /** Set: the later merges were cut off, for this reason. */
+    laterCutOff: string;
     title: string;
   }> = {}
 ) {
@@ -29,18 +36,28 @@ function fakeIo(
       clean: over.clean ?? true,
       conflictPaths: over.conflictPaths ?? [],
     })),
-    resolveTarget: vi.fn(async () => ({
-      mergeSha: 'sha1',
-      changedFiles: over.changedFiles ?? ['src/a.ts'],
-      title: over.title ?? 'Add A',
-    })),
-    listLaterMerges: vi.fn(async () => over.later ?? []),
+    resolveTarget: vi.fn(
+      async (): Promise<ResolvedTarget> => ({
+        mergeSha: 'sha1',
+        changedFiles: { complete: true, items: over.changedFiles ?? ['src/a.ts'] },
+        title: over.title ?? 'Add A',
+      })
+    ),
+    listLaterMerges: vi.fn(async (): Promise<BoundedList<LaterMerge>> => {
+      const items = over.later ?? [];
+      return over.laterCutOff === undefined
+        ? { complete: true, items }
+        : { complete: false, items, reason: over.laterCutOff };
+    }),
   };
 }
 function fakeGh(existing: number[] = []) {
   return {
-    findOpenRevertPr: vi.fn(async () =>
-      existing.length ? { number: existing[0]!, url: 'https://gh/pr/99' } : null
+    findOpenRevertPrs: vi.fn(
+      async (): Promise<BoundedList<{ number: number; url: string }>> => ({
+        complete: true,
+        items: existing.map((number) => ({ number, url: 'https://gh/pr/99' })),
+      })
     ),
     openPr: vi.fn(async () => 'https://gh/pr/100'),
   };
@@ -124,6 +141,19 @@ describe('runRollbackEvaluate', () => {
   );
 
   it(
+    'blocks when the later merges were cut off, and opens no PR',
+    withRoot(async (root) => {
+      const io = fakeIo({ laterCutOff: 'stopped at the cap' });
+      const gh = fakeGh([]);
+      const d = await runRollbackEvaluate({ pr: 42, trigger: 'signal' }, { io, gh, root });
+      expect(d.action).toBe('blocked');
+      expect(d.revertReady).toBe(false);
+      expect(d.reasons.join(' ')).toContain('stopped at the cap');
+      expect(gh.openPr).not.toHaveBeenCalled();
+    })
+  );
+
+  it(
     'is idempotent when an open revert PR already exists (SC1)',
     withRoot(async (root) => {
       const io = fakeIo();
@@ -132,6 +162,26 @@ describe('runRollbackEvaluate', () => {
       expect(d.action).toBe('skipped');
       expect(gh.openPr).not.toHaveBeenCalled();
       expect(d.prUrl).toBe('https://gh/pr/99');
+      expect(d.reasons.at(-1)).toContain('already mentions');
+    })
+  );
+
+  it(
+    'is blocked and not revert-ready when the open-revert lookup was cut off',
+    withRoot(async (root) => {
+      const gh = fakeGh([]);
+      gh.findOpenRevertPrs.mockResolvedValue({
+        complete: false,
+        items: [],
+        reason: 'limit filled',
+      });
+      const d = await runRollbackEvaluate(
+        { pr: 42, trigger: 'signal' },
+        { io: fakeIo(), gh, root }
+      );
+      expect(d).toMatchObject({ action: 'blocked', revertReady: false });
+      expect(d.reasons.at(-1)).toContain('limit filled');
+      expect(gh.openPr).not.toHaveBeenCalled();
     })
   );
 
@@ -214,6 +264,30 @@ describe('summarizeSweepReport (S4 observability)', () => {
     expect(line).toContain(`${ref(202)} → skipped`);
   });
 
+  it('renders the reason a PR was not proposed, and a lookup that hit its cap', () => {
+    const line = summarizeSweepReport({
+      signal: 'errorRate',
+      window: '7d',
+      crossed: true,
+      forwarded: [{ pr: 7, action: 'blocked', reasons: ['one', 'two'] }],
+      lookupIncomplete: 'PR lookup stopped at its cap of 100',
+    });
+    expect(line).toBe(
+      `rollback sweep: errorRate (7d) — crossed; forwarded ${ref(7)} → blocked: one; two; PR lookup stopped at its cap of 100`
+    );
+  });
+
+  it('never renders a failed lookup as "no PRs in window"', () => {
+    const line = summarizeSweepReport({
+      signal: 'errorRate',
+      window: '7d',
+      crossed: true,
+      forwarded: [],
+      lookupIncomplete: 'PR lookup failed: HTTP 401',
+    });
+    expect(line).toBe('rollback sweep: errorRate (7d) — crossed; PR lookup failed: HTTP 401');
+  });
+
   it('renders a crossing that forwarded no PRs', () => {
     expect(
       summarizeSweepReport({ signal: 'errorRate', window: '7d', crossed: true, forwarded: [] })
@@ -267,7 +341,7 @@ describe('runRollbackSweepCommand (I2 config-error visibility, S4 output)', () =
           Err(new CLIError('Invalid config:\n  - rollback.signals.x.window: bad window')),
         runSweep: runSweep as never,
         makeReader: () => (() => []) as never,
-        makeResolver: () => (async () => []) as never,
+        makeResolver: () => async () => ({ complete: true, items: [] }),
         evaluate: async () => ({}) as RollbackDecision,
         root: '/tmp/x',
         info,
@@ -289,7 +363,7 @@ describe('runRollbackSweepCommand (I2 config-error visibility, S4 output)', () =
         okConfig({ errorRate: { threshold: 5, direction: 'above', window: '7d' } }),
       runSweep: runSweep as never,
       makeReader: () => (() => []) as never,
-      makeResolver: () => (async () => []) as never,
+      makeResolver: () => async () => ({ complete: true, items: [] }),
       evaluate: async (pr) =>
         ({ targetPr: pr, action: 'proposed', prUrl: 'https://gh/pr/900' }) as RollbackDecision,
       root: '/tmp/x',

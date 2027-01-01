@@ -21,6 +21,12 @@ export interface RollbackDecision {
   prUrl?: string;
 }
 
+/** A remote list and whether it is the whole list. */
+export type BoundedList<T> =
+  | { complete: true; items: T[] }
+  /** `reason` says what was cut off, for the person who reads the refusal. */
+  | { complete: false; items: T[]; reason: string };
+
 /**
  * A later-merged PR the classifier compares against the target for dependency.
  */
@@ -39,9 +45,9 @@ export interface ClassifyInput {
   /** Merge commit sha of the target PR, fed to the scratch-index revert. */
   mergeSha: string;
   /** Files the target PR changed (used for dependency intersection + migration heuristic). */
-  changedFiles: string[];
-  /** PRs merged after the target, in the relevant window. */
-  laterMerges: LaterMerge[];
+  changedFiles: BoundedList<string>;
+  /** PRs merged at or after the target's merge time. Incomplete when any of them, or their files, were not read. */
+  laterMerges: BoundedList<LaterMerge>;
   /** Optional pre-computed blast-radius score (context only). */
   blastRadius?: number;
 }

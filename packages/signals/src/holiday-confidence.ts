@@ -141,6 +141,9 @@ function baseResult(
   };
 }
 
+/** Said in `notes` and `detail` when gh returned as many PRs as it was asked for. */
+const CAPPED_NOTE = `gh returned its cap of ${FETCH_LIMIT} merged PRs; older PRs in the window were not read, so this covers only the ones that were`;
+
 /** Fetch merged PRs (with inline reviews + commit shas) for the window. */
 async function fetchMergedPrs(
   cutoffDate: string,
@@ -234,7 +237,7 @@ function statusForValue(value: number): HolidayConfidenceStatus {
   return 'ok';
 }
 
-function buildDetail(r: HolidayConfidenceResult): string {
+function buildDetail(r: HolidayConfidenceResult, capped: boolean): string {
   const { value, mergedPrs, windowDays, criteria } = r;
   const pct = value === null ? 'n/a' : `${value}%`;
   const gates: string[] = [];
@@ -249,7 +252,8 @@ function buildDetail(r: HolidayConfidenceResult): string {
     `${pct} of ${mergedPrs} merged PR${mergedPrs === 1 ? '' : 's'} in the last ${windowDays} days ` +
     `cleared all four holiday-confidence gates ` +
     `(${criteria.reviewFired.passed}/${criteria.reviewFired.total} reviewed, ` +
-    `${criteria.outcomeEvalPassed.passed}/${criteria.outcomeEvalPassed.total} eval-clean).${gateNote}`
+    `${criteria.outcomeEvalPassed.passed}/${criteria.outcomeEvalPassed.total} eval-clean).${gateNote}` +
+    (capped ? ` (${CAPPED_NOTE}.)` : '')
   );
 }
 
@@ -275,6 +279,8 @@ export async function computeHolidayConfidence(
   if (!fetched.ok) {
     return baseResult(windowDays, generatedAt, { status: 'error', detail: fetched.detail });
   }
+  const capped = fetched.prs.length >= FETCH_LIMIT;
+  if (capped) notes.push(CAPPED_NOTE);
   const prs = fetched.prs.filter((p) => {
     const ms = Date.parse(p.mergedAt);
     return !Number.isNaN(ms) && ms >= cutoffMs;
@@ -357,6 +363,6 @@ export async function computeHolidayConfidence(
     source: SOURCE,
     generatedAt,
   };
-  result.detail = buildDetail(result);
+  result.detail = buildDetail(result, capped);
   return result;
 }

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/rollback'
-sourceHash: 'f17b28792955f430ae76a664b863717774aec10cf02b5613d8d25d9733a76382'
+sourceHash: 'bb49091b79521cc56caddf9a8473094ed26037e830b39555d01cf4d11b1305ca'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -10,6 +10,7 @@ members:
     'breadcrumb.test.ts',
     'compose.test.ts',
     'eval-gate.test.ts',
+    'io-bounded.test.ts',
     'io-cov544b.test.ts',
     'io.test.ts',
     'sweep.test.ts',
@@ -32,7 +33,7 @@ import { ROLLBACK_LABEL, buildRevertBody, composeRevertPr } from '../../src/roll
 import { isEvalArmEnabled, runEvalTriggerIfEnabled } from '../../src/rollback/eval-gate'
 import { GitSeam, computeRevertDryRun, createNodeRollbackIO } from '../../src/rollback/io'
 import { SweepSignalRule, createPrResolver, detectCrossing, parseWindow, pointsInWindow, runRollbackSweep, windowStart } from '../../src/rollback/sweep'
-import { RollbackDecision } from '@harness-engineering/core'
+import { BoundedList, RollbackDecision, classifyRevert } from '@harness-engineering/core'
 import { SignalPoint } from '@harness-engineering/signals'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'

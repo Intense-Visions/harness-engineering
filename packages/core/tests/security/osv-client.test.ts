@@ -46,6 +46,69 @@ describe('OsvClient', () => {
     expect(result.other[0]?.id).toBe('GHSA-xxxx');
   });
 
+  it('finds a MAL-* advisory past the first page, even when that page is empty', async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    const pages = [
+      { next_page_token: 'p2' },
+      { vulns: [{ id: 'GHSA-xxxx' }], next_page_token: 'p3' },
+      { vulns: [{ id: 'MAL-2026-0042' }] },
+    ];
+    const fetchFn = (async (_url: string, init: { body: string }) => {
+      bodies.push(JSON.parse(init.body) as Record<string, unknown>);
+      return { ok: true, status: 200, json: async () => pages[bodies.length - 1] };
+    }) as unknown as typeof fetch;
+    const client = createOsvClient({ cacheDir, fetchFn });
+    const result = await client.check({ ecosystem: 'npm', name: 'bad-pkg', version: '1.0.0' });
+    expect(result.malicious.map((a) => a.id)).toEqual(['MAL-2026-0042']);
+    expect(result.other).toHaveLength(1);
+    expect(bodies.map((b) => b.page_token)).toEqual([undefined, 'p2', 'p3']);
+    expect(bodies[2]).toMatchObject({ version: '1.0.0', package: { name: 'bad-pkg' } });
+  });
+
+  /** Answers with `pages` in turn, then fails with HTTP 503. */
+  const failingAfter = (...pages: object[]): typeof fetch =>
+    (async () => {
+      const page = pages.shift();
+      return page
+        ? { ok: true, status: 200, json: async () => page }
+        : { ok: false, status: 503, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+  const malPage = { vulns: [{ id: 'MAL-2026-0042' }], next_page_token: 'p2' };
+
+  it.each([false, true])(
+    'keeps a MAL-* advisory already read when a later page fails (strict=%s)',
+    async (strict) => {
+      const logger = { warn: vi.fn() };
+      const pkg = { ecosystem: 'npm', name: 'bad-pkg' } as const;
+      const client = createOsvClient({ cacheDir, fetchFn: failingAfter(malPage), logger, strict });
+      const result = await client.check(pkg);
+      expect(result.malicious.map((a) => a.id)).toEqual(['MAL-2026-0042']);
+      expect(result.source).toBe('network');
+      expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('503'), expect.anything());
+      // A partial answer is not cached: the next check asks again.
+      const again = createOsvClient({ cacheDir, fetchFn: failingAfter({}) });
+      expect((await again.check(pkg)).source).toBe('network');
+    }
+  );
+
+  it('does not call a package clean when a later page fails before any MAL-* advisory', async () => {
+    const fetchFn = failingAfter({ vulns: [{ id: 'GHSA-xxxx' }], next_page_token: 'p2' });
+    const client = createOsvClient({ cacheDir, fetchFn, strict: true });
+    await expect(client.check({ ecosystem: 'npm', name: 'pkg' })).rejects.toThrow('503');
+  });
+
+  it('gives up on an answer whose pages never end', async () => {
+    let n = 0;
+    const fetchFn = (async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ next_page_token: `p${++n % 2}` }),
+    })) as unknown as typeof fetch;
+    const client = createOsvClient({ cacheDir, fetchFn, strict: true });
+    await expect(client.check({ ecosystem: 'npm', name: 'pkg' })).rejects.toThrow('100 pages');
+    expect(n).toBe(100);
+  });
+
   it('returns cached results on warm fetch within TTL', async () => {
     const fetchFn = vi.fn(makeFetchOk([{ id: 'MAL-2026-0001', summary: 's' }]));
     const client = createOsvClient({ cacheDir, fetchFn: fetchFn as unknown as typeof fetch });

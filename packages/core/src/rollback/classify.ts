@@ -1,4 +1,4 @@
-import type { ClassifyInput, RollbackDecision } from './types';
+import type { BoundedList, ClassifyInput, RollbackDecision } from './types';
 import type { RollbackIO } from './io';
 
 /**
@@ -37,9 +37,27 @@ function intersects(a: string[], b: string[]): boolean {
 }
 
 /**
+ * Why the dependency gate could not be cleared: a dependent later merge, or a list that was not
+ * read to its end (an abstention, never a pass). Empty when the gate is clear.
+ */
+function dependencyBlockers(input: ClassifyInput, dependentMerges: number[]): string[] {
+  const blockers: string[] = [];
+  if (dependentMerges.length > 0) {
+    blockers.push(`dependent later merge(s) touch the same files: ${dependentMerges.join(', ')}`);
+  }
+  const unread = (what: string, list: BoundedList<unknown>): void => {
+    if (!list.complete) blockers.push(`could not read every ${what}: ${list.reason}`);
+  };
+  unread('changed file of the target PR', input.changedFiles);
+  unread('later merge', input.laterMerges);
+  return blockers;
+}
+
+/**
  * Pure revert-readiness classifier. Reaches git/gh only through the injected
  * `RollbackIO` seam. Gate order (spec D3): a conflicting revert short-circuits
- * to `skipped`; a dependent later merge blocks; otherwise revert-ready.
+ * to `skipped`; a dependent later merge or an incomplete read blocks; otherwise
+ * revert-ready.
  * `blastRadius`/`migrationWarnings` are attached as context and never gate.
  */
 export async function classifyRevert(
@@ -51,7 +69,9 @@ export async function classifyRevert(
 ): Promise<RollbackDecision> {
   // #2: an empty changed-file set means the target could not be resolved to any
   // files — there is nothing to revert, so skip rather than silently propose.
-  if (input.changedFiles.length === 0) {
+  // A list that was cut off is not an empty set: it blocks below, with its reason.
+  const changedFiles = input.changedFiles.items;
+  if (changedFiles.length === 0 && input.changedFiles.complete) {
     return {
       targetPr: input.targetPr,
       trigger: input.trigger,
@@ -76,21 +96,22 @@ export async function classifyRevert(
       reasons: ['target PR not merged / no merge commit — cannot classify a revert'],
       cleanRevert: false,
       dependentMerges: [],
-      migrationWarnings: detectMigrationWarnings(input.changedFiles),
+      migrationWarnings: detectMigrationWarnings(changedFiles),
       ...(input.blastRadius !== undefined ? { blastRadius: input.blastRadius } : {}),
       action: 'skipped',
     };
   }
 
-  const migrationWarnings = detectMigrationWarnings(input.changedFiles);
+  const migrationWarnings = detectMigrationWarnings(changedFiles);
   const { clean, conflictPaths } = await io.revertDryRun(input.mergeSha);
 
   // #3: exclude the target PR itself from dependent-merge detection (a later
   // listing may include the target; it can't be its own dependent).
-  const dependentMerges = input.laterMerges
+  const dependentMerges = input.laterMerges.items
     .filter((m) => m.pr !== input.targetPr)
-    .filter((m) => intersects(input.changedFiles, m.changedFiles))
+    .filter((m) => intersects(changedFiles, m.changedFiles))
     .map((m) => m.pr);
+  const blockers = dependencyBlockers(input, dependentMerges);
 
   const reasons: string[] = [];
   let revertReady: boolean;
@@ -106,10 +127,10 @@ export async function classifyRevert(
         ? `conflicts: ${conflictPaths.join(', ')}`
         : 'conflicting paths unavailable';
     reasons.push(`git revert did not apply cleanly (${detail})`);
-  } else if (dependentMerges.length > 0) {
+  } else if (blockers.length > 0) {
     revertReady = false;
     action = 'blocked';
-    reasons.push(`dependent later merge(s) touch the same files: ${dependentMerges.join(', ')}`);
+    reasons.push(...blockers);
   } else {
     revertReady = true;
     action = 'proposed';

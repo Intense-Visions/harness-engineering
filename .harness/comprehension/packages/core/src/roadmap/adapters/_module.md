@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/src/roadmap/adapters'
-sourceHash: '9a452b1d5ea8390c54a737e0e143c0eedc2087491807e9e154d3b0f1cf01a3f4'
+sourceHash: 'ff3837e6ab12123335bdf098cd88b88a96370d999be31facaeb0be2d0ed07491'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
