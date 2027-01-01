@@ -46,7 +46,7 @@ Each failure is one line in `.harness/metrics/hook-launch-failures.jsonl`, until
 mkdir -p ~/.harness && node -p process.execPath > ~/.harness/node-path
 ```
 
-`harness doctor` runs each installed command (a few seconds on a slow machine) against a stub script with a minimal PATH and names the ones that do not start. Hooks still starting after 60 seconds are reported as not tested. It also tells you when the installed commands come from an earlier CLI version; `harness setup` replaces those, and so does `harness hooks init --profile <your profile>`. `harness update` refreshes hooks with the version it is replacing, so run one of these after an update.
+`harness doctor` runs each installed Claude Code hook command (a few seconds on a slow machine) against a stub script with a minimal PATH and names the ones that do not start. Hooks still starting after 60 seconds are reported as not tested. It also tells you when the installed commands come from an earlier CLI version; `harness setup` replaces those, and so does `harness hooks init --profile <your profile>`. `harness update` refreshes hooks with the version it is replacing, so run one of these after an update.
 
 The plugin manifests run `node` directly and do not use the launcher.
 
