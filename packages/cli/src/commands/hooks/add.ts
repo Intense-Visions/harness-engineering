@@ -26,6 +26,8 @@ export interface AddResult {
   added: string[];
   alreadyInstalled: string[];
   notFound: string[];
+  /** The launcher was edited by hand, so it was not refreshed. */
+  keptLauncher: boolean;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- dynamic JSON settings structure
@@ -65,25 +67,26 @@ function assertMergeable(settings: JsonObject, events: string[]): void {
 
 /**
  * Install or refresh the launcher the generated commands start hooks through,
- * keeping one the adopter edited by hand.
+ * keeping one the adopter edited by hand. Returns true when it was kept.
  */
-function installLauncher(srcDir: string, destDir: string): void {
+function installLauncher(srcDir: string, destDir: string): boolean {
   const dest = path.join(destDir, HOOK_LAUNCHER_FILE);
   const profilePath = path.join(destDir, 'profile.json');
   const hashes = readRecordedHashes(profilePath);
-  if (fs.existsSync(dest) && isLocallyModified(HOOK_LAUNCHER_FILE, dest, hashes)) return;
+  if (fs.existsSync(dest) && isLocallyModified(HOOK_LAUNCHER_FILE, dest, hashes)) return true;
   const content = fs.readFileSync(path.join(srcDir, HOOK_LAUNCHER_FILE));
   writeHookFile(dest, content);
   // Record the hash only beside the others: without them this is not a profile install.
-  if (Object.keys(hashes).length === 0) return;
+  if (Object.keys(hashes).length === 0) return false;
   const fileHashes = { ...hashes, [HOOK_LAUNCHER_FILE]: hashHookContent(content) };
   const profile = readJson(profilePath);
   writeHookFile(profilePath, JSON.stringify({ ...profile, fileHashes }, null, 2) + '\n');
+  return false;
 }
 
 export function addHooks(hookName: string, projectDir: string): AddResult {
   const names = ALIASES[hookName] ?? [hookName];
-  const result: AddResult = { added: [], alreadyInstalled: [], notFound: [] };
+  const result: AddResult = { added: [], alreadyInstalled: [], notFound: [], keptLauncher: false };
   const srcDir = resolveHookSourceDir();
   const destDir = path.join(projectDir, '.harness', 'hooks');
 
@@ -101,7 +104,7 @@ export function addHooks(hookName: string, projectDir: string): AddResult {
   // and warn (MODULE_TYPELESS_PACKAGE_JSON) in CommonJS-default adopters.
   writeHooksModuleMarker(destDir);
   writeHooksGitattributes(destDir);
-  installLauncher(srcDir, destDir);
+  result.keptLauncher = installLauncher(srcDir, destDir);
   fs.mkdirSync(claudeDir, { recursive: true });
 
   for (const name of names) {
@@ -158,6 +161,11 @@ export function createAddCommand(): Command {
           logger.info(`Available: ${HOOK_SCRIPTS.map((h) => h.name).join(', ')}`);
           logger.info(`Aliases: ${Object.keys(ALIASES).join(', ')}`);
           process.exit(2);
+        }
+        if (res.keptLauncher) {
+          logger.warn(
+            `Preserved a locally modified ${HOOK_LAUNCHER_FILE}. To replace it, run: harness hooks init --force --profile <profile>`
+          );
         }
         for (const n of res.added) logger.success(`Added hook: ${n}`);
         for (const n of res.alreadyInstalled) logger.info(`Already installed: ${n}`);

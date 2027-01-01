@@ -111,8 +111,8 @@ describe.skipIf(process.platform === 'win32')('hook launch', () => {
     });
 
     it('does not run a recorded program that is not named node', () => {
-      const other = path.join(fx.root, 'other');
-      fs.writeFileSync(other, '#!/bin/sh\necho OTHER\n', { mode: 0o755 });
+      const other = path.join(fx.root, 'node22', 'other');
+      fx.fakeNode(other, 'v22.0.0');
       fx.recordNode(other);
       const res = fx.run(commands['block-no-verify']!);
       expect(res.status).toBe(2);
@@ -154,6 +154,14 @@ describe.skipIf(process.platform === 'win32')('hook launch', () => {
       expect({ status: blocked.status, stdout: blocked.stdout }).toEqual({ status: 2, stdout: '' });
       fx.linkNode(path.join(fx.home, '.nvm/versions/node/v22.1.0/bin/node'));
       expect(fx.run(commands['block-no-verify']!, payload).stdout).toBe(ran);
+    });
+
+    it('uses a later node on PATH when the first is too old', () => {
+      const old = path.join(fx.root, 'old');
+      fx.fakeNode(path.join(old, 'node'), 'v20.1.0');
+      fx.linkNode(path.join(fx.bin, 'node'));
+      const res = fx.run(commands['block-no-verify']!, payload, { PATH: `${old}:${fx.bin}` });
+      expect(res.stdout).toBe(ran);
     });
 
     it('ignores a NODE_OPTIONS that would stop every Node.js', () => {

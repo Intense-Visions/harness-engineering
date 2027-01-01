@@ -81,7 +81,7 @@ function runsHookScript(entry: unknown, name: string): entry is HarnessHookEntry
 /** Filter one item of an event's list: a matcher group, or a bare entry. False drops the item. */
 function keepItem(item: unknown, keep: (entry: unknown, matcher: unknown) => boolean): boolean {
   if (!isPlainObject(item) || !Array.isArray((item as MatcherGroup).hooks)) {
-    return keep(item, undefined);
+    return keep(item, isPlainObject(item) ? item.matcher : undefined);
   }
   const before = (item as MatcherGroup).hooks as unknown[];
   const after = before.filter((entry) => keep(entry, item.matcher));

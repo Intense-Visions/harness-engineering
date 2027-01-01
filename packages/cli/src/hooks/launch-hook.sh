@@ -27,7 +27,11 @@ unset NODE_OPTIONS
 # guard that fails does not block.
 try() {
   case $1 in
-    /*/node | /*/node[0-9]* | /*/node-[0-9]* | /*/node.exe | [A-Za-z]:[/\\]*[/\\]node.exe) ;;
+    /*)
+      # By file name: in a pattern for the whole path, * would also match a directory.
+      case ${1##*/} in node | node[0-9]* | node-[0-9]* | node.exe) ;; *) return 0 ;; esac
+      ;;
+    [A-Za-z]:[/\\]*[/\\]node.exe) ;;
     *) return 0 ;;
   esac
   case $tried in *"|$1|"*) return 0 ;; esac
@@ -82,6 +86,16 @@ try_recorded() {
   try "${recorded%"$cr"}"
 }
 
+# Every node on PATH, not only the first: that one may be too old.
+try_path() {
+  try "$(command -v node 2>/dev/null)"
+  dirs=$PATH:
+  while [ -n "$dirs" ]; do
+    try "${dirs%%:*}/node"
+    dirs=${dirs#*:}
+  done
+}
+
 try_version_managers() {
   if [ -n "$NVM_DIR" ]; then try_versions "$NVM_DIR/versions/node" bin/node; fi
   [ -n "$HOME" ] || return 0
@@ -99,13 +113,16 @@ try_system_locations() {
   try /opt/homebrew/bin/node
   try /usr/local/bin/node
   try /usr/bin/node
+  # A Homebrew node@22 that is not linked. The path recorded for it names an exact version,
+  # which an upgrade removes.
+  for keg in /opt/homebrew/opt/node*/bin/node /usr/local/opt/node*/bin/node; do try "$keg"; done
   try /home/linuxbrew/.linuxbrew/bin/node
   try '/c/Program Files/nodejs/node.exe'
 }
 
 cr=$(printf '\r')
 try_recorded
-try "$(command -v node 2>/dev/null)"
+try_path
 try_version_managers
 try_system_locations
 

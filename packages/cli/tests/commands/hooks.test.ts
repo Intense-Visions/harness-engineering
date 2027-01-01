@@ -1044,6 +1044,13 @@ describe.skipIf(process.platform === 'win32')('symbolic links in .harness/hooks'
 
   const FILES = ['launch-hook.sh', '.gitattributes', 'package.json', 'sentinel-pre.js'];
 
+  it('add says when it kept a launcher that was edited by hand', () => {
+    initHooks({ profile: 'minimal', projectDir: root });
+    expect(addHooks('sentinel', root).keptLauncher).toBe(false);
+    fs.appendFileSync(path.join(root, '.harness', 'hooks', 'launch-hook.sh'), '# mine\n');
+    expect(addHooks('sentinel', root).keptLauncher).toBe(true);
+  });
+
   it.each(['elsewhere', 'nowhere'])('init replaces a launcher that became a link to %s', (to) => {
     initHooks({ profile: 'minimal', projectDir: root });
     fs.writeFileSync(path.join(root, 'elsewhere'), 'mine\n');

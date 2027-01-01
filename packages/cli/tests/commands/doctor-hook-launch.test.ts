@@ -198,6 +198,16 @@ describe.skipIf(process.platform === 'win32')('checkHookLaunch', () => {
     }
   );
 
+  it('is info outside a git repository', () => {
+    fs.rmSync(path.join(fx.repo, '.git'), { recursive: true });
+    expect(check()).toEqual([
+      expect.objectContaining({
+        status: 'info',
+        message: expect.stringContaining('outside a git'),
+      }),
+    ]);
+  });
+
   it('is info when git does not run under the minimal PATH', () => {
     fs.rmSync(path.join(fx.bin, 'git'));
     expect(check()[0]).toMatchObject({ status: 'info', message: expect.stringContaining('git') });

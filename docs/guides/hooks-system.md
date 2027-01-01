@@ -26,7 +26,7 @@ Once it runs, a hook follows a **fail-open** design: if a hook encounters a pars
 Claude Code runs each hook command with the environment it was started with. When Node.js comes from a version manager that only an interactive shell sets up, `node` is not on that PATH. The generated commands therefore start hooks through `.harness/hooks/launch-hook.sh`, which looks for Node.js 22 or later in this order:
 
 1. the path in `~/.harness/node-path`, which `harness hooks init`, `hooks add`, `setup`, `update` and `init --tier minimal` write for the Node.js they run on;
-2. `node` on PATH;
+2. each `node` on PATH;
 3. the versions under nvm, fnm, asdf, mise or nodenv, highest major version first, and Volta's `node`;
 4. the usual system locations, such as `/opt/homebrew/bin` and `/usr/local/bin`.
 

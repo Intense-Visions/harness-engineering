@@ -78,7 +78,7 @@ when its stub ran. Only commands and launchers identical to ones this CLI genera
 | All start, some commands come from an earlier CLI version         | `warn`               |
 | Custom commands                                                   | listed as not tested |
 | All current and starting                                          | `pass`               |
-| No harness hooks, Windows, or git does not run                    | `info`, not tested   |
+| No harness hooks, no git repository, Windows, or git does not run | `info`, not tested   |
 
 When `.harness/metrics/hook-launch-failures.jsonl` holds records, a second `info` result,
 `hook-launch-failures`, gives their number and the last time.

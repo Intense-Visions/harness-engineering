@@ -69,11 +69,14 @@ function readInstalledCommands(cwd: string): InstalledCommand[] {
   return [...new Set(entries.map((e) => e.command))].map(classify);
 }
 
-/** The checkout whose `.harness/` the commands use: the main one, also from a linked worktree. */
-function mainCheckout(cwd: string): string {
+/**
+ * The checkout whose `.harness/` the commands use: the main one, also from a linked worktree.
+ * Null outside a repository.
+ */
+function mainCheckout(cwd: string): string | null {
   const args = ['rev-parse', '--path-format=absolute', '--git-common-dir'];
   const res = spawnSync('git', args, { ...SPAWN_LIMITS, cwd });
-  return res.status === 0 ? path.dirname(res.stdout.trim()) : cwd;
+  return res.status === 0 ? path.dirname(res.stdout.trim()) : null;
 }
 
 /**
@@ -225,6 +228,9 @@ export function checkHookLaunch(cwd: string, options: HookLaunchOptions = {}): C
   if (process.platform === 'win32') return [info('Hook launch not tested on Windows')];
 
   const root = mainCheckout(cwd);
+  if (root === null) {
+    return [info('Hook launch not tested: the hooks do nothing outside a git repository')];
+  }
   const results = [checkCommandsOrExplain(commands, cwd, root, options)];
   const { count, lastAt } = readHookLaunchFailures(root);
   if (count > 0) {
