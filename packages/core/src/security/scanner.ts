@@ -2,7 +2,7 @@ import * as fs from 'node:fs/promises';
 import { minimatch } from 'minimatch';
 import { RuleRegistry } from './rules/registry';
 import { resolveRuleSeverity } from './config';
-import { firstLiteralSecretMatch } from './secret-reference';
+import { hasLiteralSecret } from './secret-reference';
 import { detectStack } from './stack-detector';
 import { secretRules } from './rules/secrets';
 import { injectionRules } from './rules/injection';
@@ -161,9 +161,7 @@ export class SecurityScanner {
       // A secret rule needs an embedded literal: a `$VAR` / `${{ secrets.X }}`
       // reference is resolved at runtime, and a grep pattern holds no value.
       const matched =
-        rule.category === 'secrets'
-          ? firstLiteralSecretMatch(pattern, text) !== null
-          : pattern.test(text);
+        rule.category === 'secrets' ? hasLiteralSecret(pattern, text) : pattern.test(text);
       if (!matched) continue;
       if (rule.isMitigated?.(view.masked, view.index)) continue;
       return {

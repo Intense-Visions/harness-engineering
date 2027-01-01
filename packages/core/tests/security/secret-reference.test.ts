@@ -31,7 +31,11 @@ describe('QuoteTracker', () => {
 describe('quoteClosesEnclosingString (capwell#3311)', () => {
   /** Asks about the first `API_KEY` on the line and the quote after its `=`. */
   const closes = (text: string) =>
-    quoteClosesEnclosingString(text, text.indexOf('API_KEY'), text.indexOf('API_KEY=') + 8);
+    quoteClosesEnclosingString(
+      new QuoteTracker(text),
+      text.indexOf('API_KEY'),
+      text.indexOf('API_KEY=') + 8
+    );
 
   it.each([
     `grep '^API_KEY=' .env`,
@@ -43,6 +47,10 @@ describe('quoteClosesEnclosingString (capwell#3311)', () => {
     `grep '^API_KEY='&& echo`,
     `grep '^API_KEY='>out`,
     `grep '^expo.app-API_KEY=' "apps/mobile/.env.production"`,
+    `grep '^API_KEY=' "$ENV_FILE" \${DIR}/.env 2>/dev/null || exit 1`,
+    `grep -m1 --only-matching '^API_KEY=' .env | sed 's/^API_KEY=//' | tr -d '"'`,
+    `grep '^API_KEY=' .env | awk -F= '{print $2}'`,
+    `grep '^API_KEY=' .env; OTHER_TOKEN="$CI_OTHER_TOKEN"`,
   ])('is true when the quote ends the enclosing word: %s', (text) => {
     expect(closes(text)).toBe(true);
   });
@@ -54,10 +62,15 @@ describe('quoteClosesEnclosingString (capwell#3311)', () => {
     ['a string that closed before the name', `x='a'API_KEY=' b'`],
     ['a string that opened well before the name', `don't API_KEY=' b'`],
     ['a name with no anchor', `echo 'API_KEY=' x`],
-    [
-      'a key-like literal later on the line',
-      `$(grep '^API_KEY=' .env || echo "hunter2RealValue99")`,
-    ],
+    ['a quoted fallback', `$(grep '^API_KEY=' .env || echo "hunter2RealValue99")`],
+    ['an unquoted fallback', `$(grep '^API_KEY=' .env || echo hunter2RealValue99)`],
+    ['a short fallback with a digit', `$(grep '^API_KEY=' .env || echo hunter2)`],
+    ['a letters-only fallback', `$(grep '^API_KEY=' .env || echo correcthorsebattery)`],
+    ['a fallback with slashes', `grep '^API_KEY=' .env || echo 'API_KEY=wJalr/K7MD+bPx' >> .env`],
+    ['a punctuated fallback', `grep '^API_KEY=' .env || echo 'API_KEY=p@ss!w0rd#x' >> .env`],
+    ['a default inside a reference', `$(grep '^API_KEY=' .env || echo "\${K:-hunter2Real}")`],
+    ['a sed replacement', `grep '^API_KEY=' .env && sed -i 's/^API_KEY=.*/API_KEY=hunter2x/' .env`],
+    ['a password option', `grep '^API_KEY=' .env; mysql -phunter2`],
     ['text joined to the closing quote', `docker run -e 'API_KEY='hunter2RealValue99 app`],
   ])('is false for %s', (_label, text) => {
     expect(closes(text)).toBe(false);

@@ -1,11 +1,6 @@
 import type { ContextBundle, ReviewFinding, ReviewAgentDescriptor } from '../types';
 import { makeFindingId } from '../constants';
-import {
-  firstLiteralSecretMatch,
-  isReferenceOnlySecretValue,
-  quoteClosesEnclosingString,
-  QuoteTracker,
-} from '../../security/secret-reference';
+import { hasLiteralSecret } from '../../security/secret-reference';
 import { secretRules } from '../../security/rules/secrets';
 
 export const SECURITY_DESCRIPTOR: ReviewAgentDescriptor = {
@@ -37,7 +32,7 @@ const SECRET_PATTERNS = [
 ] as const;
 
 /**
- * True when a pattern matches with a literal value.
+ * True when the line embeds a literal secret.
  *
  * Pattern 1 branches per quote character so the value runs to the *matching*
  * close quote: a single `["']([^"']{8,})` class stops at the first quote of
@@ -49,27 +44,16 @@ const SECRET_PATTERNS = [
  *
  * The closing quote stays optional, so an unterminated string is still
  * scanned. A match whose quote merely closes an enclosing string
- * (`grep '^API_KEY=' .env`, capwell#3311) is skipped, and the line is
- * rescanned just past its start so a later real literal is still found. A value
- * that is only a reference (`$VAR`, `${{ secrets.X }}`) is resolved at runtime,
- * not embedded in source, so the search resumes after it.
+ * (`grep '^API_KEY=' .env`, capwell#3311) is skipped, as is a value that is
+ * only a reference: see `hasLiteralSecret`.
  *
  * Pattern 2 also skips a value that is a prefix plus ONE plain word
  * (`'key-unavailable'`, `'API_UNAVAILABLE'`): see
  * `isPrefixedPlainWord`.
  */
-function hasLiteralSecret(text: string): boolean {
-  const tracker = new QuoteTracker(text);
+function embedsSecret(text: string): boolean {
   const [assignment, prefixed] = SECRET_PATTERNS;
-  assignment.lastIndex = 0;
-  for (let m = assignment.exec(text); m; m = assignment.exec(text)) {
-    const value = m[1] ?? m[2] ?? '';
-    // The match ends with its value, so the quote sits just before the value.
-    const quoteIndex = m.index + m[0].length - value.length - 1;
-    if (quoteClosesEnclosingString(text, m.index, quoteIndex, tracker)) {
-      assignment.lastIndex = m.index + 1;
-    } else if (!isReferenceOnlySecretValue(value)) return true;
-  }
+  if (hasLiteralSecret(assignment, text, (m) => m[1] ?? m[2] ?? '')) return true;
   return [...text.matchAll(prefixed)].some((m) => !isPrefixedPlainWord(m[1] ?? ''));
 }
 
@@ -316,7 +300,7 @@ const GENERIC_SECRET_RULE_IDS: ReadonlySet<string> = new Set(['SEC-SEC-002', 'SE
 
 function secretRulesFor(line: string): { primary: string; ruleIds: string[] } {
   const ruleIds = secretRules
-    .filter((r) => r.patterns.some((p) => firstLiteralSecretMatch(p, line) !== null))
+    .filter((r) => r.patterns.some((p) => hasLiteralSecret(p, line)))
     .map((r) => r.id);
   if (ruleIds.length === 0)
     return { primary: GENERIC_SECRET_RULE_ID, ruleIds: [GENERIC_SECRET_RULE_ID] };
@@ -459,7 +443,7 @@ function detectHardcodedSecrets(bundle: ContextBundle): ReviewFinding[] {
       const line = lines[i]!;
       if (codeFile && isCommentLine(line)) continue;
       const codePart = codeFile ? stripTrailingLineComment(line) : line;
-      if (!hasLiteralSecret(codePart)) continue;
+      if (!embedsSecret(codePart)) continue;
       findings.push(makeSecretFinding(cf.path, i + 1, secretRulesFor(line)));
     }
   }

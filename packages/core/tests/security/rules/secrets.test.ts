@@ -99,6 +99,9 @@ describe('SecurityScanner secret reference suppression', () => {
     "'API_KEY=' + (process.env.API_KEY || 'Xy7kQ9pL2mN4vB8z')",
     `$(grep '^API_KEY=' .env || echo "hunter2RealValue99")`,
     `KEY=$(grep '^API_KEY=' .env); ACCESS_TOKEN="$CI_ACCESS_TOKEN"; API_KEY="hunter2RealValue99"`,
+    `grep -q '^API_KEY=' .env || echo 'API_KEY=wJalr/K7MDENG+bPx.RfiCY' >> .env`,
+    `ACCESS_TOKEN="$CI_ACCESS_TOKEN"; API_KEY="hunter2RealValue99"`,
+    `grep '^API_KEY=' .env; API_KEY="let me in ok"`,
   ])('STILL flags a secret near a quoted NAME=: %s', (line) => {
     expect(scan(line).length).toBeGreaterThan(0);
   });

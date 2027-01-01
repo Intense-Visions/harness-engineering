@@ -103,8 +103,33 @@ export function extractQuotedSecretValue(matchText: string): string | null {
   return m ? (m[2] ?? '') : null;
 }
 
-/** A quoted run of 8+ key characters with both a letter and a digit. */
-const QUOTED_KEY = /(['"])(?=[\w+=-]*\d)(?=[\w+=-]*[a-z])[\w+=-]{8,}\1/gi;
+/** A `$VAR` / `${VAR}` / `${{ … }}` reference. `${VAR:-default}` is not one: it can hold a literal. */
+const PLAIN_REFERENCE = /\$\{\{[^}]*\}\}|\$\{\w+\}|\$\w+/g;
+
+/** One word of a command line: a run without spaces, quotes or shell operators. */
+const WORD = /[^\s'"`;|&()<>{}]+/g;
+
+/** The `NAME=` or `^NAME=` in front of a value. */
+const NAME_PREFIX = /^\^?[A-Z][A-Z_]*=/;
+
+/** `-E`, `-d=`, `-f2-`, `--only-matching`, `--max-count=1`. */
+const OPTION = /^(?:-[a-z]{1,3}[=:,]?\d{0,2}-?|--[a-z-]+(?:=\d{1,3})?)$/i;
+
+/** `.env.production`, `apps/mobile/.env.local`, `/dev/null`: no digits or capitals. */
+const LOWERCASE_PATH = /^[a-z_-]*[./][a-z._/-]*$/;
+
+/**
+ * True when a word could be a secret. Lists what is harmless rather than what a
+ * secret looks like, because a password can be any text: an option, a lowercase
+ * path, or a word under 8 characters that does not mix letters and digits.
+ */
+function mayBeSecret(word: string): boolean {
+  if (OPTION.test(word) || LOWERCASE_PATH.test(word)) return false;
+  return word.split('/').some((part) => {
+    const value = part.replace(NAME_PREFIX, '');
+    return value.length >= 8 || (/[a-z]/i.test(value) && /\d/.test(value));
+  });
+}
 
 /** A string still open at some index: its quote character and where it opened. */
 export interface OpenQuote {
@@ -123,10 +148,10 @@ export interface OpenQuote {
  */
 export class QuoteTracker {
   private pos = 0;
-  private lastLiteral: number | undefined;
+  private lastSecretAt: number | undefined;
   private open: OpenQuote | null = null;
 
-  constructor(private readonly text: string) {}
+  constructor(readonly text: string) {}
 
   openAt(index: number): OpenQuote | null {
     if (index < this.pos) {
@@ -141,10 +166,18 @@ export class QuoteTracker {
     return this.open;
   }
 
-  /** True when a quoted, key-like literal (letters AND digits) starts after `index`. */
-  hasLiteralAfter(index: number): boolean {
-    this.lastLiteral ??= [...this.text.matchAll(QUOTED_KEY)].at(-1)?.index ?? -1;
-    return this.lastLiteral > index;
+  /** True when any word after `index` could be a secret (`mayBeSecret`). */
+  mayHoldSecretAfter(index: number): boolean {
+    this.lastSecretAt ??= this.findLastSecretWord();
+    return this.lastSecretAt > index;
+  }
+
+  private findLastSecretWord(): number {
+    // Blank references out at equal length, so word indices still match `text`.
+    const literals = this.text.replace(PLAIN_REFERENCE, (ref) => ' '.repeat(ref.length));
+    let last = -1;
+    for (const word of literals.matchAll(WORD)) if (mayBeSecret(word[0])) last = word.index;
+    return last;
   }
 
   private toggle(quote: '"' | "'"): void {
@@ -180,49 +213,54 @@ const WORD_END = /^[\s;|&)>]?$/;
  *  - **The word ends at the closing quote.** Shell joins adjacent text into one
  *    word, so `docker run -e 'API_KEY='hunter2…` assigns the secret that
  *    follows the quote.
- *  - **No key-like literal follows on the line.** In
- *    `$(grep '^API_KEY=' .env || echo "<secret>")` the pattern is harmless but
- *    the line is not.
+ *  - **Nothing after it could be a secret.** In
+ *    `grep -q '^API_KEY=' .env || echo 'API_KEY=<secret>' >> .env` the pattern is
+ *    harmless but the line is not. See `mayBeSecret` for what is let through.
  */
 export function quoteClosesEnclosingString(
-  text: string,
+  tracker: QuoteTracker,
   nameIndex: number,
-  quoteIndex: number,
-  tracker: QuoteTracker = new QuoteTracker(text)
+  quoteIndex: number
 ): boolean {
+  const { text } = tracker;
   const open = tracker.openAt(nameIndex);
   if (open === null || text[quoteIndex] !== open.quote) return false;
   if (!WORD_END.test(text.charAt(quoteIndex + 1))) return false;
   if (!PATTERN_PREFIX.test(text.slice(open.at + 1, nameIndex))) return false;
-  return !tracker.hasLiteralAfter(quoteIndex);
+  return !tracker.mayHoldSecretAfter(quoteIndex);
 }
 
 /** The quote that opens the value of a matched secret assignment. */
 const VALUE_OPENER = /[:=]\s*['"]/;
 
 /**
- * The first match of a secret rule's `pattern` on the line that embeds a
- * literal, or `null`. Skipped, with the search resuming after each: a match
- * whose quote merely closes a grep pattern (`quoteClosesEnclosingString`), and
- * a value that is only a reference (`isReferenceOnlySecretValue`). Returns the
- * matched text.
+ * True when a secret `pattern` matches a literal on the line. Skipped, with the
+ * search resuming after each: a match whose quote merely closes a grep pattern
+ * (`quoteClosesEnclosingString`), and a value that is only a reference
+ * (`isReferenceOnlySecretValue`), which is resolved at runtime rather than
+ * embedded in source. `valueOf` reads the value from a match; `null` means the
+ * match has no quoted value and counts as a literal.
  */
-export function firstLiteralSecretMatch(pattern: RegExp, text: string): string | null {
+export function hasLiteralSecret(
+  pattern: RegExp,
+  text: string,
+  valueOf: (match: RegExpExecArray) => string | null = (m) => extractQuotedSecretValue(m[0])
+): boolean {
   const tracker = new QuoteTracker(text);
   for (let from = 0; from < text.length; ) {
     pattern.lastIndex = 0;
     const m = pattern.exec(text.slice(from));
-    if (!m) return null;
+    if (!m) return false;
     const at = from + m.index;
     const opener = VALUE_OPENER.exec(m[0]);
     const quoteIndex = opener ? at + opener.index + opener[0].length - 1 : -1;
-    if (quoteIndex >= 0 && quoteClosesEnclosingString(text, at, quoteIndex, tracker)) {
+    if (quoteIndex >= 0 && quoteClosesEnclosingString(tracker, at, quoteIndex)) {
       from = at + 1;
       continue;
     }
-    const value = extractQuotedSecretValue(m[0]);
-    if (value === null || !isReferenceOnlySecretValue(value)) return m[0];
+    const value = valueOf(m);
+    if (value === null || !isReferenceOnlySecretValue(value)) return true;
     from = at + m[0].length;
   }
-  return null;
+  return false;
 }
