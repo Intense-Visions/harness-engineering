@@ -3,12 +3,12 @@
   "hooks": {
     "stop": [
       {
-        "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/session-retrospect-cursor.js\"; [ -f \"$f\" ] || exit 0; exec node \"$f\""
+        "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/session-retrospect-cursor.js\"; [ -f \"$f\" ] || exit 0; l=\"${f%/*}/launch-hook.sh\"; [ -f \"$l\" ] && exec /bin/sh \"$l\" record \"$f\"; exec node \"$f\""
       }
     ],
     "sessionEnd": [
       {
-        "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/session-retrospect-cursor.js\"; [ -f \"$f\" ] || exit 0; exec node \"$f\""
+        "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/session-retrospect-cursor.js\"; [ -f \"$f\" ] || exit 0; l=\"${f%/*}/launch-hook.sh\"; [ -f \"$l\" ] && exec /bin/sh \"$l\" record \"$f\"; exec node \"$f\""
       }
     ]
   }
