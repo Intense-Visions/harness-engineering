@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/eslint-plugin/src/utils'
-sourceHash: '3eaa49f8cca6400e3a5005071cc8fe3a5e160163c144bd74d4ca48286e8d80b0'
+sourceHash: 'ed36e46b0e91d3052fa7d79f40a6b5d01bde49aa7fac4c4f6c33475b17ea411f'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -27,7 +27,7 @@ export *
 
 ```
 import { HarnessConfig, HarnessConfigSchema, Layer } from './schema'
-import { SOURCE_EXTS, clearWorkspaceCache, findWorkspaceRoot, isFile, resolveWorkspaceImport, statFile } from './workspace-packages'
+import { SOURCE_EXTS, clearWorkspaceCache, findWorkspaceRoot, isFile, readText, resolveWorkspaceImport, statFile } from './workspace-packages'
 import { AST_NODE_TYPES, TSESTree } from '@typescript-eslint/utils'
 import * as fs from 'fs'
 import { minimatch } from 'minimatch'

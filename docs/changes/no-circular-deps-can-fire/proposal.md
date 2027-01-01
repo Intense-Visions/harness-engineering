@@ -63,6 +63,8 @@ Every decision below is a default taken under the operator's standing instructio
 
 Linted files do not write into the graph. The file being linted supplies its own edges from its AST; everything it reaches is read from disk. That is what makes the result independent of order and workers (G2). The price is parsing linted files a second time, once per process.
 
+Files are known by their real path. Through a symbolic link to a parent directory one file has endless other paths, and a graph keyed by them would never be complete.
+
 ### D3. Strongly connected components, computed once per snapshot
 
 An import is on a cycle exactly when its target can reach the importing file. Components are computed incrementally: a component is only closed once everything it reaches has been read, so it is final, and a lint of N files costs one pass over the graph instead of N searches. A shortest-path search runs only to word a report, or when the linted text holds an import the disk does not (an unsaved buffer).
@@ -75,7 +77,7 @@ The workspace package map and every package resolution, misses included, are dis
 
 ### D5. Type-only imports are not edges
 
-`import type` and `export type … from` are always erased by the compiler and cannot cause an initialisation-order fault. Imports nested in `declare module` or a namespace are erased too, so only top-level statements are checked. Lists where every specifier is marked `type` are treated the same way, which is right unless `verbatimModuleSyntax` is on: then TypeScript keeps `import { type A } from './x'` as `import {} from './x'`, the cycle is real, and the rule does not report it. The rule does not read `tsconfig`, and reporting the form would be false for every project without the option, so this is a documented limit: with that option on, write `import type` instead. A value import used only as a type is an edge: the rule has no type information. `harness check-deps` does count type-only imports, so it can report a cycle this rule does not.
+`import type` and `export type … from` are always erased by the compiler and cannot cause an initialisation-order fault. Imports nested in `declare module` or a namespace are erased too, so only top-level statements are checked. Lists that are empty or where every specifier is marked `type` are treated the same way, which is right unless `verbatimModuleSyntax` is on: then TypeScript keeps `import { type A } from './x'` as `import {} from './x'`, the cycle is real, and the rule does not report it. The rule does not read `tsconfig`, and reporting the form would be false for every project without the option, so this is a documented limit: with that option on, write `import type` instead. A value import used only as a type is an edge: the rule has no type information. `harness check-deps` does count type-only imports, so it can report a cycle this rule does not.
 
 ### D6. Workspace packages are followed, always
 
@@ -99,7 +101,7 @@ A table maps each rule to a firing and a silent source file. The test writes the
 
 ### D11. `require-boundary-schema` accepts project-relative patterns
 
-Writing that fixture shows a second rule that cannot fire in a workspace: it matches paths from `/src/` onward only, so a pattern such as `packages/app/src/api/**` never matches. It now matches the path relative to `harness.config.json`, as the other configured rules do, and still accepts the old form. A pattern matches through either form; a negated pattern must hold for both, or it would report the files it excludes. Leaving it would mean writing a fixture that hides the fault.
+Writing that fixture shows a second rule that cannot fire in a workspace: it matches paths from `/src/` onward only, so a pattern such as `packages/app/src/api/**` never matches. It now matches the path relative to `harness.config.json`, as the other configured rules do, and still accepts the old form. A pattern matches through either form; a negated pattern must hold for both, or it would report the files it excludes. Patterns in a list stay alternatives, as before: a negated one does not take files away from the others, and the reference says so. Leaving it would mean writing a fixture that hides the fault.
 
 ## Technical design
 

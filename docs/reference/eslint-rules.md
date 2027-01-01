@@ -125,7 +125,7 @@ import { UserId } from '../types/user'; // OK: "types" is in allowedDependencies
 
 **Options:**
 
-- `resolveWorkspacePackages` (default `false`) — also check bare specifiers that name a **workspace package** (`@scope/pkg`, `@scope/pkg/sub`). The rule reads the workspace members from `pnpm-workspace.yaml` (or the root `package.json` `workspaces` field) next to `harness.config.json`, maps the specifier through the member's `exports` map (or `source`/`module`/`main`), translates a build-output target (`dist/`, `build/`, `lib/`, `out/`) back to its `src/` twin, and checks the resulting source file against the layer config. Specifiers that name no workspace package, or that resolve to no source file, are ignored exactly as without the option. The workspace map is built once per workspace root per lint process.
+- `resolveWorkspacePackages` (default `false`) — also check bare specifiers that name a **workspace package** (`@scope/pkg`, `@scope/pkg/sub`). The rule reads the workspace members from `pnpm-workspace.yaml` (or the root `package.json` `workspaces` field) next to `harness.config.json`, maps the specifier through the member's `exports` map (or `source`/`module`/`main`), translates a build-output target (`dist/`, `build/`, `lib/`, `out/`) back to its `src/` twin, and checks the resulting source file against the layer config. Specifiers that name no workspace package, or that resolve to no source file, are ignored exactly as without the option. The workspace map is built once per workspace root, and again each time `no-circular-deps` starts a new import graph.
 
 ```js
 // eslint.config.js
@@ -184,7 +184,8 @@ import { SharedType } from './types'; // No cycle — depends on a shared module
 
 **Not reported:**
 
-- Type-only imports and exports (`import type`, `export type`, or a list where every name is marked `type`). `harness check-deps` does count them, so it can report a cycle this rule does not. The compiler erases `import type` and `export type` always, but with `verbatimModuleSyntax` it keeps `import { type A } from './x'` as `import {} from './x'`, which still loads the module. The rule does not read `tsconfig`, so it misses that cycle: with that option on, write `import type` instead.
+- Type-only imports and exports (`import type`, `export type`, or a list that is empty or where every name is marked `type`). `harness check-deps` does count them, so it can report a cycle this rule does not. The compiler erases `import type` and `export type` always, but with `verbatimModuleSyntax` it keeps `import { type A } from './x'` as `import {} from './x'`, which still loads the module. The rule does not read `tsconfig`, so it misses that cycle: with that option on, write `import type` instead.
+- Cycles into a workspace package whose source file cannot be found from its manifest: a wildcard `exports` entry (`"./*"`) that points outside `src/`, or a root `index.ts` that no field names. If a compiled `index.js` that the manifest names lies next to `index.ts`, the `.js` file is followed.
 - Imports nested in `declare module` or a namespace: the compiler erases them.
 - `tsconfig` `paths` aliases, `package.json` `imports` (`#name`), dynamic `import()` and `require()` calls: they are not followed.
 - Workspace packages whose source is in `lib/`, `build/` or `out/`: those directories count as build output, and only their `src/` counterpart is followed.
@@ -192,6 +193,8 @@ import { SharedType } from './types'; // No cycle — depends on a shared module
 
 **Notes:**
 
+- A value import that is used only as a type is reported, because the rule has no type information. Write `import type` to say that the module is not loaded.
+- Each import on a cycle is searched on its own to word its message. Where thousands of files all import each other in one cycle, this can add several seconds to a lint.
 - The rule needs the `typescript` peer dependency. If it cannot be loaded, the lint fails with an error that says so.
 - In an editor, a cycle fixed in another file can still be reported, and a new one missed, for a short time: usually five seconds, longer on a project that is slow to read.
 - ESLint's `--cache` keeps a file's old result when only the other half of a cycle changes. The edited file is always linted again, so a new cycle is still reported.
@@ -256,7 +259,7 @@ Requires Zod schema validation in exported functions at API boundaries. Ensures 
 
 **What it detects:** An `export function` in a boundary file that does not contain a Zod `.parse()` or `.safeParse()` call in its body.
 
-Patterns are matched against the path relative to `harness.config.json` (`packages/app/src/api/**`) and against the path from `src/` onward (`src/api/**`, which matches in every package). A negated pattern (`!src/internal/**`) excludes a file when either path matches the part after the `!`.
+Patterns are matched against the path relative to `harness.config.json` (`packages/app/src/api/**`) and against the path from `src/` onward (`src/api/**`, which matches in every package). A file is a boundary file when **any** pattern in the list matches it. A negated pattern (`!src/internal/**`) therefore matches every file outside `src/internal/`, tested against both paths; it does not take files away from the other patterns in the list.
 
 **Violation:**
 

@@ -8,6 +8,7 @@ import {
   findWorkspaceRoot,
   loadWorkspacePackages,
   parsePnpmWorkspacePackages,
+  readText,
   resolveWorkspaceImport,
   resolveWorkspaceSpecifier,
   splitBareSpecifier,
@@ -27,6 +28,36 @@ describe('parsePnpmWorkspacePackages', () => {
   });
   it('returns [] without a packages key', () => {
     expect(parsePnpmWorkspacePackages('autoInstallPeers: true\n')).toEqual([]);
+  });
+});
+
+describe('malformed workspace files', () => {
+  it('reads a long run of spaces in linear time', () => {
+    const yaml = `packages:\n  - 'a'${' '.repeat(300_000)}x\n  - 'b'\n`;
+    expect(parsePnpmWorkspacePackages(yaml)).toHaveLength(2);
+  });
+  it('does not read what is not a regular file', () => {
+    expect(readText('/dev/null')).toBeNull();
+    expect(readText(ws)).toBeNull();
+  });
+  it('finds no target in exports nested beyond any real depth', () => {
+    let exports: unknown = './src/index.ts';
+    for (let i = 0; i < 100_000; i++) exports = [exports];
+    const pkg = { name: 'deep', dir: ws, manifest: { name: 'deep', exports } };
+    expect(resolveWorkspaceSpecifier('deep', new Map([['deep', pkg]]))).toBeNull();
+  });
+  it('visits each directory once per segment of a repeated ** pattern', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-ws-'));
+    try {
+      const deep = path.join(tmp, ...'abcdefghijklmnop');
+      fs.mkdirSync(deep, { recursive: true });
+      fs.writeFileSync(path.join(deep, 'package.json'), '{"name":"deep"}');
+      const pattern = Array(12).fill('**').join('/');
+      fs.writeFileSync(path.join(tmp, 'pnpm-workspace.yaml'), `packages:\n  - '${pattern}'\n`);
+      expect([...loadWorkspacePackages(tmp).keys()]).toEqual(['deep']);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });
 

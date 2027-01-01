@@ -71,9 +71,21 @@ export function clearWorkspaceCache(): void {
   workspaceRootCache.clear();
 }
 
-function readJson(file: string): PackageManifest | null {
+/** The text of a regular file, or `null`. A link to a device would never stop reading. */
+export function readText(file: string): string | null {
+  if (!isFile(file)) return null;
   try {
-    const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf-8'));
+    return fs.readFileSync(file, 'utf-8');
+  } catch {
+    return null;
+  }
+}
+
+function readJson(file: string): PackageManifest | null {
+  const text = readText(file);
+  if (text === null) return null;
+  try {
+    const parsed: unknown = JSON.parse(text);
     return parsed && typeof parsed === 'object' ? (parsed as PackageManifest) : null;
   } catch {
     return null;
@@ -102,7 +114,7 @@ export function parsePnpmWorkspacePackages(content: string): string[] {
   const globs: string[] = [];
   let inPackages = false;
   for (const raw of lines) {
-    const line = raw.replace(/\s+#.*$/, '');
+    const line = raw.replace(/(?<=\s)#.*$/, '');
     if (!inPackages) {
       const m = /^packages\s*:\s*(.*)$/.exec(line);
       if (!m) continue;
@@ -133,11 +145,8 @@ export function parsePnpmWorkspacePackages(content: string): string[] {
 function workspaceGlobs(rootDir: string): string[] {
   const pnpmFile = path.join(rootDir, 'pnpm-workspace.yaml');
   if (fs.existsSync(pnpmFile)) {
-    try {
-      return parsePnpmWorkspacePackages(fs.readFileSync(pnpmFile, 'utf-8'));
-    } catch {
-      return [];
-    }
+    const text = readText(pnpmFile);
+    return text === null ? [] : parsePnpmWorkspacePackages(text);
   }
   const root = readJson(path.join(rootDir, 'package.json'));
   const ws = root?.workspaces;
@@ -225,7 +234,8 @@ function expandDirGlob(rootDir: string, glob: string): string[] {
     .filter((s) => s.length > 0);
   let current: string[] = [''];
   for (const segment of segments) {
-    current = current.flatMap((rel) => expandSegment(rootDir, rel, segment));
+    // A Set: several `**` segments reach the same directory in many ways.
+    current = [...new Set(current.flatMap((rel) => expandSegment(rootDir, rel, segment)))];
   }
   return current.filter((r) => r.length > 0);
 }
@@ -271,12 +281,16 @@ export function splitBareSpecifier(specifier: string): { name: string; subpath: 
   return { name, subpath: rest ? `./${rest}` : '.' };
 }
 
+/** Far deeper than any real `exports` map; keeps a malformed one off the call stack's end. */
+const MAX_EXPORTS_DEPTH = 100;
+
 /** Pick a string target out of an export entry (string, conditions object, or array). */
-function exportTarget(entry: unknown): string | null {
+function exportTarget(entry: unknown, depth = 0): string | null {
   if (typeof entry === 'string') return entry;
+  if (depth > MAX_EXPORTS_DEPTH) return null;
   if (Array.isArray(entry)) {
     for (const item of entry) {
-      const target = exportTarget(item);
+      const target = exportTarget(item, depth + 1);
       if (target) return target;
     }
     return null;
@@ -285,7 +299,7 @@ function exportTarget(entry: unknown): string | null {
     const conditions = entry as Record<string, unknown>;
     for (const key of CONDITION_ORDER) {
       if (key in conditions) {
-        const target = exportTarget(conditions[key]);
+        const target = exportTarget(conditions[key], depth + 1);
         if (target) return target;
       }
     }

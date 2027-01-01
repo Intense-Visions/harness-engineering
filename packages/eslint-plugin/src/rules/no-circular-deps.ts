@@ -1,7 +1,7 @@
 // src/rules/no-circular-deps.ts
-import { ESLintUtils, type TSESTree } from '@typescript-eslint/utils';
+import { ESLintUtils, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import * as path from 'path';
-import { findImportCycle, resolveImport, toPosix } from '../utils/import-graph';
+import { findImportCycle, realPath, resolveImport } from '../utils/import-graph';
 
 const createRule = ESLintUtils.RuleCreator(
   (name) => `https://github.com/harness-engineering/eslint-plugin/blob/main/docs/rules/${name}.md`
@@ -10,22 +10,24 @@ const createRule = ESLintUtils.RuleCreator(
 type MessageIds = 'circularDep';
 
 /**
- * `import { type A, type B } from './x'` is taken as erased, like `import type`.
- * With `verbatimModuleSyntax` the compiler keeps it as `import {} from './x'`, so
+ * `import { type A, type B } from './x'` and `import {} from './x'` are taken as
+ * erased, like `import type`; `import './x'` is not. With `verbatimModuleSyntax` the compiler keeps it as `import {} from './x'`, so
  * a cycle through it is missed there: the rule does not read tsconfig, and
  * reporting it would be false in every project without that option.
  */
-function isErasedImport(node: TSESTree.ImportDeclaration): boolean {
+function isErasedImport(
+  node: TSESTree.ImportDeclaration,
+  sourceCode: Readonly<TSESLint.SourceCode>
+): boolean {
   if (node.importKind === 'type') return true;
-  return (
-    node.specifiers.length > 0 &&
-    node.specifiers.every((s) => s.type === 'ImportSpecifier' && s.importKind === 'type')
-  );
+  // The syntax tree is the same for `import {} from './x'` and `import './x'`.
+  if (node.specifiers.length === 0) return sourceCode.getFirstToken(node, 1)?.value === '{';
+  return node.specifiers.every((s) => s.type === 'ImportSpecifier' && s.importKind === 'type');
 }
 
 function isErasedExport(node: TSESTree.ExportNamedDeclaration): boolean {
   if (node.exportKind === 'type') return true;
-  return node.specifiers.length > 0 && node.specifiers.every((s) => s.exportKind === 'type');
+  return node.specifiers.every((s) => s.exportKind === 'type');
 }
 
 /** What `import x = require('./x')` loads; `null` for a type-only or namespace alias. */
@@ -77,21 +79,22 @@ export default createRule<[], MessageIds>({
   defaultOptions: [],
   create(context) {
     if (!path.isAbsolute(context.filename)) return {}; // text linted without a file name
-    const currentFile = toPosix(context.filename);
+    const currentFile = realPath(context.filename);
+    const cwd = realPath(context.cwd);
 
     function check(node: TSESTree.Node, source: TSESTree.Node | null): void {
       if (source?.type !== 'Literal' || typeof source.value !== 'string') return;
       if (!isTopLevel(node)) return;
-      const target = resolveImport(source.value, context.filename);
+      const target = resolveImport(source.value, currentFile);
       const cycle = target && findImportCycle(currentFile, target);
       if (!cycle) return;
-      const names = cycle.map((file) => path.relative(context.cwd, file).replaceAll('\\', '/'));
+      const names = cycle.map((file) => path.relative(cwd, file).replaceAll('\\', '/'));
       context.report({ node, messageId: 'circularDep', data: { cycle: formatCycle(names) } });
     }
 
     return {
       ImportDeclaration(node) {
-        if (!isErasedImport(node)) check(node, node.source);
+        if (!isErasedImport(node, context.sourceCode)) check(node, node.source);
       },
       ExportNamedDeclaration(node) {
         if (!isErasedExport(node)) check(node, node.source);

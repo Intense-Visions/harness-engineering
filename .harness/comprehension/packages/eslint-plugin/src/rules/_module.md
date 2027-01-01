@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/eslint-plugin/src/rules'
-sourceHash: '0cfc6f3ed6a2fecb6c2217c9afc662ea68a4fbe03d7f3dff1c5d959a6881bff6'
+sourceHash: '1a465b5fdc7533b98248b77e18433658468df52c0a3bb122148b33172aa1b59b'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -43,7 +43,7 @@ export rules
 ```
 import { hasJSDocComment, hasZodValidation, isMarkedInternal, isTestModifierCall } from '../utils/ast-helpers'
 import { getConfig, getConfigRoot } from '../utils/config-loader'
-import { findImportCycle, resolveImport, toPosix } from '../utils/import-graph'
+import { findImportCycle, realPath, resolveImport } from '../utils/import-graph'
 import { getLayerByName, getLayerForFile, matchesPattern, normalizePath, resolveImportPath } from '../utils/path-utils'
 import { resolveWorkspaceImport } from '../utils/workspace-packages'
 import enforceDocExports from './enforce-doc-exports'

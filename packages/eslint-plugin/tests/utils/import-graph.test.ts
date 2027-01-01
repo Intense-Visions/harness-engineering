@@ -1,11 +1,12 @@
 // tests/utils/import-graph.test.ts
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearImportGraph,
   findImportCycle,
+  realPath,
   resolveImport,
-  toPosix,
 } from '../../src/utils/import-graph';
 import {
   createWorkspace,
@@ -17,7 +18,7 @@ import {
 let root: string;
 
 /** Absolute graph key of a workspace-relative path. */
-const key = (file: string): string => toPosix(path.join(root, ...file.split('/')));
+const key = (file: string): string => realPath(path.join(root, ...file.split('/')));
 
 beforeEach(() => {
   clearImportGraph();
@@ -63,6 +64,16 @@ describe('resolveImport', () => {
   ])('resolves %s to %s', (specifier, expected) => {
     root = createWorkspace(files);
     expect(resolveImport(specifier, key('src/from.ts'))).toBe(key(expected));
+  });
+
+  it('gives one file one path, however many links lead to it', (context) => {
+    root = createWorkspace({ 'src/x.ts': '' });
+    try {
+      fs.symlinkSync('.', path.join(root, 'src', 'up'), 'dir');
+    } catch {
+      context.skip(); // Windows allows links only with a special privilege
+    }
+    expect(resolveImport('./up/up/x', key('src/x.ts'))).toBe(key('src/x.ts'));
   });
 
   it('resolves .. to the index file of the parent directory', () => {

@@ -15,6 +15,7 @@ import {
   clearWorkspaceCache,
   findWorkspaceRoot,
   isFile,
+  readText,
   resolveWorkspaceImport,
   SOURCE_EXTS,
   statFile,
@@ -52,6 +53,8 @@ interface Snapshot {
   /** Time spent reading and searching this snapshot so far. */
   workMs: number;
   edges: Map<string, string[]>;
+  /** Found path to real path, see {@link realPath}. */
+  realPaths: Map<string, string>;
   /** File to the id of its strongly connected component, set once that component is final. */
   components: Map<string, number>;
 }
@@ -67,7 +70,7 @@ export function clearImportGraph(): void {
 }
 
 /** Use `/` separators, the form every graph key has. */
-export function toPosix(filePath: string): string {
+function toPosix(filePath: string): string {
   return filePath.replaceAll('\\', '/');
 }
 
@@ -100,31 +103,60 @@ function relativeCandidates(specifier: string, fromFile: string): string[] {
   ];
 }
 
-/** `resolveImport` without the expiry check, which would replace a graph being built. */
-function resolveInSnapshot(specifier: string, fromFile: string): string | null {
+/**
+ * The path of a file or directory with every symbolic link resolved and forward
+ * slashes. Graph keys must have this form: through a link to a parent directory one
+ * file has endless other paths, and the graph would never be complete. A file that
+ * is not saved yet keeps its name below its real directory.
+ */
+export function realPath(filePath: string): string {
+  try {
+    return toPosix(fs.realpathSync(filePath));
+  } catch {
+    const parent = path.dirname(filePath);
+    if (parent === filePath) return toPosix(filePath);
+    return toPosix(path.join(realPath(parent), path.basename(filePath)));
+  }
+}
+
+function findTarget(specifier: string, fromFile: string): string | null {
   if (specifier.startsWith('.')) {
-    const found = relativeCandidates(specifier, fromFile).find(isFile);
-    return found ? toPosix(found) : null;
+    return relativeCandidates(specifier, fromFile).find(isFile) ?? null;
   }
   const root = findWorkspaceRoot(fromFile);
   return root ? resolveWorkspaceImport(specifier, root) : null;
 }
 
-// A list where every name is marked `type` counts as erased, in imports and exports.
+/** `resolveImport` without the expiry check, which would replace a graph being built. */
+function resolveInSnapshot(
+  { realPaths }: Snapshot,
+  specifier: string,
+  fromFile: string
+): string | null {
+  const found = findTarget(specifier, fromFile);
+  if (!found) return null;
+  const known = realPaths.get(found);
+  if (known) return known;
+  const real = realPath(found);
+  realPaths.set(found, real);
+  return real;
+}
+
+// A list that is empty, or where every name is marked `type`, counts as erased.
 // That is not so with `verbatimModuleSyntax`; see `isErasedImport` in the rule.
 function hasRuntimeImport(clause: ts.ImportClause | undefined): boolean {
   if (!clause) return true; // import './x'
   if (clause.isTypeOnly) return false;
   const bindings = clause.namedBindings;
   if (clause.name || !bindings || !('elements' in bindings)) return true;
-  return bindings.elements.length === 0 || bindings.elements.some((e) => !e.isTypeOnly);
+  return bindings.elements.some((e) => !e.isTypeOnly);
 }
 
 function hasRuntimeExport(node: ts.ExportDeclaration): boolean {
   if (node.isTypeOnly) return false;
   const clause = node.exportClause;
   if (!clause || !('elements' in clause)) return true; // export * / export * as ns
-  return clause.elements.length === 0 || clause.elements.some((e) => !e.isTypeOnly);
+  return clause.elements.some((e) => !e.isTypeOnly);
 }
 
 /** The module a statement loads at run time, or `null` for a type-only form. */
@@ -163,14 +195,6 @@ function parseSpecifiers(filePath: string, text: string): string[] {
   return [...specifiers];
 }
 
-function readText(filePath: string): string | null {
-  try {
-    return fs.readFileSync(filePath, 'utf-8');
-  } catch {
-    return null;
-  }
-}
-
 /** Runtime specifiers of a file on disk; none when it cannot be read or parsed. */
 function readSpecifiers(filePath: string): string[] {
   const stat = statFile(filePath);
@@ -194,7 +218,13 @@ function isExpired({ createdAt, workMs }: Snapshot, now: number): boolean {
 function withSnapshot<T>(use: (graph: Snapshot) => T): T {
   const startedAt = Date.now();
   if (!snapshot || isExpired(snapshot, startedAt)) {
-    snapshot = { createdAt: startedAt, workMs: 0, edges: new Map(), components: new Map() };
+    snapshot = {
+      createdAt: startedAt,
+      workMs: 0,
+      edges: new Map(),
+      realPaths: new Map(),
+      components: new Map(),
+    };
     clearWorkspaceCache(); // package resolutions, misses included, are as old as the graph
   }
   const graph = snapshot;
@@ -210,7 +240,7 @@ function edgesOf(graph: Snapshot, filePath: string): string[] {
   if (known) return known;
   const targets = new Set<string>();
   for (const specifier of readSpecifiers(filePath)) {
-    const target = resolveInSnapshot(specifier, filePath);
+    const target = resolveInSnapshot(graph, specifier, filePath);
     if (target) targets.add(target);
   }
   const edges = [...targets];
@@ -284,16 +314,16 @@ function shortestPath(graph: Snapshot, from: string, to: string): string[] | nul
 }
 
 /**
- * Resolve an import to an absolute, forward-slash source path, or `null` when it
+ * Resolve an import to the {@link realPath} of a source file, or `null` when it
  * names no TypeScript or JavaScript file of this project.
  */
 export function resolveImport(specifier: string, fromFile: string): string | null {
-  return withSnapshot(() => resolveInSnapshot(specifier, fromFile));
+  return withSnapshot((graph) => resolveInSnapshot(graph, specifier, fromFile));
 }
 
 /**
  * The cycle an import `fromFile -> toFile` closes, as `[from, to, …, from]`, or
- * `null`. Both paths are absolute with forward slashes. `fromFile` may import
+ * `null`. Both paths must come from {@link realPath}. `fromFile` may import
  * `toFile` only in an unsaved buffer; everything else is read from disk.
  */
 export function findImportCycle(fromFile: string, toFile: string): string[] | null {

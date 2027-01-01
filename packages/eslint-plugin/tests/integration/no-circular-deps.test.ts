@@ -133,6 +133,8 @@ describe('no-circular-deps through the ESLint engine', () => {
     ['a list of type specifiers', "import { type Y } from './y';\nexport type X = Y;\n"],
     ['export type', "export type { Y as X } from './y';\n"],
     ['export type *', "export type * from './y';\nexport type X = 1;\n"],
+    ['an empty import list', "import {} from './y';\nexport type X = 1;\n"],
+    ['an empty re-export list', "export {} from './y';\nexport type X = 1;\n"],
     ['a re-export list of types', "export { type Y as X } from './y';\n"],
   ])('ignores a cycle that %s closes', async (_name, statement) => {
     const messages = await lint({
@@ -190,6 +192,20 @@ describe('no-circular-deps through the ESLint engine', () => {
     }
     const engine = createEngine(root, { '@harness-engineering/no-circular-deps': 'error' });
     expect(messagesByFile(root, await engine.lintFiles([x]))).toEqual({ [x]: [] });
+  });
+
+  it('follows a directory link to the real file, and names that file', async (context) => {
+    const x = 'packages/a/src/x.ts';
+    const y = 'packages/a/src/y.ts';
+    root = createWorkspace({ [x]: "import './up/y';\n", [y]: "import './up/x';\n" });
+    try {
+      fs.symlinkSync('.', path.join(root, 'packages', 'a', 'src', 'up'), 'dir');
+    } catch {
+      context.skip(); // Windows allows links only with a special privilege
+    }
+    const engine = createEngine(root, { '@harness-engineering/no-circular-deps': 'error' });
+    const expected = { [x]: [cycle(x, y, x)], [y]: [cycle(y, x, y)] };
+    expect(messagesByFile(root, await engine.lintFiles([x, y]))).toEqual(expected);
   });
 
   it('gives a file nested too deeply for the TypeScript parser no edges', async () => {
