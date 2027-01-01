@@ -171,6 +171,17 @@ describe('no-circular-deps through the ESLint engine', () => {
     });
   });
 
+  it.each([
+    ['import type in a JavaScript file', 'y.js', "import type { X } from './x';\n"],
+    ['a declaration file', 'y.d.ts', "import './x';\nexport declare const y: 1;\n"],
+  ])('ignores a cycle closed by %s', async (_name, file, code) => {
+    const messages = await lint({
+      'packages/a/src/x.ts': `import './${file.replace(/\.(js|ts)$/, '')}';\n`,
+      [`packages/a/src/${file}`]: code,
+    });
+    expect(Object.values(messages)).toEqual([[], []]);
+  });
+
   it('follows the name of the workspace root package', async () => {
     const messages = await lint({
       'package.json': JSON.stringify({ name: 'root-package' }),

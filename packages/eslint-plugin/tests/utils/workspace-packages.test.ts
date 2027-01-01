@@ -35,8 +35,15 @@ describe('parsePnpmWorkspacePackages', () => {
       "packages: [\n  'a/*', # comment\n  b,\n]\nother: [c]\n",
     ],
     ['a flow sequence on the next line', "packages:\n  ['a/*', b]\n"],
+    ['a quoted key', `"packages":\n  - a/*\n  - b\n`],
+    ['an item below its dash', 'packages:\n  -\n    a/*\n  - b\n'],
+    ['a byte order mark', '\uFEFFpackages:\n  - a/*\n  - b\n'],
   ])('reads a list with %s', (_name, yaml) => {
     expect(parsePnpmWorkspacePackages(yaml)).toEqual(['a/*', 'b']);
+  });
+  it('returns [] for broken YAML', () => {
+    expect(parsePnpmWorkspacePackages("packages: ['a\n")).toEqual([]);
+    expect(parsePnpmWorkspacePackages('')).toEqual([]);
   });
   it('returns [] without a packages key', () => {
     expect(parsePnpmWorkspacePackages('autoInstallPeers: true\n')).toEqual([]);
@@ -44,10 +51,6 @@ describe('parsePnpmWorkspacePackages', () => {
 });
 
 describe('malformed workspace files', () => {
-  it('reads a long run of spaces in linear time', () => {
-    const yaml = `packages:\n  - 'a'${' '.repeat(300_000)}x\n  - 'b'\n`;
-    expect(parsePnpmWorkspacePackages(yaml)).toHaveLength(2);
-  });
   it('does not read what is not a regular file', () => {
     expect(readText('/dev/null')).toBeNull();
     expect(readText(ws)).toBeNull();
@@ -70,6 +73,36 @@ describe('malformed workspace files', () => {
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
+  });
+});
+
+describe('workspace globs', () => {
+  let tmp: string;
+  const members = (globs: string): string[] => {
+    fs.writeFileSync(path.join(tmp, 'pnpm-workspace.yaml'), `packages: ${globs}\n`);
+    return [...loadWorkspacePackages(tmp).values()].map((p) => posix(path.relative(tmp, p.dir)));
+  };
+  beforeEach(() => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-ws-'));
+    for (const dir of ['packages/a', 'packages/b', 'packages/c/d', '.build/packages/a']) {
+      fs.mkdirSync(path.join(tmp, dir), { recursive: true });
+      const name = JSON.stringify({ name: path.basename(dir) });
+      fs.writeFileSync(path.join(tmp, dir, 'package.json'), name);
+    }
+  });
+  afterEach(() => {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+  it('keeps ** out of dot directories, which hold copies', () => {
+    expect(members("['**']")).toEqual(['packages/a', 'packages/b', 'packages/c/d']);
+    expect(members("['.build/**']")).toEqual(['.build/packages/a']);
+  });
+  it('expands braces, across segments too', () => {
+    expect(members("['packages/{a,c/d}']")).toEqual(['packages/a', 'packages/c/d']);
+  });
+  it('takes a pattern and an exclusion with extra slashes', () => {
+    const slashes = '/'.repeat(300_000);
+    expect(members(`['./packages//*${slashes}', '!packages/b${slashes}']`)).toEqual(['packages/a']);
   });
 });
 

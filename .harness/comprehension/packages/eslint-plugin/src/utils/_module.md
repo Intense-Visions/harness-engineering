@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/eslint-plugin/src/utils'
-sourceHash: 'c12aeb4852b235f8227b178436777d814dc80478be3ab8fe59cea71b14b442d3'
+sourceHash: 'be01cbc08b031f43f7caad75a26ee4b26c4492222ff4c8abd2981e7ca9f0e4ea'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -38,5 +38,6 @@ import { createRequire, isBuiltin } from 'node:module'
 import * as path from 'node:path'
 import * as path from 'path'
 import * as ts from 'typescript'
+import { parse } from 'yaml'
 import { z } from 'zod'
 ```

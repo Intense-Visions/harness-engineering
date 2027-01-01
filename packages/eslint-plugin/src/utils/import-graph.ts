@@ -129,27 +129,36 @@ export function isJavaScript(filePath: string): boolean {
   return /\.[cm]?jsx?$/.test(filePath);
 }
 
+/** Whether the file only declares types, so that nothing it imports is loaded. */
+export function isDeclarationFile(filePath: string): boolean {
+  return /\.d\.[cm]?ts$/.test(filePath);
+}
+
 // A list that is empty, or where every name is marked `type`, counts as erased.
 // That is not so with `verbatimModuleSyntax`; see `isErasedImport` in the rule.
-function hasRuntimeImport(clause: ts.ImportClause | undefined): boolean {
+function hasRuntimeName(names: readonly { isTypeOnly: boolean }[], isJs: boolean): boolean {
+  return names.length === 0 ? isJs : names.some((name) => !name.isTypeOnly);
+}
+
+function hasRuntimeImport(clause: ts.ImportClause | undefined, isJs: boolean): boolean {
   if (!clause) return true; // import './x'
   if (clause.isTypeOnly) return false;
   const bindings = clause.namedBindings;
   if (clause.name || !bindings || !('elements' in bindings)) return true;
-  return bindings.elements.some((e) => !e.isTypeOnly);
+  return hasRuntimeName(bindings.elements, isJs);
 }
 
-function hasRuntimeExport(node: ts.ExportDeclaration): boolean {
+function hasRuntimeExport(node: ts.ExportDeclaration, isJs: boolean): boolean {
   if (node.isTypeOnly) return false;
   const clause = node.exportClause;
   if (!clause || !('elements' in clause)) return true; // export * / export * as ns
-  return clause.elements.some((e) => !e.isTypeOnly);
+  return hasRuntimeName(clause.elements, isJs);
 }
 
-/** Whether the TypeScript compiler drops the import or export from its output. */
-function isErased(tsc: typeof ts, node: ts.Statement): boolean {
-  if (tsc.isImportDeclaration(node)) return !hasRuntimeImport(node.importClause);
-  if (tsc.isExportDeclaration(node)) return !hasRuntimeExport(node);
+/** Whether the import or export is gone from the compiled file. */
+function isErased(tsc: typeof ts, node: ts.Statement, isJs: boolean): boolean {
+  if (tsc.isImportDeclaration(node)) return !hasRuntimeImport(node.importClause, isJs);
+  if (tsc.isExportDeclaration(node)) return !hasRuntimeExport(node, isJs);
   return tsc.isImportEqualsDeclaration(node) && node.isTypeOnly;
 }
 
@@ -181,7 +190,7 @@ function parseSpecifiers(filePath: string, text: string): string[] {
   if (!sourceFile) return [];
   const specifiers = new Set<string>();
   for (const statement of sourceFile.statements) {
-    if (!isJavaScript(filePath) && isErased(tsc, statement)) continue;
+    if (isErased(tsc, statement, isJavaScript(filePath))) continue;
     const specifier = specifierOf(tsc, statement);
     if (specifier !== null) specifiers.add(specifier);
   }
@@ -190,7 +199,7 @@ function parseSpecifiers(filePath: string, text: string): string[] {
 
 /** Runtime specifiers of a file on disk; none when it is too large, or cannot be read or parsed. */
 function readSpecifiers(filePath: string): string[] {
-  const stat = statFile(filePath);
+  const stat = isDeclarationFile(filePath) ? null : statFile(filePath);
   if (!stat || stat.size > MAX_SOURCE_BYTES) return [];
   const cached = parseCache.get(filePath);
   if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {

@@ -445,6 +445,9 @@ importers:
       minimatch:
         specifier: '>=11.0.8 <12'
         version: 11.0.12
+      yaml:
+        specifier: ^2.8.3
+        version: 2.8.3
       zod:
         specifier: '>=4.6.6 <5'
         version: 4.6.7

@@ -125,7 +125,7 @@ import { UserId } from '../types/user'; // OK: "types" is in allowedDependencies
 
 **Options:**
 
-- `resolveWorkspacePackages` (default `false`) — also check bare specifiers that name a **workspace package** (`@scope/pkg`, `@scope/pkg/sub`). The rule reads the workspace members from `pnpm-workspace.yaml` (or the root `package.json` `workspaces` field) next to `harness.config.json`, maps the specifier through the member's `exports` map (or `source`/`module`/`main`), translates a build-output target (`dist/`, `build/`, `lib/`, `out/`) back to its `src/` twin, and checks the resulting source file against the layer config. Specifiers that name no workspace package, or that resolve to no source file, are ignored exactly as without the option. The workspace map is built once per workspace root, and again each time `no-circular-deps` starts a new import graph.
+- `resolveWorkspacePackages` (default `false`) — also check bare specifiers that name a **workspace package** (`@scope/pkg`, `@scope/pkg/sub`). The rule reads the workspace members from `pnpm-workspace.yaml` (or the root `package.json` `workspaces` field) next to `harness.config.json`, counts the root package as one, maps the specifier through the member's `exports` map (or `source`/`module`/`main`), translates a build-output target (`dist/`, `build/`, `lib/`, `out/`) back to its `src/` twin, and checks the resulting source file against the layer config. Specifiers that name no workspace package, or that resolve to no source file, are ignored exactly as without the option. The workspace map is built once per workspace root, and again each time `no-circular-deps` starts a new import graph.
 
 ```js
 // eslint.config.js
@@ -186,6 +186,7 @@ import { SharedType } from './types'; // No cycle — depends on a shared module
 
 - Type-only imports and exports (`import type`, `export type`, or a list that is empty or where every name is marked `type`). `harness check-deps` does count them, so it can report a cycle this rule does not. The compiler erases `import type` and `export type` always, but with `verbatimModuleSyntax` it keeps `import { type A } from './x'` as `import {} from './x'`, which still loads the module. The rule does not read `tsconfig`, so it misses that cycle: with that option on, write `import type` instead. In a JavaScript file an empty list counts as an import.
 - Cycles into a workspace package whose source file cannot be found from its manifest: a wildcard `exports` entry (`"./*"`) that maps to anything but `src/*`, or a root `index.ts` that no field names. If a compiled `index.js` that the manifest names lies next to `index.ts`, the `.js` file is followed.
+- Imports in declaration files (`.d.ts`): nothing in them is loaded.
 - Imports nested in `declare module` or a namespace: the compiler erases them.
 - Files that are not TypeScript or JavaScript (`.vue`, `.svelte`), and a directory import that relies on the directory's own `package.json`: they are not followed.
 - `tsconfig` `paths` aliases, `package.json` `imports` (`#name`), dynamic `import()` and `require()` calls: they are not followed.

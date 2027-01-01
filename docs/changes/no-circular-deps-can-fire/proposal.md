@@ -77,7 +77,7 @@ The workspace package map and every package resolution, misses included, are dis
 
 ### D5. Type-only imports are not edges
 
-`import type` and `export type … from` are always erased by the compiler and cannot cause an initialisation-order fault. Imports nested in `declare module` or a namespace are erased too, so only top-level statements are checked. Lists that are empty or where every specifier is marked `type` are treated the same way, which is right unless `verbatimModuleSyntax` is on: then TypeScript keeps `import { type A } from './x'` as `import {} from './x'`, the cycle is real, and the rule does not report it. The rule does not read `tsconfig`, and reporting the form would be false for every project without the option, so this is a documented limit: with that option on, write `import type` instead. A value import used only as a type is an edge: the rule has no type information. `harness check-deps` does count type-only imports, so it can report a cycle this rule does not.
+`import type` and `export type … from` are always erased by the compiler and cannot cause an initialisation-order fault. Imports nested in `declare module` or a namespace are erased too, so only top-level statements are checked. Lists that are empty or where every specifier is marked `type` are treated the same way, which is right unless `verbatimModuleSyntax` is on: then TypeScript keeps `import { type A } from './x'` as `import {} from './x'`, the cycle is real, and the rule does not report it. The rule does not read `tsconfig`, and reporting the form would be false for every project without the option, so this is a documented limit: with that option on, write `import type` instead. Nothing in a `.d.ts` file is an edge. A value import used only as a type is an edge: the rule has no type information. `harness check-deps` does count type-only imports, so it can report a cycle this rule does not.
 
 ### D6. Workspace packages are followed, always
 
@@ -118,7 +118,7 @@ Failure behaviour: a file that is only reached through imports never aborts the 
 
 `findWorkspaceRoot(filePath)`: the nearest ancestor with a `pnpm-workspace.yaml`, or a `package.json` with a `workspaces` field. Cached with the existing workspace cache.
 
-The `packages` list is read in every layout pnpm accepts for plain strings: comments anywhere, block or flow style, over one line or several. The root package is a member too.
+`pnpm-workspace.yaml` is read with the `yaml` package, which the other packages here already use. The hand-written reader it replaces missed valid layouts without a word, and every member it drops hides the cycles through it (D7). As in pnpm, `**` stays out of dot directories and the root package is a member. `no-layer-violation` shares the resolver, so it finds these packages too.
 
 ### `src/utils/source-files.ts` (new)
 

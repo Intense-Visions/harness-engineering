@@ -15,13 +15,14 @@
 // each member's `package.json` name and `exports`, and maps a `dist/`-style
 // export target back to `src/`. Anything it cannot resolve returns `null`.
 //
-// NOTE: this mirrors the async resolver proposed for
-// `@harness-engineering/core` (constraints/workspace-packages.ts).
-// eslint-plugin does not depend on core today and must stay synchronous, so
-// the logic is duplicated here; consolidate once a sync variant lives in core.
+// NOTE: `@harness-engineering/core` has an async resolver for the same job
+// (constraints/workspace-packages.ts). eslint-plugin does not depend on core and
+// must stay synchronous, so the logic exists twice. The two are not in step: only
+// this one counts the workspace root as a member and stays out of dot directories.
 import * as fs from 'fs';
 import * as path from 'path';
 import { minimatch } from 'minimatch';
+import { parse } from 'yaml';
 import { isFile, readText, SOURCE_EXTS } from './source-files';
 
 /** A workspace member, keyed by its `package.json` name. */
@@ -46,7 +47,7 @@ const CONDITION_ORDER = ['source', 'development', 'import', 'default', 'require'
 /** Build-output directories whose files are mapped back to `src/`. */
 const BUILD_DIRS = ['dist', 'build', 'lib', 'out'];
 /** Directories never descended into while expanding workspace globs. */
-const SKIP_DIRS = new Set(['node_modules', '.git']);
+const SKIP_DIRS = new Set(['node_modules', 'bower_components', '.git']);
 
 interface WorkspaceCacheEntry {
   packages: Map<string, WorkspacePackage>;
@@ -85,58 +86,14 @@ function stringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
 }
 
-/** A line up to its comment: a `#` at the start or after white space. */
-function stripComment(line: string): string {
-  for (let at = line.indexOf('#'); at !== -1; at = line.indexOf('#', at + 1)) {
-    if (at === 0 || /\s/.test(line[at - 1]!)) return line.slice(0, at).trimEnd();
-  }
-  return line.trimEnd();
-}
-
-function unquote(value: string): string {
-  const v = value.trim();
-  if ((v.startsWith("'") && v.endsWith("'")) || (v.startsWith('"') && v.endsWith('"'))) {
-    return v.slice(1, -1);
-  }
-  return v;
-}
-
-/** The items of a flow sequence, `['a/*', 'b']`, which may go on over several lines. */
-function flowItems(lines: string[]): string[] {
-  const end = lines.findIndex((line) => line.endsWith(']'));
-  const text = lines
-    .slice(0, end === -1 ? undefined : end + 1)
-    .join(' ')
-    .trim();
-  return text
-    .slice(1, end === -1 ? undefined : -1)
-    .split(',')
-    .map(unquote)
-    .filter((item) => item.length > 0);
-}
-
-/** The items of a block sequence, one `- 'packages/*'` a line, up to the next key. */
-function blockItems(lines: string[]): string[] {
-  const end = lines.findIndex((line) => /^[^\s-]/.test(line));
-  return lines
-    .slice(0, end === -1 ? undefined : end)
-    .map((line) => line.trim())
-    .filter((line) => line.startsWith('-'))
-    .map((line) => unquote(line.slice(1)))
-    .filter((item) => item.length > 0);
-}
-
-/**
- * Minimal reader for the `packages:` list of `pnpm-workspace.yaml`, as a block or a
- * flow sequence. Avoids a YAML dependency for the one key we need.
- */
+/** The `packages:` list of `pnpm-workspace.yaml`; empty when the file is no valid YAML. */
 export function parsePnpmWorkspacePackages(content: string): string[] {
-  const lines = content.split(/\r?\n/).map(stripComment);
-  const start = lines.findIndex((line) => /^packages\s*:/.test(line));
-  if (start === -1) return [];
-  const first = lines[start]!.slice(lines[start]!.indexOf(':') + 1).trim();
-  const value = [first, ...lines.slice(start + 1)].filter((line) => line.trim() !== '');
-  return value[0]?.trim().startsWith('[') ? flowItems(value) : blockItems(value);
+  try {
+    const parsed: unknown = parse(content);
+    return stringArray((parsed as { packages?: unknown } | null)?.packages);
+  } catch {
+    return [];
+  }
 }
 
 /** The workspace member globs: pnpm-workspace.yaml first, then package.json `workspaces`. */
@@ -198,14 +155,20 @@ function listDirs(dir: string): string[] {
 
 const joinRel = (rel: string, child: string): string => (rel ? `${rel}/${child}` : child);
 
-/** `rel` plus every directory below it (the `**` segment: zero or more dirs). */
+/**
+ * `rel` plus every directory below it (the `**` segment: zero or more dirs). Like the
+ * package managers, it stays out of dot directories: a build or a worktree in one
+ * holds copies of the packages.
+ */
 function descendants(rootDir: string, rel: string): string[] {
   const out: string[] = [];
   const stack = [rel];
   while (stack.length > 0) {
     const r = stack.pop()!;
     out.push(r);
-    for (const child of listDirs(path.join(rootDir, r))) stack.push(joinRel(r, child));
+    for (const child of listDirs(path.join(rootDir, r))) {
+      if (!child.startsWith('.')) stack.push(joinRel(r, child));
+    }
   }
   return out;
 }
@@ -219,19 +182,19 @@ function expandSegment(rootDir: string, rel: string, segment: string): string[] 
     .map((child) => joinRel(rel, child));
 }
 
+/** A directory glob with `/` separators and no empty or `.` segments. */
+function normalizeGlob(glob: string): string {
+  const segments = glob.split(/[\\/]/).filter((segment) => segment !== '' && segment !== '.');
+  return segments.join('/');
+}
+
 /**
  * Expand a workspace directory glob (e.g. `packages/*`, `apps/**`, `docs`)
  * into root-relative directories, segment by segment.
  */
 function expandDirGlob(rootDir: string, glob: string): string[] {
-  const segments = glob
-    .replace(/\\/g, '/')
-    .replace(/^\.\//, '')
-    .replace(/\/+$/, '')
-    .split('/')
-    .filter((s) => s.length > 0);
   let current: string[] = [''];
-  for (const segment of segments) {
+  for (const segment of glob.split('/')) {
     // A Set: several `**` segments reach the same directory in many ways.
     current = [...new Set(current.flatMap((rel) => expandSegment(rootDir, rel, segment)))];
   }
@@ -240,12 +203,15 @@ function expandDirGlob(rootDir: string, glob: string): string[] {
 
 /**
  * Map every workspace package name to its directory and manifest. The root itself
- * is a member too, unless another one has its name. Returns an empty map for a repo that declares no workspace.
+ * is a member too, unless another one has its name. Returns an empty map for a repo
+ * that declares no workspace.
  */
 export function loadWorkspacePackages(rootDir: string): Map<string, WorkspacePackage> {
   const globs = workspaceGlobs(rootDir);
-  const include = globs.filter((g) => !g.startsWith('!'));
-  const exclude = globs.filter((g) => g.startsWith('!')).map((g) => g.slice(1).replace(/\/+$/, ''));
+  const include = globs
+    .filter((g) => !g.startsWith('!'))
+    .flatMap((g) => minimatch.braceExpand(normalizeGlob(g)));
+  const exclude = globs.filter((g) => g.startsWith('!')).map((g) => normalizeGlob(g.slice(1)));
 
   const packages = new Map<string, WorkspacePackage>();
   if (include.length === 0) return packages;

@@ -1,7 +1,12 @@
 // src/rules/no-circular-deps.ts
 import { ESLintUtils, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import * as path from 'path';
-import { findImportCycle, isJavaScript, resolveImport } from '../utils/import-graph';
+import {
+  findImportCycle,
+  isDeclarationFile,
+  isJavaScript,
+  resolveImport,
+} from '../utils/import-graph';
 import { realPath } from '../utils/source-files';
 
 const createRule = ESLintUtils.RuleCreator(
@@ -20,15 +25,18 @@ type LintContext = Readonly<TSESLint.RuleContext<MessageIds, []>>;
  */
 function isErasedImport(node: TSESTree.ImportDeclaration, context: LintContext): boolean {
   if (node.importKind === 'type') return true;
-  if (isJavaScript(context.filename)) return false;
-  // The syntax tree is the same for `import {} from './x'` and `import './x'`.
-  if (node.specifiers.length === 0) return context.sourceCode.getFirstToken(node, 1)?.value === '{';
+  if (node.specifiers.length === 0) {
+    // The syntax tree is the same for `import {} from './x'` and `import './x'`.
+    const hasList = context.sourceCode.getFirstToken(node, 1)?.value === '{';
+    return hasList && !isJavaScript(context.filename);
+  }
   return node.specifiers.every((s) => s.type === 'ImportSpecifier' && s.importKind === 'type');
 }
 
 function isErasedExport(node: TSESTree.ExportNamedDeclaration, context: LintContext): boolean {
   if (node.exportKind === 'type') return true;
-  return !isJavaScript(context.filename) && node.specifiers.every((s) => s.exportKind === 'type');
+  if (node.specifiers.length === 0) return !isJavaScript(context.filename);
+  return node.specifiers.every((s) => s.exportKind === 'type');
 }
 
 /** What `import x = require('./x')` loads; `null` for a type-only or namespace alias. */
@@ -80,6 +88,7 @@ export default createRule<[], MessageIds>({
   defaultOptions: [],
   create(context) {
     if (!path.isAbsolute(context.filename)) return {}; // text linted without a file name
+    if (isDeclarationFile(context.filename)) return {};
     const currentFile = realPath(context.filename);
     const cwd = realPath(context.cwd);
 
