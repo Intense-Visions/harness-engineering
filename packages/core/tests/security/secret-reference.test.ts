@@ -2,11 +2,11 @@ import { describe, it, expect } from 'vitest';
 import {
   isReferenceOnlySecretValue,
   extractQuotedSecretValue,
-  enclosingQuoteAt,
+  QuoteTracker,
   quoteClosesEnclosingString,
 } from '../../src/security/secret-reference';
 
-describe('enclosingQuoteAt', () => {
+describe('QuoteTracker', () => {
   it.each([
     [`grep '^API_KEY=' .env`, 7, "'"],
     [`grep "^API_KEY=" .env`, 7, '"'],
@@ -15,20 +15,43 @@ describe('enclosingQuoteAt', () => {
     [`echo "a\\"b API_KEY=`, 11, '"'],
     [`echo 'a\\' API_KEY=`, 11, null],
   ])('%s at %i → %s', (text, index, expected) => {
-    expect(enclosingQuoteAt(text, index)).toBe(expected);
+    expect(new QuoteTracker(text).openAt(index)?.quote ?? null).toBe(expected);
+  });
+
+  it('gives the same answers when one tracker is asked about many indices', () => {
+    const text = `a 'b "c' "d \\" e" 'f\\' g "h`;
+    const shared = new QuoteTracker(text);
+    const indices = [...Array(text.length + 1).keys()];
+    for (const i of [...indices, ...indices.reverse()]) {
+      expect(shared.openAt(i)).toEqual(new QuoteTracker(text).openAt(i));
+    }
   });
 });
 
 describe('quoteClosesEnclosingString (capwell#3311)', () => {
-  it('is true when the value quote matches the enclosing string', () => {
-    expect(quoteClosesEnclosingString(`grep '^API_KEY=' .env`, 7, "'")).toBe(true);
+  /** Asks about the first `API_KEY` on the line and the quote after its `=`. */
+  const closes = (text: string) =>
+    quoteClosesEnclosingString(text, text.indexOf('API_KEY'), text.indexOf('API_KEY=') + 8);
+
+  it.each([
+    `grep '^API_KEY=' .env`,
+    `grep "^EXPO_API_KEY=" .env`,
+    `grep '^API_KEY='`,
+    `$(grep '^API_KEY=')`,
+    `grep '^API_KEY='|cut -d= -f2`,
+  ])('is true when the quote ends the enclosing word: %s', (text) => {
+    expect(closes(text)).toBe(true);
   });
-  it('is false for a nested literal of the other quote type', () => {
-    expect(quoteClosesEnclosingString(`echo "API_KEY='abc'"`, 6, "'")).toBe(false);
-  });
-  it('is false outside any string, and for an unquoted value', () => {
-    expect(quoteClosesEnclosingString(`API_KEY="abc"`, 0, '"')).toBe(false);
-    expect(quoteClosesEnclosingString(`grep '^API_KEY=x`, 7, undefined)).toBe(false);
+
+  it.each([
+    ['a nested literal of the other quote type', `echo "API_KEY='abc'"`],
+    ['no enclosing string', `API_KEY="abc"`],
+    ['an unquoted value', `grep '^API_KEY=x`],
+    ['a string that closed before the name', `x='a'API_KEY=' b'`],
+    ['a string that opened well before the name', `don't API_KEY=' b'`],
+    ['text joined to the closing quote', `docker run -e 'API_KEY='hunter2RealValue99 app`],
+  ])('is false for %s', (_label, text) => {
+    expect(closes(text)).toBe(false);
   });
 });
 

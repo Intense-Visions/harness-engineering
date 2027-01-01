@@ -6,6 +6,7 @@ import {
   isReferenceOnlySecretValue,
   extractQuotedSecretValue,
   quoteClosesEnclosingString,
+  QuoteTracker,
 } from './secret-reference';
 import { detectStack } from './stack-detector';
 import { secretRules } from './rules/secrets';
@@ -40,13 +41,15 @@ export { parseHarnessIgnore } from './harness-ignore';
  * match's `index` is relative to the whole line.
  */
 function firstSecretAssignment(pattern: RegExp, text: string): RegExpExecArray | null {
+  const tracker = new QuoteTracker(text);
   for (let from = 0; from < text.length; ) {
     pattern.lastIndex = 0;
     const m = pattern.exec(text.slice(from));
     if (!m) return null;
     const at = from + m.index;
-    const valueQuote = /[:=]\s*(['"])/.exec(m[0])?.[1];
-    if (!quoteClosesEnclosingString(text, at, valueQuote)) {
+    const opener = /[:=]\s*['"]/.exec(m[0]);
+    const quoteIndex = opener ? at + opener.index + opener[0].length - 1 : -1;
+    if (quoteIndex < 0 || !quoteClosesEnclosingString(text, at, quoteIndex, tracker)) {
       m.index = at;
       return m;
     }

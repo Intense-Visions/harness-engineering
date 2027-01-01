@@ -717,6 +717,20 @@ describe('runSecurityAgent()', () => {
     expect(runSecurityAgent(bundle).length).toBe(1);
   });
 
+  // Shell joins adjacent text into one word: the secret follows the quote.
+  it.each([
+    ['docker run -e', "docker run -e 'API_KEY='hunter2RealValue99 app"],
+    ['docker run -e, double-quoted', 'docker run -e "API_KEY="hunter2RealValue99 app'],
+    ['export', "export 'API_KEY='hunter2RealValue99"],
+    ['an assignment', "x = 'API_KEY='hunter2RealValue99'"],
+    ['an anchored name', "'^API_KEY='hunter2RealValue99'"],
+  ])('STILL flags a secret joined to a quoted NAME= in %s', (_label, content) => {
+    const bundle = makeBundle({
+      changedFiles: [{ path: 'deploy/run.sh', content, reason: 'changed', lines: 1 }],
+    });
+    expect(runSecurityAgent(bundle).length).toBe(1);
+  });
+
   // The other direction: widening extraction must not create a blind spot.
 
   it('STILL flags a literal secret in a shell file', () => {

@@ -3,6 +3,7 @@ import { makeFindingId } from '../constants';
 import {
   isReferenceOnlySecretValue,
   quoteClosesEnclosingString,
+  QuoteTracker,
 } from '../../security/secret-reference';
 import { secretRules } from '../../security/rules/secrets';
 
@@ -57,16 +58,18 @@ const SECRET_PATTERNS = [
  * `isPrefixedPlainWord`.
  */
 function matchSecretValue(text: string): string | null {
+  const tracker = new QuoteTracker(text);
   for (const pattern of SECRET_PATTERNS) {
     pattern.lastIndex = 0;
     for (let m = pattern.exec(text); m; m = pattern.exec(text)) {
-      const valueQuote = m[1] !== undefined ? '"' : m[2] !== undefined ? "'" : undefined;
-      // Pattern 2 opens with its quote, so `valueQuote` is undefined there.
+      const value = m[1] ?? m[2] ?? '';
+      // Pattern 1's match ends with its value, so the quote sits just before it.
+      const quoteIndex = m.index + m[0].length - value.length - 1;
       const skip =
         pattern === SECRET_PATTERNS[0]
-          ? quoteClosesEnclosingString(text, m.index, valueQuote)
-          : isPrefixedPlainWord(m[1] ?? '');
-      if (!skip) return m[1] ?? m[2] ?? '';
+          ? quoteClosesEnclosingString(text, m.index, quoteIndex, tracker)
+          : isPrefixedPlainWord(value);
+      if (!skip) return value;
       pattern.lastIndex = m.index + 1;
     }
   }

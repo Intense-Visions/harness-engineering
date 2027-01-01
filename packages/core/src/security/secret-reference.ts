@@ -103,49 +103,78 @@ export function extractQuotedSecretValue(matchText: string): string | null {
   return m ? (m[2] ?? '') : null;
 }
 
+/** A string still open at some index: its quote character and where it opened. */
+export interface OpenQuote {
+  quote: '"' | "'";
+  at: number;
+}
+
 /**
- * The quote character of a string still open at `index` on a single line, or
- * `null`. Backslash escapes count outside single quotes; inside single quotes
- * nothing is escaped, as in shell. A heuristic: one line, no heredocs.
+ * Tracks which quoted string, if any, is open at an index of a single line.
+ * Backslash escapes count outside single quotes; inside single quotes nothing
+ * is escaped, as in shell. A heuristic: one line, no heredocs.
+ *
+ * Stateful so that a caller asking about increasing indices walks the line once
+ * in total. Re-walking from 0 per match was quadratic on a long line of
+ * repeated grep patterns.
  */
-export function enclosingQuoteAt(text: string, index: number): '"' | "'" | null {
-  let open: '"' | "'" | null = null;
-  for (let i = 0; i < index; i++) {
-    const c = text[i];
-    if (c === '\\' && open !== "'") {
-      i++;
-      continue;
+export class QuoteTracker {
+  private pos = 0;
+  private open: OpenQuote | null = null;
+
+  constructor(private readonly text: string) {}
+
+  openAt(index: number): OpenQuote | null {
+    if (index < this.pos) {
+      this.pos = 0;
+      this.open = null;
     }
-    if (open === null && (c === '"' || c === "'")) open = c;
-    else if (c === open) open = null;
+    for (; this.pos < index; this.pos++) {
+      const c = this.text[this.pos];
+      if (c === '\\' && this.open?.quote !== "'") this.pos++;
+      else if (c === '"' || c === "'") this.toggle(c);
+    }
+    return this.open;
   }
-  return open;
+
+  private toggle(quote: '"' | "'"): void {
+    if (this.open === null) this.open = { quote, at: this.pos };
+    else if (this.open.quote === quote) this.open = null;
+  }
 }
 
 /** What a grep pattern puts between its opening quote and the matched name: `^`, `EXPO_`. */
 const PATTERN_PREFIX = /^[\^\w.-]*$/;
 
+/** What may follow a shell word's closing quote: the word ends there. */
+const WORD_END = /^[\s;|&)>]?$/;
+
 /**
  * True when a secret-assignment match starting at `nameIndex` sits inside an
- * already-open string AND the quote after its `=`/`:` is that string's quote
- * character. That quote then CLOSES the enclosing string rather than opening a
- * value: `grep '^API_KEY=' .env` is a pattern, not an assignment
+ * already-open string AND the quote after its `=`/`:` (at `quoteIndex`) is that
+ * string's quote character. That quote then CLOSES the enclosing string rather
+ * than opening a value: `grep '^API_KEY=' .env` is a pattern, not an assignment
  * (capwell#3311). A value quoted with the OTHER character is still a nested
  * literal (`echo "API_KEY='…'"`) and is not excused.
  *
- * The enclosing string must open right before the name. `enclosingQuoteAt`
- * reads shell quoting, so a contraction, regex literal or template literal
- * earlier on the line looks like an open string, and trusting it alone would
- * excuse a real literal that follows. Missing a secret is worse than a false
- * positive, so anything but a name-like prefix keeps the finding.
+ * Missing a secret is worse than a false positive, so two more things must hold:
+ *
+ *  - **The enclosing string opens right before the name.** `QuoteTracker` reads
+ *    shell quoting, so a contraction, regex literal or template literal earlier
+ *    on the line looks like an open string, and trusting it alone would excuse
+ *    a real literal that follows.
+ *  - **The word ends at the closing quote.** Shell joins adjacent text into one
+ *    word, so `docker run -e 'API_KEY='hunter2…` assigns the secret that
+ *    follows the quote.
  */
 export function quoteClosesEnclosingString(
   text: string,
   nameIndex: number,
-  valueQuote: string | undefined
+  quoteIndex: number,
+  tracker: QuoteTracker = new QuoteTracker(text)
 ): boolean {
-  if (valueQuote !== '"' && valueQuote !== "'") return false;
-  if (enclosingQuoteAt(text, nameIndex) !== valueQuote) return false;
-  const opener = text.lastIndexOf(valueQuote, nameIndex - 1);
-  return opener >= 0 && PATTERN_PREFIX.test(text.slice(opener + 1, nameIndex));
+  const open = tracker.openAt(nameIndex);
+  if (open === null || text[quoteIndex] !== open.quote) return false;
+  if (!WORD_END.test(text.charAt(quoteIndex + 1))) return false;
+  return PATTERN_PREFIX.test(text.slice(open.at + 1, nameIndex));
 }
