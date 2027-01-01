@@ -220,8 +220,9 @@ describe('runDoctor', () => {
     // 3 live-pings credentials, 1 hook-validity (info: dir absent),
     // 3 baseline-freshness (info: each absent), 1 session-corruption
     // (info: dir absent) = 16. mcp-catalog-refresh adds 1 catalog-freshness
-    // advisory. Total = 17. (Tier 1 dismissed in mock.)
-    expect(result.checks).toHaveLength(17);
+    // advisory, and 1 hook-launch (info: no harness hooks) = 18. (Tier 1
+    // dismissed in mock.)
+    expect(result.checks).toHaveLength(18);
   });
 
   it('is read-only — does not call writeFileSync or mkdirSync', () => {

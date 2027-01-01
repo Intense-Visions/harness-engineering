@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/commands'
-sourceHash: '36938bfd55e033e323e9e25df915ce4944feb3578538add83649f2de120f165b'
+sourceHash: 'e93900c3a2b0b18592b42673456025e5e41e30babf023994e277421ac919c19e'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -93,6 +93,7 @@ members:
     'docs-craft-command.test.ts',
     'docs-craft-cov544.test.ts',
     'doctor-hardening.test.ts',
+    'doctor-hook-launch.test.ts',
     'doctor.test.ts',
     'entry-point-not-found-message.test.ts',
     'fix-drift-cov544.test.ts',
@@ -357,6 +358,7 @@ import '../../src/commands/distortion.js'
 import { createDocsCraftCommand } from '../../src/commands/docs-craft'
 import '../../src/commands/docs-craft.js'
 import { checkBaselineFreshness, checkCatalogFreshness, checkHookValidity, checkLivePings, checkSessionCorruption, isCatalogStale, runDoctor } from '../../src/commands/doctor'
+import { checkHookLaunch } from '../../src/commands/doctor-hook-launch'
 import { createFixDriftCommand, runFixDrift } from '../../src/commands/fix-drift'
 import '../../src/commands/fleet/budget-check.js'
 import '../../src/commands/fleet/clump-issues.js'
@@ -504,7 +506,7 @@ import { DocsCraftOutput, DocsFinding } from '../../src/docs-craft/findings/sche
 import { DocsCraftInput, runDocsCraft } from '../../src/docs-craft/index.js'
 import { DriftFinding } from '../../src/drift/findings/finding.js'
 import { PrReader, resolvePrNumber } from '../../src/github/pr'
-import { recordNodePath } from '../../src/hooks/node-path'
+import { NODE_PATH_RECOVERY, recordNodePath } from '../../src/hooks/node-path'
 import { createProgram } from '../../src/index'
 import { readMcpConfig, writeMcpEntry, writeOpencodeMcpEntry } from '../../src/integrations/config'
 import { CATALOG_LAST_REVIEWED, INTEGRATION_REGISTRY } from '../../src/integrations/registry'
@@ -563,6 +565,7 @@ import { VocabularyRule, formatViolations, scanFiles, scanText } from '../../src
 import { runHarness } from '../e2e/support/harness-cli'
 import { SPAWN_BOUND, commandSucceeds, exitStatusOf } from '../e2e/support/spawn-bound'
 import { resolveProjectFrom } from '../helpers/resolve-project-mock'
+import { LaunchFixture, createLaunchFixture, withoutSystemLocations } from '../hooks/launch-fixture'
 import { ConsoleCapture, captureConsole, runToExit, stubProcessExit } from './cli-command-harness'
 import { CraftCommandRun, DEFAULT_CWD, runCraftCommand } from './craft-command-harness-cohort-b'
 import { llmCalls, runCraftCommand } from './craft-command-harness.js'

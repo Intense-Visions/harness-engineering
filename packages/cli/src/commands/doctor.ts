@@ -7,13 +7,10 @@ import { checkNodeVersion as checkNode } from '../utils/node-version';
 import { ExitCode } from '../utils/errors';
 import { INTEGRATION_REGISTRY, CATALOG_LAST_REVIEWED } from '../integrations/registry';
 import { readMcpConfig, readIntegrationsConfig } from '../integrations/config';
+import { checkHookLaunch } from './doctor-hook-launch';
+import type { CheckResult } from './doctor-types';
 
-export interface CheckResult {
-  name: string;
-  status: 'pass' | 'fail' | 'info' | 'warn';
-  message: string;
-  fix?: string;
-}
+export type { CheckResult };
 
 export interface DoctorResult {
   checks: CheckResult[];
@@ -682,6 +679,7 @@ export function runDoctor(cwd: string): DoctorResult {
   // vars before they investigate a stale baseline).
   checks.push(...checkLivePings());
   checks.push(...checkHookValidity(cwd));
+  checks.push(...checkHookLaunch(cwd));
   checks.push(...checkBaselineFreshness(cwd));
   checks.push(...checkSessionCorruption(cwd));
   // Non-blocking catalog freshness advisory (mcp-catalog-refresh): emits
