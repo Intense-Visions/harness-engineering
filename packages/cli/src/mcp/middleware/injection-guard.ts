@@ -127,10 +127,15 @@ export function wrapWithInjectionGuard(
           isError: true,
         };
       }
+    } catch {
+      // Fail-open: a check that errors must not block the call
+    }
 
-      // Step 2: Call original handler
-      const result = await handler(input);
+    // Step 2: Call original handler, exactly once. Its own errors propagate; calling
+    // it again from a catch block would repeat whatever it already did.
+    const result = await handler(input);
 
+    try {
       // Step 3: Scan tool output for injection patterns (skip trusted internal tools)
       if (!trustedOutput) {
         const outputText = extractResultText(result);
@@ -161,12 +166,10 @@ export function wrapWithInjectionGuard(
           }
         }
       }
-
-      return result;
     } catch {
-      // Fail-open: middleware errors pass through to the original handler
-      return handler(input);
+      // Fail-open: a scan that errors must not lose the result
     }
+    return result;
   };
 }
 

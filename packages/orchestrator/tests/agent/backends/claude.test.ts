@@ -113,6 +113,40 @@ describe('ClaudeBackend runTurn', () => {
     expect(result.usage.totalTokens).toBe(150);
   });
 
+  it('returns success === false when the CLI exits 0 without a result event', async () => {
+    mockSpawn.mockReturnValue(createMockChild([]) as unknown as child_process.ChildProcess);
+    const { result } = await consumeTurn(
+      backend.runTurn(session, {
+        sessionId: session.sessionId,
+        prompt: 'do work',
+        isContinuation: false,
+      })
+    );
+    expect(result.success).toBe(false);
+    expect(result.error).toContain('without a result event');
+  });
+
+  it('reports a rate limit only when the request was rejected, with its reset time', async () => {
+    const child = createMockChild([
+      { type: 'rate_limit_event', rate_limit_info: { status: 'allowed' } },
+      {
+        type: 'rate_limit_event',
+        rate_limit_info: { status: 'rejected', resetsAt: 1_800_000_000 },
+      },
+    ]);
+    mockSpawn.mockReturnValue(child as unknown as child_process.ChildProcess);
+    const { events } = await consumeTurn(
+      backend.runTurn(session, {
+        sessionId: session.sessionId,
+        prompt: 'do work',
+        isContinuation: false,
+      })
+    );
+    const limits = events.filter((e) => e.type === 'rate_limit');
+    expect(limits).toHaveLength(1);
+    expect(limits[0]!.content).toMatchObject({ resetsAtMs: 1_800_000_000_000 });
+  });
+
   it('returns TurnResult.success === false when Claude result event has is_error=true', async () => {
     const child = createMockChild([
       {

@@ -203,6 +203,16 @@ describe('injection-guard middleware', () => {
     });
   });
 
+  it('calls a handler that throws exactly once', async () => {
+    let calls = 0;
+    const wrapped = wrapWithInjectionGuard('unknown_tool', async () => {
+      calls += 1;
+      throw new Error('boom');
+    });
+    await expect(wrapped({ data: 'clean input' })).rejects.toThrow('boom');
+    expect(calls).toBe(1);
+  });
+
   describe('output scanning', () => {
     it('taints session when tool output contains injection patterns', async () => {
       const wrapped = wrapWithInjectionGuard('ask_graph', injectedOutputHandler, {

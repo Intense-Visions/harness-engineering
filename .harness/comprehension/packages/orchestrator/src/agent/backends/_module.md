@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/orchestrator/src/agent/backends'
-sourceHash: '422597d0cf526c64ac0645120726822a887330822417319042c3beb47c3c8eaa'
+sourceHash: 'c29eb554780e9d6c9a00be547f4e4f89b1d4d13d7ea0b6d6be6190c21d20c414'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent

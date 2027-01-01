@@ -38,6 +38,7 @@ const DETECTORS = [
     configs: ['biome.json', 'biome.jsonc'],
     cmd: 'npx',
     args: ['biome', 'check'],
+    fileArgs: ['--no-errors-on-unmatched'],
     name: 'Biome',
   },
   {
@@ -55,12 +56,15 @@ const DETECTORS = [
     ],
     cmd: 'npx',
     args: ['prettier', '--check'],
+    fileArgs: ['--ignore-unknown'],
     name: 'Prettier',
   },
   {
     configs: ['.ruff.toml', 'ruff.toml'],
     cmd: 'ruff',
     args: ['check'],
+    fileArgs: [],
+    fileTypes: /\.pyi?$/,
     name: 'Ruff',
   },
 ];
@@ -181,8 +185,17 @@ export function runFormatCheck(input, cwd) {
     return { status: 'clean', name: null, output: '', message: 'No formatter detected' };
   }
 
+  // Ruff lints whatever file it is handed as Python, so skip the others.
+  if (filePath && detector.fileTypes && !detector.fileTypes.test(filePath)) {
+    return { status: 'clean', name: null, output: '', message: 'No check for this file type' };
+  }
+
+  // Check the edited file only. `prettier --check` with no target is a usage
+  // error, which classifyError treats as "could not run".
+  const args = filePath ? [...detector.args, ...detector.fileArgs, filePath] : detector.args;
+
   try {
-    execFileSync(detector.cmd, detector.args, {
+    execFileSync(detector.cmd, args, {
       encoding: 'utf-8',
       cwd,
       timeout: spawnTimeout(30000),
@@ -195,7 +208,9 @@ export function runFormatCheck(input, cwd) {
       message: `${detector.name} check passed`,
     };
   } catch (err) {
-    const output = errorOutput(err).slice(0, 500);
+    const full = errorOutput(err);
+    const output =
+      full.length > 500 ? `${full.slice(0, 500)}\n[cut at 500 of ${full.length} characters]` : full;
     if (classifyError(err) === 'violations') {
       return {
         status: 'violations',

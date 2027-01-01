@@ -245,3 +245,70 @@ describe('AgentRunner subscription rate limit sleep', () => {
     expect(events.some((e) => e.type === 'rate_limit_sleep')).toBe(false);
   });
 });
+
+describe('AgentRunner turn outcomes', () => {
+  const usage = { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
+  const result = (success: boolean, error?: string): TurnResult => ({
+    success,
+    sessionId: 'test-session-id',
+    usage,
+    ...(error ? { error } : {}),
+  });
+
+  /** Run a whole session, recording the prompt sent on each turn. */
+  async function runAll(opts: MockBackendOptions, maxTurns: number) {
+    const backend = makeMockBackend(opts);
+    const prompts: string[] = [];
+    const runTurn = backend.runTurn.bind(backend);
+    backend.runTurn = (session, params) => {
+      prompts.push(params.prompt);
+      return runTurn(session, params);
+    };
+    const gen = new AgentRunner(backend, { maxTurns }).runSession(testIssue, '/tmp/ws', 'start');
+    let next = await gen.next();
+    while (!next.done) next = await gen.next();
+    return { prompts, final: next.value };
+  }
+
+  it('reports a session that reaches the turn cap as failed, with the last error', async () => {
+    const { final } = await runAll(
+      { eventScripts: [[], []], results: [result(false, 'first'), result(false, 'second')] },
+      2
+    );
+    expect(final.success).toBe(false);
+    expect(final.error).toBe('capped at 2 turns without a successful turn; last turn: second');
+  });
+
+  it('tells the next turn what ended the previous one', async () => {
+    const { prompts, final } = await runAll(
+      { eventScripts: [[], []], results: [result(false, 'tool crashed'), result(true)] },
+      3
+    );
+    expect(final.success).toBe(true);
+    expect(prompts).toEqual([
+      'start',
+      'Your previous turn ended early (tool crashed). Continue your work.',
+    ]);
+  });
+
+  it('does not repeat a turn that succeeded despite a rate_limit event', async () => {
+    const { prompts, final } = await runAll(
+      {
+        eventScripts: [
+          [
+            {
+              type: 'rate_limit',
+              timestamp: new Date().toISOString(),
+              content: { message: 'limit', resetsAtMs: Date.now() + 3_600_000 },
+              sessionId: 'test-session-id',
+            },
+          ],
+        ],
+        results: [result(true)],
+      },
+      3
+    );
+    expect(final.success).toBe(true);
+    expect(prompts).toEqual(['start']);
+  });
+});
