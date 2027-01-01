@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/eslint-plugin/tests/integration'
-sourceHash: 'bf4bd63408c9f588634c4bb860c8061669b278bc40746bc8c3656fdfd36275f2'
+sourceHash: '1deb4a888a48162c533329fbe29a48919466799988b803357fb057c5e4b73a9a'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -12,6 +12,7 @@ members:
     'no-circular-deps-without-typescript.test.ts',
     'no-circular-deps.test.ts',
     'plugin.test.ts',
+    'require-boundary-schema.test.ts',
   ]
 ---
 

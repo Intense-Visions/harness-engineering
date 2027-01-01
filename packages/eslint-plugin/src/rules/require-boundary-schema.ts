@@ -1,6 +1,6 @@
 // src/rules/require-boundary-schema.ts
 import { ESLintUtils, AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { getConfig } from '../utils/config-loader';
+import { getConfig, getConfigRoot } from '../utils/config-loader';
 import { matchesPattern, normalizePath } from '../utils/path-utils';
 import { hasZodValidation } from '../utils/ast-helpers';
 
@@ -22,8 +22,13 @@ function extractFunctionDeclaration(
   return fn;
 }
 
-function isFileInBoundary(filePath: string, patterns: string[]): boolean {
-  return patterns.some((pattern) => matchesPattern(filePath, pattern));
+/** Patterns may start at the project root (`packages/app/src/api/**`) or at `src/`. */
+function isFileInBoundary(filename: string, patterns: string[]): boolean {
+  const candidates = [
+    normalizePath(filename, getConfigRoot(filename) ?? undefined),
+    normalizePath(filename),
+  ];
+  return patterns.some((pattern) => candidates.some((file) => matchesPattern(file, pattern)));
 }
 
 function checkBoundaryExport(
@@ -61,9 +66,7 @@ export default createRule<[], MessageIds>({
       return {}; // No-op if no boundaries configured
     }
 
-    const filePath = normalizePath(context.filename);
-
-    if (!isFileInBoundary(filePath, config.boundaries.requireSchema)) {
+    if (!isFileInBoundary(context.filename, config.boundaries.requireSchema)) {
       return {}; // Not a boundary file
     }
 

@@ -1,0 +1,34 @@
+// tests/integration/require-boundary-schema.test.ts
+import { afterEach, expect, it } from 'vitest';
+import {
+  createEngine,
+  createWorkspace,
+  messagesByFile,
+  removeWorkspace,
+} from '../helpers/lint-workspace';
+
+let root: string;
+
+afterEach(() => {
+  removeWorkspace(root);
+});
+
+it.each(['packages/app/src/api/**', 'src/api/**'])(
+  'require-boundary-schema reports a file matched by %s',
+  async (pattern) => {
+    const code = 'export function create(input: unknown) {\n  return input;\n}\n';
+    root = createWorkspace({
+      'harness.config.json': JSON.stringify({
+        version: 1,
+        boundaries: { requireSchema: [pattern] },
+      }),
+      'packages/app/src/api/users.ts': code,
+      'packages/app/src/other.ts': code,
+    });
+    const engine = createEngine(root, { '@harness-engineering/require-boundary-schema': 'error' });
+    expect(messagesByFile(root, await engine.lintFiles(['.']))).toEqual({
+      'packages/app/src/api/users.ts': [expect.stringContaining('"create"')],
+      'packages/app/src/other.ts': [],
+    });
+  }
+);
