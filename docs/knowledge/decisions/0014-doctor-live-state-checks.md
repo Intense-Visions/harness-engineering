@@ -95,7 +95,9 @@ Concrete commitments:
   complains. Default thresholds (30/90 days for baselines, 5 sessions
   sampled) are conservative.
 - **Hook script execution** (not just parse). Too slow, risk of side
-  effects on every doctor run.
+  effects on every doctor run. Amended by
+  [ADR 0142](0142-hook-launch-machine-state-and-fail-closed-guards.md): doctor
+  runs generated hook commands against stub scripts; real hook scripts are still not run.
 
 ## References
 
