@@ -138,7 +138,7 @@ One worktree-isolated subagent per confirmed theme, each running the **real** `h
 
 2. **Answer `harness-ideate`'s two interactive stops from CONFIRM policy — never skip them.** The pipeline pauses twice: once to confirm its inputs, and once after critique to ask which objections to answer. A fan-out cannot pause per theme, so both are answered from policy settled at CONFIRM:
    - **Inputs** — the confirmed theme focus line and the confirmed candidate count.
-   - **Objections** — the confirmed policy, **default `none`**: every strongest objection stands as an accepted downside. An unanswered objection lowers an idea's standing, which is the honest default for a machine-generated rebuttal to a machine-generated critique. A fleet that answered its own objections would inflate its own rankings, and the human who picks from the shortlist reads the standing objection as part of the pick.
+   - **Objections** — the confirmed policy, **default `none`**: every strongest objection stands as an accepted downside. An unanswered objection does not change an idea's rank. A fleet that answered its own objections would inflate its own rankings, and the human who picks from the shortlist reads the standing objection as part of the pick.
 
 3. **PRESELECT the theme's top-K.** Take the top `--cut` candidates by the artifact's own order as this theme's shortlist **proposal** — provisionally. Phase 3 reads that order for convenience; Phase 4 re-derives it before anything is promoted, so trusting it here costs nothing. Everything below the cut stays in the artifact — un-promoted, never deleted.
 
@@ -352,7 +352,7 @@ Batch {
 ### Example: A five-theme strategy sweep
 
 ```
-$ harness skill run ideate-fleet --concurrency 2 --cut 3 --cap 10
+/harness:ideate-fleet --concurrency 2 --cut 3 --cap 10
 
 Phase 1: SELECT
   read_strategy -> present, valid. Tracks read: 4.

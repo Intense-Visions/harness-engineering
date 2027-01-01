@@ -86,7 +86,7 @@ Hotspot scoring and coupling analysis benefit from the knowledge graph but work 
 | Critical path resolution             | Graph inference (high fan-in) + `@perf-critical` annotations | `@perf-critical` annotations only; grep for decorator/comment                                                                    |
 | Transitive dep depth                 | Graph BFS depth                                              | Import chain follow, 2 levels deep                                                                                               |
 
-**Notice when running without graph:** "Running without graph (run `harness scan` to enable hotspot scoring and coupling analysis)"
+**Notice when running without graph:** "Running without graph (run `harness graph scan` to enable hotspot scoring and coupling analysis)"
 
 **Impact on tiers:** Without graph, Tier 1 hotspot detection is degraded. Hotspot scoring falls back to churn-only (no complexity multiplication). This limitation is documented in the performance report output.
 
@@ -97,7 +97,7 @@ Hotspot scoring and coupling analysis benefit from the knowledge graph but work 
 This phase runs only when `.bench.ts` files exist in the project. If none are found, skip to Phase 3.
 
 1. **Check baseline lock-in.** Before running benchmarks, verify baselines are kept in sync:
-   - List all `.bench.ts` files changed in this PR: `git diff --name-only | grep '.bench.ts'`
+   - List all `.bench.ts` files changed in this PR: `git diff --name-only origin/main...HEAD | grep '\.bench\.ts$'`
    - If any `.bench.ts` files are new or modified:
      - Check if `.harness/perf/baselines.json` is also modified in this PR
      - If NOT modified: flag as Tier 2 warning: "Benchmark files changed but baselines not updated. Run `harness perf baselines update` and commit the result."
@@ -295,7 +295,7 @@ Phase 4: ENFORCE
 
 - **When Tier 1 violations cannot be fixed within the current task:** Propose refactoring the function into smaller units, or raising the threshold with a documented justification. Do not silently skip the violation.
 - **When benchmark results are noisy or inconsistent:** Increase warmup iterations, pin the runtime environment, or run benchmarks in isolation. Report the noise level so the developer can make an informed decision.
-- **When critical path detection seems wrong:** Check `@perf-critical` annotations in source files and verify graph fan-in thresholds. The critical path set can be overridden in `.harness/perf/critical-paths.json`.
+- **When critical path detection seems wrong:** Check `@perf-critical` annotations in source files and verify graph fan-in thresholds. Add or remove `@perf-critical` comments to correct it.
 - **When a violation is a false positive:** Document it with a `// perf-ignore: <reason>` comment and add the exception to `.harness/perf/exceptions.json`.
 
 ---
@@ -391,7 +391,7 @@ If you find yourself writing production code first, STOP. Delete it. Write the t
 If a knowledge graph exists at `.harness/graph/`, refresh it after code changes to keep graph queries accurate:
 
 ```
-harness scan [path]
+harness graph scan [path]
 ```
 
 Skipping this step means subsequent graph queries (impact analysis, dependency health, test advisor) may return stale results.
@@ -703,7 +703,7 @@ Each benchmark file should:
 
 ```typescript
 // src/parser/json-stream.test.ts
-it('parses 1MB JSON in under 50ms', () => {
+it('parses a 1MB JSON payload', () => {
   const result = parseStream(largeMbPayload);
   expect(result).toEqual(expectedOutput);
 });

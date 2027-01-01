@@ -185,7 +185,7 @@ The five-phase spine, the concurrency governor, the artifact + all-OS-CI verific
    | PR  | Bucket | Verdict | Assist actions | Land result | Parked forks |
    | --- | ------ | ------- | -------------- | ----------- | ------------ |
 
-   Every landed PR's row carries its link, the assist-actions note from DISPATCH, and the land result. Not-landed PRs are listed with the reason (subset-red CGI, unauthorized, un-mergeable, parked fork).
+   Every landed PR's row carries its link, the assist-actions note from DISPATCH, and the land result. Not-landed PRs are listed with the reason (subset-red CI, unauthorized, un-mergeable, parked fork).
 
 3. **Close superseded / already-resolved PRs accurately.** For each PR flagged superseded in SELECT and confirmed in CONFIRM, close it with a comment **citing the superseding/resolving PR** — never a bare close, and never a re-review.
 
@@ -274,7 +274,7 @@ The five-phase spine, the concurrency governor, the artifact + all-OS-CI verific
 ### Example: A seven-PR open queue
 
 ```
-$ harness skill run pr-fleet --concurrency 2
+/harness:pr-fleet --concurrency 2
 
 Phase 1: SELECT
   Enumerated: 7 open PRs (gh pr list).

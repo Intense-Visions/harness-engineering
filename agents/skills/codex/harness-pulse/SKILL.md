@@ -1,6 +1,6 @@
 # Harness Pulse
 
-> Single-page time-windowed product pulse. **Phase 3 ships the first-run interview only**: it converts vague intent into a concrete `pulse:` block in `harness.config.json`, refuses read-write DB credentials, and seeds from `STRATEGY.md` when present. The actual `harness pulse run` (Phases 2-4 of the runtime) is deferred to spec Phase 4.
+> Single-page time-windowed product pulse. The first run is an interview: it converts vague intent into a concrete `pulse:` block in `harness.config.json`, refuses read-write DB credentials, and seeds from `STRATEGY.md` when present. Later runs call `harness pulse run`.
 
 ## When to Use
 
@@ -21,7 +21,7 @@
 ### Phase 0: ROUTE BY CONFIG STATE
 
 1. Read `harness.config.json`.
-2. If `pulse.enabled` is set (true OR false), skip directly to "Phase 2: RUN" — **deferred to spec Phase 4**. For now, surface "pulse already configured; the run path ships in Phase 4" and stop.
+2. If `pulse.enabled` is `true`, skip to "Phase 2: RUN". If it is `false`, say pulse is disabled and stop.
 3. Otherwise enter Phase 1.
 
 ---
@@ -60,19 +60,15 @@ Read `references/interview.md` for the SMART pushback rules and the READ-WRITE-D
 
     Fallback for environments without the MCP server (only works when `@harness-engineering/core` is resolvable from the project): `echo '<json-blob>' | node -e "import('@harness-engineering/core').then(m => m.writePulseConfig(JSON.parse(require('fs').readFileSync(0, 'utf-8')), { configPath: 'harness.config.json' }))"`.
 
-11. **Offer to register the `product-pulse` maintenance task.** Deferred: Phase 6 of the spec wires it. For now, surface "the daily 8am `product-pulse` task will be registered automatically once Phase 6 of the feedback-loops spec ships; you can also run pulse on demand with `/harness:pulse [window]` once Phase 4 ships."
+11. **Explain how pulse runs from here.** Tell the user: "With `pulse.enabled: true`, the orchestrator's built-in `product-pulse` task runs daily at 8am; you can also run pulse on demand with `/harness:pulse [window]` or `harness pulse run`."
 
 12. **Run `harness validate`** to confirm the new `pulse:` block parses.
 
 ---
 
-### Phase 2: RUN — deferred to spec Phase 4
+### Phase 2: RUN
 
-Stub: when `pulse.enabled === true`, this phase will dispatch analytics/tracing/payments queries in parallel, run the SanitizeFn for each provider's response, and stash sanitized results for Phase 3. NOT YET IMPLEMENTED. The skill exits early with a "deferred to Phase 4" message if it reaches this phase.
-
-### Phase 3: ASSEMBLE — deferred
-
-### Phase 4: SAVE — deferred
+Run `harness pulse run` (add `--lookback <window>` when a window was given). The command queries the configured adapters, sanitizes the results, and writes the report under `docs/pulse-reports/`. Report the path it wrote, or the skip reason it printed.
 
 ---
 

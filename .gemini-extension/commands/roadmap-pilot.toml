@@ -13,7 +13,7 @@ Phases:
 - scan: Parse roadmap, filter unblocked candidates, compute scores
 - recommend: AI reads top candidates specs and provides recommendation
 - confirm: Present recommendation to human for approval
-- assign: Update assignee, history, sync external, transition to next skill
+- transition: Hand off to the next skill; never writes assignee
 </objective>
 
 <execution_context>
@@ -289,7 +289,7 @@ Transitioning to harness:autopilot (spec exists)...
 
 - **No transition without human confirmation.** The CONFIRM phase must complete with explicit approval before transitioning.
 - **No assignment at selection.** This skill never writes the `assignee` field — that field means _who is executing_ and is claimed at execution start by harness-execution. Writing it here would make the orchestrator silently skip the item.
-- **No scoring without a parsed roadmap.** If `docs/roadmap.md` does not exist or fails to parse, stop with an error.
+- **No scoring without a parsed roadmap.** In file-backed mode, stop with an error if `docs/roadmap.md` does not exist or fails to parse. In file-less mode, stop if the tracker call fails.
 
 ## Escalation
 
@@ -300,7 +300,7 @@ Transitioning to harness:autopilot (spec exists)...
 
 --- skill.yaml (agents/skills/gemini-cli/harness-roadmap-pilot/skill.yaml) ---
 name: harness-roadmap-pilot
-version: "1.0.0"
+version: '1.0.0'
 description: AI-assisted selection of the next highest-impact roadmap item with scoring, assignment, and skill transition
 stability: static
 cognitive_mode: constructive-architect
@@ -326,7 +326,7 @@ cli:
       description: Project root path
       required: false
     - name: user
-      description: "Current user identifier (e.g., @cwarner) for affinity matching"
+      description: 'Current user identifier (e.g., @cwarner) for affinity matching'
       required: false
 mcp:
   tool: run_skill
@@ -346,8 +346,8 @@ phases:
   - name: confirm
     description: Present recommendation to human for approval
     required: true
-  - name: assign
-    description: Update assignee, history, sync external, transition to next skill
+  - name: transition
+    description: Hand off to the next skill; never writes assignee
     required: true
 state:
   persistent: false

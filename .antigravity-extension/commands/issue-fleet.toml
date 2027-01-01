@@ -278,7 +278,7 @@ The route enum and this list must together account for **every** member of the f
 ### Example: A nine-issue open backlog
 
 ```
-$ harness skill run issue-fleet --concurrency 2
+/harness:issue-fleet --concurrency 2
 
 Phase 1: SELECT
   Enumerated: 9 open issues (gh issue list).

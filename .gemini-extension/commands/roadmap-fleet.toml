@@ -12,7 +12,7 @@ Autonomous batch-build orchestrator — score and confirm a batch of backlog can
 Phases:
 - select: Enumerate candidates (open issues + unblocked roadmap shards), cross-check against merged/open PRs, score and order via roadmap-pilot impact scoring
 - confirm: Present the ranked batch in one round — resolved items flagged for closure, decision forks as questions, proposed concurrency — for a single up-front human approval
-- dispatch: Fan out worktree-isolated subagents, each running the real brainstorming then autopilot pipeline for one item (writing a committed provenance file and using the scope-correct closing keyword — Closes for full resolution, Refs for a slice), capped at the concurrency governor
+- dispatch: Fan out worktree-isolated subagents, each running the real pipeline its confirmed route selects (writing a committed provenance file and using the scope-correct closing keyword — Closes for full resolution, Refs for a slice), capped at the concurrency governor
 - verify: Independently confirm each returned branch has its route's artifact (a plan, or a bug's reproducing test) plus a committed provenance file, a scope-correct closing keyword in the PR body, and is CI-green across all target operating systems plus the project's required checks — never by subagent self-report
 - report: Emit a one-row-per-item batch summary with assumptions notes for bulk human review, close already-resolved issues citing the resolving PR, never merge
 </objective>
@@ -279,7 +279,7 @@ Phase 1: SELECT --> Phase 2: CONFIRM --> Phase 3: DISPATCH
 ### Example: A six-candidate backlog batch
 
 ```
-$ harness skill run roadmap-fleet --concurrency 2
+/harness:roadmap-fleet --concurrency 2
 
 Phase 1: SELECT
   Enumerated: 4 open issues (gh) + 3 unblocked roadmap shards (manage_roadmap).
@@ -396,7 +396,7 @@ phases:
     description: Present the ranked batch in one round — resolved items flagged for closure, decision forks as questions, proposed concurrency — for a single up-front human approval
     required: true
   - name: dispatch
-    description: Fan out worktree-isolated subagents, each running the real brainstorming then autopilot pipeline for one item (writing a committed provenance file and using the scope-correct closing keyword — Closes for full resolution, Refs for a slice), capped at the concurrency governor
+    description: Fan out worktree-isolated subagents, each running the real pipeline its confirmed route selects (writing a committed provenance file and using the scope-correct closing keyword — Closes for full resolution, Refs for a slice), capped at the concurrency governor
     required: true
   - name: verify
     description: Independently confirm each returned branch has its route's artifact (a plan, or a bug's reproducing test) plus a committed provenance file, a scope-correct closing keyword in the PR body, and is CI-green across all target operating systems plus the project's required checks — never by subagent self-report

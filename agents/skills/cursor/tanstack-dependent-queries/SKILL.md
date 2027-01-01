@@ -12,7 +12,7 @@
 ## Instructions
 
 1. Use the `enabled` option to block a query from running until its prerequisite data is available.
-2. Pass the prerequisite value directly into `enabled` — falsy values (`undefined`, `null`, `false`, `0`) disable the query.
+2. Pass a boolean to `enabled` (`enabled: !!userId`). `undefined` means enabled, so never pass the raw value.
 3. Include the prerequisite value in the query key so the query re-runs when it changes.
 4. Use `useQueries()` to run a dynamic list of queries in parallel — pass an array of query option objects.
 5. Do not chain more than two or three dependent queries — deep chains indicate a data model problem or an opportunity to join data server-side.

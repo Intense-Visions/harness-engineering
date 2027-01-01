@@ -21,9 +21,9 @@ Comprehensive harness verification of project health and compliance
 
 Phases:
 
-- check: Run all harness validation commands
-- report: Summarize findings and violations
-- remediate: Fix any critical violations
+- exists: Verify every planned artifact exists
+- substantive: Verify implementations are real, not stubs
+- wired: Verify artifacts are connected and tested; report the verdict and gaps
   </objective>
 
 <execution_context>

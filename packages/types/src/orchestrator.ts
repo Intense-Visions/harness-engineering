@@ -171,6 +171,11 @@ export interface TurnResult {
   usage: TokenUsage;
   /** Error message if success is false */
   error?: string;
+  /**
+   * False when another turn cannot help, such as a refused request. The runner
+   * then ends the session. Unset means another turn may be tried.
+   */
+  retryable?: boolean;
 }
 
 /**

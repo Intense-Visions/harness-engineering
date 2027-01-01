@@ -44,7 +44,7 @@ Run health checks, detect hotspots, analyze impact, surface risks before they be
 
 A knowledge graph at `.harness/graph/` with git history enables full analysis. If no graph exists,
 the skill uses static analysis fallbacks (see Graph Availability section).
-Run `harness scan` to enable graph-enhanced analysis.
+Run `harness graph scan` to enable graph-enhanced analysis.
 
 ### Graph Availability
 
@@ -55,7 +55,7 @@ Git-based churn data in the graph remains useful even when slightly stale.)
 
 **If graph exists and is fresh (or refreshed):** Use graph tools as primary strategy.
 
-**If no graph exists:** Output "Running without graph (run `harness scan` to
+**If no graph exists:** Output "Running without graph (run `harness graph scan` to
 enable full analysis)" and use fallback strategies for all subsequent steps.
 
 ## Process
@@ -80,7 +80,7 @@ Flag distant co-change pairs as potential hotspots.
 Query commit nodes to find files with the highest change frequency:
 
 ```
-query_graph(rootNodeIds=[commit nodes], includeTypes=["commit", "file"], includeEdges=["co_changes_with"])
+query_graph(rootNodeIds=[commit nodes], includeTypes=["commit", "file"], includeEdges=["triggered_by"], bidirectional=true)
 ```
 
 Rank files by:
@@ -146,7 +146,7 @@ Use `get_relationships` to check structural edges between co-change pairs.
 
 ## Harness Integration
 
-- **`harness scan`** — Recommended before this skill for full graph-enhanced analysis. If graph is missing, skill uses git log fallbacks.
+- **`harness graph scan`** — Recommended before this skill for full graph-enhanced analysis. If graph is missing, skill uses git log fallbacks.
 - **`harness validate`** — Run after acting on findings to verify project health.
 - **Graph tools** — This skill uses `query_graph`, `get_impact`, and `get_relationships` MCP tools.
 
@@ -218,20 +218,20 @@ Output:
 
 A knowledge graph at `.harness/graph/` enables full analysis. If no graph exists,
 the skill uses static analysis fallbacks (see Graph Availability section).
-Run `harness scan` to enable graph-enhanced analysis.
+Run `harness graph scan` to enable graph-enhanced analysis.
 
 ### Graph Availability
 
 Before starting, check if `.harness/graph/graph.json` exists.
 
 **If graph exists:** Check staleness — compare `.harness/graph/metadata.json`
-scanTimestamp against `git log -1 --format=%ct` (latest commit timestamp).
-If graph is more than 2 commits behind (`git log --oneline <scanTimestamp>..HEAD | wc -l`),
-run `harness scan` to refresh before proceeding. (Staleness sensitivity: **High**)
+`lastScanTimestamp` against `git log -1 --format=%ct` (latest commit timestamp).
+If graph is more than 2 commits behind (`git rev-list --count --since="<lastScanTimestamp>" HEAD`),
+run `harness graph scan` to refresh before proceeding. (Staleness sensitivity: **High**)
 
 **If graph exists and is fresh (or refreshed):** Use graph tools as primary strategy.
 
-**If no graph exists:** Output "Running without graph (run `harness scan` to
+**If no graph exists:** Output "Running without graph (run `harness graph scan` to
 enable full analysis)" and use fallback strategies for all subsequent steps.
 
 ## Process
@@ -341,7 +341,7 @@ For each problem found, generate a specific, actionable recommendation:
 
 ## Harness Integration
 
-- **`harness scan`** — Recommended before this skill for full graph-enhanced analysis. If graph is missing, skill uses static analysis fallbacks.
+- **`harness graph scan`** — Recommended before this skill for full graph-enhanced analysis. If graph is missing, skill uses static analysis fallbacks.
 - **`harness validate`** — Run after acting on findings to verify project health.
 - **Graph tools** — This skill uses `query_graph`, `get_relationships`, and `check_dependencies` MCP tools.
 
@@ -415,20 +415,20 @@ Output:
 
 A knowledge graph at `.harness/graph/` enables full analysis. If no graph exists,
 the skill uses static analysis fallbacks (see Graph Availability section).
-Run `harness scan` to enable graph-enhanced analysis.
+Run `harness graph scan` to enable graph-enhanced analysis.
 
 ### Graph Availability
 
 Before starting, check if `.harness/graph/graph.json` exists.
 
 **If graph exists:** Check staleness — compare `.harness/graph/metadata.json`
-scanTimestamp against `git log -1 --format=%ct` (latest commit timestamp).
-If graph is more than 2 commits behind (`git log --oneline <scanTimestamp>..HEAD | wc -l`),
-run `harness scan` to refresh before proceeding. (Staleness sensitivity: **High**)
+`lastScanTimestamp` against `git log -1 --format=%ct` (latest commit timestamp).
+If graph is more than 2 commits behind (`git rev-list --count --since="<lastScanTimestamp>" HEAD`),
+run `harness graph scan` to refresh before proceeding. (Staleness sensitivity: **High**)
 
 **If graph exists and is fresh (or refreshed):** Use graph tools as primary strategy.
 
-**If no graph exists:** Output "Running without graph (run `harness scan` to
+**If no graph exists:** Output "Running without graph (run `harness graph scan` to
 enable full analysis)" and use fallback strategies for all subsequent steps.
 
 ## Process
@@ -541,7 +541,7 @@ When no graph is available, use static analysis to approximate impact:
 
 ## Harness Integration
 
-- **`harness scan`** — Recommended before this skill for full graph-enhanced analysis. If graph is missing, skill uses static analysis fallbacks.
+- **`harness graph scan`** — Recommended before this skill for full graph-enhanced analysis. If graph is missing, skill uses static analysis fallbacks.
 - **`harness validate`** — Run after acting on findings to verify project health.
 - **Graph tools** — This skill uses `query_graph`, `get_impact`, and `get_relationships` MCP tools.
 
@@ -606,7 +606,6 @@ Output:
 - After a major refactoring or feature removal
 - When the codebase feels "heavy" — too many files, unclear what is used
 - As a periodic hygiene task (monthly or per-quarter)
-- When `on_entropy_check` triggers fire
 - After deleting a feature flag and its associated code paths
 - When `harness cleanup` reports growing entropy in the project health dashboard
 - NOT during active feature development — dead code cleanup is a separate, focused task
@@ -621,7 +620,7 @@ Output:
    - **Dead exports** — functions, classes, and constants that are exported but never imported anywhere
    - **Unused files** — files that are not imported by any other file in the project
    - **Pattern violations** — code that violates established project patterns (e.g., a service file without a corresponding test file)
-   - **Orphaned dependencies** — npm packages listed in package.json but never imported
+   - `harness cleanup` does not detect unused npm dependencies; use a tool such as `knip` for those
 
 2. **Run `harness cleanup --type dead-code --json`** for machine-readable output focused specifically on unused code.
 
@@ -662,7 +661,7 @@ For each item categorized as safe:
 
 1. **Remove the dead code.** Delete the export, function, file, or import.
 
-2. **Run `harness fix-drift`** to update any documentation references that pointed to the deleted code.
+2. **Run `harness cleanup --type drift`** to list documentation references to the deleted code, then edit those docs.
 
 3. **Run the full test suite.** All tests must pass. If any test fails:
    - **STOP.** The code was not actually dead — something depends on it.
@@ -702,7 +701,7 @@ When running standalone (not through the orchestrator), apply a single-concern c
 If a knowledge graph exists at `.harness/graph/`, refresh it after code changes to keep graph queries accurate:
 
 ```
-harness scan [path]
+harness graph scan [path]
 ```
 
 Dead code removal changes graph topology — skipping this step means subsequent graph queries (impact analysis, dependency health, test advisor) may return stale results.
@@ -776,10 +775,10 @@ Code behind feature flags or environment checks may appear dead in the default c
 
 ## Harness Integration
 
-- **`harness cleanup`** — Full entropy analysis. Reports dead exports, unused files, pattern violations, and orphaned dependencies.
+- **`harness cleanup`** — Full entropy analysis. Reports dead exports, unused files, and pattern violations.
 - **`harness cleanup --type dead-code`** — Focused analysis on unused code specifically.
 - **`harness cleanup --type dead-code --json`** — Machine-readable output for automation.
-- **`harness fix-drift`** — Update documentation after removing dead code. Ensures deleted items are not still referenced in docs.
+- **`harness cleanup --type drift`** — Find documentation that still references removed code.
 - **`harness validate`** — Run after cleanup to verify project structure remains valid.
 - **`harness check-deps`** — Run after cleanup to verify no dependency violations were introduced.
 
@@ -920,7 +919,7 @@ Hotspot scoring and coupling analysis benefit from the knowledge graph but work 
 | Critical path resolution             | Graph inference (high fan-in) + `@perf-critical` annotations | `@perf-critical` annotations only; grep for decorator/comment                                                                    |
 | Transitive dep depth                 | Graph BFS depth                                              | Import chain follow, 2 levels deep                                                                                               |
 
-**Notice when running without graph:** "Running without graph (run `harness scan` to enable hotspot scoring and coupling analysis)"
+**Notice when running without graph:** "Running without graph (run `harness graph scan` to enable hotspot scoring and coupling analysis)"
 
 **Impact on tiers:** Without graph, Tier 1 hotspot detection is degraded. Hotspot scoring falls back to churn-only (no complexity multiplication). This limitation is documented in the performance report output.
 
@@ -931,7 +930,7 @@ Hotspot scoring and coupling analysis benefit from the knowledge graph but work 
 This phase runs only when `.bench.ts` files exist in the project. If none are found, skip to Phase 3.
 
 1. **Check baseline lock-in.** Before running benchmarks, verify baselines are kept in sync:
-   - List all `.bench.ts` files changed in this PR: `git diff --name-only | grep '.bench.ts'`
+   - List all `.bench.ts` files changed in this PR: `git diff --name-only origin/main...HEAD | grep '\.bench\.ts$'`
    - If any `.bench.ts` files are new or modified:
      - Check if `.harness/perf/baselines.json` is also modified in this PR
      - If NOT modified: flag as Tier 2 warning: "Benchmark files changed but baselines not updated. Run `harness perf baselines update` and commit the result."
@@ -1129,7 +1128,7 @@ Phase 4: ENFORCE
 
 - **When Tier 1 violations cannot be fixed within the current task:** Propose refactoring the function into smaller units, or raising the threshold with a documented justification. Do not silently skip the violation.
 - **When benchmark results are noisy or inconsistent:** Increase warmup iterations, pin the runtime environment, or run benchmarks in isolation. Report the noise level so the developer can make an informed decision.
-- **When critical path detection seems wrong:** Check `@perf-critical` annotations in source files and verify graph fan-in thresholds. The critical path set can be overridden in `.harness/perf/critical-paths.json`.
+- **When critical path detection seems wrong:** Check `@perf-critical` annotations in source files and verify graph fan-in thresholds. Add or remove `@perf-critical` comments to correct it.
 - **When a violation is a false positive:** Document it with a `// perf-ignore: <reason>` comment and add the exception to `.harness/perf/exceptions.json`.
 
 ---
@@ -1252,8 +1251,8 @@ These reasoning patterns sound plausible but lead to bad outcomes. Reject them.
 
 ## Escalation
 
-- **When error-severity findings are disputed:** The scanner is mechanical — it may flag false positives. If a finding is a false positive, add a `// harness-ignore SEC-XXX` comment on the line and document the rationale. Do not suppress without explanation.
-- **When the scanner misses a known vulnerability:** This skill runs pattern-based rules only. For semantic analysis (taint tracking, control flow), use `/harness:security-review` instead.
+- **When error-severity findings are disputed:** The scanner is mechanical — it may flag false positives. If a finding is a false positive, add a `// harness-ignore SEC-XXX-NNN: <reason>` comment on the line and document the rationale. Do not suppress without explanation.
+- **When the scanner misses a known vulnerability:** This skill runs pattern-based rules only. For semantic analysis (taint tracking, control flow), use the `harness-security-review` skill (`harness skill run harness-security-review`) instead.
 - **When scan is too slow on large codebases:** Use `--changed-only` to scope to recently changed files. Full scans can run on a scheduled cron instead.
 
 ## Success Criteria

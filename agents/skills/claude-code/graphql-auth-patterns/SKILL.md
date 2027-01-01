@@ -55,7 +55,7 @@ function requireRole(context: Context, role: string): AuthenticatedUser {
 3. **Use schema directives for declarative auth.** Define `@auth` and `@hasRole` directives to annotate the schema. Implement them as schema transforms.
 
 ```graphql
-directive @auth on FIELD_DEFINITION | OBJECT
+directive @auth on FIELD_DEFINITION
 directive @hasRole(role: String!) on FIELD_DEFINITION
 
 type Query {
@@ -64,7 +64,7 @@ type Query {
   publicPosts: [Post!]!
 }
 
-type User @auth {
+type User {
   id: ID!
   email: String!
   role: String!

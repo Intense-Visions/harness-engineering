@@ -87,4 +87,4 @@ After the interview, the skill calls `writePulseConfig(config, { configPath })` 
 - All non-pulse keys in `harness.config.json` are preserved.
 - A `harness.config.json.bak` is written before mutation.
 
-Then the skill offers to register the `product-pulse` maintenance task (deferred — that wiring is Phase 6 of the spec; for now the skill notes the offer and explains the user can register it manually later).
+Then the skill explains that the orchestrator's built-in `product-pulse` task runs daily once `pulse.enabled` is `true`.

@@ -8,7 +8,6 @@
 - After fixing a bug that changes observable behavior
 - After a refactoring that renames, moves, or restructures code
 - When detect-doc-drift reports findings that need fixing
-- When `on_post_feature` or `on_post_merge` triggers fire
 - NOT during active development — wait until the code is stable
 - NOT for creating documentation for a brand-new project (use validate-context-engineering for initial setup)
 - NOT for fixing code — this skill only changes documentation
@@ -104,14 +103,14 @@ For each affected documentation location:
 
 3. **Verify no orphaned references remain.** Search documentation files for any remaining references to old names, old paths, or deleted features.
 
-4. **Run `harness fix-drift`** to catch any remaining simple drift issues that manual review missed.
+4. **Run `harness cleanup --type drift`** to list any remaining doc drift that manual review missed, then fix those docs by hand.
 
 ### Graph Refresh
 
 If a knowledge graph exists at `.harness/graph/`, refresh it after code changes to keep graph queries accurate:
 
 ```
-harness scan [path]
+harness graph scan [path]
 ```
 
 Skipping this step means subsequent graph queries (impact analysis, dependency health, test advisor) may return stale results.
@@ -146,8 +145,8 @@ Skipping this step means subsequent graph queries (impact analysis, dependency h
 ## Harness Integration
 
 - **`harness check-docs`** — Run before and after updates. Identifies broken references and validates that all documentation links resolve.
-- **`harness fix-drift`** — Auto-fix simple drift issues (broken file paths, renamed references) after manual review confirms correctness.
-- **`harness fix-drift --json`** — Machine-readable output for tracking what was auto-fixed.
+- **`harness cleanup --type drift`** — Lists remaining doc drift. Do not use `harness fix-drift --no-dry-run` for this: it applies dead-code removals to source files and never edits documentation.
+- **`harness cleanup --type drift --json`** — Machine-readable drift findings.
 - **`harness validate`** — Run after documentation changes to verify overall project health is maintained.
 
 ## Success Criteria

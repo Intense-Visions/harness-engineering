@@ -36,7 +36,7 @@ The goal is to extract what is _only_ in the departing person's head before it w
 1. **Seed the debrief from durable surfaces first**, so the interview fills gaps rather than re-deriving what is already written:
    - `search_sessions` and `summarize_session` — recent sessions the person drove; surface the decisions and dead-ends already recorded so the interview does not repeat them.
    - `.harness/learnings.md` — what is already captured vs. what the person will say is missing.
-   - `.harness/state.json` — the current phase, active task, and any recorded blockers they own.
+   - `harness state show` — the current phase, active task, and any recorded blockers they own.
    - Recent commit and PR authorship (`git log --author`, open PRs) — the surface area they touched most.
 
 2. **Conduct the debrief across the five extraction topics.** Ask about each explicitly; silence on a topic is a gap, not a pass:
@@ -56,7 +56,7 @@ Move everything the person currently _owns_ to a named successor or an explicit 
 
 2. **Hand off in-flight work.** For each open branch, draft PR, or mid-execution plan the person owns:
    - Capture its current state, what is left, and any local-only context (uncommitted intent, review feedback not yet addressed).
-   - If `.harness/state.json` shows an active task mid-plan, record where execution stands and what the next task expects, so a successor can resume from `harness state show`.
+   - If `harness state show` shows an active task mid-plan, record where execution stands and what the next task expects, so a successor can resume from it.
    - Name the successor per item, or mark it explicitly orphaned for triage.
 
 3. **Transfer expertise ownership.** For each area of expertise from Phase 1, record the successor. Where there is no successor, that is the highest-priority gap for the team to resolve — surface it prominently.
@@ -156,7 +156,7 @@ Write to `docs/knowledge/handoff-{person}-{date}.md`:
 - **`ingest_source`** — Ingest the handoff artifact and ADR drafts into the knowledge graph so captured knowledge is queryable after departure.
 - **`query_graph`** — Verify the capture is durable and retrieve the person's areas of expertise as a completeness check.
 - **`manage_roadmap`** — Reassign or unassign roadmap rows the person owned (or edit the shard's `- **Assignee:**` line directly for sharded roadmaps).
-- **`harness state show`** — Read `.harness/state.json` to recover the person's active task and blockers for in-flight handoff.
+- **`harness state show`** — Recover the person's active task and blockers for in-flight handoff.
 - **`.harness/learnings.md`** — Both a seed (what's captured) and a target (where new gotchas land).
 - **`AGENTS.md` / `STRATEGY.md`** — Compared against the debrief to surface undocumented conventions and lost product context.
 
@@ -189,7 +189,7 @@ Write to `docs/knowledge/handoff-{person}-{date}.md`:
 **CAPTURE:**
 
 ```
-search_sessions(author: "dana") → 3 recent sessions on the payments retry logic
+search_sessions({ path: ".", query: "dana" }) → 3 recent sessions on the payments retry logic
 summarize_session → "chose exponential backoff over fixed; idempotency key is (orderId, attempt)"
 
 Debrief:
@@ -209,7 +209,7 @@ Debrief:
 ```
 Roadmap: 2 rows assigned to dana → 1 reassigned to sam, 1 marked NEEDS OWNER
 In-flight: branch fix/refund-race → 80% done, review feedback unaddressed → successor sam
-State: .harness/state.json shows execute phase, task 3 of 5 on the reconciliation plan
+State: harness state show reports execute phase, task 3 of 5 on the reconciliation plan
 Expertise: payments/ → NEEDS OWNER (surfaced as top open risk)
 ```
 

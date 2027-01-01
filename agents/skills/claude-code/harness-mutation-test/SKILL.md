@@ -127,13 +127,13 @@
 If a knowledge graph exists at `.harness/graph/`, refresh it after code changes to keep graph queries accurate:
 
 ```
-harness scan [path]
+harness graph scan [path]
 ```
 
 ## Harness Integration
 
 - **`harness validate`** -- Run in ANALYZE phase after tests are improved. Confirms project health with strengthened tests.
-- **`harness check-deps`** -- Run after CONFIGURE phase to verify mutation testing framework is in devDependencies.
+- **`harness check-deps`** -- Run after changes to confirm they add no layer violations or circular imports. It does not check installed packages or `package.json`.
 - **`emit_interaction`** -- Used to present mutation score results and survived mutant analysis to the human for prioritization decisions.
 - **Grep** -- Used in ANALYZE phase to find weak assertions (`toBeTruthy`, `toBeDefined`, `!= null`) and missing assertion patterns.
 - **Glob** -- Used to identify test files corresponding to source files with survived mutants.

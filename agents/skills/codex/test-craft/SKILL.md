@@ -33,7 +33,7 @@
    - `craft.test.frameworks` — restrict to subset (default: all five)
    - `craft.test.sourcePair` — toggle source-pairing (default true)
 
-2. **Glob test files** under project root: `**/*.{test,spec}.{ts,tsx,js,jsx,mjs,cjs,mts,cts}` plus pytest naming (`test_*.py` / `*_test.py`). Skip `node_modules`, `dist`, `build`, `coverage`, `__pycache__`, `venv`, `vendor`, dotdirs. The extension list is defined once in `extract/test-file-exts.ts` and shared by discovery and extraction — a private second copy is what made `*.test.mjs` suites invisible (#1347).
+2. **Glob test files** under project root: `**/*.{test,spec}.{ts,tsx,js,jsx,mjs,cjs,mts,cts}` plus pytest naming (`test_*.py` / `*_test.py`). Skip `node_modules`, `dist`, `build`, `coverage`, `__pycache__`, `venv`, `vendor`, dotdirs. The extension list is defined once in `extract/test-file-exts.ts` and shared by discovery and extraction — a private second copy is what made `*.test.mjs` suites invisible.
 
 3. **Detect framework per file** via import signatures (order matters; most-specific first):
    - `@playwright/test` → playwright
@@ -102,7 +102,7 @@ Emit `TestCraftOutput`:
     frameworksDetected: Record<TestFramework, number>;
     // Set when the run examined nothing: report it as abstained, never as clean.
     abstention?: { reason: 'no-candidate-files' | 'no-analyzable-files'; message: string };
-    // Candidates that could not be read or parsed, with the reason (#2765). They
+    // Candidates that could not be read or parsed, with the reason. They
     // were not critiqued, so the run is not a clean result for them.
     unanalyzable?: Array<{ file: string; reason: string }>;
     runId: string;
@@ -113,7 +113,7 @@ Emit `TestCraftOutput`:
 ## Harness Integration
 
 - **`harness test-craft`** — CLI entry. `--files` / `--frameworks` / `--max-files` / `--max-tests-per-file` / `--no-source-pair` / `--json` / `--verbose`.
-- **`mcp__harness__test_craft`** — MCP tool. Same input/output. Consumed by agents.
+- **`mcp__harness__test_craft`** — MCP tool. By default (in-session) it returns prompts and a `runId`, not findings: answer each prompt, then call `mcp__harness__test_craft_finalize({ path, runId, responses: [{ promptId, raw }] })` to get the findings. If `status` is `budget-exceeded`, narrow the scope. Consumed by agents.
 - **Cross-cutting API:** `critiqueTestsInFile(file, opts)` exported. Works on a single test file without project walk; honours framework filter and source-pairing toggle.
 - **Shared craft infrastructure:** imports `LlmProvider` + 3-axis types + `derivePriority` from `packages/cli/src/shared/craft/`.
 
@@ -246,7 +246,7 @@ TEST-R004 [polish/large/medium] vitest:142
 
 ## Escalation
 
-- **When the run refuses with "cannot run against the in-session provider":** test-craft has no two-step collect/finalize flow, so the in-session provider (which defers every prompt to the calling agent) cannot answer a single rubric. Configure a real backend via `agent.backends` + `HARNESS_CRAFT_LLM`, or set `HARNESS_CRAFT_LLM=mock` for tests. It refuses rather than critiquing nothing and reporting zero findings (#1346).
+- **When the run refuses with "cannot run against the in-session provider":** test-craft has no two-step collect/finalize flow, so the in-session provider (which defers every prompt to the calling agent) cannot answer a single rubric. Configure a real backend via `agent.backends` + `HARNESS_CRAFT_LLM`, or set `HARNESS_CRAFT_LLM=mock` for tests. It refuses rather than critiquing nothing and reporting zero findings.
 - **When the summary reports `critiqueErrors` or `testsTruncated` above zero:** the run is partly unmeasured — findings are a floor, not a total.
 - **When LLM cost is too high:** drop `maxTestsPerFile` (default 20) or scope to specific frameworks with `--frameworks vitest`. Disable source-pairing with `--no-source-pair` to halve prompt size on every test.
 - **When intentionally narrative test names get flagged (e.g., learning tests, examples):** scope via `--files` to exclude. v1.x adds `// test-craft:skip` annotation.
@@ -256,7 +256,7 @@ TEST-R004 [polish/large/medium] vitest:142
 
 ## Status
 
-**v1 — in implementation.** See:
+**v1 — shipped.** See:
 
 - Spec: `docs/changes/craft-pipeline/test-craft/proposal.md`
 - Roadmap entry: part of the `craft-pipeline` initiative

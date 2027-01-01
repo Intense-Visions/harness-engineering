@@ -23,7 +23,7 @@
 2. **Read design strictness.** Check `harness.config.json` for `design.strictness`:
    - `strict` -- all findings are errors that block (CI fails, PR cannot merge)
    - `standard` -- warnings are visible, errors block (default behavior)
-   - `permissive` -- all findings are informational (nothing blocks, but everything is reported)
+   - `permissive` -- nothing blocks; contrast failures and missing labels are warnings, everything else is informational
 
 2.5. **Check for i18n skill overlap.** Read `harness.config.json` for `i18n.enabled`:
 
@@ -37,7 +37,7 @@
 - Identify each scanned JSX element's component type using the same 3-layer resolver `audit-component-anatomy` uses: (1) JSDoc `@component-type X` tag, (2) `design-system/DESIGN.md` `## Component Registry` mapping, (3) top-level export-name catalog match.
 - For components in the catalog: `audit-component-anatomy` owns the label-slot finding as `ANAT-D*` (definition-side in v1, `ANAT-U*` in v2). Do not emit `A11Y-010` / `A11Y-050` for them.
 - For raw HTML elements (`<button>`, `<input>`, `<select>`, `<textarea>`) and unidentified components: scan for `A11Y-010` / `A11Y-050` as normal.
-- If `enabled: false` or absent: scan for `A11Y-010` / `A11Y-050` as normal (no deferral).
+- If `enabled: false`: scan for `A11Y-010` / `A11Y-050` as normal (no deferral).
 - Same i18n-style deduplication pattern as step 2.5 — prevents one root cause from appearing in both the accessibility report and the anatomy report.
 
   2.7. **Run the mechanical ARIA scanner first.** Call `AriaScanner.scanFiles()` from `@harness-engineering/core` (the same load-bearing pattern by which `harness-security-scan` calls `SecurityScanner.scanFiles()`). It authoritatively produces `A11Y-014` (`aria-hidden="true"` on a focusable element) and `A11Y-042` (positive `tabindex`) — the two ARIA rules that are decidable from a single element at a near-zero false-positive rate. Treat its findings as the source of truth for those two codes; the grep heuristics below cover only the remaining rules. These two codes are the load-bearing enforcement of the `a11y-aria-patterns` domain skill.
@@ -98,8 +98,8 @@
      - `L = 0.2126 * R + 0.7152 * G + 0.0722 * B` (where R, G, B are linearized sRGB values)
    - Calculate contrast ratio: `(L1 + 0.05) / (L2 + 0.05)` where L1 is the lighter color
    - Compare against thresholds:
-     - Normal text (< 18px regular, < 14px bold): 4.5:1 minimum (WCAG AA)
-     - Large text (>= 18px regular, >= 14px bold): 3:1 minimum (WCAG AA)
+     - Normal text (< 24px regular, < 18.66px bold): 4.5:1 minimum (WCAG AA)
+     - Large text (>= 24px regular, >= 18.66px bold): 3:1 minimum (WCAG AA)
 
 3. **Cross-reference with design tokens.** If `design-system/tokens.json` exists:
    - Map hardcoded colors in code to their nearest token equivalents
@@ -148,7 +148,7 @@
      Line:      15
      Element:   color: #999 on background: #fff
      WCAG:      1.4.3 Contrast (Minimum)
-     Fix:       Use color token "neutral.600" (#475569, ratio 4.9:1) instead
+     Fix:       Use color token "neutral.600" (#475569, ratio 7.6:1) instead
    ```
 
 3. **Provide category summaries** with counts and severity breakdown.
@@ -189,7 +189,7 @@ This phase is optional. It applies fixes only for **mechanical issues** -- viola
 
 - **`AriaScanner`** (`@harness-engineering/core`) -- Mechanical rule engine that produces `A11Y-014` (aria-hidden on a focusable element) and `A11Y-042` (positive tabindex). This is the load-bearing enforcement of the `a11y-aria-patterns` domain skill, invoked in the SCAN phase exactly as `harness-security-scan` invokes `SecurityScanner`. Rules fire only on statically-true values, so dynamic `aria-hidden={expr}` and `tabIndex={0}`/`{-1}` are never flagged.
 - **`harness validate`** -- Accessibility findings surface as design constraint violations when `design.strictness` is `strict` or `standard`. Running validate after a scan reflects the current a11y state.
-- **`harness scan`** -- Refresh the knowledge graph after fixes to update `VIOLATES` edges. Ensures impact analysis stays current.
+- **`harness graph scan`** -- Refresh the knowledge graph after fixes to update `VIOLATES` edges. Ensures impact analysis stays current.
 - **`DesignConstraintAdapter`** (`packages/graph/src/constraints/DesignConstraintAdapter.ts`) -- Reads `design.strictness` from project config to control violation severity. Manages `VIOLATES` edges in the graph for design and accessibility constraints.
 - **`DesignIngestor`** (`packages/graph/src/ingest/DesignIngestor.ts`) -- Provides token data used for contrast checking. The ingestor parses `tokens.json` so the accessibility scanner can compare code colors against declared tokens.
 - **`harness-impact-analysis`** -- When tokens change (palette update, new colors), impact analysis traces affected components. The accessibility skill uses this to determine which components need re-scanning.

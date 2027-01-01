@@ -1916,7 +1916,7 @@ Recommend an optimal skill sequence based on what changed in the codebase. Combi
 
 ### `docs_craft`
 
-LLM-judgment critique of documentation quality — the ceiling counterpart to the rule-based documentation floor (detect-doc-drift / check-docs / docs-pipeline, which enforce existence, link freshness, and coverage). Asks the ceiling questions: does this doc teach, does the order match the reader’s mental model, do examples earn their place, is the prose alive, does the API doc predict the response shape, would a stranger walk away with the same understanding, can a reader find the answer fast. 7 seed rubrics; a small curated exemplar set (Stripe / Vercel / MDN / Linear / Tailwind) anchors the catalog. Per-file critique. Emits 3-axis findings (tier x impact x confidence per ADR 0019). Structural twin of design_craft.
+LLM-judgment critique of documentation quality — the ceiling counterpart to the rule-based documentation floor (detect-doc-drift / check-docs / docs-pipeline, which enforce existence, link freshness, and coverage). Asks the ceiling questions: does this doc teach, does the order match the reader’s mental model, do examples earn their place, is the prose alive, does the API doc predict the response shape, would a stranger walk away with the same understanding, can a reader find the answer fast. 7 seed rubrics; a small curated exemplar set (Stripe / Vercel / MDN / Linear / Tailwind) anchors the catalog. Per-file critique. Emits 3-axis findings (tier x impact x confidence per ADR 0019). Structural twin of design_craft. In-session mode (default in Claude Code) returns prompts for the calling agent to answer; call docs_craft_finalize with the responses to get findings.
 
 **Input schema:**
 
@@ -4405,7 +4405,7 @@ Review code changes at configurable depth: quick (diff analysis), standard (+ se
 
 ### `run_agent_task`
 
-Run an agent task using the harness CLI
+Run one of the harness CLI agent tasks against a project: "review", "doc-review" or "test-review". Any other task name returns an error.
 
 **Input schema:**
 
@@ -4417,7 +4417,12 @@ Run an agent task using the harness CLI
       "type": "string"
     },
     "task": {
-      "description": "Task to run",
+      "description": "Which agent task to run",
+      "enum": [
+        "review",
+        "doc-review",
+        "test-review"
+      ],
       "type": "string"
     },
     "timeout": {
@@ -4434,7 +4439,7 @@ Run an agent task using the harness CLI
 
 ### `run_ci_checks`
 
-Run CI/CD validation checks on a harness project. Returns the full report: per-check status, issues, the summary counts, and `exitCode`. A check with `status: "skip"` and a `skipReason` ABSTAINED — it could not run, so it is counted in `summary.abstained` and forces a non-zero `exitCode`; do not read it as a pass (#2071). A `status: "skip"` with no `skipReason` is a check the caller left out of `checks`. Checks: validate, deps, docs, entropy, security, perf, phase-gate, arch, traceability.
+Run CI/CD validation checks on a harness project. Returns the full report: per-check status, issues, the summary counts, and `exitCode`. A check with `status: "skip"` and a `skipReason` ABSTAINED — it could not run, so it is counted in `summary.abstained` and forces a non-zero `exitCode`; do not read it as a pass. A `status: "skip"` with no `skipReason` is a check the caller left out of `checks`. Checks: validate, deps, docs, entropy, security, perf, phase-gate, arch, traceability.
 
 **Input schema:**
 
@@ -4857,7 +4862,7 @@ Search the skill catalog for domain-specific skills. Returns ranked results base
 
 ### `security_craft`
 
-LLM-judgment critique of security posture (TS/JS source). Sixth non-design craft-pipeline ceiling skill; the final sub-project (#10 of 10). 8 seed rubrics: trust-boundary-respected, least-authority-honored, defense-in-depth, assumed-adversary-realistic, data-flow-annotated, fail-closed-not-open, secret-handling-shape, authz-before-action. AST-driven signal detection (only files with security-relevant constructs are critiqued — http handlers, middleware, auth APIs, child_process/eval, fs writes, raw queries, network egress, secret handling). Conservative confidence defaults manage the FP risk inherent in judgment-based security. Emits 3-axis findings (tier x impact x confidence per ADR 0019).
+LLM-judgment critique of security posture (TS/JS source). 8 seed rubrics: trust-boundary-respected, least-authority-honored, defense-in-depth, assumed-adversary-realistic, data-flow-annotated, fail-closed-not-open, secret-handling-shape, authz-before-action. AST-driven signal detection (only files with security-relevant constructs are critiqued — http handlers, middleware, auth APIs, child_process/eval, fs writes, raw queries, network egress, secret handling). Conservative confidence defaults manage the FP risk inherent in judgment-based security. Emits 3-axis findings (tier x impact x confidence per ADR 0019). In-session mode (default in Claude Code) returns prompts for the calling agent to answer; call security_craft_finalize with the responses to get findings.
 
 **Input schema:**
 
@@ -14374,7 +14379,7 @@ Lightweight pre-commit quality gate combining mechanical checks and AI review
 
 ### harness-pre-merge-brief
 
-Thin-wrapper skill that runs the `harness pre-merge-brief` command to compose and post the senior-facing pre-merge accountability brief — the diff summary, the multi-persona review verdict (from review-ci --json), the review provenance stamp as the PR body states it, the curated Signal status snapshot, the outcome-eval result, the Guardian diff-coverage analysis, and a derived "Worth your eyes" section — as a single sticky PR comment (upsert by marker). All composition and degradation logic lives in the command; the skill orchestrates invocation, communicates which sections degraded to "unavailable", and hands off. Runs on on_pr and manual. The harness pointed at the human who clicks merge.
+Thin-wrapper skill that runs the `harness pre-merge-brief` command to compose and post the senior-facing pre-merge accountability brief — the diff summary, the multi-persona review verdict (from review-ci --out), the review provenance stamp as the PR body states it, the curated Signal status snapshot, the outcome-eval result, the Guardian diff-coverage analysis, and a derived "Worth your eyes" section — as a single sticky PR comment (upsert by marker). All composition and degradation logic lives in the command; the skill orchestrates invocation, communicates which sections degraded to "unavailable", and hands off. Runs on on_pr and manual. The harness pointed at the human who clicks merge.
 
 **Contract:**
 
@@ -14458,7 +14463,7 @@ Property-based and generative testing with fast-check, hypothesis, and automatic
 
 ### harness-pulse
 
-First-run pulse interview. Converts intent into a validated pulse config with SMART pushback, read-write-DB rejection, STRATEGY.md seeding. Phase 3 ships the interview; the run path is deferred to Phase 4.
+First-run pulse interview. Converts intent into a validated pulse config with SMART pushback, read-write-DB rejection, STRATEGY.md seeding. Configured projects run `harness pulse run`.
 
 **Contract:**
 

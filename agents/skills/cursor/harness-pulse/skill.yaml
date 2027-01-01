@@ -1,6 +1,6 @@
 name: harness-pulse
-version: "0.1.0"
-description: First-run pulse interview. Converts intent into a validated pulse config with SMART pushback, read-write-DB rejection, STRATEGY.md seeding. Phase 3 ships the interview; the run path is deferred to Phase 4.
+version: '0.1.0'
+description: First-run pulse interview. Converts intent into a validated pulse config with SMART pushback, read-write-DB rejection, STRATEGY.md seeding. Configured projects run `harness pulse run`.
 stability: static
 cognitive_mode: configuration-interviewer
 triggers:
@@ -21,7 +21,7 @@ cli:
   command: harness skill run harness-pulse
   args:
     - name: window
-      description: Lookback window for run mode (deferred until Phase 4); ignored during the interview
+      description: Lookback window for run mode; ignored during the interview
       required: false
 mcp:
   tool: run_skill
@@ -38,13 +38,13 @@ phases:
     description: SMART pushback + STRATEGY.md seeding + read-write-DB rejection; writes pulse block to harness.config.json
     required: true
   - name: run
-    description: Deferred to spec Phase 4
+    description: Done by harness pulse run
     required: false
   - name: assemble
-    description: Deferred to spec Phase 4
+    description: Done by harness pulse run
     required: false
   - name: save
-    description: Deferred to spec Phase 4
+    description: Done by harness pulse run
     required: false
 state:
   persistent: true

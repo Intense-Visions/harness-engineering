@@ -127,10 +127,12 @@ async function scanFile(filePath: string): Promise<boolean> {
 import sharp from 'sharp';
 
 async function sanitizeImage(buffer: Buffer): Promise<Buffer> {
-  return sharp(buffer)
-    .rotate() // Auto-rotate based on EXIF, then strip EXIF
-    .withMetadata(false) // Remove all metadata
-    .toBuffer();
+  return (
+    sharp(buffer)
+      .rotate() // Auto-rotate based on EXIF, then strip EXIF
+      // sharp strips metadata by default; do not call withMetadata(), which keeps it
+      .toBuffer()
+  );
 }
 ```
 

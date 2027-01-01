@@ -34,7 +34,7 @@ app.use(
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'", "'strict-dynamic'"],
+        scriptSrc: ["'strict-dynamic'", (req, res) => `'nonce-${res.locals.cspNonce}'`], // set a fresh nonce per request
         styleSrc: ["'self'", "'unsafe-inline'"], // Inline styles needed for most UI frameworks
         imgSrc: ["'self'", 'data:', 'https://cdn.example.com'],
         fontSrc: ["'self'", 'https://fonts.gstatic.com'],

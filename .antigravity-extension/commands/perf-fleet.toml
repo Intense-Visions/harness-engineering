@@ -266,7 +266,7 @@ Phase 1: SELECT --> Phase 2: CONFIRM --> Phase 3: DISPATCH
 ### Example: A five-target perf-budget/regression sweep
 
 ```
-$ harness skill run perf-fleet --concurrency 2
+/harness:perf-fleet --concurrency 2
 
 Phase 1: SELECT
   Composed detectors:

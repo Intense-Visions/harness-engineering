@@ -1,5 +1,5 @@
 name: harness-verification
-version: "1.0.0"
+version: '1.0.0'
 description: Comprehensive harness verification of project health and compliance
 stability: static
 cognitive_mode: meticulous-verifier
@@ -35,14 +35,14 @@ type: rigid
 tier: 2
 catalog_tier: 0
 phases:
-  - name: check
-    description: Run all harness validation commands
+  - name: exists
+    description: Verify every planned artifact exists
     required: true
-  - name: report
-    description: Summarize findings and violations
+  - name: substantive
+    description: Verify implementations are real, not stubs
     required: true
-  - name: remediate
-    description: Fix any critical violations
+  - name: wired
+    description: Verify artifacts are connected and tested; report the verdict and gaps
     required: true
 state:
   persistent: false

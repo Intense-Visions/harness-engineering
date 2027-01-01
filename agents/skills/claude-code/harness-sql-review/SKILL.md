@@ -109,7 +109,7 @@
 
    Include:
    - Index type recommendation (B-tree, hash, GIN, GiST) based on query pattern
-   - Composite index column order (most selective first)
+   - Composite index column order (equality columns first, then the range or sort column)
    - Partial index suggestions when queries always filter on a condition
 
 3. **Recommend batching strategies for N+1.** Provide specific alternatives:

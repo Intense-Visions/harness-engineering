@@ -21,7 +21,7 @@ When a task matches a harness skill, invoke the skill instead of improvising. Sk
 | Architecture decisions | `/harness:architecture-advisor` |
 | Performance enforcement | `/harness:perf` |
 
-For a complete list, run `npx @harness-engineering/cli skills list` or check the marketplace plugin's `commands/` directory.
+For a complete list, run `npx @harness-engineering/cli skill list` or check the marketplace plugin's `commands/` directory.
 
 ## When to skip a skill
 

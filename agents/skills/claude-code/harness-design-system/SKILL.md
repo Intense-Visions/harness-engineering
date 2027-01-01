@@ -28,7 +28,7 @@
 2. **Check harness configuration.** Read `harness.config.json` and apply the `design.enabled` short-circuit _before_ doing anything else in Phase 1:
    - If `design.enabled` is `false`: the project explicitly declined a design system during init. Log `"design.enabled is false in harness.config.json — project explicitly declined the design system. Skipping."` and stop. Do not run the rest of Phase 1 or any subsequent phase.
    - If `design.enabled` is `true`: proceed normally with the rest of Phase 1.
-   - If `design.enabled` is absent (the field does not appear under `design`): the project has not decided yet. Surface a gentle prompt: "This project has not configured a design system. Would you like to enable one now? (yes / no / not sure)". On `yes`, proceed with Phase 1 — note that this answer is not persisted to `harness.config.json` (the init skill is the canonical writer of that field), so this prompt will fire again on the next `on_new_feature` invocation; run `harness init --migrate` to make the choice permanent. On `no` or `not sure`, stop without writing anything to `harness.config.json`.
+   - If `design.enabled` is absent (the field does not appear under `design`): the project has not decided yet. Surface a gentle prompt: "This project has not configured a design system. Would you like to enable one now? (yes / no / not sure)". On `yes`, proceed with Phase 1 — note that this answer is not persisted to `harness.config.json` (the init skill is the canonical writer of that field), so this prompt will fire again on the next `on_new_feature` invocation; set `design.enabled` in `harness.config.json` to make the choice permanent. On `no` or `not sure`, stop without writing anything to `harness.config.json`.
 
    After the gate, read the remaining design configuration fields:
    - `design.strictness` -- enforcement level (`strict`, `standard`, `permissive`)
@@ -153,7 +153,7 @@
 2. **Check color contrast compliance.** For every declared contrast pair:
    - Calculate the contrast ratio using the WCAG 2.1 relative luminance formula
    - Normal text (< 18px): require >= 4.5:1 ratio (WCAG AA)
-   - Large text (>= 18px or >= 14px bold): require >= 3:1 ratio (WCAG AA)
+   - Large text (>= 24px, or >= 18.66px bold): require >= 3:1 ratio (WCAG AA)
    - Report each pair with its ratio and pass/fail status
 
 3. **Verify typography completeness.** Check that:
@@ -178,7 +178,7 @@
 ## Harness Integration
 
 - **`harness validate`** -- Run after generating tokens to verify project health. Token generation must not break existing constraints.
-- **`harness scan`** -- Run after token changes to refresh the knowledge graph. Updated graph enables impact analysis when tokens are modified later.
+- **`harness graph scan`** -- Run after token changes to refresh the knowledge graph. Updated graph enables impact analysis when tokens are modified later.
 - **`DesignIngestor`** (`packages/graph/src/ingest/DesignIngestor.ts`) -- Parses `tokens.json` and `DESIGN.md` to create graph nodes representing the design system. Called during the GENERATE phase.
 - **`DesignConstraintAdapter`** (`packages/graph/src/constraints/DesignConstraintAdapter.ts`) -- Enforces design constraints by checking for `VIOLATES` edges in the graph. Used during validation to detect constraint violations.
 - **`harness-impact-analysis`** -- When tokens change, impact analysis traces which components consume affected tokens, enabling targeted re-validation.
@@ -294,4 +294,4 @@ These are hard stops. Violating any gate means the process has broken down.
 - **When user rejects all curated palettes:** Accept custom colors but warn: "Custom colors have not been pre-validated for contrast compliance. Running full contrast check now." Run validation and report results before generating.
 - **When existing project has conflicting design patterns:** Surface the specific conflicts (e.g., "Found 5 different blue values across 12 components"). Ask the user to choose: consolidate to the new palette, or map each existing value to the nearest token. Do not silently override existing colors.
 - **When `design.strictness` is set to `permissive` but contrast fails:** Still report the failure as a warning. Permissive mode does not suppress contrast checks -- it only changes the severity from error to warning.
-- **When the graph is unavailable:** Skip the graph population step in GENERATE. Log: "Graph not available at .harness/graph/ -- skipping token graph population. Run `harness scan` later to populate." Continue with file generation.
+- **When the graph is unavailable:** Skip the graph population step in GENERATE. Log: "Graph not available at .harness/graph/ -- skipping token graph population. Run `harness graph scan` later to populate." Continue with file generation.

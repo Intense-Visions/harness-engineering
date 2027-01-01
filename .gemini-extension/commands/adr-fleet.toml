@@ -230,7 +230,7 @@ The five-phase spine, the concurrency governor, the artifact + all-OS-CI verific
 ### Example: A six-candidate pending-decision backlog
 
 ```
-$ harness skill run adr-fleet --concurrency 2
+/harness:adr-fleet --concurrency 2
 
 Phase 1: SELECT
   Enumerated: 3 undocumented decision points (specs with no ADR) +

@@ -113,7 +113,7 @@ full-exploration — ambiguous scope, multiple approaches → `harness-brainstor
 diagnostic — performance symptom → `harness-perf`
 
 **Ambiguous:** "clean up my code"
-Could be refactoring, dead code, or architecture cleanup → Present candidates: `harness-refactoring`, `harness-codebase-cleanup`, `harness-cleanup-dead-code`
+Could be refactoring, dead code, or architecture cleanup → Present candidates: `harness-refactoring`, `harness-codebase-cleanup`, `cleanup-dead-code`
 
 ## Harness Integration
 
@@ -149,6 +149,6 @@ Could be refactoring, dead code, or architecture cleanup → Present candidates:
 
 ## Escalation
 
-- **`search_skills` returns no results:** Skills index may be stale. Suggest `harness update-skills-index` to regenerate, then retry.
+- **`search_skills` returns no results:** The index rebuilds itself when a skill directory changes. If it still looks stale, suggest deleting `.harness/skills-index.json`, then retry.
 - **Intent spans multiple skills:** Ask: "This involves both [skill A] and [skill B]. Which should we start with?" Do not dispatch to multiple skills.
 - **Intent outside harness catalog:** Say so plainly: "This doesn't match any harness skill. Handle directly, or re-describe if you think a skill should apply."
