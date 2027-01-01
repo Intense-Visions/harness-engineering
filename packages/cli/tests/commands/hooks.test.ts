@@ -1027,6 +1027,14 @@ describe('recording the running Node.js', () => {
   });
 });
 
+// An installed command is recognised by its exact text. When one of these changes after a
+// release, add the released text to outdatedHookCommands, or installs stop being upgraded.
+describe('the generated command text', () => {
+  it.each(['block-no-verify', 'cost-tracker'])('%s', (name) => {
+    expect(buildHookCommand(name)).toMatchSnapshot();
+  });
+});
+
 describe.skipIf(process.platform === 'win32')('symbolic links in .harness/hooks', () => {
   let root: string;
   beforeEach(() => {
@@ -1035,6 +1043,17 @@ describe.skipIf(process.platform === 'win32')('symbolic links in .harness/hooks'
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
   const FILES = ['launch-hook.sh', '.gitattributes', 'package.json', 'sentinel-pre.js'];
+
+  it.each(['elsewhere', 'nowhere'])('init replaces a launcher that became a link to %s', (to) => {
+    initHooks({ profile: 'minimal', projectDir: root });
+    fs.writeFileSync(path.join(root, 'elsewhere'), 'mine\n');
+    const launcher = path.join(root, '.harness', 'hooks', 'launch-hook.sh');
+    fs.rmSync(launcher);
+    fs.symlinkSync(path.join(root, to), launcher);
+    expect(initHooks({ profile: 'minimal', projectDir: root }).skippedModified).toEqual([]);
+    expect(fs.lstatSync(launcher).isFile()).toBe(true);
+    expect(fs.readFileSync(path.join(root, 'elsewhere'), 'utf-8')).toBe('mine\n');
+  });
 
   it.each([
     ['hooks add', (dir: string) => addHooks('sentinel', dir)],

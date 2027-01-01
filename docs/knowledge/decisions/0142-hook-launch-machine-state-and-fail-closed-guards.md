@@ -37,8 +37,10 @@ committed and shared. [ADR 0014](0014-doctor-live-state-checks.md) rejected runn
 - One launcher, `launch-hook.sh`, holds the search and the failure rule, and every command names it.
 - On a machine with no Node.js 22 or later, every guarded call is blocked until one is installed or
   the harness entries are removed. That is intended: a guard that silently does not run is worse.
-- A launcher with CRLF line endings would block every call, because `sh` exits 2 on a syntax error.
-  `hooks init` writes a `.gitattributes` beside it and repairs a converted copy; doctor reports one.
+- A launcher that `sh` cannot parse (CRLF line endings, a merge conflict) is not used: the command
+  falls back to `node` on PATH, and a guard blocks when that is not version 22 or later. `hooks init` writes a `.gitattributes` beside it and repairs a converted copy; doctor reports one.
+- Without a usable launcher nothing is logged, and a hook that is not a guard exits 127 when `node` is
+  not on PATH. Doctor reports the launcher.
 - Doctor spends one short process chain per installed hook.
 - The plugin manifests still run `node` directly and keep the defect.
 

@@ -48,7 +48,7 @@ Each was a default taken under the operator's standing instruction.
 | D8  | `doctor` runs each installed command in a throwaway repository whose hook scripts are stubs, and only commands and launchers that are byte-identical to ones this CLI generates. | ADR 0014 rejected running hook scripts in doctor because of side effects. Stubs have none. The identity check keeps doctor from executing text from a repository it is inspecting.                                                                                                                              |
 | D9  | `autonomy-guard` also protects `~/.harness/node-path`.                                                                                                                           | Pointing that file at another program would switch off every guard, including that one.                                                                                                                                                                                                                         |
 | D10 | Recording the path is a command-layer step (`hooks init`, `hooks add`, `setup`, `update`, `init --tier minimal`), separate from `initHooks`.                                     | `initHooks` writes only inside the project directory; writing to the user's home is a different effect.                                                                                                                                                                                                         |
-| D11 | The launcher unsets `NODE_OPTIONS` and puts the chosen Node.js's directory first on PATH.                                                                                        | A preload inherited from another program would stop every Node.js, so every guarded call would be blocked and the recovery would not help. Hooks start tools such as `npx`, which are beside `node` and missing from a minimal PATH.                                                                            |
+| D11 | The launcher unsets `NODE_OPTIONS` and adds the chosen Node.js's directory to the end of PATH when it is not there.                                                              | A preload inherited from another program would stop every Node.js, so every guarded call would be blocked and the recovery would not help. Hooks start tools such as `npx`, which are beside `node` and missing from a minimal PATH. At the end, the directory hides none of the project's own tools.           |
 
 ### Approaches considered
 
@@ -56,7 +56,7 @@ Each was a default taken under the operator's standing instruction.
 
 **B. Inline resolver in every command.** Self-contained, needs no extra file. Rejected for D2's reason; the once-per-session notice and the log also need more shell than fits in a JSON string.
 
-**C. Launcher script plus user-level recorded path (chosen).** One reviewed file, the same command on every machine. Costs: one more file to install; a launcher checked out with CRLF line endings would fail, and `sh` reports a syntax error as exit 2, which would block every call. `hooks init` therefore writes `.harness/hooks/.gitattributes` with `*.sh text eol=lf`, and doctor reports a launcher that differs from the shipped one.
+**C. Launcher script plus user-level recorded path (chosen).** One reviewed file, the same command on every machine. Costs: one more file to install; a launcher checked out with CRLF line endings cannot be parsed. The command therefore checks the launcher with `sh -n` and falls back to `node` on PATH, `hooks init` writes `.harness/hooks/.gitattributes` with `*.sh text eol=lf`, and doctor reports a launcher that differs from the shipped one.
 
 ## Technical design
 
@@ -69,12 +69,12 @@ g="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || exit
 f="$(dirname "$g")/.harness/hooks/<name>.js"
 [ -f "$f" ] || exit 0
 l="${f%/*}/launch-hook.sh"
-[ -f "$l" ] && exec /bin/sh "$l" <kind> "$f"
+[ -s "$l" ] && /bin/sh -n "$l" 2>/dev/null && exec /bin/sh "$l" <kind> "$f"
 <fallback>
 exec node "$f"
 ```
 
-(joined with `; ` on one line). `<kind>` comes from the hook's event in `HOOK_SCRIPTS`: `PreToolUse` → `block`, `PostToolUse` and `Stop` → `notify`, anything else, including the per-agent session-retrospect scripts → `record`. `<fallback>` exists only for `block`: when the launcher file is missing and `node` is not on PATH, print one line to stderr, naming the checkout to re-initialise, and `exit 2`. The path `.harness/hooks/<name>.js` stays literal in the command because ownership detection (`hooks/owned-entries.ts`) and other readers key on it.
+(joined with `; ` on one line). `<kind>` comes from the hook's event in `HOOK_SCRIPTS`: `PreToolUse` → `block`, `PostToolUse` and `Stop` → `notify`, anything else, including the per-agent session-retrospect scripts → `record`. `<fallback>` exists only for `block`: when the launcher is missing or cannot be parsed and `node` on PATH is not version 22 or later, print one line to stderr, naming the checkout to re-initialise, and `exit 2`. The path `.harness/hooks/<name>.js` stays literal in the command because ownership detection (`hooks/owned-entries.ts`) and other readers key on it.
 
 ### `launch-hook.sh <kind> <script>`
 
@@ -83,9 +83,9 @@ Source: `packages/cli/src/hooks/launch-hook.sh`, shipped to `dist/hooks/`, insta
 1. Candidates in order, each accepted only when it is an absolute path to an executable file named `node` or `node.exe`:
    1. first line of `$HOME/.harness/node-path`;
    2. `command -v node`;
-   3. the highest major version under nvm (`$NVM_DIR` or `~/.nvm`), fnm, asdf, mise and nodenv, and Volta's `~/.volta/bin/node`;
+   3. each major version from 22 up, highest first, under nvm (`$NVM_DIR` or `~/.nvm`), fnm, asdf, mise and nodenv, and Volta's `~/.volta/bin/node`;
    4. `/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin`, Linuxbrew, and `Program Files/nodejs`.
-2. Ask the candidate for its version. Below 22, or no answer: go to the next one. Otherwise put its directory first on PATH and `exec "$candidate" "$script"`.
+2. Ask the candidate for its version. Below 22, or no answer: go to the next one. Otherwise add its directory to the end of PATH if it is missing there, and `exec "$candidate" "$script"`.
 3. No candidate left: append one JSON line to `<project>/.harness/metrics/hook-launch-failures.jsonl` and apply the kind.
    - `block`: message on stderr, exit 2.
    - `notify`: the first failure of the session prints `{"systemMessage": "..."}`; exit 0. The session is the payload's `session_id`, reduced to `[A-Za-z0-9_-]` and 64 characters; a payload without one counts as the session `unknown`; the claim is an exclusive create of `.harness/cache/hook-launch-notice/<session>`.
@@ -112,7 +112,7 @@ New module `packages/cli/src/commands/doctor-hook-launch.ts`. It reads the harne
 | Situation                                                          | Status                                                                                                        |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | Any command did not start its script                               | `fail`, names the hooks, gives the D7 command, or the re-init command for outdated ones or a missing launcher |
-| The installed launcher contains carriage returns                   | `fail`: it exits 2 on every call; re-init                                                                     |
+| The installed launcher contains carriage returns                   | `fail`: `sh` cannot run it; re-init                                                                           |
 | The installed launcher differs from the shipped one, or is missing | `warn`, re-init                                                                                               |
 | All start, some commands are outdated                              | `warn`, re-init                                                                                               |
 | Custom commands                                                    | listed as not tested                                                                                          |

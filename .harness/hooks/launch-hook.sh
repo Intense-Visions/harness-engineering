@@ -37,28 +37,37 @@ try() {
   version=${version%%.*}
   case $version in '' | *[!0-9]* | ?????*) return 0 ;; esac
   [ "$version" -ge "$min_major" ] || return 0
-  # Hooks start tools such as npx, which live beside node and need it on PATH. A Windows drive
-  # path cannot be a PATH entry here, because of its colon.
-  case $1 in /*) PATH=${1%/*}:$PATH && export PATH ;; esac
+  # Hooks start tools such as npx, which live beside node and need it on PATH. The directory goes
+  # last, so that it hides none of the project's own tools. A Windows drive path cannot be a PATH
+  # entry here, because of its colon.
+  case $1:$PATH: in
+    [!/]* | *":${1%/*}:"*) ;;
+    *) PATH=$PATH:${1%/*} && export PATH ;;
+  esac
   exec "$1" "$script"
 }
 
-# Try <dir>/<version>/<suffix> for the highest major version.
-try_newest() {
-  newest=
-  newest_major=-1
-  for entry in "$1"/*; do
-    [ -x "$entry/$2" ] || continue
-    major=${entry##*/}
-    major=${major#v}
-    major=${major%%.*}
-    case $major in '' | *[!0-9]* | ?????*) continue ;; esac
-    if [ "$major" -gt "$newest_major" ]; then
-      newest=$entry/$2
-      newest_major=$major
-    fi
+# Try <dir>/<version>/<suffix>, one version per major, from the highest major down.
+try_versions() {
+  below=100000
+  while :; do
+    newest=
+    newest_major=$((min_major - 1))
+    for entry in "$1"/*; do
+      [ -x "$entry/$2" ] || continue
+      major=${entry##*/}
+      major=${major#v}
+      major=${major%%.*}
+      case $major in '' | *[!0-9]* | ?????*) continue ;; esac
+      if [ "$major" -gt "$newest_major" ] && [ "$major" -lt "$below" ]; then
+        newest=$entry/$2
+        newest_major=$major
+      fi
+    done
+    [ -n "$newest" ] || return 0
+    try "$newest"
+    below=$newest_major
   done
-  try "$newest"
 }
 
 try_recorded() {
@@ -69,15 +78,15 @@ try_recorded() {
 }
 
 try_version_managers() {
-  if [ -n "$NVM_DIR" ]; then try_newest "$NVM_DIR/versions/node" bin/node; fi
+  if [ -n "$NVM_DIR" ]; then try_versions "$NVM_DIR/versions/node" bin/node; fi
   [ -n "$HOME" ] || return 0
-  try_newest "$HOME/.nvm/versions/node" bin/node
-  try_newest "${FNM_DIR:-$HOME/.local/share/fnm}/node-versions" installation/bin/node
-  try_newest "$HOME/Library/Application Support/fnm/node-versions" installation/bin/node
-  try_newest "$HOME/.fnm/node-versions" installation/bin/node
-  try_newest "${ASDF_DATA_DIR:-$HOME/.asdf}/installs/nodejs" bin/node
-  try_newest "${MISE_DATA_DIR:-$HOME/.local/share/mise}/installs/node" bin/node
-  try_newest "${NODENV_ROOT:-$HOME/.nodenv}/versions" bin/node
+  try_versions "$HOME/.nvm/versions/node" bin/node
+  try_versions "${FNM_DIR:-$HOME/.local/share/fnm}/node-versions" installation/bin/node
+  try_versions "$HOME/Library/Application Support/fnm/node-versions" installation/bin/node
+  try_versions "$HOME/.fnm/node-versions" installation/bin/node
+  try_versions "${ASDF_DATA_DIR:-$HOME/.asdf}/installs/nodejs" bin/node
+  try_versions "${MISE_DATA_DIR:-$HOME/.local/share/mise}/installs/node" bin/node
+  try_versions "${NODENV_ROOT:-$HOME/.nodenv}/versions" bin/node
   try "$HOME/.volta/bin/node"
 }
 

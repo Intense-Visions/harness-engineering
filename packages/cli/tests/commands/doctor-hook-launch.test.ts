@@ -88,7 +88,7 @@ describe.skipIf(process.platform === 'win32')('checkHookLaunch', () => {
   });
 
   it.each([
-    ['differs', () => fs.appendFileSync(launcherFile(), 'touch "$HOME/ran"\n')],
+    ['differs', () => fs.writeFileSync(launcherFile(), `: > "$HOME/ran"\n${SHIPPED}`)],
     ['is missing', () => fs.rmSync(launcherFile())],
   ])('warns when the launcher %s, and does not run it', (what, change) => {
     recordWorkingNode();
@@ -159,11 +159,11 @@ describe.skipIf(process.platform === 'win32')('checkHookLaunch', () => {
     for (const name of ['block-no-verify', 'autonomy-guard']) {
       fs.writeFileSync(
         path.join(fx.hooksDir, `${name}.js`),
-        `require('fs').writeFileSync('${ran}','')`
+        `import fs from 'node:fs'; fs.writeFileSync('${ran}', '');`
       );
     }
     const settings = JSON.parse(fs.readFileSync(settingsFile(), 'utf-8'));
-    const command = `touch ${ran}; node .harness/hooks/custom.js`;
+    const command = `: > ${ran}; node .harness/hooks/custom.js`;
     settings.hooks.PreToolUse.push({ matcher: '*', hooks: [{ type: 'command', command }] });
     fs.writeFileSync(settingsFile(), JSON.stringify(settings));
     expect(check()[0]).toMatchObject({

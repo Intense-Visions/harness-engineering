@@ -7,6 +7,7 @@ import { NODE_PATH_RECOVERY } from '../hooks/node-path';
 import { isHarnessHookEntry } from '../hooks/owned-entries';
 import { HOOK_SCRIPTS } from '../hooks/profiles';
 import { HOOK_LAUNCHER_FILE } from '../hooks/support-files';
+import { REQUIRED_NODE_MAJOR } from '../utils/node-version';
 import type { CheckResult } from './doctor-types';
 import { buildHookCommand, outdatedHookCommands, resolveHookSourceDir } from './hooks/init';
 import { listHooks } from './hooks/list';
@@ -22,8 +23,6 @@ import { listHooks } from './hooks/list';
  */
 
 const NAME = 'hook-launch';
-/** The first major version `launch-hook.sh` accepts. */
-const MIN_NODE_MAJOR = 22;
 const MINIMAL_PATH = '/usr/bin:/bin:/usr/sbin:/sbin';
 const SPAWN_LIMITS = { timeout: 15_000, killSignal: 'SIGKILL', encoding: 'utf-8' } as const;
 
@@ -57,6 +56,7 @@ function readInstalledCommands(cwd: string): InstalledCommand[] {
   let hooks: unknown;
   try {
     const file = path.join(cwd, '.claude', 'settings.json');
+    if (!fs.statSync(file).isFile()) return [];
     hooks = (JSON.parse(fs.readFileSync(file, 'utf-8')) as { hooks?: unknown } | null)?.hooks;
   } catch {
     return [];
@@ -98,7 +98,7 @@ function findFailing(
     const marker = (name: string) => `harness-hook-started:${name}`;
     for (const { name } of commands) {
       // An older Node.js may start a hook and then fail to run it, which guards nothing.
-      const stub = `if (parseInt(process.versions.node, 10) >= ${MIN_NODE_MAJOR}) console.log(${JSON.stringify(marker(name))});\n`;
+      const stub = `if (parseInt(process.versions.node, 10) >= ${REQUIRED_NODE_MAJOR}) console.log(${JSON.stringify(marker(name))});\n`;
       fs.writeFileSync(path.join(hooksDir, `${name}.js`), stub);
     }
     return commands
@@ -171,14 +171,14 @@ function checkCommands(
   });
   if (failing === null) return info('Hook launch not tested: git did not run under a minimal PATH');
   if (failing.length > 0) {
-    const message = `Hooks that cannot start with Node.js 22 or later under a minimal PATH: ${failing.join(', ')}`;
+    const message = `Hooks that cannot start with Node.js ${REQUIRED_NODE_MAJOR} or later under a minimal PATH: ${failing.join(', ')}`;
     // Only the launcher reads the recorded path, so without it recording one does not help.
     if (failing.every((name) => outdated.includes(name))) return result('fail', message, reinit);
     const fix = launcher === 'missing' ? reinitRoot : `Run: ${NODE_PATH_RECOVERY}`;
     return result('fail', message, fix);
   }
   if (launcher === 'crlf') {
-    const message = `.harness/hooks/${HOOK_LAUNCHER_FILE} has CRLF line endings: sh cannot run it, and every guard blocks every call`;
+    const message = `.harness/hooks/${HOOK_LAUNCHER_FILE} has CRLF line endings: sh cannot run it, so hooks start only when node is on the host's PATH`;
     return result('fail', message, reinitRoot);
   }
   if (launcher !== 'shipped' && outdated.length < tested.length) {

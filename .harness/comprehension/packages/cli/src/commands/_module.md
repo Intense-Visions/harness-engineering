@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands'
-sourceHash: '6cb09d65f3d9e25f34da956fe3bfe5a9b16481633da433c1f8e7d8f1ff52dd9b'
+sourceHash: '9af3ed95a4ff6f95dc5b9ef37fc68fe03e54623bb992a0c57867a694f1be0bbd'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -577,7 +577,7 @@ import { CLIError, ExitCode, ExitCodeType, handleError } from '../utils/errors'
 import { findFiles } from '../utils/files'
 import { markSetupComplete } from '../utils/first-run'
 import { choiceListFlag, integerFlag, listFlag, numberFlag, parseDecimalValue, parseIntegerValue } from '../utils/flag-parsers'
-import { checkNode } from '../utils/node-version'
+import { REQUIRED_NODE_MAJOR, checkNode } from '../utils/node-version'
 import { resolveOutputMode } from '../utils/output'
 import { resolveCommunitySkillsDir, resolveGlobalCommunityBaseDir, resolveGlobalCommunitySkillsDir, resolveGlobalSkillsDir, resolvePersonasDir, resolveProjectSkillsDir, resolveSkillsDir, resolveTemplatesDir } from '../utils/paths'
 import { CLI_VERSION } from '../version'

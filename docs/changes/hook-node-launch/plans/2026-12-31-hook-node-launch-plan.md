@@ -4,6 +4,8 @@
 
 Session `changes--hook-node-launch--proposal`, phase 0. Written for one serial executor, with no human checkpoints.
 
+> **Changed in review.** The launcher asks a candidate for its version and then uses `exec`, where this plan runs the hook as a child and probes with `node -e 0`, and `owned-entries.ts` moved to `src/hooks/`. The spec and ADR 0142 describe what shipped.
+
 ## Goal
 
 An installed harness hook runs when Node.js is on the machine but not on the host's PATH, a guard that still cannot start blocks the call and says how to recover, and `harness doctor` proves which of the two a project has.

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands/hooks'
-sourceHash: '49b43172c34168fadd111f30b3d08f4b9943a1d89ced47921619d5bc224fc7f0'
+sourceHash: 'f827bcb629397b7d2f68ffbb86ee0f39ab1a97c24afc2087949e82c06e11cd4d'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -25,6 +25,7 @@ import { parseCodexNotifyPayload, retrospectLogLine, retrospectSession } from '.
 import { HOOK_LAUNCHER_FILE, supportFilesFor } from '../../hooks/support-files'
 import { writeHookFile } from '../../hooks/write-hook-file'
 import { logger } from '../../output/logger'
+import { REQUIRED_NODE_MAJOR } from '../../utils/node-version'
 import { createAddCommand } from './add'
 import { buildHookCommand, createInitCommand, hashHookContent, isLocallyModified, outdatedHookCommands, readRecordedHashes, resolveHookSourceDir, writeHooksGitattributes, writeHooksModuleMarker } from './init'
 import { createListCommand } from './list'

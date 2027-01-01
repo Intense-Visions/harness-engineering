@@ -27,10 +27,10 @@ Claude Code runs each hook command with the environment it was started with. Whe
 
 1. the path in `~/.harness/node-path`, which `harness hooks init`, `hooks add`, `setup`, `update` and `init --tier minimal` write for the Node.js they run on;
 2. `node` on PATH;
-3. the highest major version under nvm, fnm, asdf, mise or nodenv, and Volta's `node`;
+3. the versions under nvm, fnm, asdf, mise or nodenv, highest major version first, and Volta's `node`;
 4. the usual system locations, such as `/opt/homebrew/bin` and `/usr/local/bin`.
 
-An older Node.js is skipped. The hook runs with the directory of the Node.js that was found first on its PATH, and without `NODE_OPTIONS`. When there is none, the hook cannot run, and its event decides what happens:
+An older Node.js is skipped. The directory of the Node.js that was found is added to the end of the hook's PATH if it is missing there, and `NODE_OPTIONS` is unset. When there is none, the hook cannot run, and its event decides what happens:
 
 | Hook event                                           | What happens                                                 |
 | ---------------------------------------------------- | ------------------------------------------------------------ |
@@ -38,7 +38,7 @@ An older Node.js is skipped. The hook runs with the directory of the Node.js tha
 | `PostToolUse` and `Stop`                             | The work continues, and you see one message per session      |
 | `PreCompact`, and the Gemini CLI and Cursor triggers | The work continues, and the failure is only recorded         |
 
-Each failure is one line in `.harness/metrics/hook-launch-failures.jsonl`, until that file reaches 1 MB.
+Each failure is one line in `.harness/metrics/hook-launch-failures.jsonl`, until that file reaches 1 MB. When the launcher itself is missing or damaged, the command runs `node` from PATH and records nothing; a guard then blocks unless that `node` is version 22 or later.
 
 **To recover,** run this in your own terminal, where `node` is version 22 or later. It takes effect on the next call:
 

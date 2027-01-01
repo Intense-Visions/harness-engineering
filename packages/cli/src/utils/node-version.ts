@@ -1,6 +1,7 @@
 import semver from 'semver';
 
-export const REQUIRED_NODE_VERSION = '>=22.0.0';
+export const REQUIRED_NODE_MAJOR = 22;
+export const REQUIRED_NODE_VERSION = `>=${REQUIRED_NODE_MAJOR}.0.0`;
 
 export interface NodeVersionCheck {
   satisfies: boolean;
@@ -15,6 +16,6 @@ export function checkNodeVersion(): NodeVersionCheck {
   return {
     satisfies: semver.satisfies(process.version, REQUIRED_NODE_VERSION),
     current: process.version,
-    required: '>=22',
+    required: `>=${REQUIRED_NODE_MAJOR}`,
   };
 }

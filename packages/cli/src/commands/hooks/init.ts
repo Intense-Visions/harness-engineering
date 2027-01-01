@@ -13,6 +13,7 @@ import { HOOK_SCRIPTS, PROFILES, hookLaunchKind, type HookProfile } from '../../
 import { HOOK_LAUNCHER_FILE, supportFilesFor } from '../../hooks/support-files';
 import { writeHookFile } from '../../hooks/write-hook-file';
 import { logger } from '../../output/logger';
+import { REQUIRED_NODE_MAJOR } from '../../utils/node-version';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -69,8 +70,8 @@ const HOOKS_GITATTRIBUTES_LINE = '*.sh text eol=lf';
 
 /**
  * Keep the launcher's line endings LF in every checkout of `.harness/hooks/`.
- * With CRLF endings `sh` reports a syntax error as exit 2, which would block
- * every tool call. Lines an adopter added to the file are kept.
+ * With CRLF endings `sh` cannot parse it, and hooks start only when `node` is on
+ * the host's PATH. Lines an adopter added to the file are kept.
  */
 export function writeHooksGitattributes(hooksDestDir: string): void {
   const file = path.join(hooksDestDir, '.gitattributes');
@@ -120,21 +121,24 @@ function hookCommandGuards(name: string): string {
  *
  * The hook starts through `launch-hook.sh`, which finds a Node.js that is not on
  * the host's PATH and applies the hook's launch kind when there is none. Without
- * the launcher file the command runs `node` directly, and a guard blocks when
- * that is not possible either. No machine path may appear here: the settings
+ * a launcher that `sh` can parse (a merge conflict or CRLF endings break it) the
+ * command runs `node` directly, and a guard blocks when that is not a usable
+ * version either. No machine path may appear here: the settings
  * file is committed and shared.
  */
 export function buildHookCommand(name: string): string {
   const kind = hookLaunchKind(name);
   const blockWithoutNode =
-    `command -v node >/dev/null 2>&1 || { echo "harness: this call was blocked because the ` +
-    `${name} guard could not start: .harness/hooks/${HOOK_LAUNCHER_FILE} is missing and node is ` +
-    `not on PATH. To restore it, run harness hooks init --profile <minimal, standard or strict> in ` +
-    `$(dirname "$g"), in your own terminal." >&2; exit 2; }; `;
+    `node -e 'process.exit(parseInt(process.versions.node, 10) < ${REQUIRED_NODE_MAJOR} ? 1 : 0)' ` +
+    `</dev/null >/dev/null 2>&1 || { echo "harness: this call was blocked because the ` +
+    `${name} guard could not start: .harness/hooks/${HOOK_LAUNCHER_FILE} is missing or ` +
+    `damaged, and node on PATH is not version ${REQUIRED_NODE_MAJOR} or later. To restore it, run harness ` +
+    `hooks init --force --profile <minimal, standard or strict> in $(dirname "$g"), in your own ` +
+    `terminal." >&2; exit 2; }; `;
   return (
     hookCommandGuards(name) +
     `l="\${f%/*}/${HOOK_LAUNCHER_FILE}"; ` +
-    `[ -f "$l" ] && exec /bin/sh "$l" ${kind} "$f"; ` +
+    `[ -s "$l" ] && /bin/sh -n "$l" 2>/dev/null && exec /bin/sh "$l" ${kind} "$f"; ` +
     (kind === 'block' ? blockWithoutNode : '') +
     `exec node "$f"`
   );
@@ -231,7 +235,8 @@ export function readRecordedHashes(profilePath: string): Record<string, string> 
 
 /**
  * True when an installed file differs from the content harness installed. A file
- * with no recorded hash cannot be checked and counts as unmodified. The launcher
+ * with no recorded hash cannot be checked and counts as unmodified, and so does a
+ * symbolic link, which is never what harness installed and is replaced. The launcher
  * is compared with LF endings: a checkout that turned them into CRLF broke it,
  * and re-installing has to repair that.
  */
@@ -241,7 +246,7 @@ export function isLocallyModified(
   recordedHashes: Record<string, string>
 ): boolean {
   const recorded = recordedHashes[fileName];
-  if (!recorded) return false;
+  if (!recorded || fs.lstatSync(filePath).isSymbolicLink()) return false;
   const content = fs.readFileSync(filePath);
   if (hashHookContent(content) === recorded) return false;
   if (fileName !== HOOK_LAUNCHER_FILE) return true;

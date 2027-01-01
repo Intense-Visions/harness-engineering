@@ -33,7 +33,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/session-retrospect-gemini.js\"; [ -f \"$f\" ] || exit 0; l=\"${f%/*}/launch-hook.sh\"; [ -f \"$l\" ] && exec /bin/sh \"$l\" record \"$f\"; exec node \"$f\"",
+            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/session-retrospect-gemini.js\"; [ -f \"$f\" ] || exit 0; l=\"${f%/*}/launch-hook.sh\"; [ -s \"$l\" ] && /bin/sh -n \"$l\" 2>/dev/null && exec /bin/sh \"$l\" record \"$f\"; exec node \"$f\"",
             "name": "harness-session-retrospect"
           }
         ]

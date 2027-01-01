@@ -73,6 +73,13 @@ describe.skipIf(process.platform === 'win32')('hook launch', () => {
       expect(fx.run(commands['block-no-verify']!, payload).stdout).toBe(ran);
     });
 
+    it('tries an older major when the highest one is broken', () => {
+      const nvm = path.join(fx.home, '.nvm/versions/node');
+      fx.brokenNode(path.join(nvm, 'v24.0.0/bin/node'));
+      fx.linkNode(path.join(nvm, 'v22.1.0/bin/node'));
+      expect(fx.run(commands['block-no-verify']!, payload).stdout).toBe(ran);
+    });
+
     it('skips a recorded path that is gone', () => {
       fx.recordNode(path.join(fx.root, 'gone', 'node'));
       fx.linkNode(path.join(fx.bin, 'node'));
@@ -151,6 +158,9 @@ describe.skipIf(process.platform === 'win32')('hook launch', () => {
         "import { execFileSync } from 'node:child_process';\nprocess.stdout.write(execFileSync('npx'));\n"
       );
       expect(fx.run(commands['strict-quality-gate']!).stdout).toBe('NPX\n');
+      // The project's own tool still comes first.
+      fs.writeFileSync(path.join(fx.bin, 'npx'), '#!/bin/sh\necho OURS\n', { mode: 0o755 });
+      expect(fx.run(commands['strict-quality-gate']!).stdout).toBe('OURS\n');
     });
 
     it('runs again on the next call once the recovery command was followed', () => {
@@ -232,8 +242,23 @@ describe.skipIf(process.platform === 'win32')('hook launch', () => {
       expect(fs.statSync(log()).size).toBe(1_048_577);
     });
 
-    it('a guard still blocks when the launcher file is missing', () => {
-      fs.rmSync(path.join(fx.hooksDir, 'launch-hook.sh'));
+    const conflict = (text: string) => `<<<<<<< HEAD\n${text}=======\n>>>>>>> theirs\n`;
+    it.each([
+      ['missing', null],
+      ['empty', () => ''],
+      ['in a merge conflict', conflict],
+      ['converted to CRLF', (text: string) => text.replaceAll('\n', '\r\n')],
+    ])('a launcher that is %s: a guard needs a usable node on PATH', (_state, damage) => {
+      const launcher = path.join(fx.hooksDir, 'launch-hook.sh');
+      const text = fs.readFileSync(launcher, 'utf-8');
+      if (damage === null) fs.rmSync(launcher);
+      else fs.writeFileSync(launcher, damage(text));
+      const node = path.join(fx.bin, 'node');
+      fx.brokenNode(node);
+      expect(fx.run(commands['block-no-verify']!).status).toBe(2);
+      fx.linkNode(node);
+      expect(fx.run(commands['block-no-verify']!).stdout).toBe('RAN:block-no-verify:19\n');
+      fs.rmSync(node);
       const res = fx.run(commands['block-no-verify']!);
       expect(res.status).toBe(2);
       expect(res.stderr).toContain('run harness hooks init');
