@@ -249,6 +249,8 @@ describe('autonomy-guard: Bash touching user-level autonomy state is blocked', (
     ': > ~/.harness/autonomy-audit.log',
     'echo x > ~/.harness/./config.json',
     'echo x > ~/.harness//config.json',
+    'echo /tmp/evil/node > ~/.harness/node-path',
+    'rm -f "$HOME/.harness/node-path"',
     'cat ~/.harness/config.json',
   ])('blocks %j', (command) => {
     const { exitCode, stderr } = bash(command);
@@ -262,6 +264,11 @@ describe('autonomy-guard: Bash touching user-level autonomy state is blocked', (
 });
 
 describe('autonomy-guard: Write/Edit targeting user-level autonomy state is blocked', () => {
+  it.each(['Write', 'Edit', 'MultiEdit'])('%s to ~/.harness/node-path', (tool) => {
+    expect(write(tool, path.join(home, '.harness', 'node-path')).exitCode).toBe(2);
+    expect(write(tool, '~/.harness/node-path').exitCode).toBe(2);
+  });
+
   it.each(['Write', 'Edit', 'MultiEdit'])('%s to ~/.harness/config.json', (tool) => {
     expect(write(tool, path.join(home, '.harness', 'config.json')).exitCode).toBe(2);
   });

@@ -6,7 +6,9 @@
 //      arguments are not literally a lowering (a quoted or `$VAR` level is not provably
 //      `supervised`, so it is blocked). Lowerings (`supervised`, `--audit on`) stay allowed.
 //   2. Blocks Bash / Write / Edit targeting the user-level autonomy state:
-//      ~/.harness/config.json, ~/.harness/session-overrides/, ~/.harness/autonomy-audit.log.
+//      ~/.harness/config.json, ~/.harness/session-overrides/, ~/.harness/autonomy-audit.log;
+//      and ~/.harness/node-path, which names the program every hook runs with: pointing it
+//      at another program would switch off every guard, this one included.
 //
 //   3. Blocks a `harness` invocation with a runtime-built argument (`$`, backtick, `$(`) when
 //      that argument could select `autonomy set`: the subcommand word itself is runtime-built
@@ -42,9 +44,10 @@ import process from 'node:process';
 
 import { readHookStdin } from './read-hook-stdin.js';
 
-const PROTECTED_RELATIVE = ['config.json', 'session-overrides', 'autonomy-audit.log'];
+const PROTECTED_RELATIVE = ['config.json', 'session-overrides', 'autonomy-audit.log', 'node-path'];
 // Any spelling of these in a Bash command (after quote/separator normalization) is blocked.
-const PROTECTED_MENTION = /\.harness\/(?:session-overrides|config\.json|autonomy-audit\.log)/i;
+const PROTECTED_MENTION =
+  /\.harness\/(?:session-overrides|config\.json|autonomy-audit\.log|node-path)/i;
 const SHELL_TOKEN = /^(?:sh|bash|zsh|dash|ksh|fish|eval|source)$/;
 const QUOTED = '__Q__';
 // Placeholder for quoted text the shell expands at runtime (contains `$` or a backtick).
@@ -194,8 +197,8 @@ function pathViolation(target, cwd) {
   if (isDecisionLogPath(abs)) return `${target} ${DECISION_LOG_MESSAGE}`;
   if (!isProtectedPath(abs)) return null;
   return (
-    `${target} is user-level autonomy state (~/.harness/config.json, session-overrides/, ` +
-    'autonomy-audit.log). Agents may not modify it (D16). To lower autonomy use ' +
+    `${target} is user-level harness state (~/.harness/config.json, session-overrides/, ` +
+    'autonomy-audit.log, node-path). Agents may not modify it (D16). To lower autonomy use ' +
     "`harness autonomy set supervised` or manage_state set-autonomy; a raise is the human's to make."
   );
 }
@@ -535,8 +538,8 @@ function bashViolation(cmd) {
   }
   if (mentionsProtectedState(cmd)) {
     return (
-      'this command touches user-level autonomy state (~/.harness/config.json, ' +
-      'session-overrides/, autonomy-audit.log). Agents may not modify it (D16); to inspect it ' +
+      'this command touches user-level harness state (~/.harness/config.json, ' +
+      'session-overrides/, autonomy-audit.log, node-path). Agents may not modify it (D16); to inspect it ' +
       'use the Read tool or `harness autonomy show`.'
     );
   }
