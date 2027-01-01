@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/eslint-plugin/tests/utils'
-sourceHash: 'd6e4a994dea17f5fc5771c40f746b307bbb7f1773abb2b2c68573be95ea0d444'
+sourceHash: 'ba3c1173301e154e68a459ce784f527d8fa0b51e6657ef0a3121a09193b5ba53'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -28,7 +28,7 @@ import { hasJSDocComment, hasZodValidation, isTestModifierCall } from '../../src
 import { clearConfigCache, getConfig, getConfigRoot } from '../../src/utils/config-loader'
 import { getLayerForFile, matchesPattern, normalizePath, resolveImportPath } from '../../src/utils/path-utils'
 import { HarnessConfigSchema, Layer } from '../../src/utils/schema'
-import { clearWorkspaceCache, loadWorkspacePackages, parsePnpmWorkspacePackages, resolveWorkspaceImport, resolveWorkspaceSpecifier, splitBareSpecifier } from '../../src/utils/workspace-packages'
+import { clearWorkspaceCache, findWorkspaceRoot, loadWorkspacePackages, parsePnpmWorkspacePackages, resolveWorkspaceImport, resolveWorkspaceSpecifier, splitBareSpecifier } from '../../src/utils/workspace-packages'
 import { parse } from '@typescript-eslint/parser'
 import { TSESTree } from '@typescript-eslint/utils'
 import * as fs from 'fs'

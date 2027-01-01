@@ -5,6 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import {
   clearWorkspaceCache,
+  findWorkspaceRoot,
   loadWorkspacePackages,
   parsePnpmWorkspacePackages,
   resolveWorkspaceImport,
@@ -194,5 +195,34 @@ describe('manifest shapes', () => {
       'pkgs/*',
       'x',
     ]);
+  });
+});
+
+describe('findWorkspaceRoot', () => {
+  let tmp: string;
+  beforeEach(() => {
+    clearWorkspaceCache();
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'eslint-ws-root-'));
+    fs.mkdirSync(path.join(tmp, 'packages', 'a', 'src'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, 'packages', 'a', 'package.json'), '{"name":"a"}');
+  });
+  afterEach(() => {
+    fs.rmSync(tmp, { recursive: true, force: true });
+    clearWorkspaceCache();
+  });
+  const file = () => path.join(tmp, 'packages', 'a', 'src', 'index.ts');
+
+  it('finds the nearest ancestor with a pnpm-workspace.yaml', () => {
+    fs.writeFileSync(path.join(tmp, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+    expect(findWorkspaceRoot(file())).toBe(tmp);
+  });
+
+  it('finds the nearest ancestor whose package.json has workspaces', () => {
+    fs.writeFileSync(path.join(tmp, 'package.json'), '{"workspaces":["packages/*"]}');
+    expect(findWorkspaceRoot(file())).toBe(tmp);
+  });
+
+  it('returns null outside a workspace', () => {
+    expect(findWorkspaceRoot(file())).toBeNull();
   });
 });

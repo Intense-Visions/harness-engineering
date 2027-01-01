@@ -59,9 +59,13 @@ interface WorkspaceCacheEntry {
  */
 const workspaceCache = new Map<string, WorkspaceCacheEntry>();
 
+/** Directory to the workspace root above it, cached for the same lifetime. */
+const workspaceRootCache = new Map<string, string | null>();
+
 /** Clear the workspace cache (for testing / long-lived processes). */
 export function clearWorkspaceCache(): void {
   workspaceCache.clear();
+  workspaceRootCache.clear();
 }
 
 function readJson(file: string): PackageManifest | null {
@@ -137,6 +141,38 @@ function workspaceGlobs(rootDir: string): string[] {
   if (Array.isArray(ws)) return stringArray(ws);
   if (ws && typeof ws === 'object') return stringArray((ws as { packages?: unknown }).packages);
   return [];
+}
+
+function isWorkspaceRoot(dir: string): boolean {
+  if (fs.existsSync(path.join(dir, 'pnpm-workspace.yaml'))) return true;
+  return readJson(path.join(dir, 'package.json'))?.workspaces !== undefined;
+}
+
+/**
+ * The workspace a file belongs to: its nearest ancestor directory with a
+ * `pnpm-workspace.yaml`, or a `package.json` with a `workspaces` field.
+ */
+export function findWorkspaceRoot(filePath: string): string | null {
+  const visited: string[] = [];
+  let root: string | null = null;
+  let dir = path.dirname(path.resolve(filePath));
+  for (;;) {
+    const cached = workspaceRootCache.get(dir);
+    if (cached !== undefined) {
+      root = cached;
+      break;
+    }
+    visited.push(dir);
+    if (isWorkspaceRoot(dir)) {
+      root = dir;
+      break;
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  for (const seen of visited) workspaceRootCache.set(seen, root);
+  return root;
 }
 
 function listDirs(dir: string): string[] {
