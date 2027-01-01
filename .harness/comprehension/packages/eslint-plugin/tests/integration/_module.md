@@ -1,12 +1,14 @@
 ---
 schemaVersion: 1
 module: 'packages/eslint-plugin/tests/integration'
-sourceHash: '1deb4a888a48162c533329fbe29a48919466799988b803357fb057c5e4b73a9a'
+sourceHash: 'ff5c37e9bf4fe6bcbf9bb2e771c3529a9e36dacc8f1f494962f0b1504b1f0528'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
 members:
   [
+    'can-fire.fixtures.ts',
+    'can-fire.test.ts',
     'monorepo-path-anchor.test.ts',
     'no-circular-deps-graph-state.test.ts',
     'no-circular-deps-without-typescript.test.ts',
@@ -19,7 +21,9 @@ members:
 ## Interface Contract
 
 ```ts
-
+export BASE_WORKSPACE
+export DEFAULT_FILE
+export canFireFixtures
 ```
 
 ## Dependency Slice
@@ -29,9 +33,10 @@ import plugin from '../../src/index'
 import forbiddenImports from '../../src/rules/no-forbidden-imports'
 import { clearConfigCache } from '../../src/utils/config-loader'
 import { SNAPSHOT_TTL_MS, clearImportGraph } from '../../src/utils/import-graph'
-import { Files, createEngine, createWorkspace, messagesByFile, removeWorkspace, writeFiles } from '../helpers/lint-workspace'
+import { Files, Rules, createEngine, createWorkspace, messagesByFile, removeWorkspace, writeFiles } from '../helpers/lint-workspace'
+import { BASE_WORKSPACE, CanFireFixture, DEFAULT_FILE, FixtureCase, canFireFixtures } from './can-fire.fixtures'
 import { RuleTester } from '@typescript-eslint/rule-tester'
-import { ESLint } from 'eslint'
+import { ESLint, Rule } from 'eslint'
 import { readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import * as path from 'node:path'
