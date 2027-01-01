@@ -38,7 +38,7 @@ agent:
       type: claude
       command: claude
       capabilities:
-        { tier: strong, costPer1kTokens: 15, privacyClass: shared-cloud, contextWindow: 200000 }
+        { tier: strong, costPer1kTokens: 0.01, privacyClass: shared-cloud, contextWindow: 1000000 }
 
     # Direct-ollama coder for quick-fix/diagnostic (single-shot) routes. Curated
     # MCP tool allowlist — NOT the full ~99-tool flood, which makes a local model

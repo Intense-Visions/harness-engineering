@@ -477,6 +477,26 @@ Route auth through AuthService.
     });
   });
 
+  describe('image analysis', () => {
+    it('analyzes each image once, even when --fix repeats extraction, and reports failures', async () => {
+      await fs.writeFile(path.join(tmpDir, 'a.png'), 'png');
+      let calls = 0;
+      const analysisProvider = {
+        analyze: async () => {
+          calls++;
+          throw new Error('vision unavailable');
+        },
+      };
+      const runner = new KnowledgePipelineRunner(store);
+      const result = await runner.run(
+        makeOptions({ fix: true, analyzeImages: true, imagePaths: ['a.png'], analysisProvider })
+      );
+
+      expect(calls).toBe(1);
+      expect(result.errors.join()).toContain('a.png: vision unavailable');
+    });
+  });
+
   describe('result structure', () => {
     it('returns complete result object', async () => {
       const runner = new KnowledgePipelineRunner(store);

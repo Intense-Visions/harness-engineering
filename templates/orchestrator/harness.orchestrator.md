@@ -76,8 +76,6 @@ agent:
   # Tier 4: 1m ITPM / 200k OTPM
   maxInputTokensPerMinute: 400000
   maxOutputTokensPerMinute: 80000
-  turnTimeoutMs: 300000
-  readTimeoutMs: 30000
   stallTimeoutMs: 60000
 intelligence:
   enabled: true

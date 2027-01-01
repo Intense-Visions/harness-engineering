@@ -84,8 +84,9 @@ Per Decision **D6**, the abort is _advisory at the turn boundary_:
    `RunResult.costUsd = <cumulative>`.
 
 For tasks where mid-stream runaway is a real concern, pair
-`costCeiling` with `maxTurns` and a tight `turnTimeoutMs`. The three
-guards protect against complementary failure modes.
+`costCeiling` with a small `maxTurns`. The two guards protect against
+complementary failure modes. Nothing limits the length of a single turn:
+`turnTimeoutMs` is accepted but has no effect.
 
 ## Pricing and unknown models
 
@@ -113,7 +114,7 @@ existing webhook fan-out and the dashboard `/insights/cache` widget).
 
 - **Turn-boundary granularity.** A single very-large turn can exceed
   the ceiling by an arbitrary amount before abort fires. Mitigation:
-  small `maxTurns`, tight `turnTimeoutMs`.
+  small `maxTurns`.
 - **Token spend only.** Compute-time cost on remote sandboxes (GPU
   minutes, container runtime) is not modeled. Adding compute-time
   cost is tracked as a Phase 6+ candidate.

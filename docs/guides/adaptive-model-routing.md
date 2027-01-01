@@ -32,7 +32,12 @@ agent:
         type: anthropic,
         model: claude-opus-4-8,
         capabilities:
-          { tier: strong, costPer1kTokens: 15, privacyClass: shared-cloud, contextWindow: 200000 },
+          {
+            tier: strong,
+            costPer1kTokens: 0.01,
+            privacyClass: shared-cloud,
+            contextWindow: 1000000,
+          },
       }
   routing:
     default: cloud-strong
@@ -47,7 +52,10 @@ Now a `trivial` task routes to `local-fast` (free), a `complex` one to
 `cloud-strong`, and everything degrades a tier once you've spent 90% of the cap.
 
 Backends need a `capabilities` block (`tier`, `costPer1kTokens`, `privacyClass`,
-`contextWindow`) for AMR to compare them; a backend without one is invisible to
+`contextWindow`) for AMR to compare them. `costPer1kTokens` is US dollars per
+**1,000** tokens, input and output blended. Providers list prices per million, so
+divide by 1,000: $5 in and $25 out per million is 0.005 to 0.025, about 0.01 for
+work that is mostly input. Without the block, a backend is invisible to
 tier selection and only reachable via the identity/default chain.
 
 ## `agent.routing.policy`
@@ -88,6 +96,10 @@ a **hard** floor at the cap. It is still not a true admission gate (see the
 concurrency note), but the hard floor makes the cap bite:
 
 - Spend accrues as a **monotonic** total of estimated per-dispatch cost.
+- The estimate assumes **4,000 tokens per dispatch**, not real usage, and an agent
+  session often uses far more. At 0.01 per 1,000 tokens each dispatch counts as
+  $0.04, so `capUsd: 20` allows about 500 dispatches. Size the cap by the number of
+  dispatches you want, not by the bill you expect.
 - **Soft (`degradeAtPct`, default 90%):** once spend reaches this fraction of
   `capUsd`, the tier is clamped **one step down** for subsequent dispatches
   (`strong → standard → fast`), never below the blast-radius veto floor.

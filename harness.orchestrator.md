@@ -27,7 +27,7 @@ agent:
       type: claude
       command: claude
       capabilities:
-        { tier: strong, costPer1kTokens: 15, privacyClass: shared-cloud, contextWindow: 200000 }
+        { tier: strong, costPer1kTokens: 0.01, privacyClass: shared-cloud, contextWindow: 1000000 }
     # Local backend for autonomous execution of simple tasks.
     # `model` accepts a string OR a prefer-and-fallback array — first
     # match wins after a `/v1/models` probe.
@@ -116,8 +116,6 @@ agent:
   # Tier 4: 1m ITPM / 200k OTPM
   maxInputTokensPerMinute: 400000
   maxOutputTokensPerMinute: 80000
-  turnTimeoutMs: 300000
-  readTimeoutMs: 30000
   stallTimeoutMs: 60000
 # Staged workflows (per-phase routing). A matched unit is dispatched as ONE
 # multi-stage run on a single worktree instead of chained skill invocations:

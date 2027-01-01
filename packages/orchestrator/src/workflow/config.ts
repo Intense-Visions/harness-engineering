@@ -404,8 +404,6 @@ export function getDefaultConfig(): WorkflowConfig {
       maxRetryBackoffMs: 5000,
       maxRetries: 5,
       maxConcurrentAgentsByState: {},
-      turnTimeoutMs: 300000,
-      readTimeoutMs: 30000,
       stallTimeoutMs: 60000,
       escalation: {
         alwaysHuman: ['full-exploration'],

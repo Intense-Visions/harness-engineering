@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/types/src'
-sourceHash: 'd4068bf9d7af494c7ab2e0768ba9879d4ac7d74c7ce31a2f392734f7e78f1fd1'
+sourceHash: '0bdd476737aa548e162faa755adb3abf8b8eb19c7a7942d273c8077837584e03'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
