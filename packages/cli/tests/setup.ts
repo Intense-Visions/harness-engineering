@@ -5,6 +5,8 @@
 // Tests that need to verify production defaults (in-session) override
 // this in their own beforeEach by deleting or reassigning the env var.
 
+import { vi } from 'vitest';
+
 if (!process.env.HARNESS_CRAFT_LLM) {
   process.env.HARNESS_CRAFT_LLM = 'mock';
 }
@@ -18,3 +20,16 @@ if (!process.env.HARNESS_CRAFT_LLM) {
 if (!process.env.DO_NOT_TRACK) {
   process.env.DO_NOT_TRACK = '1';
 }
+
+// The commands that install hooks record the running Node.js in `~/.harness/node-path`.
+// No test may write the real home directory, so a call without an explicit home only
+// counts; a call that names one does the real thing.
+vi.mock('../src/hooks/node-path', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/hooks/node-path')>();
+  return {
+    ...actual,
+    recordNodePath: vi.fn((homeDir?: string) =>
+      homeDir === undefined ? false : actual.recordNodePath(homeDir)
+    ),
+  };
+});

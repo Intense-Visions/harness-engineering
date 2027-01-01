@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/hooks'
-sourceHash: '41cca6a1d76f6f6ab425b8058bc28c7f66fdb1fbe01f2098ffb85623fc1777f2'
+sourceHash: 'd20a07cf0a149df6df79a4d31b0ccf6448f95884c8f0104808bc1fc08e12d42b'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -16,8 +16,10 @@ members:
     'format-check.test.ts',
     'hooks-cli-integration.test.ts',
     'integration.test.ts',
+    'launch-failures.test.ts',
     'launch-fixture.ts',
     'launch-hook.test.ts',
+    'node-path.test.ts',
     'pre-commit-cicheck-gate.e2e.test.ts',
     'pre-commit-dogfood-managed-block.test.ts',
     'pre-commit-log-isolation.e2e.test.ts',
@@ -56,6 +58,8 @@ import { removeHooks } from '../../src/commands/hooks/remove'
 import { DEFAULT_REGEN_COMMAND, HOOK_BLOCK_BEGIN, HOOK_BLOCK_END, buildRegenBlock } from '../../src/commands/roadmap/install-hook'
 import { RETROSPECT_HOOK_ENTRY_NAME, installAgentRetrospectHooks, writeCodexNotifyHook, writeCursorRetrospectHooks, writeGeminiSessionEndHook } from '../../src/hooks/agent-retrospect'
 import { detectFormatter, runFormatCheck } from '../../src/hooks/format-check.js'
+import { readHookLaunchFailures } from '../../src/hooks/launch-failures'
+import { NODE_PATH_RECOVERY, recordNodePath } from '../../src/hooks/node-path'
 import { HOOK_SCRIPTS, HookProfile, PROFILES, hookLaunchKind } from '../../src/hooks/profiles'
 import { HOOK_SCRIPTS, PROFILES } from '../../src/hooks/profiles.js'
 import { parseCodexNotifyPayload } from '../../src/hooks/session-retrospect-core.js'

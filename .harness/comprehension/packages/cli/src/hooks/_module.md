@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/hooks'
-sourceHash: 'b5bef4545b238f6ef701535b5f3fe5c2882824e79b62e7c4b2fef498f49e44aa'
+sourceHash: '16dbd078d3cdb743878dc75cfbce03100cc4df528b29a1805888c0b83bdf4a33'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -13,6 +13,8 @@ members:
     'block-no-verify.js',
     'cost-tracker.js',
     'format-check.js',
+    'launch-failures.ts',
+    'node-path.ts',
     'pre-compact-state.js',
     'profiles.ts',
     'protect-config.js',
@@ -39,6 +41,7 @@ members:
 export HOOK_LAUNCHER_FILE
 export HOOK_SCRIPTS
 export HOOK_SUPPORT_FILES
+export NODE_PATH_RECOVERY
 export PROFILES
 export RETROSPECT_HOOK_ENTRY_NAME
 export detectFormatter
@@ -47,7 +50,9 @@ export installAgentRetrospectHooks
 export isRetrospectionEnabled
 export parseCodexNotifyPayload
 export parseHookInput
+export readHookLaunchFailures
 export readHookStdin
+export recordNodePath
 export retrospectLogLine
 export retrospectSession
 export runFormatCheck
@@ -72,7 +77,7 @@ import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import fs, { accessSync, appendFileSync, closeSync, existsSync, fsConstants, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs'
 import * as fs from 'node:fs'
-import os from 'node:os'
+import os, * as os from 'node:os'
 import path, { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import * as path from 'node:path'
 import process from 'node:process'

@@ -1,0 +1,29 @@
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+
+/**
+ * What a person runs in their own terminal when no hook can find Node.js.
+ * `launch-hook.sh` prints the same text.
+ */
+export const NODE_PATH_RECOVERY =
+  'mkdir -p ~/.harness && node -p process.execPath > ~/.harness/node-path';
+
+/**
+ * Record the running Node.js in `~/.harness/node-path`, the first place
+ * `launch-hook.sh` looks. The path belongs to this machine, so it is kept in the
+ * user's home and never in a project file. Returns false when nothing was
+ * recorded; that is not an error, because the launcher has other candidates.
+ */
+export function recordNodePath(homeDir: string = os.homedir()): boolean {
+  // The launcher accepts only programs with these names.
+  if (!/[\\/]node(\.exe)?$/.test(process.execPath)) return false;
+  try {
+    const dir = path.join(homeDir, '.harness');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'node-path'), `${process.execPath}\n`);
+    return true;
+  } catch {
+    return false;
+  }
+}

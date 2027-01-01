@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests'
-sourceHash: '5903d0d197c27a71bee7484e9625174424cb6e4d36f471fb8e3514de342281a3'
+sourceHash: '705566f504e7327a3d2a06b1e125a6eb147f6ad78485435a737e11f998c353b0'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -21,5 +21,5 @@ import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 ```
