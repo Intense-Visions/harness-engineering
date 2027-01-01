@@ -225,31 +225,49 @@ function readMergedPage(repo: RepoRef, cursor: string | null): MergedPrPage {
   return reply.data.repository.pullRequests;
 }
 
-/** Every pull request merged after `since`, by number, and whether the walk got to the end. */
-function walkMergedSince(
+/** Merged pull requests from the last updated back to `moment`, and whether the read got there. */
+function readUpdatedSince(
   repo: RepoRef,
-  since: string
-): { merged: Map<number, MergedPr>; finished: boolean } {
-  const merged = new Map<number, MergedPr>();
-  const keep = (nodes: MergedPr[]): void => {
-    for (const node of nodes) if (node.mergedAt > since) merged.set(node.number, node);
-  };
+  moment: string
+): { nodes: MergedPr[]; pages: number; finished: boolean } {
+  const nodes: MergedPr[] = [];
   let cursor: string | null = null;
   let finished = false;
   let pages = 0;
   while (!finished && pages < MAX_PAGES) {
     const page = readMergedPage(repo, cursor);
     pages++;
-    keep(page.nodes);
+    nodes.push(...page.nodes);
     cursor = page.pageInfo.endCursor;
-    finished = !page.pageInfo.hasNextPage || page.nodes.some((node) => node.updatedAt < since);
+    finished = !page.pageInfo.hasNextPage || page.nodes.some((node) => node.updatedAt < moment);
   }
-  // A pull request updated during the walk moved to the front, past the page already read.
-  if (pages > 1) keep(readMergedPage(repo, null).nodes);
-  return { merged, finished };
+  return { nodes, pages, finished };
 }
 
-/** PRs merged after the target (by mergedAt), with their changed-file sets. */
+/**
+ * Every pull request merged at or after `since`, by number, and whether the walk got to the end.
+ * The same second counts: which of the two came first is not known, and blocking is the safe side.
+ */
+function walkMergedSince(
+  repo: RepoRef,
+  since: string
+): { merged: Map<number, MergedPr>; finished: boolean } {
+  const walk = readUpdatedSince(repo, since);
+  const newest = walk.nodes[0]?.updatedAt;
+  // A pull request updated during the walk moved to the front, past the pages already read: read
+  // again, back to where the walk began.
+  const moved =
+    walk.pages > 1 && newest !== undefined
+      ? readUpdatedSince(repo, newest)
+      : { nodes: [], finished: true };
+  const merged = new Map<number, MergedPr>();
+  for (const node of [...walk.nodes, ...moved.nodes]) {
+    if (node.mergedAt >= since) merged.set(node.number, node);
+  }
+  return { merged, finished: walk.finished && moved.finished };
+}
+
+/** PRs merged at or after the target (by mergedAt), with their changed-file sets. */
 async function listLaterMerges(pr: number): Promise<BoundedList<LaterMerge>> {
   const target = JSON.parse(gh(['pr', 'view', String(pr), '--json', 'mergedAt,url'])) as {
     mergedAt: string | null;

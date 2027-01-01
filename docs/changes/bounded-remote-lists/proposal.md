@@ -18,7 +18,7 @@ The rule, already used elsewhere in this repository (the main-branch health alar
 
 - Local lists, and limits a person passes to see fewer rows (`usage --limit`, `adoption --limit`).
 - Paging the graph connectors. They feed search and context, not a verdict; they are listed under "Left for later".
-- `.github/workflows/*.yml` list calls. Two exist; both are recorded in the sweep.
+- `.github/workflows/*.yml` list calls. Three exist; all are recorded in the sweep.
 
 ## Evidence
 
@@ -69,6 +69,7 @@ Every decision below is a default taken under the operator's standing instructio
 | `core/security/osv-client.ts` `queryOsv`                                        | first page                      | **Defect, fixed.** Paged by `next_page_token`. A page can be empty and still name a next one, and "no `MAL-*` advisory" is a verdict                                        |
 | `cli/ci/attribute-failure.ts` `listNearbyRuns`                                  | 5 pages, newest first           | Defect, left: past 500 runs in the window the nearest may be missed                                                                                                         |
 | `cli/ci/attribute-failure.ts` `listRunJobs`                                     | 100                             | Defect, left: a run with more than 100 jobs may hide the matching job                                                                                                       |
+| `cli/ci/attribute-failure.ts` `statusCheckRollup` of the pull request           | inline                          | Left. It only picks which failing checks to attribute; a check past the list is not attributed, and no verdict is given for it                                              |
 | `graph/connectors/SlackConnector.ts` history, replies                           | API default page                | Defect, left: older messages are not ingested and nothing says so                                                                                                           |
 | `graph/connectors/JiraConnector.ts` `fetchComments`                             | server default                  | Defect, left: depends on the server's page size                                                                                                                             |
 | `graph/connectors/MiroConnector.ts` board items                                 | API default page                | Defect, left: items past the first page are not ingested                                                                                                                    |
@@ -93,6 +94,7 @@ Every decision below is a default taken under the operator's standing instructio
 | `scripts/main-health-check.mjs`, `scripts/audit-alarm.mjs` open alarm issue     | 10                              | Complete in practice: the upsert keeps one open issue per label                                                                                                             |
 | `.github/workflows/ci.yml` stale refresh sweep                                  | 100 open                        | Outside scope; a later run picks up what one missed                                                                                                                         |
 | `.github/workflows/roadmap-auto-done.yml` closing issues                        | 50                              | Outside scope; one pull request closing over 50 issues                                                                                                                      |
+| `.github/workflows/snapshot.yml` open snapshot pull request                     | 30 (the `gh` default, implicit) | Outside scope, a defect: with more than 30 newer pull requests open it can miss the waiting one and open a second                                                           |
 
 ## Technical design
 
@@ -106,19 +108,19 @@ export type BoundedList<T> =
 ```
 
 - `ResolvedTarget.changedFiles` and `ClassifyInput.changedFiles` become `BoundedList<string>`; `RollbackIO.listLaterMerges` and `ClassifyInput.laterMerges` become `BoundedList<LaterMerge>`. `LaterMerge` itself is unchanged: an unreadable file list of one later merge makes the whole list incomplete, with the pull request named in the reason.
-- `classifyRevert` gate order: no changed files → not merged → conflict (`skipped`) → dependent merge or incomplete read (`blocked`, every applicable reason) → ready. `RollbackDecision` does not change shape.
+- `classifyRevert` gate order: no changed files (on a complete list) → not merged → conflict (`skipped`) → dependent merge or incomplete read (`blocked`, every applicable reason) → ready. `RollbackDecision` does not change shape.
 
 ### CLI: `packages/cli/src/rollback/io.ts`
 
 - `resolveTarget` adds `changedFiles,url` to its `gh pr view` fields and completes the file list when `files.length < changedFiles`.
 - `listLaterMerges` reads the target's `mergedAt` and `url`; host, owner and name come from the URL so `gh api` asks the same repository `gh pr view` resolved, on GitHub Enterprise too. It walks GraphQL pages until a node's `updatedAt` is before the target's `mergedAt`, the pages end, or 20 pages are read.
-- A pull request that is updated while the walk is running moves to the front, past the page already read. When the walk took more than one page, the first page is read again at the end and merged in by number.
+- A pull request that is updated while the walk is running moves to the front, past the page already read. When the walk took more than one page, the list is read again from the front, back to the newest `updatedAt` the walk began with, and merged in by number.
 - A `gh` failure still throws, as today. It is never turned into an empty list.
 - `maxBuffer` is raised for these calls: 100 pull requests with 100 paths each can pass the 1 MB default.
 
 ### Other sites
 
-As described in the sweep table. `GitHubHttp.search` compares the items it collected with the last `total_count`. Linear pages with `pageInfo { hasNextPage endCursor }` and `after`; a page that claims a next page without a cursor fails the read. The holiday-confidence note is added only when the row count reaches the cap.
+As described in the sweep table. `GitHubHttp.search` compares the items it collected with the last `total_count`. Linear pages with `pageInfo { hasNextPage endCursor }` and `after`; a page that claims a next page without a cursor fails the read. The OSV walk gives up after 100 pages. When it is cut off, an advisory already read still counts as malware and is not cached; without one the check fails as it does for any network error. The holiday-confidence note is added only when the row count reaches the cap.
 
 ## Integration points
 
@@ -131,7 +133,7 @@ As described in the sweep table. `GitHubHttp.search` compares the items it colle
 ## Success criteria
 
 1. (G1) Given more than 100 later merges with the dependent one past the first page, `listLaterMerges` returns it and `classifyRevert` blocks on it.
-2. (G1) Given a pull request created before every other and merged after the target, it is found; given an old pull request merged before the target but updated since, it is not reported and does not stop the walk.
+2. (G1) Given a pull request created before every other and merged after the target, or in the same second, it is found; given an old pull request merged before the target but updated since, it is not reported and does not stop the walk.
 3. (G1) Given a walk that reaches the page cap, the decision is `blocked`, not revert-ready, and the reason names the cap.
 4. (G1) Given a later merge or a target with more than 100 changed files, the files past 100 take part in the check; given a file list that stays shorter than `changedFiles`, the decision is `blocked` with that pull request named.
 5. (G1) A sweep whose lookup fills its cap, or fails, says so in its summary line.
@@ -151,3 +153,9 @@ One phase: rollback core types and classifier, the rollback adapter, sweep and l
 ## Left for later
 
 The rows marked "Defect, left". Each loses evidence or coverage rather than reporting a wrong verdict: fewer runs or jobs can only move `attribute-failure` toward `inconclusive`, which is its abstention, and a connector ingests less.
+
+Also left:
+
+- A sweep that stops on a failed evaluation does not print the line for the pull requests it already handled. Their breadcrumbs are written.
+- When a milestone page cannot be read, the ticket is created without its milestone, as before.
+- The rollback and issue-fleet skills do not describe the new refusal reason or the `truncated` field.

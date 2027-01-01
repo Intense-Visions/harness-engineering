@@ -195,6 +195,25 @@ describe('listLaterMerges', () => {
     expect(new Set(later.items.map((m) => m.pr)).size).toBe(later.items.length);
   });
 
+  it('reads on past the first page when many pull requests moved to the front mid-walk', async () => {
+    const prs: FakePr[] = [
+      target(),
+      { number: 50, mergedAt: at(0.5), files: ['src/a.ts'] },
+      ...unrelated(250),
+    ];
+    platform(prs, (n) => {
+      // Moves ahead of page 2; before the front is read again, 150 others push it off page 1.
+      if (n === 2) prs[1]!.updatedAt = at(9000);
+      if (n === 4) for (const pr of prs.slice(2, 152)) pr.updatedAt = at(9999);
+    });
+    expect((await decide()).dependentMerges).toEqual([50]);
+  });
+
+  it('counts a pull request merged in the same second as the target', async () => {
+    platform([target(), { number: 50, mergedAt: MERGED, files: ['src/a.ts'] }]);
+    expect((await decide()).dependentMerges).toEqual([50]);
+  });
+
   it('pages the files of a later merge with more than 100', async () => {
     platform([
       target(['src/f222.ts']),

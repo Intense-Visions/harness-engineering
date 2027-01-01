@@ -62,6 +62,7 @@ export async function runRollbackEvaluate(
   const finalDecision: RollbackDecision = {
     ...decision,
     action: composed.action,
+    revertReady: decision.revertReady && composed.action !== 'blocked',
     ...(composed.reason !== undefined ? { reasons: [...decision.reasons, composed.reason] } : {}),
     ...(composed.prUrl ? { prUrl: composed.prUrl } : {}),
   };

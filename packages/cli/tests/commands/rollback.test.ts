@@ -167,6 +167,21 @@ describe('runRollbackEvaluate', () => {
   );
 
   it(
+    'is blocked and not revert-ready when the open-revert lookup was cut off',
+    withRoot(async (root) => {
+      const gh = fakeGh([]);
+      gh.findOpenRevertPr.mockResolvedValue({ complete: false, items: [], reason: 'limit filled' });
+      const d = await runRollbackEvaluate(
+        { pr: 42, trigger: 'signal' },
+        { io: fakeIo(), gh, root }
+      );
+      expect(d).toMatchObject({ action: 'blocked', revertReady: false });
+      expect(d.reasons.at(-1)).toContain('limit filled');
+      expect(gh.openPr).not.toHaveBeenCalled();
+    })
+  );
+
+  it(
     'dry-run prints the body, opens no PR, still writes a breadcrumb',
     withRoot(async (root) => {
       const io = fakeIo();

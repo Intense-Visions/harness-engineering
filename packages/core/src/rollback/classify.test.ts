@@ -237,6 +237,14 @@ describe('classifyRevert', () => {
       expect(d.reasons).toHaveLength(2);
     });
 
+    it('says the files were not read when none of them could be listed', async () => {
+      const d = await classifyRevert({ ...base, changedFiles: cut('0 of 40 files') }, fakeIo(true));
+      expect(d).toMatchObject({ action: 'blocked', revertReady: false });
+      expect(d.reasons).toEqual([
+        'could not read every changed file of the target PR: 0 of 40 files',
+      ]);
+    });
+
     it('a conflicting revert still wins as skipped', async () => {
       const d = await classifyRevert({ ...base, laterMerges: cut('cut off') }, fakeIo(false));
       expect(d.action).toBe('skipped');

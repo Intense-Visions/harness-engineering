@@ -69,8 +69,9 @@ export async function classifyRevert(
 ): Promise<RollbackDecision> {
   // #2: an empty changed-file set means the target could not be resolved to any
   // files — there is nothing to revert, so skip rather than silently propose.
+  // A list that was cut off is not an empty set: it blocks below, with its reason.
   const changedFiles = input.changedFiles.items;
-  if (changedFiles.length === 0) {
+  if (changedFiles.length === 0 && input.changedFiles.complete) {
     return {
       targetPr: input.targetPr,
       trigger: input.trigger,
