@@ -63,7 +63,7 @@ describe('composeRevertPr', () => {
     expect(gh.openPr).not.toHaveBeenCalled();
     expect(res.action).toBe('skipped');
     expect(res.prUrl).toBe('https://gh/pr/99');
-    expect(res.reason).toContain('already open');
+    expect(res.reason).toContain('already mentions');
   });
 
   it('opens nothing when the lookup was cut off without a match: it could be a duplicate', async () => {

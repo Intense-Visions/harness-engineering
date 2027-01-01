@@ -162,7 +162,7 @@ describe('runRollbackEvaluate', () => {
       expect(d.action).toBe('skipped');
       expect(gh.openPr).not.toHaveBeenCalled();
       expect(d.prUrl).toBe('https://gh/pr/99');
-      expect(d.reasons.at(-1)).toContain('already open');
+      expect(d.reasons.at(-1)).toContain('already mentions');
     })
   );
 

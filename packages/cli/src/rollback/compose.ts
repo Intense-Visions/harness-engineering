@@ -94,7 +94,7 @@ export async function composeRevertPr(
     return {
       action: 'skipped',
       ...(existing.url ? { prUrl: existing.url } : {}),
-      reason: `revert PR #${existing.number} is already open`,
+      reason: `open revert PR #${existing.number} already mentions this pull request`,
     };
   }
   if (!open.complete) {

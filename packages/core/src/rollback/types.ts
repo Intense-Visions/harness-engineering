@@ -46,7 +46,7 @@ export interface ClassifyInput {
   mergeSha: string;
   /** Files the target PR changed (used for dependency intersection + migration heuristic). */
   changedFiles: BoundedList<string>;
-  /** PRs merged after the target. Incomplete when any of them, or their files, were not read. */
+  /** PRs merged at or after the target's merge time. Incomplete when any of them, or their files, were not read. */
   laterMerges: BoundedList<LaterMerge>;
   /** Optional pre-computed blast-radius score (context only). */
   blastRadius?: number;

@@ -200,6 +200,29 @@ describe('GitHubIssuesSyncAdapter', () => {
       expect(JSON.parse(calls[2]![1].body).milestone).toBe(101);
     });
 
+    it('remembers a milestone it created while the milestone list could not be read', async () => {
+      const issue = { number: 43, html_url: 'https://github.com/owner/repo/issues/43' };
+      const fetchFn = mockFetchSequence(
+        { status: 403, body: {} },
+        { status: 201, body: { number: 7 } }, // the milestone is created
+        { status: 201, body: issue },
+        { status: 403, body: {} },
+        { status: 201, body: issue } // no second create: GitHub would refuse the title
+      );
+      const adapter = new GitHubIssuesSyncAdapter({
+        token: 'tok',
+        config: DEFAULT_CONFIG,
+        fetchFn,
+        maxRetries: 0,
+      });
+
+      await adapter.createTicket(makeFeature(), 'MVP');
+      await adapter.createTicket(makeFeature(), 'MVP');
+      const last = (fetchFn as ReturnType<typeof vi.fn>).mock.calls[4]!;
+      expect(last[0]).toMatch(/\/issues$/);
+      expect(JSON.parse(last[1].body).milestone).toBe(7);
+    });
+
     it('reads the milestones again after a page failed', async () => {
       const issue = { number: 43, html_url: 'https://github.com/owner/repo/issues/43' };
       const fetchFn = mockFetchSequence(

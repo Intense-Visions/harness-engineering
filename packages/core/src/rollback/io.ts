@@ -23,6 +23,6 @@ export interface RollbackIO {
   revertDryRun(mergeSha: string): Promise<{ clean: boolean; conflictPaths: string[] }>;
   /** Resolve a merged PR to its merge commit, changed files, and title. */
   resolveTarget(pr: number): Promise<ResolvedTarget>;
-  /** PRs merged after the target, with their changed-file sets (dependency check). */
+  /** PRs merged at or after the target's merge time, with their changed-file sets (dependency check). */
   listLaterMerges(pr: number): Promise<BoundedList<LaterMerge>>;
 }

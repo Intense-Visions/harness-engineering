@@ -119,7 +119,9 @@ export class GitHubIssuesSyncAdapter implements TrackerSyncAdapter {
   private readonly repo: string;
   private readonly retryOpts: { maxRetries: number; baseDelayMs: number };
   /** Cached GitHub milestone name -> ID mapping */
-  private milestoneCache: Map<string, number> | null = null;
+  private readonly milestones = new Map<string, number>();
+  /** Whether every page was read. Until then `milestones` holds only what was seen or created. */
+  private milestonesLoaded = false;
 
   constructor(options: GitHubAdapterOptions) {
     this.token = options.token;
@@ -138,12 +140,12 @@ export class GitHubIssuesSyncAdapter implements TrackerSyncAdapter {
 
   /**
    * Fetch all GitHub milestones, every page, and build the name -> ID cache. A walk that
-   * fails is not cached, so one bad response does not make milestones look absent for the
+   * fails is not taken as complete, so one bad response does not make milestones look absent for the
    * rest of the run.
    */
   private async loadMilestones(): Promise<Map<string, number>> {
-    if (this.milestoneCache) return this.milestoneCache;
-    const milestones = new Map<string, number>();
+    const { milestones } = this;
+    if (this.milestonesLoaded) return milestones;
     const perPage = 100;
 
     for (let page = 1; ; page++) {
@@ -159,7 +161,7 @@ export class GitHubIssuesSyncAdapter implements TrackerSyncAdapter {
       for (const m of data) milestones.set(m.title, m.number);
       if (data.length < perPage) break;
     }
-    this.milestoneCache = milestones;
+    this.milestonesLoaded = true;
     return milestones;
   }
 

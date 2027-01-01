@@ -40,7 +40,7 @@ Measured against this repository on 2026-12-31:
 
 Every decision below is a default taken under the operator's standing instruction.
 
-- **D1. Completeness is in the type.** A bounded read returns `BoundedList<T>`: `{ complete: true, items }` or `{ complete: false, items, reason }`. A `gh` failure is not an incomplete list: it throws, as today, except in the sweep lookup (D6). A caller cannot take `items` without the flag beside it, and a fixture that forgets it does not compile. Rejected: an optional `truncated?: boolean`, which a caller can ignore silently, the defect itself.
+- **D1. Completeness is in the type.** A bounded read returns `BoundedList<T>`: `{ complete: true, items }` or `{ complete: false, items, reason }`. A `gh` failure is not an incomplete list: it throws, as today, except in the sweep lookup (D6). The flag sits beside `items`, and a type-checked value without it does not compile; reading `items` without checking the flag still does, so each reader is tested. Rejected: an optional `truncated?: boolean`, which a caller can ignore silently, the defect itself.
 - **D2. Walk by update time over GraphQL, stop at the target's merge time.** Rejected: `gh pr list` with a bigger limit (creation order, whole history every time); `merged:>=` search (stops at 1,000 results, and the index lags behind a recent merge); `git log mergeSha..HEAD` (complete and local, but needs full history, a checkout of the right branch and a commit-to-pull-request mapping, and replaces the contract the issue asks to repair).
 - **D3. A hard cap stays: 20 pages, 2,000 pull requests.** A target older than that is refused as "could not read everything", not walked for minutes. The refusal names the cap.
 - **D4. Files over the inline 100 are read from the paginated REST list**, only for the target and for later merges whose `changedFiles` exceeds the files returned. If the list is still shorter than `changedFiles` (the 3,000 limit), the read is incomplete.
@@ -48,7 +48,7 @@ Every decision below is a default taken under the operator's standing instructio
 - **D6. The sweep keeps its cap of 100 pull requests per crossing, and says when it is reached.** Each forwarded pull request costs an evaluation and may open a revert pull request, so raising it is not a repair. A failed lookup is reported as a failed lookup, not as "no PRs in window". The sweep line also prints the reason for each pull request that was not proposed, since the scheduled run is where the refusal is read.
 - **D7. Fix the sites where truncation makes a verdict wrong; list the rest.** The sweep found more than eight defects.
 - **D8. `BoundedList` lives in the rollback module.** It has one consumer family. The tracker adapters already have `TruncatedFetchError` and return `Result`, so they fail the read instead.
-- **D9. The milestone walk has no cap.** It ends on a short page, like `fetchAllTickets` in the same class. A failed page is not cached, so one bad response does not make milestones look absent for the rest of the run.
+- **D9. The milestone walk has no cap.** It ends on a short page, like `fetchAllTickets` in the same class. A failed walk is not taken as complete, so one bad response does not make milestones look absent for the rest of the run.
 - **D10. A failed open-revert lookup stops the evaluation.** It used to read as "no existing revert pull request", so a failure could open a duplicate. It now throws, as a failed target lookup already does, and that ends a sweep.
 
 ## Sweep
@@ -58,7 +58,7 @@ Every decision below is a default taken under the operator's standing instructio
 | `cli/rollback/io.ts` `listLaterMerges`                                          | 100, creation order             | **Defect, fixed.** Paged by update time; capped at 2,000 and says so                                                                                                        |
 | `cli/rollback/io.ts` `resolveTarget` files                                      | 100 inline                      | **Defect, fixed.** Paged when over 100; incomplete past the platform maximum                                                                                                |
 | `cli/rollback/sweep.ts` `createPrResolver`                                      | 100                             | **Defect, fixed.** Capped and says so                                                                                                                                       |
-| `cli/commands/rollback.ts` `findOpenRevertPrNode`                               | 30 (the `gh` default, implicit) | **Defect, fixed.** 1,000; refuses to open a pull request if that fills without a match, since it could be a duplicate                                                       |
+| `cli/commands/rollback.ts` `findOpenRevertPrNodes`                              | 30 (the `gh` default, implicit) | **Defect, fixed.** 1,000; refuses to open a pull request if that fills without a match, since it could be a duplicate                                                       |
 | `core/roadmap/adapters/github-issues.ts` `loadMilestones`                       | 100                             | **Defect, fixed.** Paged                                                                                                                                                    |
 | `core/roadmap/tracker/adapters/github-http.ts` `search`                         | 1,000 (API)                     | **Defect, fixed.** Throws `TruncatedFetchError` when fewer items than `total_count` arrive                                                                                  |
 | `core/roadmap/tracker/adapters/linear.ts` `fetchAll`, `fetchHistory`            | 250                             | **Defect, fixed.** Paged by cursor                                                                                                                                          |
@@ -69,7 +69,7 @@ Every decision below is a default taken under the operator's standing instructio
 | `core/security/osv-client.ts` `queryOsv`                                        | first page                      | **Defect, fixed.** Paged by `next_page_token`. A page can be empty and still name a next one, and "no `MAL-*` advisory" is a verdict                                        |
 | `cli/ci/attribute-failure.ts` `listNearbyRuns`                                  | 5 pages, newest first           | Defect, left: past 500 runs in the window the nearest may be missed                                                                                                         |
 | `cli/ci/attribute-failure.ts` `listRunJobs`                                     | 100                             | Defect, left: a run with more than 100 jobs may hide the matching job                                                                                                       |
-| `cli/ci/attribute-failure.ts` `statusCheckRollup` of the pull request           | inline                          | Left. It only picks which failing checks to attribute; a check past the list is not attributed, and no verdict is given for it                                              |
+| `cli/ci/attribute-failure.ts` `statusCheckRollup` of the pull request           | inline                          | Left. It picks which failing checks to attribute, so the verdict covers only the checks `gh` returned; no cut-off was observed                                              |
 | `graph/connectors/SlackConnector.ts` history, replies                           | API default page                | Defect, left: older messages are not ingested and nothing says so                                                                                                           |
 | `graph/connectors/JiraConnector.ts` `fetchComments`                             | server default                  | Defect, left: depends on the server's page size                                                                                                                             |
 | `graph/connectors/MiroConnector.ts` board items                                 | API default page                | Defect, left: items past the first page are not ingested                                                                                                                    |
@@ -129,7 +129,7 @@ As described in the sweep table. `GitHubHttp.search` compares the items it colle
 - **Registrations required:** `BoundedList` exported from `packages/core/src/rollback/index.ts`; reference docs regenerated if they list it.
 - **Documentation updates:** the Post-Ship Rollback paragraph in `AGENTS.md`; a changeset for `core`, `cli`, `orchestrator` and `signals`.
 - **Architectural decisions:** none. The rule is not new; this applies it.
-- **Knowledge impact:** none beyond this document.
+- **Knowledge impact:** `docs/knowledge/cli/pre-launch-osv-guard.md` says what a partly read answer means.
 
 ## Success criteria
 
@@ -157,6 +157,8 @@ The rows marked "Defect, left". Each loses evidence or coverage rather than repo
 
 Also left:
 
+- The tracker search check compares counts, so a result that moves between pages during the read can offset a missing one.
+- The rollback breadcrumb records `blocked` without saying whether an incomplete read or a dependent merge caused it.
 - A sweep that stops on a failed evaluation does not print the line for the pull requests it already handled. Their breadcrumbs are written.
 - A sweep walks the later merges again for each pull request it forwards. A window of 100 pull requests can take over an hour, and a failed page ends the sweep. Reading the list once per sweep would fix both.
 - The open-revert lookup matches any mention of the pull request's number, so a revert of another pull request that mentions it can suppress the proposal, as before.
