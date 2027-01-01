@@ -9,6 +9,7 @@ import {
   buildSettingsHooks,
   buildHookCommand,
   mergeSettings,
+  outdatedHookCommands,
 } from '../../src/commands/hooks/init';
 import { listHooks } from '../../src/commands/hooks/list';
 import { removeHooks } from '../../src/commands/hooks/remove';
@@ -928,5 +929,75 @@ describe('addHooks', () => {
     const settings = JSON.parse(fs.readFileSync(path.join(claudeDir, 'settings.json'), 'utf-8'));
     expect(settings.permissions).toEqual({ allow: ['Read'] });
     expect(settings.hooks).toBeDefined();
+  });
+
+  it('installs the launcher, and records its hash only in a profile install', () => {
+    const launcher = path.join(tmpDir, '.harness', 'hooks', 'launch-hook.sh');
+    const profilePath = path.join(tmpDir, '.harness', 'hooks', 'profile.json');
+    addHooks('cost-tracker', tmpDir);
+    expect(fs.existsSync(launcher)).toBe(true);
+    expect(fs.existsSync(profilePath)).toBe(false);
+
+    initHooks({ profile: 'minimal', projectDir: tmpDir });
+    const installed = fs.readFileSync(profilePath, 'utf-8');
+    const fileHashes = JSON.parse(installed).fileHashes as Record<string, string>;
+    delete fileHashes['launch-hook.sh'];
+    fs.writeFileSync(profilePath, JSON.stringify({ profile: 'minimal', fileHashes }));
+    fs.rmSync(launcher);
+    addHooks('cost-tracker', tmpDir);
+    expect(JSON.parse(fs.readFileSync(profilePath, 'utf-8'))).toEqual(JSON.parse(installed));
+  });
+
+  it('keeps a hand-edited launcher', () => {
+    initHooks({ profile: 'minimal', projectDir: tmpDir });
+    const launcher = path.join(tmpDir, '.harness', 'hooks', 'launch-hook.sh');
+    fs.appendFileSync(launcher, '# mine\n');
+    addHooks('cost-tracker', tmpDir);
+    expect(fs.readFileSync(launcher, 'utf-8')).toMatch(/# mine\n$/);
+  });
+
+  it.each(outdatedHookCommands('sentinel-pre'))('replaces the earlier command %s', (old) => {
+    const claudeDir = path.join(tmpDir, '.claude');
+    fs.mkdirSync(claudeDir, { recursive: true });
+    const mine = { type: 'command', command: 'echo mine' };
+    const group = (matcher: string, command: string) => ({
+      matcher,
+      hooks: [{ type: 'command', command }],
+    });
+    const current = buildHookCommand('sentinel-pre');
+    fs.writeFileSync(
+      path.join(claudeDir, 'settings.json'),
+      JSON.stringify({
+        hooks: {
+          PreToolUse: [
+            { matcher: '*', hooks: [mine, { type: 'command', command: old, timeout: 5 }] },
+            group('*', current), // the duplicate an earlier `hooks add` could leave
+            group('Bash', old), // the same hook under a matcher the user chose
+          ],
+        },
+      })
+    );
+    addHooks('sentinel-pre', tmpDir);
+    const settings = JSON.parse(fs.readFileSync(path.join(claudeDir, 'settings.json'), 'utf-8'));
+    expect(settings.hooks.PreToolUse).toEqual([
+      { matcher: '*', hooks: [mine, { type: 'command', command: current, timeout: 5 }] },
+      group('Bash', current),
+    ]);
+  });
+
+  it('initHooks replaces every earlier command', () => {
+    const claudeDir = path.join(tmpDir, '.claude');
+    fs.mkdirSync(claudeDir, { recursive: true });
+    const PreToolUse = outdatedHookCommands('block-no-verify').map((command) => ({
+      matcher: 'Bash',
+      hooks: [{ type: 'command', command }],
+    }));
+    fs.writeFileSync(
+      path.join(claudeDir, 'settings.json'),
+      JSON.stringify({ hooks: { PreToolUse } })
+    );
+    initHooks({ profile: 'minimal', projectDir: tmpDir });
+    const settings = JSON.parse(fs.readFileSync(path.join(claudeDir, 'settings.json'), 'utf-8'));
+    expect(settings.hooks).toEqual(buildSettingsHooks('minimal'));
   });
 });

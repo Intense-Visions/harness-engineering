@@ -9,7 +9,7 @@ import {
   writeCodexNotifyHook,
   RETROSPECT_HOOK_ENTRY_NAME,
 } from '../../src/hooks/agent-retrospect';
-import { initHooks } from '../../src/commands/hooks/init';
+import { buildHookCommand, initHooks, outdatedHookCommands } from '../../src/commands/hooks/init';
 
 /**
  * Unit tests for the multi-agent session-retrospect wiring. Each writer must
@@ -101,6 +101,42 @@ describe('agent-retrospect writers', () => {
       expect(writeGeminiSessionEndHook(p, CMD)).toBe('installed');
       const cfg = JSON.parse(fs.readFileSync(p, 'utf-8'));
       expect(cfg.hooks.SessionEnd).toHaveLength(1);
+    });
+  });
+
+  describe('a command from an earlier CLI version', () => {
+    const write = (p: string, cfg: unknown) => {
+      fs.mkdirSync(path.dirname(p), { recursive: true });
+      fs.writeFileSync(p, JSON.stringify(cfg));
+    };
+    const read = (p: string) => JSON.parse(fs.readFileSync(p, 'utf-8'));
+    const theirs = { command: './theirs.sh' };
+
+    it('is replaced in place for Gemini', () => {
+      const p = path.join(dir, '.gemini', 'settings.json');
+      const [old] = outdatedHookCommands('session-retrospect-gemini');
+      const current = buildHookCommand('session-retrospect-gemini');
+      const entry = { type: 'command', command: old, name: RETROSPECT_HOOK_ENTRY_NAME };
+      write(p, { hooks: { SessionEnd: [{ hooks: [theirs, entry] }] } });
+      expect(writeGeminiSessionEndHook(p, current)).toBe('installed');
+      expect(read(p).hooks.SessionEnd).toEqual([
+        { hooks: [theirs, { ...entry, command: current }] },
+      ]);
+      expect(writeGeminiSessionEndHook(p, current)).toBe('skipped');
+    });
+
+    it('is replaced in place for Cursor, and a duplicate is removed', () => {
+      const p = path.join(dir, '.cursor', 'hooks.json');
+      const [old] = outdatedHookCommands('session-retrospect-cursor');
+      const current = buildHookCommand('session-retrospect-cursor');
+      const stop = [{ command: old }, theirs, { command: current }];
+      write(p, { version: 1, hooks: { stop, sessionEnd: [{ command: old }] } });
+      expect(writeCursorRetrospectHooks(p, current)).toBe('installed');
+      expect(read(p).hooks).toEqual({
+        stop: [{ command: current }, theirs],
+        sessionEnd: [{ command: current }],
+      });
+      expect(writeCursorRetrospectHooks(p, current)).toBe('skipped');
     });
   });
 

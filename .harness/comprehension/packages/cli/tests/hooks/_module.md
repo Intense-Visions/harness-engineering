@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/hooks'
-sourceHash: 'd20a07cf0a149df6df79a4d31b0ccf6448f95884c8f0104808bc1fc08e12d42b'
+sourceHash: 'aeb61315529cdffb4ca1dcfe0cbfde761025bc7e5b6381284db61581bef8abbd'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -52,7 +52,7 @@ export withoutSystemLocations
 
 ```
 import '../../../../scripts/lib/plugin-config.mjs'
-import { initHooks } from '../../src/commands/hooks/init'
+import { buildHookCommand, initHooks, outdatedHookCommands } from '../../src/commands/hooks/init'
 import { listHooks } from '../../src/commands/hooks/list'
 import { removeHooks } from '../../src/commands/hooks/remove'
 import { DEFAULT_REGEN_COMMAND, HOOK_BLOCK_BEGIN, HOOK_BLOCK_END, buildRegenBlock } from '../../src/commands/roadmap/install-hook'

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands/hooks'
-sourceHash: '44f38ebd38123fff88500add17af693138d55b0a36d6dc3b6cf6d9e04ebb9a60'
+sourceHash: '40cd5d1ea8c33d9d48646ec2e8cf760e07647aed2c55d3c13b963b7a4e2e7718'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -23,9 +23,9 @@ import { parseCodexNotifyPayload, retrospectLogLine, retrospectSession } from '.
 import { HOOK_LAUNCHER_FILE, supportFilesFor } from '../../hooks/support-files'
 import { logger } from '../../output/logger'
 import { createAddCommand } from './add'
-import { buildHookCommand, createInitCommand, resolveHookSourceDir, writeHooksModuleMarker } from './init'
+import { buildHookCommand, createInitCommand, hashHookContent, isLocallyModified, readRecordedHashes, resolveHookSourceDir, writeHooksGitattributes, writeHooksModuleMarker } from './init'
 import { createListCommand } from './list'
-import { stripHarnessHooks } from './owned-entries'
+import { replaceHookCommand, stripHarnessHooks } from './owned-entries'
 import { createRemoveCommand } from './remove'
 import { createRunCommand } from './run'
 import { Command } from 'commander'

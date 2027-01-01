@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/hooks'
-sourceHash: '16dbd078d3cdb743878dc75cfbce03100cc4df528b29a1805888c0b83bdf4a33'
+sourceHash: '11ea9ab32011a3a710b4920e2715f3f3af8a1ec5e7fd35d447179c0d80e60e95'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -65,6 +65,7 @@ export writeGeminiSessionEndHook
 ## Dependency Slice
 
 ```
+import { replaceHookCommand } from '../commands/hooks/owned-entries'
 import { parseHookInput, runFormatCheck } from './format-check.js'
 import { HOOK_SCRIPTS } from './profiles'
 import { readHookStdin } from './read-hook-stdin.js'

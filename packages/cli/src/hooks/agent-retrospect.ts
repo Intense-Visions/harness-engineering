@@ -31,6 +31,7 @@
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { replaceHookCommand } from '../commands/hooks/owned-entries';
 
 /** Stable identifier written into JSON hook entries so re-runs recognize ours. */
 export const RETROSPECT_HOOK_ENTRY_NAME = 'harness-session-retrospect';
@@ -131,7 +132,8 @@ function hasUnmergeableHooks(config: JsonObject, events: readonly string[]): boo
 
 /**
  * Wire the SessionEnd trigger into `.gemini/settings.json`. Preserves all other
- * settings and all other hook events; idempotent by name/command. An existing
+ * settings and all other hook events; idempotent by name/command, and an entry
+ * with the command of an earlier CLI version is updated in place. An existing
  * file that is not a JSON object is reported as a `conflict` and left untouched
  * rather than overwritten.
  */
@@ -147,7 +149,12 @@ export function writeGeminiSessionEndHook(
   if (!settings.hooks.SessionEnd) settings.hooks.SessionEnd = [];
 
   const sessionEnd = settings.hooks.SessionEnd as JsonObject[];
-  if (hasRetrospectEntry(sessionEnd, command)) {
+  const replaced = replaceHookCommand(sessionEnd, 'session-retrospect-gemini', command);
+  if (replaced === 'replaced') {
+    writeJsonObject(settingsPath, settings);
+    return 'installed';
+  }
+  if (replaced === 'current' || hasRetrospectEntry(sessionEnd, command)) {
     return 'skipped';
   }
 
@@ -162,7 +169,8 @@ export function writeGeminiSessionEndHook(
 
 /**
  * Wire the `stop` + `sessionEnd` triggers into `.cursor/hooks.json`. Preserves
- * the existing version and any other events/entries; idempotent by command. An
+ * the existing version and any other events/entries; idempotent by command, and an
+ * entry with the command of an earlier CLI version is updated in place. An
  * existing file that is not a JSON object is reported as a `conflict` and left
  * untouched rather than overwritten.
  */
@@ -181,7 +189,9 @@ export function writeCursorRetrospectHooks(
   for (const event of ['stop', 'sessionEnd'] as const) {
     if (!config.hooks[event]) config.hooks[event] = [];
     const entries = config.hooks[event] as JsonObject[];
-    if (!hasRetrospectEntry(entries, command)) {
+    const replaced = replaceHookCommand(entries, 'session-retrospect-cursor', command);
+    if (replaced === 'replaced') changed = true;
+    if (replaced === 'absent' && !hasRetrospectEntry(entries, command)) {
       entries.push({ command });
       changed = true;
     }

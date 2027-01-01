@@ -69,3 +69,49 @@ function stripEventGroups(groups: unknown[]): unknown[] | undefined {
   }
   return keptGroups.length === 0 && strippedGroup ? undefined : keptGroups;
 }
+
+export type ReplaceResult = 'absent' | 'current' | 'replaced';
+
+/** True when an entry runs the harness script `<name>.js`. */
+function runsHookScript(entry: unknown, name: string): entry is HookEntry {
+  return (
+    isHarnessHookEntry(entry) &&
+    ((entry as HookEntry).command as string).includes(`.harness/hooks/${name}.js`)
+  );
+}
+
+/** Filter one item of an event's list: a matcher group, or a bare entry. False drops the item. */
+function keepItem(item: unknown, keep: (entry: unknown, matcher: unknown) => boolean): boolean {
+  if (!isPlainObject(item) || !Array.isArray((item as MatcherGroup).hooks)) {
+    return keep(item, undefined);
+  }
+  const before = (item as MatcherGroup).hooks as unknown[];
+  const after = before.filter((entry) => keep(entry, item.matcher));
+  if (after.length !== before.length) item.hooks = after;
+  return after.length > 0 || before.length === 0;
+}
+
+/**
+ * Point every entry of one event's list that runs `<name>.js` at `command`, in
+ * place. The list holds matcher groups (Claude Code, Gemini) or bare entries
+ * (Cursor). An entry that would then repeat an earlier one under the same
+ * matcher is removed, with its group when that empties it; the same hook under
+ * another matcher is kept. Everything else, including a group of any other
+ * shape, is the user's and stays as it is.
+ */
+export function replaceHookCommand(list: unknown[], name: string, command: string): ReplaceResult {
+  const matchers = new Set<unknown>();
+  let changed = false;
+  const keepEntry = (entry: unknown, matcher: unknown): boolean => {
+    if (!runsHookScript(entry, name)) return true;
+    const repeated = matchers.has(matcher);
+    matchers.add(matcher);
+    if (repeated || entry.command !== command) changed = true;
+    entry.command = command;
+    return !repeated;
+  };
+  const kept = list.filter((item) => keepItem(item, keepEntry));
+  if (kept.length !== list.length) list.splice(0, list.length, ...kept);
+  if (matchers.size === 0) return 'absent';
+  return changed ? 'replaced' : 'current';
+}

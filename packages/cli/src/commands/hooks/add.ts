@@ -2,9 +2,18 @@ import { Command } from 'commander';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { HOOK_SCRIPTS } from '../../hooks/profiles';
-import { supportFilesFor } from '../../hooks/support-files';
+import { HOOK_LAUNCHER_FILE, supportFilesFor } from '../../hooks/support-files';
 import { logger } from '../../output/logger';
-import { buildHookCommand, resolveHookSourceDir, writeHooksModuleMarker } from './init';
+import {
+  buildHookCommand,
+  hashHookContent,
+  isLocallyModified,
+  readRecordedHashes,
+  resolveHookSourceDir,
+  writeHooksGitattributes,
+  writeHooksModuleMarker,
+} from './init';
+import { replaceHookCommand } from './owned-entries';
 
 const ALIASES: Record<string, string[]> = {
   sentinel: ['sentinel-pre', 'sentinel-post'],
@@ -26,14 +35,7 @@ function readJson(p: string): JsonObject {
 function registerHook(s: JsonObject, ev: string, matcher: string, name: string): void {
   if (!s.hooks[ev]) s.hooks[ev] = [];
   const cmd = buildHookCommand(name);
-  // A user's group may have any shape (#1931: harness owns only its own
-  // entries): one without a `hooks` list cannot hold this entry, so skip it.
-  const registered = (s.hooks[ev] as unknown[]).some(
-    (e) =>
-      Array.isArray((e as JsonObject | null)?.hooks) &&
-      (e as JsonObject).hooks.some((h: JsonObject | null) => h?.command === cmd)
-  );
-  if (!registered) {
+  if (replaceHookCommand(s.hooks[ev], name, cmd) === 'absent') {
     s.hooks[ev].push({ matcher, hooks: [{ type: 'command', command: cmd }] });
   }
 }
@@ -58,6 +60,24 @@ function assertMergeable(settings: JsonObject, events: string[]): void {
   }
 }
 
+/**
+ * Install or refresh the launcher the generated commands start hooks through,
+ * keeping one the adopter edited by hand.
+ */
+function installLauncher(srcDir: string, destDir: string): void {
+  const dest = path.join(destDir, HOOK_LAUNCHER_FILE);
+  const profilePath = path.join(destDir, 'profile.json');
+  const hashes = readRecordedHashes(profilePath);
+  if (fs.existsSync(dest) && isLocallyModified(HOOK_LAUNCHER_FILE, dest, hashes)) return;
+  const content = fs.readFileSync(path.join(srcDir, HOOK_LAUNCHER_FILE));
+  fs.writeFileSync(dest, content);
+  // Record the hash only beside the others: without them this is not a profile install.
+  if (Object.keys(hashes).length === 0) return;
+  const fileHashes = { ...hashes, [HOOK_LAUNCHER_FILE]: hashHookContent(content) };
+  const profile = readJson(profilePath);
+  fs.writeFileSync(profilePath, JSON.stringify({ ...profile, fileHashes }, null, 2) + '\n');
+}
+
 export function addHooks(hookName: string, projectDir: string): AddResult {
   const names = ALIASES[hookName] ?? [hookName];
   const result: AddResult = { added: [], alreadyInstalled: [], notFound: [] };
@@ -77,6 +97,8 @@ export function addHooks(hookName: string, projectDir: string): AddResult {
   // Declare the hooks dir as ESM so Node doesn't reparse each copied .js hook
   // and warn (MODULE_TYPELESS_PACKAGE_JSON) in CommonJS-default adopters.
   writeHooksModuleMarker(destDir);
+  writeHooksGitattributes(destDir);
+  installLauncher(srcDir, destDir);
   fs.mkdirSync(claudeDir, { recursive: true });
 
   for (const name of names) {

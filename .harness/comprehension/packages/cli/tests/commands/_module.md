@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/commands'
-sourceHash: '70e4fab65c1500b30f44dbe5ce8fc97d0a464737db7ccfd294177d264d3adbbb'
+sourceHash: '7d7dfaa8ebb05a711da7c4a47afb52e4610d738573efad69726af873ca2a1f2b'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -381,7 +381,7 @@ import { createHolidayConfidenceCommand } from '../../src/commands/holiday-confi
 import '../../src/commands/holiday-confidence.js'
 import { addHooks } from '../../src/commands/hooks/add'
 import { createHooksCommand } from '../../src/commands/hooks/index'
-import { buildHookCommand, buildSettingsHooks, initHooks, mergeSettings } from '../../src/commands/hooks/init'
+import { buildHookCommand, buildSettingsHooks, initHooks, mergeSettings, outdatedHookCommands } from '../../src/commands/hooks/init'
 import { listHooks } from '../../src/commands/hooks/list'
 import { removeHooks } from '../../src/commands/hooks/remove'
 import { runImpactPreview } from '../../src/commands/impact-preview'
