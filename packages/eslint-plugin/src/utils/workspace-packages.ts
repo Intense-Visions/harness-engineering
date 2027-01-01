@@ -62,13 +62,13 @@ interface WorkspaceCacheEntry {
  */
 const workspaceCache = new Map<string, WorkspaceCacheEntry>();
 
-/** Directory to the workspace root above it, cached for the same lifetime. */
-const workspaceRootCache = new Map<string, string | null>();
+/** Directory to the workspace roots above it, cached for the same lifetime. */
+const workspaceRootsCache = new Map<string, string[]>();
 
 /** Clear the workspace cache (for a new import graph, and for testing). */
 export function clearWorkspaceCache(): void {
   workspaceCache.clear();
-  workspaceRootCache.clear();
+  workspaceRootsCache.clear();
 }
 
 function readJson(file: string): PackageManifest | null {
@@ -115,31 +115,23 @@ function isWorkspaceRoot(dir: string): boolean {
   return readJson(path.join(dir, 'package.json'))?.workspaces !== undefined;
 }
 
+function rootsFrom(dir: string): string[] {
+  const cached = workspaceRootsCache.get(dir);
+  if (cached) return cached;
+  const parent = path.dirname(dir);
+  const outer = parent === dir ? [] : rootsFrom(parent);
+  const roots = isWorkspaceRoot(dir) ? [dir, ...outer] : outer;
+  workspaceRootsCache.set(dir, roots);
+  return roots;
+}
+
 /**
- * The workspace a file belongs to: its nearest ancestor directory with a
- * `pnpm-workspace.yaml`, or a `package.json` with a `workspaces` field.
+ * The workspace roots above a file, nearest first: every ancestor directory with a
+ * `pnpm-workspace.yaml`, or a `package.json` with a `workspaces` field. There can be
+ * more than one, because a member may carry a `workspaces` field of its own.
  */
-export function findWorkspaceRoot(filePath: string): string | null {
-  const visited: string[] = [];
-  let root: string | null = null;
-  let dir = path.dirname(path.resolve(filePath));
-  for (;;) {
-    const cached = workspaceRootCache.get(dir);
-    if (cached !== undefined) {
-      root = cached;
-      break;
-    }
-    visited.push(dir);
-    if (isWorkspaceRoot(dir)) {
-      root = dir;
-      break;
-    }
-    const parent = path.dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-  for (const seen of visited) workspaceRootCache.set(seen, root);
-  return root;
+export function findWorkspaceRoots(filePath: string): string[] {
+  return rootsFrom(path.dirname(path.resolve(filePath)));
 }
 
 function listDirs(dir: string): string[] {
@@ -153,7 +145,8 @@ function listDirs(dir: string): string[] {
   }
 }
 
-const joinRel = (rel: string, child: string): string => (rel ? `${rel}/${child}` : child);
+/** Join and normalise, so that a `..` segment gives a known directory, not a new name. */
+const joinRel = (rel: string, child: string): string => path.posix.join(rel, child);
 
 /**
  * `rel` plus every directory below it (the `**` segment: zero or more dirs). Like the
@@ -198,7 +191,7 @@ function expandDirGlob(rootDir: string, glob: string): string[] {
     // A Set: several `**` segments reach the same directory in many ways.
     current = [...new Set(current.flatMap((rel) => expandSegment(rootDir, rel, segment)))];
   }
-  return current.filter((r) => r.length > 0);
+  return current.filter((r) => r !== '' && r !== '.');
 }
 
 /**
@@ -211,7 +204,10 @@ export function loadWorkspacePackages(rootDir: string): Map<string, WorkspacePac
   const include = globs
     .filter((g) => !g.startsWith('!'))
     .flatMap((g) => minimatch.braceExpand(normalizeGlob(g)));
-  const exclude = globs.filter((g) => g.startsWith('!')).map((g) => normalizeGlob(g.slice(1)));
+  // Matched against the manifest, as pnpm does: `**/test/**` also excludes `a/test`.
+  const exclude = globs
+    .filter((g) => g.startsWith('!'))
+    .map((g) => `${normalizeGlob(g.slice(1))}/package.json`);
 
   const packages = new Map<string, WorkspacePackage>();
   if (include.length === 0) return packages;
@@ -222,7 +218,7 @@ export function loadWorkspacePackages(rootDir: string): Map<string, WorkspacePac
   };
   for (const pattern of include) {
     const dirs = expandDirGlob(rootDir, pattern)
-      .filter((d) => !exclude.some((ex) => minimatch(d, ex)))
+      .filter((d) => !exclude.some((ex) => minimatch(`${d}/package.json`, ex)))
       .sort();
     for (const rel of dirs) add(path.join(rootDir, rel));
   }

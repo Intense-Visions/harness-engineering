@@ -182,6 +182,18 @@ describe('no-circular-deps through the ESLint engine', () => {
     expect(Object.values(messages)).toEqual([[], []]);
   });
 
+  it('reports a cycle through a member that has a workspaces field itself', async () => {
+    const a = 'packages/a/src/index.ts';
+    const b = 'packages/b/src/index.ts';
+    const manifest = { name: '@fixture/a', main: './dist/index.js', workspaces: ['plugins/*'] };
+    const messages = await lint({
+      'packages/a/package.json': JSON.stringify(manifest),
+      [a]: "import '@fixture/b';\n",
+      [b]: "import '@fixture/a';\n",
+    });
+    expect(messages).toEqual({ [a]: [cycle(a, b, a)], [b]: [cycle(b, a, b)] });
+  });
+
   it('follows the name of the workspace root package', async () => {
     const messages = await lint({
       'package.json': JSON.stringify({ name: 'root-package' }),

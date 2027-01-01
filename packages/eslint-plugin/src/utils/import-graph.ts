@@ -13,7 +13,7 @@ import type * as ts from 'typescript';
 import { isFile, readText, realPath, SOURCE_EXTS, statFile } from './source-files';
 import {
   clearWorkspaceCache,
-  findWorkspaceRoot,
+  findWorkspaceRoots,
   resolveWorkspaceImport,
 } from './workspace-packages';
 
@@ -105,8 +105,11 @@ function findTarget(specifier: string, fromFile: string): string | null {
     return relativeCandidates(specifier, fromFile).find(isFile) ?? null;
   }
   if (isBuiltin(specifier)) return null; // wins over a package of the same name
-  const root = findWorkspaceRoot(fromFile);
-  return root ? resolveWorkspaceImport(specifier, root) : null;
+  for (const root of findWorkspaceRoots(fromFile)) {
+    const found = resolveWorkspaceImport(specifier, root);
+    if (found) return found;
+  }
+  return null;
 }
 
 /** `resolveImport` without the expiry check, which would replace a graph being built. */
@@ -124,7 +127,7 @@ function resolveInSnapshot(
   return real;
 }
 
-/** Whether the file is JavaScript, where no compiler erases an empty `{}` list. */
+/** Whether the file is JavaScript: run as written, it loads the module of an empty list. */
 export function isJavaScript(filePath: string): boolean {
   return /\.[cm]?jsx?$/.test(filePath);
 }

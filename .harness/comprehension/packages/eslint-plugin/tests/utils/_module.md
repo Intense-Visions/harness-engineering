@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/eslint-plugin/tests/utils'
-sourceHash: 'ac1bcacd293a9ebe3d22879371ff1cea5e12ceef9f78d42a23ad9657169a2797'
+sourceHash: '72bd0442b6643aa95ae76bbe8a2047accae10d5df38a187b3badff7bcf24cc6d'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -31,7 +31,7 @@ import { clearImportGraph, findImportCycle, resolveImport } from '../../src/util
 import { getLayerForFile, matchesPattern, normalizePath, resolveImportPath } from '../../src/utils/path-utils'
 import { HarnessConfigSchema, Layer } from '../../src/utils/schema'
 import { readText, realPath } from '../../src/utils/source-files'
-import { clearWorkspaceCache, findWorkspaceRoot, loadWorkspacePackages, parsePnpmWorkspacePackages, resolveWorkspaceImport, resolveWorkspaceSpecifier, splitBareSpecifier } from '../../src/utils/workspace-packages'
+import { clearWorkspaceCache, findWorkspaceRoots, loadWorkspacePackages, parsePnpmWorkspacePackages, resolveWorkspaceImport, resolveWorkspaceSpecifier, splitBareSpecifier } from '../../src/utils/workspace-packages'
 import { Files, createWorkspace, removeWorkspace, writeFiles } from '../helpers/lint-workspace'
 import { parse } from '@typescript-eslint/parser'
 import { TSESTree } from '@typescript-eslint/utils'

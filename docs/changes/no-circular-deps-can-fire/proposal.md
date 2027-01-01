@@ -116,7 +116,7 @@ Failure behaviour: a file that is only reached through imports never aborts the 
 
 ### `src/utils/workspace-packages.ts`
 
-`findWorkspaceRoot(filePath)`: the nearest ancestor with a `pnpm-workspace.yaml`, or a `package.json` with a `workspaces` field. Cached with the existing workspace cache.
+`findWorkspaceRoots(filePath)`: every ancestor with a `pnpm-workspace.yaml`, or a `package.json` with a `workspaces` field, nearest first. A specifier is looked up in each until one knows it, because a member can carry a `workspaces` field of its own. Cached with the existing workspace cache.
 
 `pnpm-workspace.yaml` is read with the `yaml` package, which the other packages here already use. The hand-written reader it replaces missed valid layouts without a word, and every member it drops hides the cycles through it (D7). As in pnpm, `**` stays out of dot directories and the root package is a member. `no-layer-violation` shares the resolver, so it finds these packages too.
 

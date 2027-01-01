@@ -28,10 +28,9 @@ function extractFunctionDeclaration(
  * one (`!src/internal/**`) excludes through either, so it must hold for both.
  */
 function isFileInBoundary(filename: string, patterns: string[]): boolean {
-  const candidates = [
-    normalizePath(filename, getConfigRoot(filename) ?? undefined),
-    normalizePath(filename),
-  ];
+  const fromRoot = normalizePath(filename, getConfigRoot(filename) ?? undefined);
+  // From the project path: the directories above the project may hold a `src/` too.
+  const candidates = [fromRoot, normalizePath(`/${fromRoot}`)];
   return patterns.some((pattern) => {
     const matches = (file: string): boolean => matchesPattern(file, pattern);
     return pattern.startsWith('!') ? candidates.every(matches) : candidates.some(matches);

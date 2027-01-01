@@ -52,3 +52,17 @@ it.each(['!packages/app/src/internal/**', '!src/internal/**'])(
     });
   }
 );
+
+it('require-boundary-schema matches src/ patterns in a project below another src/', async () => {
+  root = createWorkspace({
+    'src/project/harness.config.json': JSON.stringify({
+      version: 1,
+      boundaries: { requireSchema: ['src/api/**'] },
+    }),
+    'src/project/packages/app/src/api/users.ts':
+      'export function create(input: unknown) {\n  return input;\n}\n',
+  });
+  const engine = createEngine(root, { '@harness-engineering/require-boundary-schema': 'error' });
+  const messages = messagesByFile(root, await engine.lintFiles(['.']));
+  expect(Object.values(messages).flat()).toHaveLength(1);
+});

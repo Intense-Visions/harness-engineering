@@ -5,7 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import {
   clearWorkspaceCache,
-  findWorkspaceRoot,
+  findWorkspaceRoots,
   loadWorkspacePackages,
   parsePnpmWorkspacePackages,
   resolveWorkspaceImport,
@@ -99,6 +99,13 @@ describe('workspace globs', () => {
   });
   it('expands braces, across segments too', () => {
     expect(members("['packages/{a,c/d}']")).toEqual(['packages/a', 'packages/c/d']);
+  });
+  it('excludes the directory an exclusion ends in', () => {
+    expect(members("['**', '!**/b/**', '!packages/c/*']")).toEqual(['packages/a']);
+  });
+  it('visits each directory once when a pattern goes back up', () => {
+    const pattern = Array(12).fill('*/..').join('/');
+    expect(members(`['${pattern}/packages/*']`)).toEqual(['packages/a', 'packages/b']);
   });
   it('takes a pattern and an exclusion with extra slashes', () => {
     const slashes = '/'.repeat(300_000);
@@ -274,7 +281,7 @@ describe('manifest shapes', () => {
   });
 });
 
-describe('findWorkspaceRoot', () => {
+describe('findWorkspaceRoots', () => {
   let tmp: string;
   beforeEach(() => {
     clearWorkspaceCache();
@@ -290,15 +297,22 @@ describe('findWorkspaceRoot', () => {
 
   it('finds the nearest ancestor with a pnpm-workspace.yaml', () => {
     fs.writeFileSync(path.join(tmp, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
-    expect(findWorkspaceRoot(file())).toBe(tmp);
+    expect(findWorkspaceRoots(file())).toEqual([tmp]);
   });
 
   it('finds the nearest ancestor whose package.json has workspaces', () => {
     fs.writeFileSync(path.join(tmp, 'package.json'), '{"workspaces":["packages/*"]}');
-    expect(findWorkspaceRoot(file())).toBe(tmp);
+    expect(findWorkspaceRoots(file())).toEqual([tmp]);
   });
 
-  it('returns null outside a workspace', () => {
-    expect(findWorkspaceRoot(file())).toBeNull();
+  it('finds the outer root of a member that has workspaces itself', () => {
+    fs.writeFileSync(path.join(tmp, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+    const member = path.join(tmp, 'packages', 'a');
+    fs.writeFileSync(path.join(member, 'package.json'), '{"name":"a","workspaces":[]}');
+    expect(findWorkspaceRoots(file())).toEqual([member, tmp]);
+  });
+
+  it('returns nothing outside a workspace', () => {
+    expect(findWorkspaceRoots(file())).toEqual([]);
   });
 });

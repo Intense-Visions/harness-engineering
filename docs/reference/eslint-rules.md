@@ -185,9 +185,10 @@ import { SharedType } from './types'; // No cycle — depends on a shared module
 **Not reported:**
 
 - Type-only imports and exports (`import type`, `export type`, or a list that is empty or where every name is marked `type`). `harness check-deps` does count them, so it can report a cycle this rule does not. The compiler erases `import type` and `export type` always, but with `verbatimModuleSyntax` it keeps `import { type A } from './x'` as `import {} from './x'`, which still loads the module. The rule does not read `tsconfig`, so it misses that cycle: with that option on, write `import type` instead. In a JavaScript file an empty list counts as an import.
-- Cycles into a workspace package whose source file cannot be found from its manifest: a wildcard `exports` entry (`"./*"`) that maps to anything but `src/*`, or a root `index.ts` that no field names. If a compiled `index.js` that the manifest names lies next to `index.ts`, the `.js` file is followed.
+- Cycles into a workspace package whose source file cannot be found from its manifest: a wildcard `exports` entry (`"./*"`) that maps to anything but `src/*` or a build directory such as `dist/*`, or a root `index.ts` that no field names. If a compiled `index.js` that the manifest names lies next to `index.ts`, the `.js` file is followed.
 - Imports in declaration files (`.d.ts`): nothing in them is loaded.
 - Imports nested in `declare module` or a namespace: the compiler erases them.
+- Cycles between packages when `pnpm-workspace.yaml` is not valid YAML: no members are known.
 - Files that are not TypeScript or JavaScript (`.vue`, `.svelte`), and a directory import that relies on the directory's own `package.json`: they are not followed.
 - `tsconfig` `paths` aliases, `package.json` `imports` (`#name`), dynamic `import()` and `require()` calls: they are not followed.
 - Workspace packages whose source is in `lib/`, `build/` or `out/`: those directories count as build output, and only their `src/` counterpart is followed.
