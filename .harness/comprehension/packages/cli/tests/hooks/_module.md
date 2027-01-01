@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/hooks'
-sourceHash: 'f9f99ecf0bfde7ddc5d53026bb057067f0568b4ec5598c5619239c9d879b07b8'
+sourceHash: 'b7c894f233074ec6b241bab5e285094d9eab7062e6ed9f2d3816acd94ae56737'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent

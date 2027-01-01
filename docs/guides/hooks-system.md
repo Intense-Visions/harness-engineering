@@ -83,7 +83,7 @@ Runs the project's formatter or linter after every file edit. Detects the active
 3. **Ruff** -- `.ruff.toml` or `ruff.toml`
 4. **gofmt** -- any `.go` file (detected by extension, not config)
 
-Violations are reported as warnings on stderr. The hook never blocks -- it alerts the agent to formatting issues so it can self-correct. (Renamed from `quality-gate.js`: the old name implied enforcement the hook never provided. For real blocking, use `strict-quality-gate` below.)
+Only the edited file is checked. Violations are returned to the agent as `additionalContext` so it can self-correct; the hook never blocks. (Renamed from `quality-gate.js`: the old name implied enforcement the hook never provided. For real blocking, use `strict-quality-gate` below.)
 
 Detection is shared with `strict-quality-gate` through a support module, `format-check.js`, which the installer ships alongside whichever quality hook is active.
 

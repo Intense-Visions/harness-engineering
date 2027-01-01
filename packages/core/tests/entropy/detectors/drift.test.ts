@@ -542,6 +542,39 @@ describe('drift detector — issue #1342/#1332 regressions', () => {
     expect(structureDrifts).toHaveLength(0);
   });
 
+  it('ignores links in fenced blocks and still checks real ones with CRLF line endings', async () => {
+    await writeFile(
+      join(projectDir1342, 'docs', 'guide.md'),
+      [
+        '# Guide',
+        '',
+        '```markdown',
+        '[sample](./quoted-missing.md)',
+        '```',
+        '',
+        '[real](./really-missing.md)',
+        '',
+      ].join('\r\n')
+    );
+
+    const drifts = await structureDriftFor();
+    expect(drifts.map((d) => d.reference)).toEqual(['./really-missing.md']);
+  });
+
+  it('does not treat a heading inside a CRLF fenced block as an anchor', async () => {
+    await writeFile(
+      join(projectDir1342, 'docs', 'index.md'),
+      '[quoted](./page.md#quoted)\r\n[after](./page.md#after)\r\n'
+    );
+    await writeFile(
+      join(projectDir1342, 'docs', 'page.md'),
+      ['# Page', '', '```markdown', '# Quoted', '```', '', '## After', ''].join('\r\n')
+    );
+
+    const drifts = await structureDriftFor();
+    expect(drifts.map((d) => d.reference)).toEqual(['./page.md#quoted']);
+  });
+
   it('does not expose the inner half of a 4-tick fence wrapping a 3-tick fence', async () => {
     await writeFile(
       join(projectDir1342, 'docs', 'guide.md'),

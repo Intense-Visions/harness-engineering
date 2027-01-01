@@ -5,8 +5,10 @@ export const DEFAULT_TOKEN_BUDGET = 4000;
 /** Chars per token estimate — matches spec's `chars/4` formula. */
 const CHARS_PER_TOKEN = 4;
 
-/** Truncation marker appended when lines are cut. */
-const TRUNCATION_MARKER = '\n[truncated — prioritized truncation applied]';
+/** Marker appended when content is cut. Lines are picked by score, so gaps can be anywhere. */
+function truncationMarker(kept: number, total: number): string {
+  return `\n[truncated — kept ${kept} of ${total} lines; gaps can be anywhere above]`;
+}
 
 /**
  * Priority score for a line of text.
@@ -83,15 +85,17 @@ export class TruncationStrategy implements CompactionStrategy {
     const lines = content.split('\n');
 
     // Reserve space for the marker, but never let it consume more than half the budget
-    const markerCost = Math.min(TRUNCATION_MARKER.length, Math.floor(charBudget / 2));
+    const longestMarker = truncationMarker(lines.length, lines.length).length;
+    const markerCost = Math.min(longestMarker, Math.floor(charBudget / 2));
     const available = Math.max(charBudget - markerCost, 0);
 
     const kept = selectLines(lines, available);
     const body = kept.map((k) => k.line).join('\n');
 
     // Only append marker if we actually have room for it
-    if (charBudget - body.length >= TRUNCATION_MARKER.length) {
-      return body + TRUNCATION_MARKER;
+    const marker = truncationMarker(kept.length, lines.length);
+    if (charBudget - body.length >= marker.length) {
+      return body + marker;
     }
     return body;
   }

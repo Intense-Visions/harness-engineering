@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/commands'
-sourceHash: 'd34569b8b118c9b8fcd0bcb8a42c3bd39ca672f075e6d799166fce4f41810b8d'
+sourceHash: 'bced599b4507053c44fe33ae767e8b381cea9c46b440b7a6f9c4a59d9c3dbf4c'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
