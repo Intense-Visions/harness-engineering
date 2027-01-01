@@ -23,6 +23,13 @@ function isErasedExport(node: TSESTree.ExportNamedDeclaration): boolean {
   return node.specifiers.length > 0 && node.specifiers.every((s) => s.exportKind === 'type');
 }
 
+/** What `import x = require('./x')` loads; `null` for a type-only or namespace alias. */
+function importEqualsSource(node: TSESTree.TSImportEqualsDeclaration): TSESTree.Node | null {
+  const reference = node.moduleReference;
+  if (node.importKind === 'type' || reference.type !== 'TSExternalModuleReference') return null;
+  return reference.expression;
+}
+
 export default createRule<[], MessageIds>({
   name: 'no-circular-deps',
   meta: {
@@ -60,9 +67,7 @@ export default createRule<[], MessageIds>({
         if (node.exportKind !== 'type') check(node, node.source);
       },
       TSImportEqualsDeclaration(node) {
-        const reference = node.moduleReference;
-        if (node.importKind === 'type' || reference.type !== 'TSExternalModuleReference') return;
-        check(node, reference.expression);
+        check(node, importEqualsSource(node));
       },
     };
   },
