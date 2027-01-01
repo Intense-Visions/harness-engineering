@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/hooks'
-sourceHash: '2fa0103c017738bae8d5b99c6fea178334648df93d67f5ee63c442c779ef4e40'
+sourceHash: 'b5bef4545b238f6ef701535b5f3fe5c2882824e79b62e7c4b2fef498f49e44aa'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -36,11 +36,13 @@ members:
 ## Interface Contract
 
 ```ts
+export HOOK_LAUNCHER_FILE
 export HOOK_SCRIPTS
 export HOOK_SUPPORT_FILES
 export PROFILES
 export RETROSPECT_HOOK_ENTRY_NAME
 export detectFormatter
+export hookLaunchKind
 export installAgentRetrospectHooks
 export isRetrospectionEnabled
 export parseCodexNotifyPayload

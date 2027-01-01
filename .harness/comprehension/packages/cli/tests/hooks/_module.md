@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/hooks'
-sourceHash: 'a38e27dba1b9f76bc245a1d6fb4c413b762388c07cbbc20c57429727f54d189c'
+sourceHash: '41cca6a1d76f6f6ab425b8058bc28c7f66fdb1fbe01f2098ffb85623fc1777f2'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -16,6 +16,8 @@ members:
     'format-check.test.ts',
     'hooks-cli-integration.test.ts',
     'integration.test.ts',
+    'launch-fixture.ts',
+    'launch-hook.test.ts',
     'pre-commit-cicheck-gate.e2e.test.ts',
     'pre-commit-dogfood-managed-block.test.ts',
     'pre-commit-log-isolation.e2e.test.ts',
@@ -40,7 +42,8 @@ members:
 ## Interface Contract
 
 ```ts
-
+export createLaunchFixture
+export withoutSystemLocations
 ```
 
 ## Dependency Slice
@@ -53,12 +56,13 @@ import { removeHooks } from '../../src/commands/hooks/remove'
 import { DEFAULT_REGEN_COMMAND, HOOK_BLOCK_BEGIN, HOOK_BLOCK_END, buildRegenBlock } from '../../src/commands/roadmap/install-hook'
 import { RETROSPECT_HOOK_ENTRY_NAME, installAgentRetrospectHooks, writeCodexNotifyHook, writeCursorRetrospectHooks, writeGeminiSessionEndHook } from '../../src/hooks/agent-retrospect'
 import { detectFormatter, runFormatCheck } from '../../src/hooks/format-check.js'
-import { HOOK_SCRIPTS, PROFILES } from '../../src/hooks/profiles'
+import { HOOK_SCRIPTS, HookProfile, PROFILES, hookLaunchKind } from '../../src/hooks/profiles'
 import { HOOK_SCRIPTS, PROFILES } from '../../src/hooks/profiles.js'
 import { parseCodexNotifyPayload } from '../../src/hooks/session-retrospect-core.js'
-import { SPAWN_BOUND, exitStatusOf } from '../e2e/support/spawn-bound'
+import { SPAWN_BOUND, exitStatusOf, spawnSyncOrThrow } from '../e2e/support/spawn-bound'
+import { LaunchFixture, createLaunchFixture } from './launch-fixture'
 import { RoadmapMeta, Shard, parseRoadmap, serializeMeta, serializeShard } from '@harness-engineering/core'
-import { execFile, execFileSync, execSync, spawn, spawnSync } from 'node:child_process'
+import { SpawnSyncReturns, execFile, execFileSync, execSync, spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { chmodSync, closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import * as fs from 'node:fs'
