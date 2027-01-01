@@ -67,6 +67,7 @@ describe('no-circular-deps through the ESLint engine', () => {
     ['export { }', "export { y } from './y';\n"],
     ['side-effect import', "import './y';\n"],
     ['import = require', "import y = require('./y');\nexport { y };\n"],
+    ['export import = require', "export import y = require('./y');\n"],
     ['a list with one value', "import { type T, y } from './y';\nexport const z: T = y;\n"],
   ])('reports a cycle closed by %s', async (_name, statement) => {
     const x = 'packages/a/src/x.ts';
@@ -129,6 +130,21 @@ describe('no-circular-deps through the ESLint engine', () => {
       'packages/a/src/y.ts': "import { X } from './x';\nexport type Y = X | 1;\n",
     });
     expect(messages).toEqual({ 'packages/a/src/x.ts': [], 'packages/a/src/y.ts': [] });
+  });
+
+  it.each([
+    ["declare module 'ambient'", "import { b } from '@fixture/b';"],
+    ["declare module 'ambient'", "export * from '@fixture/b';"],
+    ['declare namespace Ambient', "import b = require('@fixture/b');"],
+    ['declare namespace Ambient', "export import b = require('@fixture/b');"],
+  ])('ignores an import nested in %s: %s', async (block, statement) => {
+    const a = 'packages/a/src/index.ts';
+    const b = 'packages/b/src/index.ts';
+    const messages = await lint({
+      [a]: `${block} {\n  ${statement}\n}\nexport const a = 1;\n`,
+      [b]: "export { a as b } from '@fixture/a';\n",
+    });
+    expect(messages).toEqual({ [a]: [], [b]: [] });
   });
 
   it('treats a missing target and an external package as no edge', async () => {

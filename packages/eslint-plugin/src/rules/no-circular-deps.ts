@@ -30,6 +30,16 @@ function importEqualsSource(node: TSESTree.TSImportEqualsDeclaration): TSESTree.
   return reference.expression;
 }
 
+/**
+ * Whether a statement stands at the top of its file. An import nested in
+ * `declare module` or a namespace is erased, and the graph does not hold it.
+ */
+function isTopLevel(node: TSESTree.Node): boolean {
+  // `export import x = require('./x')` is wrapped in an export.
+  const statement = node.parent?.type === 'ExportNamedDeclaration' ? node.parent : node;
+  return statement.parent?.type === 'Program';
+}
+
 export default createRule<[], MessageIds>({
   name: 'no-circular-deps',
   meta: {
@@ -49,6 +59,7 @@ export default createRule<[], MessageIds>({
 
     function check(node: TSESTree.Node, source: TSESTree.Node | null): void {
       if (source?.type !== 'Literal' || typeof source.value !== 'string') return;
+      if (!isTopLevel(node)) return;
       const target = resolveImport(source.value, context.filename);
       const cycle = target && findImportCycle(currentFile, target);
       if (!cycle) return;
