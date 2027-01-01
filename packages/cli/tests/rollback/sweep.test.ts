@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { SignalPoint } from '@harness-engineering/signals';
-import type { RollbackDecision } from '@harness-engineering/core';
+import type { BoundedList, RollbackDecision } from '@harness-engineering/core';
 
 const execFileSyncMock = vi.hoisted(() => vi.fn());
 vi.mock('node:child_process', async (importOriginal) => ({
@@ -101,6 +101,9 @@ describe('pointsInWindow', () => {
   });
 });
 
+/** A lookup that read the whole window. */
+const all = (...items: number[]): BoundedList<number> => ({ complete: true, items });
+
 describe('runRollbackSweep', () => {
   const pt = (date: string, value: number): SignalPoint => ({ date, value });
   const now = new Date('2026-07-09T00:00:00Z');
@@ -123,7 +126,7 @@ describe('runRollbackSweep', () => {
     const evaluate = vi.fn(async (pr: number) => stubDecision(pr));
     await runRollbackSweep(signals, {
       readTimeline: () => [pt('2026-07-07', 4), pt('2026-07-08', 6)], // crossing
-      resolveMergedPrs: async () => [201, 202],
+      resolveMergedPrs: async () => all(201, 202),
       evaluate,
       now: () => now,
     });
@@ -136,7 +139,7 @@ describe('runRollbackSweep', () => {
     const evaluate = vi.fn(async (pr: number) => stubDecision(pr));
     await runRollbackSweep(signals, {
       readTimeline: () => [pt('2026-07-07', 6), pt('2026-07-08', 7)], // all above → plateau
-      resolveMergedPrs: async () => [201, 202],
+      resolveMergedPrs: async () => all(201, 202),
       evaluate,
       now: () => now,
     });
@@ -148,7 +151,7 @@ describe('runRollbackSweep', () => {
     await expect(
       runRollbackSweep(signals, {
         readTimeline: () => [], // absent → empty
-        resolveMergedPrs: async () => [201],
+        resolveMergedPrs: async () => all(201),
         evaluate,
         now: () => now,
       })
@@ -160,7 +163,7 @@ describe('runRollbackSweep', () => {
     const evaluate = vi.fn(async (pr: number) => stubDecision(pr));
     await runRollbackSweep(signals, {
       readTimeline: () => [pt('2026-07-07', 4), pt('2026-07-08', 6)], // crossing
-      resolveMergedPrs: async () => [201, 201],
+      resolveMergedPrs: async () => all(201, 201),
       evaluate,
       now: () => now,
     });
@@ -168,7 +171,7 @@ describe('runRollbackSweep', () => {
   });
 
   it('AC4: resolves merged PRs against the computed window range', async () => {
-    const resolveMergedPrs = vi.fn(async () => [201]);
+    const resolveMergedPrs = vi.fn(async () => all(201));
     const evaluate = vi.fn(async (pr: number) => stubDecision(pr));
     await runRollbackSweep(signals, {
       readTimeline: () => [pt('2026-07-07', 4), pt('2026-07-08', 6)], // crossing
@@ -188,7 +191,7 @@ describe('runRollbackSweep', () => {
     // excluded; the in-window points are both above → plateau → no fire.
     await runRollbackSweep(signals, {
       readTimeline: () => [pt('2026-06-01', 4), pt('2026-07-07', 6), pt('2026-07-08', 7)],
-      resolveMergedPrs: async () => [201],
+      resolveMergedPrs: async () => all(201),
       evaluate,
       now: () => now,
     });
@@ -203,7 +206,7 @@ describe('runRollbackSweep', () => {
     }));
     await runRollbackSweep(signals, {
       readTimeline: () => [pt('2026-07-07', 4), pt('2026-07-08', 6)], // crossing
-      resolveMergedPrs: async () => [201, 202],
+      resolveMergedPrs: async () => all(201, 202),
       evaluate,
       report,
       now: () => now,
@@ -220,12 +223,34 @@ describe('runRollbackSweep', () => {
     });
   });
 
+  it('reports why a forwarded PR was not proposed, and that the lookup was cut off', async () => {
+    const report = vi.fn();
+    await runRollbackSweep(signals, {
+      readTimeline: () => [pt('2026-07-07', 4), pt('2026-07-08', 6)], // crossing
+      resolveMergedPrs: async () => ({ complete: false, items: [201], reason: 'cut off' }),
+      evaluate: async (pr) => ({
+        ...stubDecision(pr),
+        action: 'blocked',
+        reasons: ['could not read every later merge'],
+      }),
+      report,
+      now: () => now,
+    });
+    expect(report).toHaveBeenCalledWith({
+      signal: 'errorRate',
+      window: '7d',
+      crossed: true,
+      forwarded: [{ pr: 201, action: 'blocked', reasons: ['could not read every later merge'] }],
+      lookupIncomplete: 'cut off',
+    });
+  });
+
   it('S4: reports a non-crossing (no forwarded PRs) so a quiet sweep is still visible', async () => {
     const report = vi.fn();
     const evaluate = vi.fn(async (pr: number) => stubDecision(pr));
     await runRollbackSweep(signals, {
       readTimeline: () => [pt('2026-07-07', 6), pt('2026-07-08', 7)], // plateau → no cross
-      resolveMergedPrs: async () => [201],
+      resolveMergedPrs: async () => all(201),
       evaluate,
       report,
       now: () => now,
@@ -262,7 +287,7 @@ describe('createPrResolver (I1: honors BOTH window bounds, no date-truncation)',
     expect(search).toContain(nowIso);
     // A single bounded range, not an open-ended lower bound.
     expect(search).toBe(`merged:${startIso}..${nowIso}`);
-    expect(prs).toEqual([201, 202]);
+    expect(prs).toEqual({ complete: true, items: [201, 202] });
   });
 
   it('uses FULL ISO timestamps, not date-truncated bounds (no ~10h window bleed)', async () => {
@@ -290,15 +315,29 @@ describe('createPrResolver (I1: honors BOTH window bounds, no date-truncation)',
     // The lower bound the sweep passed is exactly the window start (to the
     // second), so a PR merged at 09:59 (before 10:00) is outside the range.
     expect(search).toContain(`merged:${startIso}`);
-    expect(prs).toEqual([]);
+    expect(prs).toEqual({ complete: true, items: [] });
   });
 
-  it('degrades to [] when gh throws', async () => {
+  it('says so when the window holds as many PRs as it reads', async () => {
+    execFileSyncMock.mockReset();
+    const numbers = Array.from({ length: 100 }, (_, i) => i + 1);
+    execFileSyncMock.mockReturnValue(JSON.stringify(numbers.map((number) => ({ number }))));
+    const prs = await createPrResolver()(startIso, nowIso);
+    expect(prs).toMatchObject({ complete: false, items: numbers });
+    expect(prs).toHaveProperty('reason', expect.stringContaining('cap of 100'));
+  });
+
+  it('reports a gh failure as a failed lookup, not as an empty window', async () => {
     execFileSyncMock.mockReset();
     execFileSyncMock.mockImplementation(() => {
-      throw new Error('gh not found');
+      throw Object.assign(new Error('Command failed: gh pr list'), {
+        stderr: 'gh: Bad credentials (HTTP 401)\nTry again',
+      });
     });
-    const resolve = createPrResolver();
-    await expect(resolve(startIso, nowIso)).resolves.toEqual([]);
+    await expect(createPrResolver()(startIso, nowIso)).resolves.toEqual({
+      complete: false,
+      items: [],
+      reason: 'PR lookup failed: gh: Bad credentials (HTTP 401)',
+    });
   });
 });

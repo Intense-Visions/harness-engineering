@@ -150,21 +150,30 @@ export function createGhSeam(): ComposeGhSeam {
   };
 }
 
+/** `#12 → blocked (url): why`, the outcome of one forwarded PR. */
+function summarizeForwarded(f: SweepSignalReport['forwarded'][number]): string {
+  const url = f.prUrl ? ` (${f.prUrl})` : '';
+  const why = f.reasons && f.reasons.length > 0 ? `: ${f.reasons.join('; ')}` : '';
+  return `#${f.pr} → ${f.action}${url}${why}`;
+}
+
 /**
  * One-line, human-readable summary of a single signal's sweep outcome (finding
  * S4). Non-crossings render "no crossing"; crossings list each forwarded PR and
- * its resulting action (and prUrl when a revert was proposed), so the hourly
- * Actions log shows exactly what the breaker did.
+ * its resulting action, with the prUrl when there is one and the reason when no
+ * revert was proposed. A lookup that failed or filled its cap says so, because
+ * the hourly Actions log is where that is read.
  */
 export function summarizeSweepReport(r: SweepSignalReport): string {
-  if (!r.crossed) {
-    return `rollback sweep: ${r.signal} (${r.window}) — no crossing`;
+  const head = `rollback sweep: ${r.signal} (${r.window}) — `;
+  if (!r.crossed) return `${head}no crossing`;
+  const parts: string[] = [];
+  if (r.forwarded.length > 0) {
+    parts.push(`forwarded ${r.forwarded.map(summarizeForwarded).join(', ')}`);
   }
-  if (r.forwarded.length === 0) {
-    return `rollback sweep: ${r.signal} (${r.window}) — crossed, no PRs in window`;
-  }
-  const parts = r.forwarded.map((f) => `#${f.pr} → ${f.action}${f.prUrl ? ` (${f.prUrl})` : ''}`);
-  return `rollback sweep: ${r.signal} (${r.window}) — crossed; forwarded ${parts.join(', ')}`;
+  if (r.lookupIncomplete !== undefined) parts.push(r.lookupIncomplete);
+  if (parts.length === 0) return `${head}crossed, no PRs in window`;
+  return `${head}crossed; ${parts.join('; ')}`;
 }
 
 /** Injectable seams for the sweep command action (finding I2/S4 testability). */

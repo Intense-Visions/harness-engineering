@@ -241,6 +241,30 @@ describe('summarizeSweepReport (S4 observability)', () => {
     expect(line).toContain(`${ref(202)} → skipped`);
   });
 
+  it('renders the reason a PR was not proposed, and a lookup that hit its cap', () => {
+    const line = summarizeSweepReport({
+      signal: 'errorRate',
+      window: '7d',
+      crossed: true,
+      forwarded: [{ pr: 7, action: 'blocked', reasons: ['one', 'two'] }],
+      lookupIncomplete: 'PR lookup stopped at its cap of 100',
+    });
+    expect(line).toBe(
+      `rollback sweep: errorRate (7d) — crossed; forwarded ${ref(7)} → blocked: one; two; PR lookup stopped at its cap of 100`
+    );
+  });
+
+  it('never renders a failed lookup as "no PRs in window"', () => {
+    const line = summarizeSweepReport({
+      signal: 'errorRate',
+      window: '7d',
+      crossed: true,
+      forwarded: [],
+      lookupIncomplete: 'PR lookup failed: HTTP 401',
+    });
+    expect(line).toBe('rollback sweep: errorRate (7d) — crossed; PR lookup failed: HTTP 401');
+  });
+
   it('renders a crossing that forwarded no PRs', () => {
     expect(
       summarizeSweepReport({ signal: 'errorRate', window: '7d', crossed: true, forwarded: [] })
@@ -294,7 +318,7 @@ describe('runRollbackSweepCommand (I2 config-error visibility, S4 output)', () =
           Err(new CLIError('Invalid config:\n  - rollback.signals.x.window: bad window')),
         runSweep: runSweep as never,
         makeReader: () => (() => []) as never,
-        makeResolver: () => (async () => []) as never,
+        makeResolver: () => async () => ({ complete: true, items: [] }),
         evaluate: async () => ({}) as RollbackDecision,
         root: '/tmp/x',
         info,
@@ -316,7 +340,7 @@ describe('runRollbackSweepCommand (I2 config-error visibility, S4 output)', () =
         okConfig({ errorRate: { threshold: 5, direction: 'above', window: '7d' } }),
       runSweep: runSweep as never,
       makeReader: () => (() => []) as never,
-      makeResolver: () => (async () => []) as never,
+      makeResolver: () => async () => ({ complete: true, items: [] }),
       evaluate: async (pr) =>
         ({ targetPr: pr, action: 'proposed', prUrl: 'https://gh/pr/900' }) as RollbackDecision,
       root: '/tmp/x',
