@@ -1,13 +1,18 @@
 // tests/utils/import-graph.test.ts
 import * as path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearImportGraph,
   findImportCycle,
   resolveImport,
   toPosix,
 } from '../../src/utils/import-graph';
-import { createWorkspace, removeWorkspace, type Files } from '../helpers/lint-workspace';
+import {
+  createWorkspace,
+  removeWorkspace,
+  writeFiles,
+  type Files,
+} from '../helpers/lint-workspace';
 
 let root: string;
 
@@ -19,6 +24,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   removeWorkspace(root);
 });
 
@@ -87,5 +93,19 @@ describe('findImportCycle', () => {
   it('gives a file that is not on disk no edges', () => {
     root = createWorkspace({ 'a.ts': "import './b';\n" });
     expect(findImportCycle(key('a.ts'), key('b.ts'))).toBeNull();
+  });
+
+  it('reuses a graph that was slow to build, and discards it much later', () => {
+    root = createWorkspace({ 'a.ts': "import './b';\n", 'b.ts': "import './a';\n" });
+    let now = Date.now();
+    // Every reading of the clock is ten seconds after the one before it.
+    vi.spyOn(Date, 'now').mockImplementation(() => (now += 10_000));
+    const lookUp = () => findImportCycle(key('a.ts'), key('b.ts'));
+
+    expect(lookUp()).not.toBeNull();
+    writeFiles(root, { 'b.ts': 'export const fixed = true;\n' });
+    expect(lookUp()).not.toBeNull(); // still the first graph
+    now += 60 * 60_000;
+    expect(lookUp()).toBeNull();
   });
 });

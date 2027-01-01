@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/eslint-plugin/tests/utils'
-sourceHash: 'f31261b058d3875a9a3402c52b414bf6e9da94e521b05c0475dcfe56cdcbf973'
+sourceHash: '48a8a5517efdb8c64692891e76847ffb31184172ced58ddb250bbee188f40509'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -31,12 +31,12 @@ import { clearImportGraph, findImportCycle, resolveImport, toPosix } from '../..
 import { getLayerForFile, matchesPattern, normalizePath, resolveImportPath } from '../../src/utils/path-utils'
 import { HarnessConfigSchema, Layer } from '../../src/utils/schema'
 import { clearWorkspaceCache, findWorkspaceRoot, loadWorkspacePackages, parsePnpmWorkspacePackages, resolveWorkspaceImport, resolveWorkspaceSpecifier, splitBareSpecifier } from '../../src/utils/workspace-packages'
-import { Files, createWorkspace, removeWorkspace } from '../helpers/lint-workspace'
+import { Files, createWorkspace, removeWorkspace, writeFiles } from '../helpers/lint-workspace'
 import { parse } from '@typescript-eslint/parser'
 import { TSESTree } from '@typescript-eslint/utils'
 import * as fs from 'fs'
 import * as path from 'node:path'
 import * as os from 'os'
 import * as path from 'path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 ```

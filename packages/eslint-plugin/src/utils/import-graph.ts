@@ -11,10 +11,21 @@ import * as fs from 'node:fs';
 import { createRequire } from 'node:module';
 import * as path from 'node:path';
 import type * as ts from 'typescript';
-import { findWorkspaceRoot, resolveWorkspaceImport } from './workspace-packages';
+import {
+  clearWorkspaceCache,
+  findWorkspaceRoot,
+  resolveWorkspaceImport,
+} from './workspace-packages';
 
 /** How long a snapshot of the disk is trusted. An editor keeps one process for hours. */
-export const SNAPSHOT_TTL_MS = 5_000;
+const SNAPSHOT_TTL_MS = 5_000;
+
+/**
+ * A snapshot also lives at least this many times as long as the work spent on
+ * it, so rebuilding takes at most about a tenth of a lint. With a fixed lifetime,
+ * a graph that takes longer than that to read is rebuilt for every import.
+ */
+const LIFETIME_PER_WORK = 10;
 
 const SOURCE_EXTS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'];
 
@@ -37,6 +48,8 @@ interface ParsedFile {
 
 interface Snapshot {
   createdAt: number;
+  /** Time spent reading and searching this snapshot so far. */
+  workMs: number;
   edges: Map<string, string[]>;
   /** File to the id of its strongly connected component, set once that component is final. */
   components: Map<string, number>;
@@ -90,11 +103,8 @@ function relativeCandidates(specifier: string, fromFile: string): string[] {
   ];
 }
 
-/**
- * Resolve an import to an absolute, forward-slash source path, or `null` when it
- * names no TypeScript or JavaScript file of this project.
- */
-export function resolveImport(specifier: string, fromFile: string): string | null {
+/** `resolveImport` without the expiry check, which would replace a graph being built. */
+function resolveInSnapshot(specifier: string, fromFile: string): string | null {
   if (specifier.startsWith('.')) {
     const found = relativeCandidates(specifier, fromFile).find(isFile);
     return found ? toPosix(found) : null;
@@ -166,12 +176,23 @@ function readSpecifiers(filePath: string): string[] {
   return specifiers;
 }
 
-function currentSnapshot(): Snapshot {
-  const now = Date.now();
-  if (!snapshot || now - snapshot.createdAt >= SNAPSHOT_TTL_MS) {
-    snapshot = { createdAt: now, edges: new Map(), components: new Map() };
+function isExpired({ createdAt, workMs }: Snapshot, now: number): boolean {
+  return now - createdAt >= Math.max(SNAPSHOT_TTL_MS, LIFETIME_PER_WORK * workMs);
+}
+
+/** Run `use` on the current snapshot, or on a new one if that has expired, and time it. */
+function withSnapshot<T>(use: (graph: Snapshot) => T): T {
+  const startedAt = Date.now();
+  if (!snapshot || isExpired(snapshot, startedAt)) {
+    snapshot = { createdAt: startedAt, workMs: 0, edges: new Map(), components: new Map() };
+    clearWorkspaceCache(); // package resolutions, misses included, are as old as the graph
   }
-  return snapshot;
+  const graph = snapshot;
+  try {
+    return use(graph);
+  } finally {
+    graph.workMs += Date.now() - startedAt;
+  }
 }
 
 function edgesOf(graph: Snapshot, filePath: string): string[] {
@@ -179,7 +200,7 @@ function edgesOf(graph: Snapshot, filePath: string): string[] {
   if (known) return known;
   const targets = new Set<string>();
   for (const specifier of readSpecifiers(filePath)) {
-    const target = resolveImport(specifier, filePath);
+    const target = resolveInSnapshot(specifier, filePath);
     if (target) targets.add(target);
   }
   const edges = [...targets];
@@ -253,17 +274,26 @@ function shortestPath(graph: Snapshot, from: string, to: string): string[] | nul
 }
 
 /**
+ * Resolve an import to an absolute, forward-slash source path, or `null` when it
+ * names no TypeScript or JavaScript file of this project.
+ */
+export function resolveImport(specifier: string, fromFile: string): string | null {
+  return withSnapshot(() => resolveInSnapshot(specifier, fromFile));
+}
+
+/**
  * The cycle an import `fromFile -> toFile` closes, as `[from, to, …, from]`, or
  * `null`. Both paths are absolute with forward slashes. `fromFile` may import
  * `toFile` only in an unsaved buffer; everything else is read from disk.
  */
 export function findImportCycle(fromFile: string, toFile: string): string[] | null {
   if (fromFile === toFile) return [fromFile, fromFile];
-  const graph = currentSnapshot();
-  closeComponents(graph, fromFile);
-  const sameComponent = graph.components.get(fromFile) === graph.components.get(toFile);
-  // An import that is on disk but leaves the component cannot lead back.
-  if (!sameComponent && edgesOf(graph, fromFile).includes(toFile)) return null;
-  const back = shortestPath(graph, toFile, fromFile);
-  return back ? [fromFile, ...back] : null;
+  return withSnapshot((graph) => {
+    closeComponents(graph, fromFile);
+    const sameComponent = graph.components.get(fromFile) === graph.components.get(toFile);
+    // An import that is on disk but leaves the component cannot lead back.
+    if (!sameComponent && edgesOf(graph, fromFile).includes(toFile)) return null;
+    const back = shortestPath(graph, toFile, fromFile);
+    return back ? [fromFile, ...back] : null;
+  });
 }

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/eslint-plugin/tests/integration'
-sourceHash: 'ff5c37e9bf4fe6bcbf9bb2e771c3529a9e36dacc8f1f494962f0b1504b1f0528'
+sourceHash: 'eb73c5302fe74fbff380c73fe4edd9b9655875bc9c6d405614ef8fa9196f7c2d'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -32,7 +32,7 @@ export canFireFixtures
 import plugin from '../../src/index'
 import forbiddenImports from '../../src/rules/no-forbidden-imports'
 import { clearConfigCache } from '../../src/utils/config-loader'
-import { SNAPSHOT_TTL_MS, clearImportGraph } from '../../src/utils/import-graph'
+import { clearImportGraph } from '../../src/utils/import-graph'
 import { Files, Rules, createEngine, createWorkspace, messagesByFile, removeWorkspace, writeFiles } from '../helpers/lint-workspace'
 import { BASE_WORKSPACE, CanFireFixture, DEFAULT_FILE, FixtureCase, canFireFixtures } from './can-fire.fixtures'
 import { RuleTester } from '@typescript-eslint/rule-tester'

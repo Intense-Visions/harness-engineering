@@ -5,7 +5,7 @@
 import * as path from 'node:path';
 import type { ESLint } from 'eslint';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearImportGraph, SNAPSHOT_TTL_MS } from '../../src/utils/import-graph';
+import { clearImportGraph } from '../../src/utils/import-graph';
 import {
   createEngine,
   createWorkspace,
@@ -14,6 +14,9 @@ import {
   writeFiles,
   type Files,
 } from '../helpers/lint-workspace';
+
+/** Far beyond the lifetime of any snapshot these tests build. */
+const MUCH_LATER_MS = 60 * 60_000;
 
 let root: string;
 
@@ -62,8 +65,27 @@ describe('no-circular-deps graph state', () => {
 
     expect(await lintX()).toHaveLength(1);
     writeFiles(root, { 'src/y.ts': 'export const fixed = true;\n' });
-    clock.mockReturnValue(start + SNAPSHOT_TTL_MS);
+    clock.mockReturnValue(start + MUCH_LATER_MS);
     expect(await lintX()).toEqual([]);
+  });
+
+  it('follows a package source file created after an earlier lint missed it', async () => {
+    const a = 'packages/a/src/index.ts';
+    const b = 'packages/b/src/index.ts';
+    const engine = setup({
+      'pnpm-workspace.yaml': "packages:\n  - 'packages/*'\n",
+      'packages/a/package.json': JSON.stringify({ name: '@fixture/a' }),
+      'packages/b/package.json': JSON.stringify({ name: '@fixture/b' }),
+      [a]: "import '@fixture/b';\n",
+    });
+    const start = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(start);
+    const lintA = async () => messagesByFile(root, await engine.lintFiles([a]))[a];
+
+    expect(await lintA()).toEqual([]);
+    writeFiles(root, { [b]: "import '@fixture/a';\n" });
+    clock.mockReturnValue(start + MUCH_LATER_MS);
+    expect(await lintA()).toEqual([cycle(a, b, a)]);
   });
 
   it('reports an import that exists only in the linted text', async () => {
