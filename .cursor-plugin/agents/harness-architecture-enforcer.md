@@ -32,7 +32,7 @@ Enforce layer boundaries, detect circular dependencies, block forbidden imports
 - Before approving any pull request or merge
 - After writing new imports or module references
 - When adding a new module or package to the project
-- When `on_pre_commit` or `on_architecture_check` triggers fire
+- When `on_pr` or `on_commit` triggers fire
 - After refactoring that moves code between layers or modules
 - NOT when editing documentation, configuration, or non-code files
 - NOT when the violation is intentional and requires a constraint update (escalate instead)
@@ -114,7 +114,7 @@ Some architecture violations can be auto-fixed. Apply these before surfacing rem
 
 **Forbidden import replacement (with configured alternative):**
 
-1. Check `harness.config.json` for `forbiddenImports` entries that include an `alternative` field.
+1. Read the matching `forbiddenImports` entry's `message` in `harness.config.json`; when it names the approved replacement, propose that import for approval.
 2. For each violation where an alternative exists, replace the import path with the alternative.
 3. Verify with typecheck + test. This is "probably safe" -- present as a diff for approval in interactive mode, apply silently in CI mode.
 
@@ -156,7 +156,7 @@ For each violation, provide a specific fix:
 - **Upward dependency:** Introduce an interface or abstraction in the lower layer. The higher layer implements it; the lower layer depends only on the abstraction. Alternatively, use dependency injection.
 - **Skip-layer dependency:** Route the call through the intermediate layer. Add a method to the Service layer that delegates to the Repository, then have the UI call the Service.
 - **Circular dependency:** Break the cycle by extracting shared types into a common module that both can depend on, or restructure so the dependency flows in one direction only.
-- **Forbidden import:** Check `harness.config.json` for an `alternative` field. If present, this should have been auto-fixed in Phase 3.5. If not present, replace the forbidden import with the approved alternative or restructure the code.
+- **Forbidden import:** Check the rule's `message` in `harness.config.json` for the approved replacement. If it names none, replace the forbidden import with the approved alternative or restructure the code.
 - **Design constraint violation:** Replace hardcoded values with token references from `design-system/tokens.json`. For anti-pattern violations, consult `design-system/DESIGN.md` for the project's aesthetic intent and approved alternatives. For contrast failures, use `harness-accessibility` to find compliant color pairs.
 
 ## Common Violation Patterns
@@ -333,7 +333,7 @@ These reasoning patterns sound plausible but lead to bad outcomes. Reject them.
 - Before every commit (ideally via pre-commit hook)
 - Before submitting a pull request for review
 - After any code generation or automated refactoring
-- When `on_pre_commit` or `on_validate` triggers fire
+- When the `on_pr` trigger fires
 - After resolving merge conflicts (constraints may have been silently violated)
 - NOT as a substitute for code review — mechanical constraints catch structural issues, not logic errors
 - NOT when only editing non-code files (docs, config) unless those files have their own schema constraints
@@ -344,7 +344,7 @@ These reasoning patterns sound plausible but lead to bad outcomes. Reject them.
 
 1. **Run `harness validate`** to check project-wide constraints: file structure, naming conventions, required files, and configuration validity.
 
-2. **Run `harness linter validate`** to check all linter rules: code style, import restrictions, forbidden patterns, and boundary schemas.
+2. **Run the project's linter** (for example `npm run lint`) to check code style, import restrictions, and forbidden patterns. If the project has a `harness-linter.yml`, also run `harness linter validate`, which checks that file only, not the code.
 
 3. **Run `harness check-deps`** to check architectural layer boundaries. This is included here because dependency violations are mechanical — they can be detected purely from import statements and the constraint config.
 
@@ -378,7 +378,7 @@ Organize violations into three tiers:
 
 Some violations can be fixed automatically without risk:
 
-- **Import ordering** — reorder imports to match the configured convention. This never changes behavior.
+- **Import ordering** — reorder imports to match the configured convention. Usually safe, but side-effect imports depend on order, so re-run tests afterwards.
 - **Formatting** — apply the project's formatter (prettier, etc.). Pure whitespace and style changes.
 - **Simple forbidden imports** — when a forbidden import has a known replacement (e.g., `import lodash` to `import lodash-es`), apply the substitution.
 - **Missing trailing commas, semicolons** — mechanical formatting fixes.
@@ -430,13 +430,13 @@ For each violation that was not auto-fixed, report:
 
 - **`harness validate`** — Project-wide structural validation. Checks file structure, naming conventions, required files, and configuration schemas.
 - **`harness validate --json`** — Machine-readable output for parsing and categorization.
-- **`harness linter validate`** — Runs all configured linter rules. Checks code patterns, import restrictions, and style conventions.
+- **`harness linter validate`** — Checks that `harness-linter.yml` is valid. It does not lint code; run the project's linter for that.
 - **`harness check-deps`** — Architectural boundary enforcement. Checks all imports against the layer model.
 - **`harness check-deps --json`** — Machine-readable dependency check output.
 
 ## Success Criteria
 
-- All three commands (`harness validate`, `harness linter validate`, `harness check-deps`) pass with zero errors
+- `harness validate`, the project's linter, and `harness check-deps` pass with zero errors
 - All Tier 1 violations are resolved before any commit
 - All Tier 2 violations are resolved before any merge to main
 - Auto-fixed changes are verified by running the test suite
@@ -500,14 +500,14 @@ Tests re-run: all passing. No behavioral change.
 
 ```
 ERROR [schema-violation] harness.config.json:24
-  Property 'layers[2].allowedImports' must be an array of strings
+  Property 'layers[2].allowedDependencies' must be an array of strings
   Found: number (42)
-  Schema: harness-config-schema.json#/properties/layers/items/properties/allowedImports
+  Schema: harness-config-schema.json#/properties/layers/items/properties/allowedDependencies
 ```
 
 **What it protects against:** An invalid config means `harness check-deps` will either crash or silently skip validation. The layer constraints would not be enforced, allowing violations to slip through undetected.
 
-**Fix:** Correct the config value to be a valid string array: `"allowedImports": ["@shared/types", "@shared/utils"]`.
+**Fix:** Correct the config value to be a valid string array: `"allowedDependencies": ["types", "utils"]`.
 
 ## Gates
 
@@ -523,7 +523,7 @@ These are hard stops. Mechanical constraints are non-negotiable.
 - **When a rule seems wrong for the project:** Rules are configured in `harness.config.json` and linter configs. If a rule does not fit, propose a config change with justification. Do not disable the rule inline.
 - **When a violation cannot be fixed without a larger refactor:** Document the violation, create a task for the refactor, and get team approval for a temporary inline suppression with a TODO linking to the task.
 - **When auto-fix produces unexpected changes:** Undo the auto-fix, report the issue, and fix manually. Auto-fix tools are not infallible.
-- **When multiple constraints conflict:** The stricter constraint wins. If `harness validate` says a file is required but `harness linter validate` says its contents violate a rule, fix the contents to satisfy both. Escalate if truly irreconcilable.
+- **When multiple constraints conflict:** The stricter constraint wins. If `harness validate` says a file is required but the linter says its contents violate a rule, fix the contents to satisfy both. Escalate if truly irreconcilable.
 
 ---
 
@@ -543,20 +543,20 @@ These are hard stops. Mechanical constraints are non-negotiable.
 
 A knowledge graph at `.harness/graph/` enables full analysis. If no graph exists,
 the skill uses static analysis fallbacks (see Graph Availability section).
-Run `harness scan` to enable graph-enhanced analysis.
+Run `harness graph scan` to enable graph-enhanced analysis.
 
 ### Graph Availability
 
 Before starting, check if `.harness/graph/graph.json` exists.
 
 **If graph exists:** Check staleness — compare `.harness/graph/metadata.json`
-scanTimestamp against `git log -1 --format=%ct` (latest commit timestamp).
-If graph is more than 2 commits behind (`git log --oneline <scanTimestamp>..HEAD | wc -l`),
-run `harness scan` to refresh before proceeding. (Staleness sensitivity: **High**)
+`lastScanTimestamp` against `git log -1 --format=%ct` (latest commit timestamp).
+If graph is more than 2 commits behind (`git rev-list --count --since="<lastScanTimestamp>" HEAD`),
+run `harness graph scan` to refresh before proceeding. (Staleness sensitivity: **High**)
 
 **If graph exists and is fresh (or refreshed):** Use graph tools as primary strategy.
 
-**If no graph exists:** Output "Running without graph (run `harness scan` to
+**If no graph exists:** Output "Running without graph (run `harness graph scan` to
 enable full analysis)" and use fallback strategies for all subsequent steps.
 
 ## Process
@@ -666,7 +666,7 @@ For each problem found, generate a specific, actionable recommendation:
 
 ## Harness Integration
 
-- **`harness scan`** — Recommended before this skill for full graph-enhanced analysis. If graph is missing, skill uses static analysis fallbacks.
+- **`harness graph scan`** — Recommended before this skill for full graph-enhanced analysis. If graph is missing, skill uses static analysis fallbacks.
 - **`harness validate`** — Run after acting on findings to verify project health.
 - **Graph tools** — This skill uses `query_graph`, `get_relationships`, and `check_dependencies` MCP tools.
 

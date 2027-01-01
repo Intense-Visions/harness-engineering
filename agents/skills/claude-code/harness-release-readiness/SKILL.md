@@ -134,7 +134,7 @@ For the `assess_project` check, run it with all harness-specific checks includin
 ```json
 assess_project({
   path: "<project-root>",
-  checks: ["validate", "deps", "docs", "lint", "perf", "security", "entropy", "arch"],
+  checks: ["validate", "deps", "docs", "lint", "perf", "security", "entropy"],
   mode: "detailed"
 })
 ```
@@ -178,10 +178,10 @@ To check: for each package, read the main entry point (`exports` or `main`), fin
 
 ##### Dependency Health
 
-| Check                                                                  | Severity if missing |
-| ---------------------------------------------------------------------- | ------------------- |
-| `npm audit` reports no high or critical vulnerabilities                | fail                |
-| No deprecated dependencies (check `npm outdated` for deprecated flags) | warn                |
+| Check                                                                                                       | Severity if missing |
+| ----------------------------------------------------------------------------------------------------------- | ------------------- |
+| `npm audit` reports no high or critical vulnerabilities                                                     | fail                |
+| No deprecated dependencies (`npm view <pkg>@<version> deprecated` prints a message for each deprecated one) | warn                |
 
 ##### Git Hygiene
 
@@ -228,7 +228,7 @@ Launch 4 agents concurrently using the Agent tool. Each agent runs one maintenan
 | 1     | `/harness:detect-doc-drift`     | Find documentation that has fallen out of sync with code        |
 | 2     | `/harness:cleanup-dead-code`    | Find unused exports, imports, and files                         |
 | 3     | `/harness:enforce-architecture` | Validate layer boundaries and dependency rules                  |
-| 4     | `/harness:diagnostics`          | Classify any existing errors and route to resolution strategies |
+| 4     | `harness-diagnostics` skill     | Classify any existing errors and route to resolution strategies |
 
 Example dispatch (Claude Code):
 
@@ -238,7 +238,7 @@ Use the Agent tool to launch 4 agents in parallel:
 Agent 1: "Run /harness:detect-doc-drift on this project and return findings as a structured list"
 Agent 2: "Run /harness:cleanup-dead-code on this project and return findings as a structured list"
 Agent 3: "Run /harness:enforce-architecture on this project and return findings as a structured list"
-Agent 4: "Run /harness:diagnostics on this project and return findings as a structured list"
+Agent 4: "Run the harness-diagnostics skill (`harness skill run harness-diagnostics`) on this project and return findings as a structured list"
 ```
 
 #### Result Collection
@@ -283,13 +283,13 @@ Review all findings from Phase 1 (AUDIT) and Phase 2 (MAINTAIN). For each fixabl
 | Missing `repository` field in package.json   | Add `"repository": { "type": "git", "url": "<detected from git remote>" }`                       |
 | Missing `bugs` field in package.json         | Add `"bugs": { "url": "<repository>/issues" }`                                                   |
 | Missing `homepage` field in package.json     | Add `"homepage": "<repository>#readme"`                                                          |
-| Missing `description` field in package.json  | Add `"description": ""` with a TODO comment for the human to fill in                             |
+| Missing `description` field in package.json  | Draft a one-line `description` from the README and show it to the human for approval             |
 | Missing `files` field in package.json        | Add `"files": ["dist"]` (or `["dist", "src"]` if no build step)                                  |
 | Missing `CONTRIBUTING.md`                    | Generate from template with standard sections (how to contribute, development setup, PR process) |
 | Missing `CODE_OF_CONDUCT.md`                 | Generate Contributor Covenant v2.1                                                               |
 | Missing `SECURITY.md`                        | Generate template with vulnerability reporting instructions                                      |
 | Missing `CHANGELOG.md` (file does not exist) | Generate skeleton with `# Changelog` header and initial entry from git log since last tag        |
-| Doc drift detected                           | Delegate to `/harness:align-documentation`                                                       |
+| Doc drift detected                           | Delegate to the `align-documentation` skill                                                      |
 | Dead code found                              | Delegate to `/harness:cleanup-dead-code` (with `--fix` intent)                                   |
 
 #### Prompting
@@ -654,7 +654,7 @@ MAINTENANCE COMPLETE — 1 issue found
 [4/5] Fix: Generate SECURITY.md from template
       ✓ Applied (batch)
 
-[5/5] Fix: Delegate doc drift to /harness:align-documentation
+[5/5] Fix: Delegate doc drift to the align-documentation skill
       ✓ Applied (batch) — docs/api/core.md updated
 
 Running harness validate... ✓ passes

@@ -148,7 +148,7 @@
 
 - **`harness skill run harness-resilience`** -- Primary CLI entry point. Runs all four phases.
 - **`harness validate`** -- Run after implementing recommended patterns to verify project integrity.
-- **`harness check-deps`** -- Verify that new resilience libraries are properly declared and within boundary rules.
+- **`harness check-deps`** -- Run after changes to confirm they add no layer violations or circular imports. It does not check installed packages or `package.json`.
 - **`emit_interaction`** -- Used at pattern selection (checkpoint:decision) when multiple valid patterns exist and trade-offs require human judgment.
 - **`Glob`** -- Discover HTTP clients, middleware chains, and existing resilience pattern files.
 - **`Grep`** -- Search for timeout configurations, retry logic, circuit breaker initialization, and anti-patterns.

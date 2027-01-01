@@ -200,7 +200,7 @@ BRAND-V001 [warn] src/Cta.tsx:1 — UI copy contains forbidden phrase "click her
 
 ## Status
 
-**v1 — in implementation.** See:
+**v1 — shipped.** See:
 
 - Spec: `docs/changes/design-pipeline/audit-brand-compliance/proposal.md`
 - ADR (input schema source): `docs/knowledge/decisions/0028-brand-guidelines-source-of-truth.md`

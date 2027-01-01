@@ -47,9 +47,10 @@ export class SlidingWindowRateLimiter {
     const windowStart = now - this.config.windowMs;
     const redisKey = `${this.config.keyPrefix}:${key}`;
 
+    const member = `${now}:${Math.random()}`;
     const pipeline = this.redis.pipeline();
     pipeline.zremrangebyscore(redisKey, 0, windowStart); // Remove expired entries
-    pipeline.zadd(redisKey, now.toString(), `${now}:${Math.random()}`); // Add current request
+    pipeline.zadd(redisKey, now.toString(), member); // Add current request
     pipeline.zcard(redisKey); // Count requests in window
     pipeline.pexpire(redisKey, this.config.windowMs); // Set TTL
 
@@ -61,7 +62,7 @@ export class SlidingWindowRateLimiter {
 
     if (!allowed) {
       // Remove the request we just added since it's denied
-      await this.redis.zrem(redisKey, `${now}:${Math.random()}`);
+      await this.redis.zrem(redisKey, member);
     }
 
     return {
@@ -148,7 +149,7 @@ class TokenBucket {
 
 **Libraries:** `rate-limiter-flexible` (Redis/in-memory, multiple algorithms), `express-rate-limit` (simple Express middleware), `bottleneck` (client-side rate limiting for API calls).
 
-**Distributed considerations:** In-memory rate limiters only work for single-instance deployments. For multi-instance deployments, use Redis-backed rate limiting. The Lua script approach in Redis ensures atomicity.
+**Distributed considerations:** In-memory rate limiters only work for single-instance deployments. For multi-instance deployments, use Redis-backed rate limiting. Use a Lua script so the check and the add are atomic; the pipeline shown here is not.
 
 ## Source
 

@@ -405,7 +405,7 @@ I18N-402 [warn] Untranslated value (identical to source)
 i18n Report
 ===========
 Scanned:     23 source files, 6 translation files
-Findings:    7 total (3 error, 3 warn, 1 info)
+Findings:    7 total (3 error, 4 warn, 0 info)
 Strictness:  standard
 Framework:   i18next
 Platforms:   web

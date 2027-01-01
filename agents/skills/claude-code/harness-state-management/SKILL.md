@@ -25,14 +25,14 @@
    - When starting new work on a new branch, create a new stream: `harness state streams create <name> --branch <branch>`.
    - Announce which stream was resolved so the human has visibility.
 
-1. **Read `.harness/state.json`.** This is the primary state file. It contains:
+1. **Load state with `manage_state` (`action: "show"`) or `harness state show`.** The event log `state.events.jsonl` is authoritative and `state.snapshot.json` is derived from it. `state.json` is a retired format: do not read or write it by hand. State contains:
    - Current position (phase, task, step)
    - Progress map (which tasks are complete, in progress, or blocked)
    - Decisions made in previous sessions (date, what, why)
    - Blockers encountered and their status
    - Last session summary
 
-2. **Run `harness state show`** to get a formatted view of current state. This is equivalent to reading the JSON but formatted for readability.
+2. **Compare the loaded position with recent git history** and ask the human if they disagree.
 
 3. **Read `.harness/learnings.md`.** This is the append-only knowledge base. Scan for:
    - Recent learnings (last 2-3 sessions) — these are most likely still relevant
@@ -45,7 +45,7 @@
 
 6. **Check `.harness/archive/` for historical failure logs.**
 
-7. **If no state exists,** this is a fresh start. Create `.harness/state.json` with initial structure:
+7. **If no state exists,** this is a fresh start. The first mutating `manage_state` action creates the event log; do not create files by hand. The loaded state starts out as:
 
    ```json
    {
@@ -144,7 +144,7 @@
 
 ### Phase 4: SAVE — Persist State for Next Session
 
-1. **Update `.harness/state.json`** with final position, progress, and session summary:
+1. **Record final position, progress, and session summary** through `manage_state` (for example `task-complete` and `save-handoff`). The resulting state looks like:
 
    ```json
    {
@@ -166,9 +166,9 @@
 
 2. **Verify learnings were captured.** Review `.harness/learnings.md` — were all non-obvious discoveries recorded? If something was tricky during the session, it should be in learnings.
 
-3. **State is saved to the active stream.** All writes (state, learnings, handoff, failures) go to the resolved stream's directory (e.g., `.harness/streams/auth-rework/state.json`). Switching to a different stream in the next session does not affect the current stream's files.
+3. **State is saved to the active stream.** All writes (state, learnings, handoff, failures) go to the resolved stream's directory (e.g., `.harness/streams/auth-rework/`). Switching to a different stream in the next session does not affect the current stream's files.
 
-4. **Decide whether to commit state files.** State files (`.harness/streams/*/state.json`, `.harness/streams/*/learnings.md`) should be committed to git so other team members and agents can access them. Commit state updates separately from code changes so they do not clutter code diffs.
+4. **Do not force-add state files to git.** State under `.harness/streams/` is machine-local and ignored by the scaffolded `.harness/.gitignore`.
 
 ### Building Institutional Knowledge Over Time
 
@@ -185,7 +185,7 @@ Treat learnings as a first-class project artifact. They are as valuable as tests
 
 - **Archive failures:** Move `failures.md` to `.harness/archive/` at milestone boundaries.
 - **Do NOT archive learnings** — permanent. Learnings accumulate for the lifetime of the project.
-- **Do NOT archive state** — git handles history. The current `state.json` is always the source of truth.
+- **Do NOT archive state** — the append-only event log keeps the history and is the source of truth.
 - **Handoff is ephemeral** — overwritten by each skill. No archival needed.
 
 ## Harness Integration
@@ -197,7 +197,7 @@ Treat learnings as a first-class project artifact. They are as valuable as tests
 - **`harness state streams create <name> [--branch <branch>]`** — Create a new stream, optionally associated with a git branch.
 - **`harness state streams archive <name>`** — Archive a completed stream.
 - **`harness state streams activate <name>`** — Set the active stream for the project.
-- **`.harness/streams/<name>/state.json`** — Primary state file per stream. Read at session start, updated throughout, saved at session end.
+- **`.harness/streams/<name>/state.events.jsonl`** — Authoritative event log per stream. Written only through `manage_state` and `harness state`.
 - **`.harness/streams/<name>/learnings.md`** — Append-only knowledge base per stream.
 - **`.harness/streams/<name>/failures.md`** — Active anti-patterns per stream.
 - **`.harness/streams/<name>/handoff.json`** — Structured context from last skill per stream.
@@ -216,7 +216,7 @@ Treat learnings as a first-class project artifact. They are as valuable as tests
 - `.harness/learnings.md` entries follow the structured format (date, task, tagged items)
 - Learnings are append-only — no edits or deletions of previous entries
 - State is saved before session end with an accurate session summary
-- State files are committed to git separately from code changes
+- State files are not force-added to git
 
 ## Rationalizations to Reject
 
@@ -302,7 +302,6 @@ Update .harness/state.json:
 }
 
 Verify: .harness/learnings.md has entries for UTC normalization and WebSocket decision.
-Commit: git add .harness/ && git commit -m "chore: update harness state after Tasks 3-4"
 ```
 
 ### Example: What Belongs Where

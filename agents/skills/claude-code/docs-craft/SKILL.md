@@ -1,6 +1,6 @@
 # Docs Craft
 
-> LLM-judgment critique of documentation quality — the ceiling counterpart to the rule-based documentation floor (harness-detect-doc-drift / harness-check-docs / harness-docs-pipeline, which enforce existence, link freshness, and coverage). The direct structural twin of harness-design-craft: the floor keeps docs from being broken; docs-craft asks whether they are any good. Emits 3-axis findings (tier × impact × confidence per ADR 0019).
+> LLM-judgment critique of documentation quality — the ceiling counterpart to the rule-based documentation floor (detect-doc-drift / `harness check-docs` / harness-docs-pipeline, which enforce existence, link freshness, and coverage). The direct structural twin of harness-design-craft: the floor keeps docs from being broken; docs-craft asks whether they are any good. Emits 3-axis findings (tier × impact × confidence per ADR 0019).
 
 ## When to Use
 
@@ -9,7 +9,7 @@
 - Before publishing customer-facing docs — the ceiling questions the floor cannot ask
 - Periodically (per-release) to catch accumulated doc rot: dead prose, stale ordering, examples that no longer earn their place
 - As the prose-documentation critic alongside knowledge-craft (which owns `docs/knowledge/` fact entries) and spec-craft (which owns proposals + ADRs)
-- NOT for broken links / missing files / coverage gaps (use harness-check-docs — that is the floor)
+- NOT for broken links / missing files / coverage gaps (use `harness check-docs` — that is the floor)
 - NOT for `docs/knowledge/` fact entries (use knowledge-craft)
 - NOT for proposals or ADRs under `docs/changes/` and `docs/decisions/` (use spec-craft)
 - NOT for prose-in-code — error messages, log lines, comments (use copy-craft)
@@ -82,7 +82,7 @@ Emit `DocsCraftOutput`:
     counts: { filesScanned, filesSkipped };
     // Set when the run examined nothing: report it as abstained, never as clean.
     abstention?: { reason: 'no-candidate-files' | 'no-analyzable-files'; message: string };
-    // Candidates that could not be read or parsed, with the reason (#2765). They
+    // Candidates that could not be read or parsed, with the reason. They
     // were not critiqued, so the run is not a clean result for them.
     unanalyzable?: Array<{ file: string; reason: string }>;
     runId: string;
@@ -93,7 +93,7 @@ Emit `DocsCraftOutput`:
 ## Harness Integration
 
 - **`harness docs-craft`** — CLI entry. `--files <glob>` / `--exclude-dirs <dirs...>` / `--max-files <n>` / `--json` / `--verbose`. Exits non-zero when any `foundational`-tier finding is present.
-- **`mcp__harness__docs_craft`** — MCP tool. Same input/output. Consumed by agents and by harness-docs-pipeline.
+- **`mcp__harness__docs_craft`** — MCP tool. By default (in-session) it returns prompts and a `runId`, not findings: answer each prompt, then call `mcp__harness__docs_craft_finalize({ path, runId, responses: [{ promptId, raw }] })` to get the findings. If `status` is `budget-exceeded`, narrow the scope. Consumed by agents and by harness-docs-pipeline.
 - **Cross-cutting API:** `critiqueDocFile(file, opts)` exported from `packages/cli/src/docs-craft/index.ts`. harness-docs-pipeline (or another craft skill) can critique a single doc without re-walking the project.
 - **Shared craft infrastructure:** `LlmProvider`, `MockLlmProvider`, `derivePriority`, and the 3-axis types all live in `packages/cli/src/shared/craft/`.
 - **Sibling boundaries:** knowledge-craft owns `docs/knowledge/`; spec-craft owns `docs/changes/` + ADRs; copy-craft owns prose-in-code. docs-craft owns authored teaching prose (guides, tutorials, references, READMEs).
@@ -137,13 +137,13 @@ See `docs/changes/docs-craft/proposal.md` for the full success criteria. Highlig
 
 These are common rationalizations that sound reasonable but lead to incorrect results. When you catch yourself thinking any of these, stop and follow the documented process instead.
 
-| Rationalization                                                                           | Why It Is Wrong                                                                                                                                                                                                                                |
-| ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "The doc exists and its links resolve, so the documentation is in good shape."            | Existence, link freshness, and coverage are the floor (harness-check-docs). docs-craft asks whether the doc TEACHES — does a stranger walk away with the same mental model (DOCS-R006), or does it just enumerate features it happens to have. |
-| "This reference page lists every field, so the reader knows the response."                | DOCS-R005 wants the reader to PREDICT the response shape — a concrete example response plus the errors the endpoint can raise, not a bare field table. A field list without a worked example still leaves the reader guessing.                 |
-| "It is a knowledge fact entry / an ADR, but it is still markdown, so I will critique it." | `docs/knowledge/` (knowledge-craft) and `docs/changes/` + ADRs (spec-craft) are hard-excluded from discovery so the same file is never double-critiqued. Reaching into a sibling's tree is a boundary violation, not thoroughness.             |
-| "The prose is grammatically correct, so DOCS-R004 passes."                                | DOCS-R004 asks whether the prose is ALIVE, not merely correct. Grammatically clean, bureaucratic boilerplate fails it — voice and momentum are the bar, not the absence of typos.                                                              |
-| "The intro paragraph is muddy, so I will rewrite it to fix the finding."                  | docs-craft is judgment-only. It emits a finding; a future `align-docs` sibling owns safe rewrites. Rewriting the prose here is out of scope and hides the finding from the author who owns the doc.                                            |
+| Rationalization                                                                           | Why It Is Wrong                                                                                                                                                                                                                                  |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| "The doc exists and its links resolve, so the documentation is in good shape."            | Existence, link freshness, and coverage are the floor (`harness check-docs`). docs-craft asks whether the doc TEACHES — does a stranger walk away with the same mental model (DOCS-R006), or does it just enumerate features it happens to have. |
+| "This reference page lists every field, so the reader knows the response."                | DOCS-R005 wants the reader to PREDICT the response shape — a concrete example response plus the errors the endpoint can raise, not a bare field table. A field list without a worked example still leaves the reader guessing.                   |
+| "It is a knowledge fact entry / an ADR, but it is still markdown, so I will critique it." | `docs/knowledge/` (knowledge-craft) and `docs/changes/` + ADRs (spec-craft) are hard-excluded from discovery so the same file is never double-critiqued. Reaching into a sibling's tree is a boundary violation, not thoroughness.               |
+| "The prose is grammatically correct, so DOCS-R004 passes."                                | DOCS-R004 asks whether the prose is ALIVE, not merely correct. Grammatically clean, bureaucratic boilerplate fails it — voice and momentum are the bar, not the absence of typos.                                                                |
+| "The intro paragraph is muddy, so I will rewrite it to fix the finding."                  | docs-craft is judgment-only. It emits a finding; a future `align-docs` sibling owns safe rewrites. Rewriting the prose here is out of scope and hides the finding from the author who owns the doc.                                              |
 
 ## Examples
 
@@ -202,7 +202,7 @@ Summary: 0 findings across 1 docs (0 skipped, 6 rubrics, 5 exemplars, 6 LLM call
 ## Gates
 
 - **No autofix.** A future `align-docs` sibling may add safe-to-apply rewrites once signal warrants it. docs-craft is judgment-only.
-- **No floor duplication.** Broken links, missing files, and coverage are harness-check-docs's job; docs-craft never reports them.
+- **No floor duplication.** Broken links, missing files, and coverage are `harness check-docs`'s job; docs-craft never reports them.
 - **No sibling territory.** `docs/knowledge/` (knowledge-craft) and `docs/changes/` + ADRs (spec-craft) are hard-excluded from discovery.
 - **No POLISH / BENCHMARK phases in v1.** The catalog carries exemplars so a future BENCHMARK phase (score against Stripe/MDN/Linear tier) lands without a schema change — but v1 is CRITIQUE-only, the same first-version posture as the rest of the non-design craft family.
 - **No graph persistence.** v1 returns findings; it does not write craft edges to the graph.
@@ -224,6 +224,6 @@ Summary: 0 findings across 1 docs (0 skipped, 6 rubrics, 5 exemplars, 6 LLM call
 - Spec: `docs/changes/docs-craft/proposal.md`
 - Roadmap entry: part of the `craft-pipeline` initiative
 - Sibling craft skills: `harness-design-craft` (the structural twin), `knowledge-craft`, `spec-craft`, `copy-craft`, `test-craft`, `naming-craft`, `security-craft`
-- Rule-based floor: `harness-detect-doc-drift`, `harness-check-docs`, `harness-docs-pipeline`
+- Rule-based floor: `detect-doc-drift`, `harness check-docs`, `harness-docs-pipeline`
 - Shared infrastructure: `packages/cli/src/shared/craft/`
 - Future: `align-docs` (FIX side), a BENCHMARK phase scoring against the exemplar corpus, `.mdx` support, and composition with harness-docs-pipeline at authoring time

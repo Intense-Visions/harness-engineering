@@ -218,7 +218,7 @@ Phase 1: SELECT --> Phase 2: CONFIRM --> Phase 3: DISPATCH
 ### Example: A five-target entropy/hotspot sweep
 
 ```
-$ harness skill run cleanup-fleet --concurrency 2
+/harness:cleanup-fleet --concurrency 2
 
 Phase 1: SELECT
   Composed detectors:

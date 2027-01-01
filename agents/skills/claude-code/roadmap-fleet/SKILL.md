@@ -258,7 +258,7 @@ Phase 1: SELECT --> Phase 2: CONFIRM --> Phase 3: DISPATCH
 ### Example: A six-candidate backlog batch
 
 ```
-$ harness skill run roadmap-fleet --concurrency 2
+/harness:roadmap-fleet --concurrency 2
 
 Phase 1: SELECT
   Enumerated: 4 open issues (gh) + 3 unblocked roadmap shards (manage_roadmap).

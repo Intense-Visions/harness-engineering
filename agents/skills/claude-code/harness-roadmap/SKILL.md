@@ -59,7 +59,7 @@ In sharded mode a write patches a **single shard** (conflict-free by constructio
    - Plans often reference their spec in frontmatter (`spec:`) or body text. Link them when a match is found.
    - Unmatched plans become standalone features.
 5. Infer feature status from artifacts:
-   - Has spec + plan + implementation evidence (committed code referenced in plan) -> `in-progress` or `complete`
+   - Has spec + plan + implementation evidence (committed code referenced in plan) -> `in-progress` or `done`
    - Has spec + plan but no implementation -> `planned`
    - Has spec but no plan -> `backlog`
    - Has plan but no spec -> `planned` (unusual, flag for human review)
@@ -455,11 +455,12 @@ Keeps the roadmap manageable over time. **Milestones are themes; statuses are li
 #### Phase 1: SCAN -- Detect Untidiness
 
 1. Check if `docs/roadmap.md` exists. If missing: error and direct the user to `--create`.
-2. Run `manage_roadmap` (`action: "groom"`) in a dry-run frame, or call `checkRoadmapHealth` from `@harness-engineering/core`, to surface the four health signals:
+2. Run `harness validate --json` and read the roadmap health findings, or call `checkRoadmapHealth` from `@harness-engineering/core`. Do not call `manage_roadmap` with `action: "groom"` here: it has no dry run and writes immediately. The five health signals:
    - **RMH001** -- completed (`done`) features still sitting in an active milestone.
    - **RMH002** -- `planned` rows with neither a spec nor a plan (the orchestrator cannot auto-execute these; it escalates them to a human).
    - **RMH003** -- lifecycle catch-all milestones (`Backlog`, `Current Work`) that should not exist.
    - **RMH004** -- active milestones that have grown past the size cap (a mini-dump).
+   - **RMH005** (error) -- an `in-progress` row with no assignee, or an assignee on a row that is not `in-progress`.
 
 #### Phase 2: PROPOSE -- Present the Plan
 

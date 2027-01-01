@@ -107,6 +107,7 @@ export function createAgentDispatcher(deps: AgentDispatcherDeps): AgentDispatche
     // streaming transcript); we only need the run to finish.
     let step = await session.next();
     while (!step.done) step = await session.next();
+    const outcome = step.value;
 
     const after = headOf(deps.git, cwd);
     let fixed = 0;
@@ -123,6 +124,11 @@ export function createAgentDispatcher(deps: AgentDispatcherDeps): AgentDispatche
     }
 
     const producedCommits = fixed > 0;
+    // With no commits, a failed session looks exactly like "nothing to fix".
+    // Throw so the task runner records a failure. Commits that did land still count.
+    if (!outcome.success && !producedCommits) {
+      throw new Error(`agent session did not succeed: ${outcome.error ?? 'no reason given'}`);
+    }
     deps.logger.info('Maintenance agent dispatch complete', {
       skill,
       branch,

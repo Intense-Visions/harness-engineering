@@ -23,9 +23,9 @@ Analyze the provided work item and extract:
     - textualComplexity: how complex the requirement text itself is (0 = trivial, 1 = extremely dense).
     - structuralComplexity: how many systems/layers are involved (0 = single module, 1 = cross-cutting).
 
-Be thorough but concise. If information is missing or the description is empty, infer what you can from the title and labels, and note gaps in unknowns/ambiguities.
+If information is missing or the description is empty, infer what you can from the title and labels, and note gaps in unknowns/ambiguities.
 
-Return your analysis using the structured_output tool.`;
+Return your analysis as JSON that matches the required schema.`;
 
 /**
  * Builds the user prompt from a RawWorkItem.

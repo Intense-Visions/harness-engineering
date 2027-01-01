@@ -130,13 +130,13 @@
 If a knowledge graph exists at `.harness/graph/`, refresh it after code changes to keep graph queries accurate:
 
 ```
-harness scan [path]
+harness graph scan [path]
 ```
 
 ## Harness Integration
 
 - **`harness validate`** -- Run in ANALYZE phase after property tests are written and bugs are fixed. Confirms project health.
-- **`harness check-deps`** -- Run after DEFINE phase to verify property testing framework is in devDependencies.
+- **`harness check-deps`** -- Run after changes to confirm they add no layer violations or circular imports. It does not check installed packages or `package.json`.
 - **`emit_interaction`** -- Used to present counterexample analysis and property specification decisions to the human.
 - **Grep** -- Used in IDENTIFY phase to find pure functions, serializers, validators, and mathematical operations.
 - **Glob** -- Used to catalog existing property test files and domain type definitions.

@@ -22,7 +22,9 @@ export type SummarizeFn = (
   options: { endpoint: string; model: string; maxTokens: number }
 ) => Promise<string>;
 
-const SUMMARIZE_PROMPT = `Summarize the following content to fit within the specified length.
+const buildSummarizePrompt = (
+  maxLength: number
+): string => `Summarize the following content in at most ${maxLength} characters.
 Preserve all business rules, SLAs, requirements, decisions, and regulatory references.
 Remove redundant details and boilerplate while keeping all actionable information.
 
@@ -62,7 +64,7 @@ export async function condenseContent(
   // Tier 3: LLM-summarize (over threshold, model available)
   if (options.modelEndpoint && summarizeFn) {
     try {
-      const summarized = await summarizeFn(SUMMARIZE_PROMPT + raw, {
+      const summarized = await summarizeFn(buildSummarizePrompt(maxLength) + raw, {
         endpoint: options.modelEndpoint,
         model: options.modelName ?? 'default',
         maxTokens: Math.ceil(maxLength / 4), // rough token estimate

@@ -27,7 +27,7 @@ agent:
       type: claude
       command: claude
       capabilities:
-        { tier: strong, costPer1kTokens: 15, privacyClass: shared-cloud, contextWindow: 200000 }
+        { tier: strong, costPer1kTokens: 0.01, privacyClass: shared-cloud, contextWindow: 1000000 }
     # Local backend for autonomous execution of simple tasks.
     # `model` accepts a string OR a prefer-and-fallback array — first
     # match wins after a `/v1/models` probe.
@@ -116,8 +116,6 @@ agent:
   # Tier 4: 1m ITPM / 200k OTPM
   maxInputTokensPerMinute: 400000
   maxOutputTokensPerMinute: 80000
-  turnTimeoutMs: 300000
-  readTimeoutMs: 30000
   stallTimeoutMs: 60000
 # Staged workflows (per-phase routing). A matched unit is dispatched as ONE
 # multi-stage run on a single worktree instead of chained skill invocations:
@@ -203,13 +201,14 @@ high-quality, architecturally sound delivery:
 5. **Integration:** Use `/harness:integration` to verify that system wiring,
    knowledge materialization, and documentation updates are complete per the
    integration tier.
-6. **Code Review:** Use `/harness:code-review` and `/harness:pre-commit-review`
+6. **Code Review:** Use `/harness:code-review` and the `harness-pre-commit-review`
+   skill (`harness skill run harness-pre-commit-review`)
    to perform a final quality check before completing the task.
    6b. **Compound (when applicable):** Run `/harness:compound` when ANY of these
    three concrete triggers fired during this issue:
    (a) `/harness:debugging` was invoked at any point (regardless of outcome),
    (b) the fix required more than one commit on the issue branch, or
-   (c) execution involved >1 attempt (`Attempt Number` above is greater than 1).
+   (c) execution involved >1 attempt (`Attempt Number` at the end of this prompt is greater than 1).
    Otherwise skip silently. The triggers are mechanical — no judgment required.
    6.5. **Outcome Eval:** Use `/harness:outcome-eval` to judge whether the
    implementation satisfied its spec. It gathers the diff and test output,

@@ -195,7 +195,7 @@ A complete local example ships in
 ```yaml
 agent:
   backends:
-    cloud: { type: anthropic, model: claude-3-5-sonnet-latest, apiKey: ${ANTHROPIC_API_KEY} }
+    cloud: { type: anthropic, model: claude-sonnet-5-6, apiKey: ${ANTHROPIC_API_KEY} }
     lm-studio: { type: local, endpoint: http://localhost:1234/v1, model: [qwen3:8b] }
     pi:        { type: pi,    endpoint: http://pi.local:1234/v1, model: [gemma-4-e4b] }
   routing:

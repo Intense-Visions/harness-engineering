@@ -25,10 +25,10 @@
 
 ### Phase 1: EXTRACT — Identifier walk
 
-1. **Read project configuration.** Check `harness.config.json` for:
-   - `craft.naming.enabled` — gate (default `true`)
-   - `craft.naming.maxFiles` — file count cap (default 100)
-   - `craft.naming.maxIdentifiersPerFile` — per-file sampling cap (default 15)
+1. **Take scope from the call, not from config.** `harness.config.json` `craft` holds only `craft.llm`:
+   - `--files` — limit the run to these files
+   - `--max-files` — file count cap (default 100)
+   - `--max-identifiers-per-file` — per-file sampling cap (default 15)
 
 2. **Walk project files** (.ts / .tsx / .js / .jsx). Skip `node_modules`, `dist`, `build`, `coverage`, dotdirs.
 
@@ -278,7 +278,7 @@ NAME-R006 [foundational/medium/high] variable timeout:1
 
 ## Status
 
-**v1 — in implementation.** See:
+**v1 — shipped.** See:
 
 - Spec: `docs/changes/craft-pipeline/naming-craft/proposal.md`
 - Roadmap entry: part of the `craft-pipeline` initiative (the first member)

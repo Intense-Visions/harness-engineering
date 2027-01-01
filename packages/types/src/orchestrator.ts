@@ -171,6 +171,11 @@ export interface TurnResult {
   usage: TokenUsage;
   /** Error message if success is false */
   error?: string;
+  /**
+   * False when another turn cannot help, such as a refused request. The runner
+   * then ends the session. Unset means another turn may be tried.
+   */
+  retryable?: boolean;
 }
 
 /**
@@ -1080,10 +1085,10 @@ export interface AgentConfig {
   approvalPolicy?: string;
   /** Policy for execution environment isolation */
   sandboxPolicy?: string;
-  /** Timeout for a single turn */
-  turnTimeoutMs: number;
-  /** Timeout for reading from the agent */
-  readTimeoutMs: number;
+  /** @deprecated Has no effect: nothing reads it. Still accepted so existing configs load. */
+  turnTimeoutMs?: number;
+  /** @deprecated Has no effect: nothing reads it. Still accepted so existing configs load. */
+  readTimeoutMs?: number;
   /** Timeout for agent inactivity */
   stallTimeoutMs: number;
   /** Local backend type */

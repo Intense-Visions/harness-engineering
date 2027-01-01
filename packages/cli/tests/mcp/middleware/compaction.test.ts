@@ -348,6 +348,29 @@ describe('CT-spill: large tool output spills to disk with a followup-readable lo
     }
   });
 
+  it('saves a result that was cut even when it is below the default spill size', async () => {
+    const projectRoot = makeTmpRoot();
+    const original = Array.from({ length: 500 }, (_, i) => `line ${i} ${'v'.repeat(34)}`).join(
+      '\n'
+    );
+    // Over the 16,000-character truncation budget, under the 30 KB spill default.
+    expect(original.length).toBeGreaterThan(16_000);
+    expect(original.length).toBeLessThan(30_000);
+
+    const wrapped = wrapWithCompaction(
+      'run_ci_checks',
+      async (): Promise<ToolResult> => ({ content: [{ type: 'text', text: original }] }),
+      { projectRoot }
+    );
+    const text = (await wrapped({})).content[0].text;
+
+    expect(text).toMatch(/kept \d+ of 500 lines/);
+    const locator = text.match(/harness-spill:[^\s]+/)?.[0];
+    expect(locator).toBeTruthy();
+    const readBack = await readSpill(projectRoot, locator!);
+    expect(readBack.ok && readBack.value).toBe(original);
+  });
+
   it('passes under-threshold output through unchanged — no spill file, no locator', async () => {
     const projectRoot = makeTmpRoot();
     const shortText = JSON.stringify({ name: 'harness', ok: true, path: '/src/a.ts' });

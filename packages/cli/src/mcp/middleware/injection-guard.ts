@@ -1,10 +1,12 @@
 /**
  * Sentinel MCP Injection Guard Middleware
  *
- * Wraps MCP tool handlers with pre/post injection scanning.
+ * Wraps MCP tool handlers with taint enforcement and output scanning.
  * Provides Gemini CLI parity with the Claude Code sentinel hooks.
  *
- * - Pre: scans tool input parameters; if tainted session + destructive tool, returns error
+ * - Pre: if the session is tainted and the tool is destructive, returns an error.
+ *   Inputs are not scanned: they are the agent's own intent, not untrusted content,
+ *   and scanning them tainted sessions for text the agent wrote (as in sentinel-pre).
  * - Post: scans tool result content; if findings, sets taint and appends warning
  * - Fail-open: middleware errors pass through to the original handler
  */
@@ -40,27 +42,6 @@ function isOutsideWorkspace(filePath: string, workspaceRoot: string): boolean {
     /* path doesn't exist yet — use resolved */
   }
   return !realResolved.startsWith(workspaceRoot);
-}
-
-/** Per-tool input field extractors. */
-const INPUT_EXTRACTORS: Record<string, (input: Record<string, unknown>) => string> = {
-  Bash: (input) => (input?.command as string) ?? '',
-  Write: (input) => (input?.content as string) ?? '',
-  Edit: (input) => `${(input?.old_string as string) ?? ''}\n${(input?.new_string as string) ?? ''}`,
-  Read: (input) => (input?.file_path as string) ?? '',
-};
-
-/**
- * Extract scannable text from MCP tool input arguments.
- * Mirrors the sentinel-pre.js extractText function.
- */
-function extractInputText(toolName: string, toolInput: Record<string, unknown>): string | null {
-  const extractor = INPUT_EXTRACTORS[toolName];
-  if (extractor) return extractor(toolInput);
-
-  // Generic: concatenate all string values
-  const parts = Object.values(toolInput || {}).filter((v): v is string => typeof v === 'string');
-  return parts.length > 0 ? parts.join('\n') : null;
 }
 
 /**
@@ -106,7 +87,7 @@ export interface InjectionGuardOptions {
   /**
    * Tool names whose output is trusted internal content (e.g., skill docs,
    * project state). Output scanning is skipped for these tools to prevent
-   * false positives. Input scanning still applies.
+   * false positives. Taint enforcement still applies.
    */
   trustedOutputTools?: Set<string>;
 }
@@ -116,10 +97,9 @@ export interface InjectionGuardOptions {
  *
  * The returned handler:
  * 1. Checks taint state -- blocks destructive tools if tainted
- * 2. Scans tool input for injection patterns -- taints on HIGH/MEDIUM findings
- * 3. Calls the original handler
- * 4. Scans tool output for injection patterns -- taints on HIGH/MEDIUM findings
- * 5. Fails open on any middleware error
+ * 2. Calls the original handler
+ * 3. Scans tool output for injection patterns -- taints on HIGH/MEDIUM findings
+ * 4. Fails open on any middleware error
  */
 export function wrapWithInjectionGuard(
   toolName: string,
@@ -147,30 +127,16 @@ export function wrapWithInjectionGuard(
           isError: true,
         };
       }
+    } catch {
+      // Fail-open: a check that errors must not block the call
+    }
 
-      // Step 2: Scan tool inputs for injection patterns
-      const textToScan = extractInputText(toolName, input);
-      if (textToScan) {
-        const findings = scanForInjection(textToScan);
-        const actionable = findings.filter(
-          (f: InjectionFinding) => f.severity === 'high' || f.severity === 'medium'
-        );
+    // Step 2: Call original handler, exactly once. Its own errors propagate; calling
+    // it again from a catch block would repeat whatever it already did.
+    const result = await handler(input);
 
-        if (actionable.length > 0) {
-          writeTaint(
-            projectRoot,
-            sessionId,
-            `Injection pattern detected in MCP:${toolName} input`,
-            actionable,
-            `MCP:${toolName}`
-          );
-        }
-      }
-
-      // Step 3: Call original handler
-      const result = await handler(input);
-
-      // Step 4: Scan tool output for injection patterns (skip trusted internal tools)
+    try {
+      // Step 3: Scan tool output for injection patterns (skip trusted internal tools)
       if (!trustedOutput) {
         const outputText = extractResultText(result);
         if (outputText) {
@@ -200,12 +166,10 @@ export function wrapWithInjectionGuard(
           }
         }
       }
-
-      return result;
     } catch {
-      // Fail-open: middleware errors pass through to the original handler
-      return handler(input);
+      // Fail-open: a scan that errors must not lose the result
     }
+    return result;
   };
 }
 

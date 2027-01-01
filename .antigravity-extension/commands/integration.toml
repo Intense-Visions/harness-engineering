@@ -93,7 +93,7 @@ Before running sub-phases, resolve the effective integration tier:
 4. **Notify on escalation.** If derived tier exceeds planned tier, notify the human:
 
    ```
-   Tier escalated from `small` to `medium`: 8 new exports detected.
+   Tier escalated from `small` to `large`: 8 new exports detected.
    ```
 
    _Pause point (ceremony): resolve per the Pause Protocol._ <!-- pause: ceremony -->
@@ -149,7 +149,7 @@ These run even with zero explicit integration tasks (D8: barrel exports and vali
    - If barrel files changed, the previous execution missed this step. Record as FAIL with the list of changed barrel files.
    - If no changes, barrel exports are current. Record as PASS.
 
-2. **Harness validate.** Run `pnpm harness validate`. Must pass. Record result.
+2. **Harness validate.** Run `harness validate`. Must pass. Record result.
 
 #### Task-Specific Checks (when integration tasks exist)
 

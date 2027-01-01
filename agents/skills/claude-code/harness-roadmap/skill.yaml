@@ -1,5 +1,5 @@
 name: harness-roadmap
-version: "1.0.0"
+version: '1.0.0'
 description: Create and manage a unified project roadmap from existing specs and plans
 stability: static
 cognitive_mode: constructive-architect
@@ -21,7 +21,7 @@ cli:
   command: harness skill run harness-roadmap
   args:
     - name: command
-      description: "Command: --create (bootstrap roadmap), --add <feature-name> (add feature), --sync (update statuses from execution state), --edit (interactive edit session), or no args (show summary)"
+      description: 'Command: --create (bootstrap roadmap), --add <feature-name> (add feature), --sync (update statuses from execution state), --edit (interactive edit session), --query <filter> (list matching features), --groom (archive done rows, demote unactionable planned rows), or no args (show summary)'
       required: false
 mcp:
   tool: run_skill

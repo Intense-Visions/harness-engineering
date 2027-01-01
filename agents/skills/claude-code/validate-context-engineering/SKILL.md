@@ -8,7 +8,7 @@
 - After renaming, moving, or deleting significant files
 - After changing public APIs, architectural patterns, or conventions
 - When onboarding a new contributor (human or AI) and want to verify context is current
-- When `on_context_check` or `on_pre_commit` triggers fire
+- When `on_pr` or `on_commit` triggers fire
 - Periodically (weekly or per-sprint) as a hygiene check
 - NOT when making trivial changes (typo fixes, comment updates, formatting)
 - NOT during active feature development — run this between features or at cycle boundaries
@@ -90,7 +90,7 @@ Good context engineering treats AGENTS.md as a **dynamic knowledge base**, not a
 
 - **`harness validate`** — Full project health check. Reports context gaps as part of overall validation.
 - **`harness check-docs`** — Focused documentation audit. Detects broken links, missing references, stale sections, and undocumented files.
-- **`harness fix-drift`** — Auto-fix simple drift issues (broken links, renamed references). Use after manual review confirms the fixes are correct.
+- **`harness cleanup --type drift`** — Lists documentation references that no longer match the code. Fix them by hand.
 
 ## Success Criteria
 

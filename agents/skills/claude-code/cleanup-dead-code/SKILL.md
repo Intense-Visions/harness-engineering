@@ -7,7 +7,6 @@
 - After a major refactoring or feature removal
 - When the codebase feels "heavy" — too many files, unclear what is used
 - As a periodic hygiene task (monthly or per-quarter)
-- When `on_entropy_check` triggers fire
 - After deleting a feature flag and its associated code paths
 - When `harness cleanup` reports growing entropy in the project health dashboard
 - NOT during active feature development — dead code cleanup is a separate, focused task
@@ -22,7 +21,7 @@
    - **Dead exports** — functions, classes, and constants that are exported but never imported anywhere
    - **Unused files** — files that are not imported by any other file in the project
    - **Pattern violations** — code that violates established project patterns (e.g., a service file without a corresponding test file)
-   - **Orphaned dependencies** — npm packages listed in package.json but never imported
+   - `harness cleanup` does not detect unused npm dependencies; use a tool such as `knip` for those
 
 2. **Run `harness cleanup --type dead-code --json`** for machine-readable output focused specifically on unused code.
 
@@ -63,7 +62,7 @@ For each item categorized as safe:
 
 1. **Remove the dead code.** Delete the export, function, file, or import.
 
-2. **Run `harness fix-drift`** to update any documentation references that pointed to the deleted code.
+2. **Run `harness cleanup --type drift`** to list documentation references to the deleted code, then edit those docs.
 
 3. **Run the full test suite.** All tests must pass. If any test fails:
    - **STOP.** The code was not actually dead — something depends on it.
@@ -103,7 +102,7 @@ When running standalone (not through the orchestrator), apply a single-concern c
 If a knowledge graph exists at `.harness/graph/`, refresh it after code changes to keep graph queries accurate:
 
 ```
-harness scan [path]
+harness graph scan [path]
 ```
 
 Dead code removal changes graph topology — skipping this step means subsequent graph queries (impact analysis, dependency health, test advisor) may return stale results.
@@ -177,10 +176,10 @@ Code behind feature flags or environment checks may appear dead in the default c
 
 ## Harness Integration
 
-- **`harness cleanup`** — Full entropy analysis. Reports dead exports, unused files, pattern violations, and orphaned dependencies.
+- **`harness cleanup`** — Full entropy analysis. Reports dead exports, unused files, and pattern violations.
 - **`harness cleanup --type dead-code`** — Focused analysis on unused code specifically.
 - **`harness cleanup --type dead-code --json`** — Machine-readable output for automation.
-- **`harness fix-drift`** — Update documentation after removing dead code. Ensures deleted items are not still referenced in docs.
+- **`harness cleanup --type drift`** — Find documentation that still references removed code.
 - **`harness validate`** — Run after cleanup to verify project structure remains valid.
 - **`harness check-deps`** — Run after cleanup to verify no dependency violations were introduced.
 

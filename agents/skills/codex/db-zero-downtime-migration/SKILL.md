@@ -30,7 +30,7 @@ ALTER TABLE orders ADD COLUMN shipped_at TIMESTAMPTZ;
 
 Safe (no rewrite, brief lock):
 
-- `ADD COLUMN` with no default (PostgreSQL 11+ with volatile default is also safe)
+- `ADD COLUMN` with no default, or (PostgreSQL 11+) with a non-volatile default. A volatile default such as `gen_random_uuid()` rewrites the table
 - `DROP COLUMN` (marks column as dropped, no rewrite)
 - `CREATE INDEX CONCURRENTLY` (does not block writes)
 - `ADD CONSTRAINT ... NOT VALID` (skips existing row validation)
@@ -124,7 +124,7 @@ This approach completes each step in seconds of lock time, regardless of table s
 
 2. **Forgetting `lock_timeout` on DDL statements.** Without a timeout, a DDL statement can wait indefinitely for a lock while queueing all subsequent queries. Always set `lock_timeout` before DDL.
 
-3. **Leaving invalid indexes after failed `CREATE INDEX CONCURRENTLY`.** A failed concurrent index creation leaves an INVALID index. It consumes space and slows writes. Check with `SELECT * FROM pg_indexes WHERE indexdef LIKE '%INVALID%'` and drop invalid indexes.
+3. **Leaving invalid indexes after failed `CREATE INDEX CONCURRENTLY`.** A failed concurrent index creation leaves an INVALID index. It consumes space and slows writes. Check with `SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid` and drop invalid indexes.
 
 4. **Backfilling millions of rows in a single transaction.** This holds locks on all modified rows and generates massive WAL. Batch the backfill into chunks of 1,000-10,000 rows with commits between batches.
 

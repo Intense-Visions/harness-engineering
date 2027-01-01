@@ -194,7 +194,7 @@
 
 - **`harness skill run harness-feature-flags`** -- Primary invocation for flag analysis and lifecycle management.
 - **`harness validate`** -- Run after flag cleanup to verify project health.
-- **`harness check-deps`** -- Verify flag provider SDK dependencies are installed.
+- **`harness check-deps`** -- Run after changes to confirm they add no layer violations or circular imports. It does not check installed packages or `package.json`.
 - **`emit_interaction`** -- Present lifecycle report and gather decisions on cleanup priorities.
 
 ## Success Criteria

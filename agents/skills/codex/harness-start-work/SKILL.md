@@ -101,7 +101,7 @@ moved, and must not say that it did.
 
 ## Harness Integration
 
-- **`harness skill run harness-start-work --issue <n>`** — Run this skill.
+- **`/harness:start-work --issue <n>`** — Run this skill.
 - **`harness skill validate harness-start-work`** — Validate this skill before
   shipping changes to it.
 - **`harness-roadmap-pilot`** — Selects and scores the next item. This skill is
@@ -126,7 +126,7 @@ moved, and must not say that it did.
 ### Example A: a project with a configured wrapper and status sync
 
 ```bash
-$ harness skill run harness-start-work --issue 123
+/harness:start-work --issue 123
 Assigning issue #123 to you (@me)…
 ✓ Assigned #123.
 
@@ -141,7 +141,7 @@ Continue with the work; when you open a PR that closes #123, the project's
 ### Example B: a project with no board automation configured
 
 ```bash
-$ harness skill run harness-start-work --issue 88
+/harness:start-work --issue 88
 No skills.startWork config found — using `gh issue edit 88 --add-assignee @me`.
 ✓ Assigned #88 to @bstevenski.
 ⚠ No statusSyncWorkflow is configured, so board state was NOT verified.

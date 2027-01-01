@@ -100,15 +100,15 @@ The context is passed to sub-skills via `handoff.json` with a `pipeline` field. 
 
 ### Phase 1: FRESHEN — Graph Freshness and AGENTS.md Bootstrap
 
-**Skip this phase if `--no-freshen` flag is set.**
+**If `--no-freshen` is set, skip step 2 (the staleness check) only.**
 
 1. **Check graph existence.** Look for `.harness/graph/` directory.
    - If exists: set `context.graphAvailable = true`
-   - If not: set `context.graphAvailable = false`, log notice: "No knowledge graph available. Pipeline will use static analysis fallbacks. Run `harness scan` for richer results."
+   - If not: set `context.graphAvailable = false`, log notice: "No knowledge graph available. Pipeline will use static analysis fallbacks. Run `harness graph scan` for richer results."
 
 2. **Check graph staleness** (only if graph exists).
-   - Count commits since last graph update: `git rev-list --count HEAD ^$(cat .harness/graph/.last-scan-commit 2>/dev/null || echo HEAD)`
-   - If >10 commits behind: run `harness scan` to refresh
+   - Count commits since last graph update: read `lastScanTimestamp` from `.harness/graph/metadata.json`, then `git rev-list --count --since="<lastScanTimestamp>" HEAD`
+   - If >10 commits behind: run `harness graph scan` to refresh
    - If <=10 commits: proceed with current graph
 
 3. **Check AGENTS.md existence.**
@@ -133,7 +133,7 @@ The context is passed to sub-skills via `handoff.json` with a `pipeline` field. 
      ```markdown
      # AGENTS.md
 
-     > Generated from directory structure. Run `harness scan` for richer output.
+     > Generated from directory structure. Run `harness graph scan` for richer output.
 
      ## Project
 
@@ -253,7 +253,7 @@ while iteration < maxIterations:
    - `priority`: map to `critical`, `high`, `medium`, `low`
    - `fixSafety`: classify using the safety table from DETECT phase
 
-4. **Dedup against FIX phase.** Remove any `GapFinding` whose `id` appears in `context.exclusions`. This prevents double-counting items already fixed in the FIX phase.
+4. **Dedup against FIX phase.** Remove any `GapFinding` that describes the same file and the same broken reference or section as an entry in `context.fixesApplied` (ids are hashed from different fields in the two phases, so do not compare ids). This prevents double-counting items already fixed in the FIX phase.
 
 5. **Store findings.** Set `context.gapFindings = <deduplicated GapFinding objects>`.
 
@@ -364,7 +364,7 @@ while iteration < maxIterations:
 
 - **`harness check-docs`** — Run in DETECT, after each fix batch in FIX/FILL, and in REPORT for final state
 - **`harness cleanup --type drift`** — Used by detect-doc-drift during DETECT phase
-- **`harness scan`** — Used in FRESHEN to refresh stale graph
+- **`harness graph scan`** — Used in FRESHEN to refresh stale graph
 - **`harness validate`** — Run as final step in each task to verify project health
 
 ## Success Criteria
@@ -465,7 +465,7 @@ Input: --bootstrap flag set, no graph, no AGENTS.md
 ## Escalation
 
 - **When findings exceed 50:** Focus on critical and high priority only. Defer medium and low to a follow-up run.
-- **When bootstrap produces low-quality AGENTS.md:** This is expected without a graph. Log a notice recommending `harness scan` and accept the reduced quality for the current run.
+- **When bootstrap produces low-quality AGENTS.md:** This is expected without a graph. Log a notice recommending `harness graph scan` and accept the reduced quality for the current run.
 - **When convergence loop does not converge within 5 iterations:** Stop the loop, log remaining findings, and proceed to the next phase. The report will reflect the unconverged state.
 - **When a sub-skill fails:** Log the failure, skip the phase, and continue the pipeline. The report will note the skipped phase with a WARN or FAIL verdict.
 - **When `harness check-docs` is unavailable:** Fall back to file existence checks and link validation via grep. Log a notice about reduced verification accuracy.

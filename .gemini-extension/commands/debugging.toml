@@ -287,7 +287,7 @@ Characteristics of a bad fix (revert immediately):
 If a knowledge graph exists at `.harness/graph/`, refresh it after code changes to keep graph queries accurate:
 
 ```
-harness scan [path]
+harness graph scan [path]
 ```
 
 Skipping this step means subsequent graph queries (impact analysis, dependency health, test advisor) may return stale results.
@@ -332,8 +332,8 @@ Update the session status to `resolved`.
 ## Harness Integration
 
 - **`harness cleanup`** — Run in Phase 1 INVESTIGATE for entropy analysis. Reveals dead code, pattern violations, and drift near the failure site.
-- **`harness validate`** — Run in Phase 4 VERIFY after applying the fix. Confirms the fix does not break project-wide constraints.
-- **`harness check-deps`** — Run in Phase 4 VERIFY. Confirms the fix does not introduce dependency violations.
+- **`harness validate`** — Run in Phase 4 FIX after applying the fix. Confirms the fix does not break project-wide constraints.
+- **`harness check-deps`** — Run in Phase 4 FIX. Confirms the fix does not introduce dependency violations.
 - **`harness state learn`** — Run after resolution to capture learnings for future sessions.
 - **`code_outline`** — Use in Phase 1 INVESTIGATE to get a structural overview of suspect modules without reading full source.
 - **`code_search`** — Use in Phase 1 INVESTIGATE to locate symbol usages, error strings, or patterns across the codebase.

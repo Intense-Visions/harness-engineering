@@ -202,7 +202,7 @@ The five-phase spine, the concurrency governor, the artifact + all-OS-CI verific
 ### Example: A six-gap coverage backlog batch
 
 ```
-$ harness skill run test-fleet --concurrency 2
+/harness:test-fleet --concurrency 2
 
 Phase 1: SELECT
   Enumerated via test-advisor coverage audit + graph critical paths:

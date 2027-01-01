@@ -43,7 +43,9 @@ export const docsCraftDefinition = {
     'same understanding, can a reader find the answer fast. 7 seed rubrics; a small curated ' +
     'exemplar set (Stripe / Vercel / MDN / Linear / Tailwind) anchors the catalog. Per-file ' +
     'critique. Emits 3-axis findings (tier x impact x confidence per ADR 0019). Structural twin ' +
-    'of design_craft.',
+    'of design_craft. ' +
+    'In-session mode (default in Claude Code) returns prompts for the calling agent to answer; ' +
+    'call docs_craft_finalize with the responses to get findings.',
   inputSchema: {
     type: 'object' as const,
     properties: {

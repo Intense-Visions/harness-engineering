@@ -36,7 +36,7 @@
 2. **Load source-of-truth catalogs (resolution order, most specific wins):**
    - Component author's JSDoc `@component-type X` + `@anatomy-slot ...` etc. — file-level self-declaration
    - `design-system/DESIGN.md` `## Component Registry` + `## Component Anatomy Overrides` — project-level
-   - Built-in convention library (20 component types: Button, Input, Select, Modal/Dialog, EmptyState, Card, Tabs, Menu, Toast, Form, Accordion, Tooltip, Popover, Drawer, Slider, Switch, Checkbox, Radio, Avatar, Badge) — fallback default
+   - Built-in convention library (7 component types: Button, Checkbox, Dialog, EmptyState, Input, Select, Switch) — fallback default
    - No match for a file's component-type → silent skip (no false positives)
 
 3. **Identify component type per file** using the same resolution order:
@@ -64,19 +64,19 @@
 ### Phase 2: EVALUATE — Apply severity model
 
 1. **Map finding severity using `design.strictness`:**
-   - `strict` — all findings are `error` severity (CI blocks)
+   - `strict` — `warn` findings become `error` (CI blocks); `info` stays `info`
    - `standard` — required-part missing → `error`; optional-part missing → `warn`; info findings → `info`
-   - `permissive` — all findings → `info` (nothing blocks)
+   - `permissive` — one step softer: `error` → `warn`, `warn` → `info`
 
 2. **Cross-reference with graph constraints.** If a graph exists at `.harness/graph/`:
-   - Query existing `VIOLATES_CRAFT` edges via extended `DesignConstraintAdapter`
+   - Query existing `violates_design` edges via extended `DesignConstraintAdapter`
    - Identify NEW violations (not in graph) and RESOLVED violations (in graph but not in current scan)
 
 3. **De-duplicate via deferral.** When this skill produces a finding whose root-cause is also tracked by harness-accessibility, prefer this skill's finding (anatomy-level cause) and increment deferrals counter.
 
 ### Phase 3: REPORT — Format and persist findings
 
-1. **Write VIOLATES_CRAFT edges to graph.** Each finding becomes:
+1. **Write violates_design edges to graph.** Each finding becomes:
    - Source: component file (`code_file` node) or component (`component` node)
    - Target: `design_rule` node keyed by finding code (`ANAT-D023`, `ANAT-P001`)
    - Metadata: severity, line, message, evidence snippet, runId
@@ -96,7 +96,7 @@
 
 - **`harness validate`** — Fast-mode audit hook (convention catalog only; patterns are opt-in via `fastMode.patterns: true`). Findings respect `design.strictness`.
 - **`mcp__harness__audit_anatomy`** — Programmatic API (input: path, mode, files, designStrictness, catalog; output: findings, summary, catalog applied, deferrals count). Consumed by harness check-design verifier and design-pipeline orchestrator.
-- **`DesignConstraintAdapter`** — Extended to register `ANAT-*` rule code namespace and write VIOLATES_CRAFT edges. Mirrors how harness-accessibility uses it for A11Y-\* codes.
+- **`DesignConstraintAdapter`** — Extended to register `ANAT-*` rule code namespace and write violates_design edges. Mirrors how harness-accessibility uses it for A11Y-\* codes.
 - **`harness-accessibility`** — Coordinates via i18n-style deferral pattern. When `design.audit.componentAnatomy.enabled = true`, a11y defers A11Y-010 and A11Y-050 for catalogued components.
 - **`design-component-anatomy`** (knowledge skill) — Source of convention vocabulary (slot, variant, state, size, exclusivity, required). This skill's catalog operationalizes that knowledge.
 
@@ -189,11 +189,11 @@ The `ANAT-D000` info code surfaces JSDoc-vs-convention divergence so authors can
 - **When pattern-presence findings have a false-positive rate >5% in a particular project.** Disable the specific pattern via `design.audit.componentAnatomy.patterns: ["-ANAT-P003"]` (negated form). Report the false positive — pattern catalog evolves based on real-world signal.
 - **When harness-accessibility produces a finding this skill should own.** Verify `design.audit.componentAnatomy.enabled = true` and the component IS in the catalog. If both, the a11y deferral is misfiring — file an issue; likely a `getCatalogTypes()` cache staleness.
 - **When `harness validate` runtime exceeds 3 seconds.** Set `design.audit.componentAnatomy.fastMode.maxFiles` to cap the scope, OR set `design.audit.componentAnatomy.fastMode.patterns: false` to skip pattern runs in fast mode (patterns are full-mode only by default).
-- **When a graph operation fails.** Skip graph integration for that run; emit findings to the report only. Log a warning that `VIOLATES_CRAFT` edges were not persisted. The audit's findings are still actionable; the graph is a consumer, not a gate.
+- **When a graph operation fails.** Skip graph integration for that run; emit findings to the report only. Log a warning that `violates_design` edges were not persisted. The audit's findings are still actionable; the graph is a consumer, not a gate.
 
 ## Status
 
-**v1 — in implementation.** See:
+**v1 — shipped.** See:
 
 - Spec: `docs/changes/design-pipeline/audit-component-anatomy/proposal.md`
 - Plan: `docs/changes/design-pipeline/audit-component-anatomy/plans/2026-05-23-audit-component-anatomy-plan.md`

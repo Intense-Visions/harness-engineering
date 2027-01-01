@@ -66,7 +66,7 @@
    - Cross-platform consistency rules (which elements must be identical vs. platform-adapted)
 
    **Strictness Override:**
-   - Current `designStrictness` level and what it means
+   - Current `design.strictness` level and what it means
    - Instructions for changing strictness in `harness.config.json`
    - Behavior differences per level:
      - `permissive` -- all design violations reported as `info` (nothing blocks)
@@ -100,7 +100,7 @@
    - Compare current findings against previously recorded violations
    - Identify new violations and resolved violations
 
-4. **Assign severity based on `designStrictness`:**
+4. **Assign severity based on `design.strictness`:**
    - `permissive` -- all findings are `info` severity
    - `standard` -- anti-pattern violations and accessibility-related findings are `warn`, critical design constraint violations are `error`
    - `strict` -- accessibility violations are `error` (blocks), anti-pattern violations are `warn`
@@ -143,7 +143,7 @@
      Fix:        Replace with token "typography.heading.fontFamily"
    ```
 
-3. **Control severity by `designStrictness`:**
+3. **Control severity by `design.strictness`:**
    - `permissive` -- all violations output as `info` (DESIGN-001 [info], DESIGN-002 [info], etc.)
    - `standard` -- anti-patterns and a11y = `warn`, off-brand tokens = `error` (default)
    - `strict` -- a11y violations = `error` (blocks CI), anti-patterns = `warn`, off-brand tokens = `error`
@@ -153,7 +153,7 @@
 ## Harness Integration
 
 - **`harness validate`** -- Run after generating DESIGN.md and after enforcement passes. Design violations surface as constraint violations at the configured strictness level.
-- **`harness scan`** -- Run after changes to refresh the knowledge graph. Updated graph enables accurate violation detection and impact analysis.
+- **`harness graph scan`** -- Run after changes to refresh the knowledge graph. Updated graph enables accurate violation detection and impact analysis.
 - **`DesignIngestor`** (`packages/graph/src/ingest/DesignIngestor.ts`) -- Parses `tokens.json` and `DESIGN.md` to create graph nodes representing the design system. Creates `AestheticIntent` nodes and `DECLARES_INTENT` edges during the DIRECTION phase.
 - **`DesignConstraintAdapter`** (`packages/graph/src/constraints/DesignConstraintAdapter.ts`) -- Manages `DesignConstraint` nodes and `VIOLATES_DESIGN` edges in the graph. Reads `design.strictness` to control violation severity. Used during REVIEW and ENFORCE phases.
 
@@ -166,7 +166,7 @@
 
 - `design-system/DESIGN.md` exists with all required sections: Aesthetic Direction, Anti-Patterns, Platform Notes, Strictness Override
 - Anti-patterns are detected in the codebase and reported with file paths, line numbers, and severity
-- `designStrictness` configuration is read from `harness.config.json` and respected in all severity assignments
+- `design.strictness` configuration is read from `harness.config.json` and respected in all severity assignments
 - `AestheticIntent` node created in the knowledge graph with style, tone, differentiator, and strictness properties
 - `DECLARES_INTENT` edge connects the project to the aesthetic intent node
 - `DesignConstraint` nodes created for each violated design rule
@@ -240,7 +240,7 @@ DESIGN-002 [warn] Decorative border on card
   Constraint: No decorative borders on cards
   Fix:        Remove border-color: #3b82f6, use border-color: transparent or remove border
 
-DESIGN-003 [info] Three font weights in one component
+DESIGN-003 [warn] Three font weights in one component
   File:       src/components/MetricCard.tsx:8
   Constraint: Max 2 font weights per component
   Fix:        Consolidate font-weight values to 400 (body) and 600 (heading) only
@@ -272,4 +272,4 @@ These are hard stops. Violating any gate means the process has broken down.
 - **When declared anti-patterns conflict with existing code:** Present a migration path rather than flagging every instance as a violation. Report: "Found 47 instances of gradients on data elements. Recommend a phased migration: (1) Update new components immediately, (2) Schedule legacy component updates over 3 sprints. Set strictness to 'permissive' during migration to avoid blocking CI."
 - **When tokens do not exist yet:** Do not attempt to infer a token set. Instruct the user: "Design tokens have not been generated. Run harness-design-system first to create `design-system/tokens.json`, then re-run harness-design for aesthetic direction."
 - **When strictness level conflicts with team velocity:** Explain the tradeoffs: "Strict mode blocks PRs on any design violation. If this is slowing the team, consider 'standard' mode which blocks only on critical violations (off-brand colors, accessibility) and warns on anti-patterns."
-- **When the knowledge graph is unavailable:** Skip graph operations in DIRECTION and ENFORCE phases. Log: "Graph not available at `.harness/graph/` -- skipping AestheticIntent node creation and violation recording. Run `harness scan` later to populate." Continue with file-based operations.
+- **When the knowledge graph is unavailable:** Skip graph operations in DIRECTION and ENFORCE phases. Log: "Graph not available at `.harness/graph/` -- skipping AestheticIntent node creation and violation recording. Run `harness graph scan` later to populate." Continue with file-based operations.
