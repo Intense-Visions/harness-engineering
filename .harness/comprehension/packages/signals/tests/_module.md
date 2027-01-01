@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/signals/tests'
-sourceHash: '1b358f37e29e019208c9730e79027f96794ef95221ea7a24512213667de4691b'
+sourceHash: '7feb92b11813a96730dc29f241738c8139df013aaab5cdb59a468df416a67d15'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
