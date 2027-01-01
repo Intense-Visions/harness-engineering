@@ -34,7 +34,7 @@ export function removeWorkspace(root: string): void {
   fs.rmSync(root, { recursive: true, force: true });
 }
 
-/** An engine that runs one rule, or several, over the TypeScript files below `root`. */
+/** An engine that runs one rule, or several, over the TypeScript and `.js` files below `root`. */
 export function createEngine(
   root: string,
   ruleConfig: Linter.RulesRecord,
@@ -45,7 +45,7 @@ export function createEngine(
     overrideConfigFile: true,
     overrideConfig: [
       {
-        files: ['**/*.{ts,tsx,mts,cts}'],
+        files: ['**/*.{ts,tsx,mts,cts,js}'],
         languageOptions: { parser: parser as Linter.Parser },
         plugins: { '@harness-engineering': { rules } as unknown as ESLint.Plugin },
         rules: ruleConfig,

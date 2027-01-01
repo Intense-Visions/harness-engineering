@@ -85,7 +85,7 @@ The workspace package map and every package resolution, misses included, are dis
 
 ### D7. No silent limit
 
-There is no cap on files read and no swallowed failure of the TypeScript import. If `typescript` cannot be loaded the rule throws an error that says so. A rule that quietly stops looking is the defect being fixed.
+There is no cap on the number of files read and no swallowed failure of the TypeScript import. If `typescript` cannot be loaded the rule throws an error that says so. A rule that quietly stops looking is the defect being fixed. One file over 10 MB counts as having no imports, because parsing it can exhaust the memory of the lint; the reference lists this with the other cases the rule does not follow.
 
 ### D8. Presets keep `error`
 
@@ -107,16 +107,22 @@ Writing that fixture shows a second rule that cannot fire in a workspace: it mat
 
 ### `src/utils/import-graph.ts` (new)
 
-- `resolveImport(specifier, fromFile): string | null` returns an absolute, forward-slash path. Relative specifiers try, in order: the TypeScript source for a JavaScript extension (`.js` to `.ts`/`.tsx`, `.jsx` to `.tsx`, `.mjs` to `.mts`, `.cjs` to `.cts`), the exact path, appended extensions, `index` files. Bare specifiers go to `resolveWorkspaceImport`. Only files with a TypeScript or JavaScript extension count. Anything else is `null`.
+- `resolveImport(specifier, fromFile): string | null` returns an absolute, forward-slash path. Relative specifiers try, in order: the TypeScript source for a JavaScript extension (`.js` to `.ts`/`.tsx`, `.jsx` to `.tsx`, `.mjs` to `.mts`, `.cjs` to `.cts`), the exact path, appended extensions, `index` files. Bare specifiers go to `resolveWorkspaceImport`, except names of Node modules. Only files with a TypeScript or JavaScript extension count. Anything else is `null`.
 - `findImportCycle(fromFile, toFile): string[] | null` returns `[from, to, …, from]`, or `null`.
 - `clearImportGraph()` for tests.
 - Internals: a parse cache (path to modification time, size and runtime specifiers), a snapshot (edges and component ids, with a creation time and the time spent on it), and an iterative Tarjan that reads a file's edges when it first visits it.
 
-Failure behaviour: a file that is only reached through imports never aborts the lint. A path that cannot be examined (no permission, a link to itself, a name that is too long or holds a null byte) is not a file. An unreadable file has no edges, and neither has one nested so deeply that the TypeScript parser overflows the call stack. A file with syntax errors yields the imports the parser recovered; ESLint reports the syntax error itself. A specifier that resolves to nothing is no edge. Failing to load `typescript` still fails the lint (D7).
+Failure behaviour: a file that is only reached through imports never aborts the lint. A path that cannot be examined (no permission, a link to itself, a name that is too long or holds a null byte) is not a file. An unreadable file has no edges, and neither has one over 10 MB or one nested so deeply that the TypeScript parser overflows the call stack. A file with syntax errors yields the imports the parser recovered; ESLint reports the syntax error itself. A specifier that resolves to nothing is no edge. Failing to load `typescript` still fails the lint (D7).
 
 ### `src/utils/workspace-packages.ts`
 
 `findWorkspaceRoot(filePath)`: the nearest ancestor with a `pnpm-workspace.yaml`, or a `package.json` with a `workspaces` field. Cached with the existing workspace cache.
+
+The `packages` list is read in every layout pnpm accepts for plain strings: comments anywhere, block or flow style, over one line or several. The root package is a member too.
+
+### `src/utils/source-files.ts` (new)
+
+File helpers that both modules above use: source extensions, file checks, reading, and the real path.
 
 ### `src/rules/no-circular-deps.ts`
 

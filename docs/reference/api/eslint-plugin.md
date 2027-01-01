@@ -36,4 +36,5 @@
 - [`utils/index.ts`](../../../packages/eslint-plugin/src/utils/index.ts)
 - [`utils/path-utils.ts`](../../../packages/eslint-plugin/src/utils/path-utils.ts)
 - [`utils/schema.ts`](../../../packages/eslint-plugin/src/utils/schema.ts)
+- [`utils/source-files.ts`](../../../packages/eslint-plugin/src/utils/source-files.ts)
 - [`utils/workspace-packages.ts`](../../../packages/eslint-plugin/src/utils/workspace-packages.ts)

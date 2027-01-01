@@ -7,18 +7,14 @@
 // which files are linted. An import is on a cycle exactly when its target can
 // reach the importing file, so strongly connected components (computed once per
 // snapshot) answer the question without one search per import.
-import * as fs from 'node:fs';
-import { createRequire } from 'node:module';
+import { createRequire, isBuiltin } from 'node:module';
 import * as path from 'node:path';
 import type * as ts from 'typescript';
+import { isFile, readText, realPath, SOURCE_EXTS, statFile } from './source-files';
 import {
   clearWorkspaceCache,
   findWorkspaceRoot,
-  isFile,
-  readText,
   resolveWorkspaceImport,
-  SOURCE_EXTS,
-  statFile,
 } from './workspace-packages';
 
 /** How long a snapshot of the disk is trusted. An editor keeps one process for hours. */
@@ -30,6 +26,12 @@ const SNAPSHOT_TTL_MS = 5_000;
  * a graph that takes longer than that to read is rebuilt for every import.
  */
 const LIFETIME_PER_WORK = 10;
+
+/**
+ * A larger file counts as having no imports: reading it can exhaust the memory of
+ * the lint. Far above any file written by hand.
+ */
+const MAX_SOURCE_BYTES = 10 * 1024 * 1024;
 
 /** The TypeScript sources a JavaScript extension in a specifier can stand for. */
 const TS_TWINS: Record<string, string[]> = {
@@ -69,11 +71,6 @@ export function clearImportGraph(): void {
   snapshot = null;
 }
 
-/** Use `/` separators, the form every graph key has. */
-function toPosix(filePath: string): string {
-  return filePath.replaceAll('\\', '/');
-}
-
 function loadTypeScript(): typeof ts {
   if (typescript) return typescript;
   try {
@@ -103,26 +100,11 @@ function relativeCandidates(specifier: string, fromFile: string): string[] {
   ];
 }
 
-/**
- * The path of a file or directory with every symbolic link resolved and forward
- * slashes. Graph keys must have this form: through a link to a parent directory one
- * file has endless other paths, and the graph would never be complete. A file that
- * is not saved yet keeps its name below its real directory.
- */
-export function realPath(filePath: string): string {
-  try {
-    return toPosix(fs.realpathSync(filePath));
-  } catch {
-    const parent = path.dirname(filePath);
-    if (parent === filePath) return toPosix(filePath);
-    return toPosix(path.join(realPath(parent), path.basename(filePath)));
-  }
-}
-
 function findTarget(specifier: string, fromFile: string): string | null {
   if (specifier.startsWith('.')) {
     return relativeCandidates(specifier, fromFile).find(isFile) ?? null;
   }
+  if (isBuiltin(specifier)) return null; // wins over a package of the same name
   const root = findWorkspaceRoot(fromFile);
   return root ? resolveWorkspaceImport(specifier, root) : null;
 }
@@ -142,6 +124,11 @@ function resolveInSnapshot(
   return real;
 }
 
+/** Whether the file is JavaScript, where no compiler erases an empty `{}` list. */
+export function isJavaScript(filePath: string): boolean {
+  return /\.[cm]?jsx?$/.test(filePath);
+}
+
 // A list that is empty, or where every name is marked `type`, counts as erased.
 // That is not so with `verbatimModuleSyntax`; see `isErasedImport` in the rule.
 function hasRuntimeImport(clause: ts.ImportClause | undefined): boolean {
@@ -159,14 +146,19 @@ function hasRuntimeExport(node: ts.ExportDeclaration): boolean {
   return clause.elements.some((e) => !e.isTypeOnly);
 }
 
-/** The module a statement loads at run time, or `null` for a type-only form. */
-function runtimeSpecifier(tsc: typeof ts, node: ts.Statement): string | null {
+/** Whether the TypeScript compiler drops the import or export from its output. */
+function isErased(tsc: typeof ts, node: ts.Statement): boolean {
+  if (tsc.isImportDeclaration(node)) return !hasRuntimeImport(node.importClause);
+  if (tsc.isExportDeclaration(node)) return !hasRuntimeExport(node);
+  return tsc.isImportEqualsDeclaration(node) && node.isTypeOnly;
+}
+
+/** The module a statement names, or `null`. */
+function specifierOf(tsc: typeof ts, node: ts.Statement): string | null {
   let source: ts.Expression | undefined;
-  if (tsc.isImportDeclaration(node)) {
-    if (hasRuntimeImport(node.importClause)) source = node.moduleSpecifier;
-  } else if (tsc.isExportDeclaration(node)) {
-    if (hasRuntimeExport(node)) source = node.moduleSpecifier;
-  } else if (tsc.isImportEqualsDeclaration(node) && !node.isTypeOnly) {
+  if (tsc.isImportDeclaration(node) || tsc.isExportDeclaration(node)) {
+    source = node.moduleSpecifier;
+  } else if (tsc.isImportEqualsDeclaration(node)) {
     const reference = node.moduleReference;
     if (tsc.isExternalModuleReference(reference)) source = reference.expression;
   }
@@ -189,16 +181,17 @@ function parseSpecifiers(filePath: string, text: string): string[] {
   if (!sourceFile) return [];
   const specifiers = new Set<string>();
   for (const statement of sourceFile.statements) {
-    const specifier = runtimeSpecifier(tsc, statement);
+    if (!isJavaScript(filePath) && isErased(tsc, statement)) continue;
+    const specifier = specifierOf(tsc, statement);
     if (specifier !== null) specifiers.add(specifier);
   }
   return [...specifiers];
 }
 
-/** Runtime specifiers of a file on disk; none when it cannot be read or parsed. */
+/** Runtime specifiers of a file on disk; none when it is too large, or cannot be read or parsed. */
 function readSpecifiers(filePath: string): string[] {
   const stat = statFile(filePath);
-  if (!stat) return [];
+  if (!stat || stat.size > MAX_SOURCE_BYTES) return [];
   const cached = parseCache.get(filePath);
   if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
     return cached.specifiers;

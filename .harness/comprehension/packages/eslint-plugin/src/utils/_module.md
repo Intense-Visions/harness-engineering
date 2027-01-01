@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/eslint-plugin/src/utils'
-sourceHash: 'ed36e46b0e91d3052fa7d79f40a6b5d01bde49aa7fac4c4f6c33475b17ea411f'
+sourceHash: 'c12aeb4852b235f8227b178436777d814dc80478be3ab8fe59cea71b14b442d3'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -13,6 +13,7 @@ members:
     'index.ts',
     'path-utils.ts',
     'schema.ts',
+    'source-files.ts',
     'workspace-packages.ts',
   ]
 ---
@@ -27,12 +28,13 @@ export *
 
 ```
 import { HarnessConfig, HarnessConfigSchema, Layer } from './schema'
-import { SOURCE_EXTS, clearWorkspaceCache, findWorkspaceRoot, isFile, readText, resolveWorkspaceImport, statFile } from './workspace-packages'
+import { SOURCE_EXTS, isFile, readText, realPath, statFile } from './source-files'
+import { clearWorkspaceCache, findWorkspaceRoot, resolveWorkspaceImport } from './workspace-packages'
 import { AST_NODE_TYPES, TSESTree } from '@typescript-eslint/utils'
 import * as fs from 'fs'
 import { minimatch } from 'minimatch'
 import * as fs from 'node:fs'
-import { createRequire } from 'node:module'
+import { createRequire, isBuiltin } from 'node:module'
 import * as path from 'node:path'
 import * as path from 'path'
 import * as ts from 'typescript'

@@ -184,17 +184,18 @@ import { SharedType } from './types'; // No cycle — depends on a shared module
 
 **Not reported:**
 
-- Type-only imports and exports (`import type`, `export type`, or a list that is empty or where every name is marked `type`). `harness check-deps` does count them, so it can report a cycle this rule does not. The compiler erases `import type` and `export type` always, but with `verbatimModuleSyntax` it keeps `import { type A } from './x'` as `import {} from './x'`, which still loads the module. The rule does not read `tsconfig`, so it misses that cycle: with that option on, write `import type` instead.
-- Cycles into a workspace package whose source file cannot be found from its manifest: a wildcard `exports` entry (`"./*"`) that points outside `src/`, or a root `index.ts` that no field names. If a compiled `index.js` that the manifest names lies next to `index.ts`, the `.js` file is followed.
+- Type-only imports and exports (`import type`, `export type`, or a list that is empty or where every name is marked `type`). `harness check-deps` does count them, so it can report a cycle this rule does not. The compiler erases `import type` and `export type` always, but with `verbatimModuleSyntax` it keeps `import { type A } from './x'` as `import {} from './x'`, which still loads the module. The rule does not read `tsconfig`, so it misses that cycle: with that option on, write `import type` instead. In a JavaScript file an empty list counts as an import.
+- Cycles into a workspace package whose source file cannot be found from its manifest: a wildcard `exports` entry (`"./*"`) that maps to anything but `src/*`, or a root `index.ts` that no field names. If a compiled `index.js` that the manifest names lies next to `index.ts`, the `.js` file is followed.
 - Imports nested in `declare module` or a namespace: the compiler erases them.
+- Files that are not TypeScript or JavaScript (`.vue`, `.svelte`), and a directory import that relies on the directory's own `package.json`: they are not followed.
 - `tsconfig` `paths` aliases, `package.json` `imports` (`#name`), dynamic `import()` and `require()` calls: they are not followed.
 - Workspace packages whose source is in `lib/`, `build/` or `out/`: those directories count as build output, and only their `src/` counterpart is followed.
-- Cycles through a file that cannot be read, or that is nested too deeply for the TypeScript parser: such a file counts as having no imports.
+- Cycles through a file that cannot be read, is larger than 10 MB, or is nested too deeply for the TypeScript parser: such a file counts as having no imports.
 
 **Notes:**
 
 - A value import that is used only as a type is reported, because the rule has no type information. Write `import type` to say that the module is not loaded.
-- Each import on a cycle is searched on its own to word its message. Where thousands of files all import each other in one cycle, this can add several seconds to a lint.
+- Each import on a cycle is searched on its own to word its message. The cost grows with the square of the number of files that are tied together in one cycle: a few hundred files add well under a second, but 5,000 generated files with five imports each added about 20 seconds.
 - The rule needs the `typescript` peer dependency. If it cannot be loaded, the lint fails with an error that says so.
 - In an editor, a cycle fixed in another file can still be reported, and a new one missed, for a short time: usually five seconds, longer on a project that is slow to read.
 - ESLint's `--cache` keeps a file's old result when only the other half of a cycle changes. The edited file is always linted again, so a new cycle is still reported.

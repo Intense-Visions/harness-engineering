@@ -1,33 +1,34 @@
 // src/rules/no-circular-deps.ts
 import { ESLintUtils, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import * as path from 'path';
-import { findImportCycle, realPath, resolveImport } from '../utils/import-graph';
+import { findImportCycle, isJavaScript, resolveImport } from '../utils/import-graph';
+import { realPath } from '../utils/source-files';
 
 const createRule = ESLintUtils.RuleCreator(
   (name) => `https://github.com/harness-engineering/eslint-plugin/blob/main/docs/rules/${name}.md`
 );
 
 type MessageIds = 'circularDep';
+type LintContext = Readonly<TSESLint.RuleContext<MessageIds, []>>;
 
 /**
- * `import { type A, type B } from './x'` and `import {} from './x'` are taken as
- * erased, like `import type`; `import './x'` is not. With `verbatimModuleSyntax` the compiler keeps it as `import {} from './x'`, so
- * a cycle through it is missed there: the rule does not read tsconfig, and
- * reporting it would be false in every project without that option.
+ * Forms the compiler erases: `import type`, `import { type A, type B } from './x'` and
+ * `import {} from './x'`, but not `import './x'`. With `verbatimModuleSyntax` the
+ * second and third still load `./x`, so a cycle through them is missed there: the
+ * rule does not read tsconfig, and reporting them would be false in every project
+ * without that option.
  */
-function isErasedImport(
-  node: TSESTree.ImportDeclaration,
-  sourceCode: Readonly<TSESLint.SourceCode>
-): boolean {
+function isErasedImport(node: TSESTree.ImportDeclaration, context: LintContext): boolean {
   if (node.importKind === 'type') return true;
+  if (isJavaScript(context.filename)) return false;
   // The syntax tree is the same for `import {} from './x'` and `import './x'`.
-  if (node.specifiers.length === 0) return sourceCode.getFirstToken(node, 1)?.value === '{';
+  if (node.specifiers.length === 0) return context.sourceCode.getFirstToken(node, 1)?.value === '{';
   return node.specifiers.every((s) => s.type === 'ImportSpecifier' && s.importKind === 'type');
 }
 
-function isErasedExport(node: TSESTree.ExportNamedDeclaration): boolean {
+function isErasedExport(node: TSESTree.ExportNamedDeclaration, context: LintContext): boolean {
   if (node.exportKind === 'type') return true;
-  return node.specifiers.every((s) => s.exportKind === 'type');
+  return !isJavaScript(context.filename) && node.specifiers.every((s) => s.exportKind === 'type');
 }
 
 /** What `import x = require('./x')` loads; `null` for a type-only or namespace alias. */
@@ -94,10 +95,10 @@ export default createRule<[], MessageIds>({
 
     return {
       ImportDeclaration(node) {
-        if (!isErasedImport(node, context.sourceCode)) check(node, node.source);
+        if (!isErasedImport(node, context)) check(node, node.source);
       },
       ExportNamedDeclaration(node) {
-        if (!isErasedExport(node)) check(node, node.source);
+        if (!isErasedExport(node, context)) check(node, node.source);
       },
       ExportAllDeclaration(node) {
         if (node.exportKind !== 'type') check(node, node.source);

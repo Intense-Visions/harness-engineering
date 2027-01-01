@@ -8,11 +8,11 @@ import {
   findWorkspaceRoot,
   loadWorkspacePackages,
   parsePnpmWorkspacePackages,
-  readText,
   resolveWorkspaceImport,
   resolveWorkspaceSpecifier,
   splitBareSpecifier,
 } from '../../src/utils/workspace-packages';
+import { readText } from '../../src/utils/source-files';
 
 const ws = path.join(__dirname, '../fixtures/workspace');
 const posix = (p: string) => p.replace(/\\/g, '/');
@@ -25,6 +25,18 @@ describe('parsePnpmWorkspacePackages', () => {
   });
   it('reads a flow sequence', () => {
     expect(parsePnpmWorkspacePackages('packages: [\'a/*\', "b"]\n')).toEqual(['a/*', 'b']);
+  });
+  it.each([
+    ['a comment at the start of a line', "packages:\n  - 'a/*'\n# more\n  - b\nother: 1\n"],
+    ['a blank line', "packages:\n\n  - 'a/*'\n\n  - b\n"],
+    ['items at the start of a line', 'packages:\n- "a/*"\n- b # comment\nother:\n- c\n'],
+    [
+      'a flow sequence over several lines',
+      "packages: [\n  'a/*', # comment\n  b,\n]\nother: [c]\n",
+    ],
+    ['a flow sequence on the next line', "packages:\n  ['a/*', b]\n"],
+  ])('reads a list with %s', (_name, yaml) => {
+    expect(parsePnpmWorkspacePackages(yaml)).toEqual(['a/*', 'b']);
   });
   it('returns [] without a packages key', () => {
     expect(parsePnpmWorkspacePackages('autoInstallPeers: true\n')).toEqual([]);
@@ -119,8 +131,8 @@ describe('package.json workspaces + caching', () => {
     clearWorkspaceCache();
   });
 
-  it('expands ** workspace globs from package.json', () => {
-    expect([...loadWorkspacePackages(tmp).keys()]).toEqual(['lib-a']);
+  it('expands ** workspace globs from package.json, and adds the root', () => {
+    expect([...loadWorkspacePackages(tmp).keys()]).toEqual(['lib-a', 'root']);
   });
 
   it('builds the workspace map once per root', () => {

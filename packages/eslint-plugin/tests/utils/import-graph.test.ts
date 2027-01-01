@@ -2,12 +2,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  clearImportGraph,
-  findImportCycle,
-  realPath,
-  resolveImport,
-} from '../../src/utils/import-graph';
+import { clearImportGraph, findImportCycle, resolveImport } from '../../src/utils/import-graph';
+import { realPath } from '../../src/utils/source-files';
 import {
   createWorkspace,
   removeWorkspace,
@@ -99,6 +95,14 @@ describe('findImportCycle', () => {
   it('uses the imports the parser recovers from a file with a syntax error', () => {
     root = createWorkspace({ 'a.ts': "import './b';\n", 'b.ts': "import './a';\nconst = ;\n" });
     expect(findImportCycle(key('a.ts'), key('b.ts'))).toEqual(['a.ts', 'b.ts', 'a.ts'].map(key));
+  });
+
+  it('gives a file over 10 MB no edges', () => {
+    root = createWorkspace({ 'x.ts': "import './big';\n", 'big.ts': "import './x';\n" });
+    expect(findImportCycle(key('x.ts'), key('big.ts'))).not.toBeNull();
+    clearImportGraph();
+    fs.appendFileSync(path.join(root, 'big.ts'), ' '.repeat(10 * 1024 * 1024));
+    expect(findImportCycle(key('x.ts'), key('big.ts'))).toBeNull();
   });
 
   it('gives a file that is not on disk no edges', () => {

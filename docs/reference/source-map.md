@@ -799,6 +799,7 @@
 - [packages/eslint-plugin/tests/rules/no-unbounded-array-chains.test.ts](../../packages/eslint-plugin/tests/rules/no-unbounded-array-chains.test.ts)
 - [packages/eslint-plugin/tests/integration/no-circular-deps.test.ts](../../packages/eslint-plugin/tests/integration/no-circular-deps.test.ts)
 - [packages/eslint-plugin/src/utils/schema.ts](../../packages/eslint-plugin/src/utils/schema.ts)
+- [packages/eslint-plugin/src/utils/source-files.ts](../../packages/eslint-plugin/src/utils/source-files.ts)
 - [packages/eslint-plugin/src/utils/ast-helpers.ts](../../packages/eslint-plugin/src/utils/ast-helpers.ts)
 - [packages/eslint-plugin/src/utils/path-utils.ts](../../packages/eslint-plugin/src/utils/path-utils.ts)
 - [packages/eslint-plugin/src/utils/import-graph.ts](../../packages/eslint-plugin/src/utils/import-graph.ts)

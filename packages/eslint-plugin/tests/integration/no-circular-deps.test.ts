@@ -159,6 +159,36 @@ describe('no-circular-deps through the ESLint engine', () => {
     expect(messages).toEqual({ [a]: [], [b]: [] });
   });
 
+  it('counts an empty list in a JavaScript file as an import', async () => {
+    const x = 'packages/a/src/x.ts';
+    const messages = await lint({
+      [x]: "import './y';\n",
+      'packages/a/src/y.js': "import {} from './x';\n",
+    });
+    expect(messages).toEqual({
+      [x]: [cycle(x, 'packages/a/src/y.js', x)],
+      'packages/a/src/y.js': [cycle('packages/a/src/y.js', x, 'packages/a/src/y.js')],
+    });
+  });
+
+  it('follows the name of the workspace root package', async () => {
+    const messages = await lint({
+      'package.json': JSON.stringify({ name: 'root-package' }),
+      'src/index.ts': "import '@fixture/a';\n",
+      'packages/a/src/index.ts': "import 'root-package';\n",
+    });
+    expect(Object.values(messages).flat()).toHaveLength(2);
+  });
+
+  it('takes a Node module for itself, not for a workspace package of that name', async () => {
+    const messages = await lint({
+      'packages/a/package.json': JSON.stringify({ name: 'events' }),
+      'packages/a/src/index.ts': "import '@fixture/b';\n",
+      'packages/b/src/index.ts': "import 'events';\n",
+    });
+    expect(Object.values(messages).flat()).toEqual([]);
+  });
+
   it('treats a missing target and an external package as no edge', async () => {
     const x = 'packages/a/src/x.ts';
     const messages = await lint({

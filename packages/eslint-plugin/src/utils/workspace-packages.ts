@@ -22,6 +22,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { minimatch } from 'minimatch';
+import { isFile, readText, SOURCE_EXTS } from './source-files';
 
 /** A workspace member, keyed by its `package.json` name. */
 export interface WorkspacePackage {
@@ -40,8 +41,6 @@ interface PackageManifest {
   workspaces?: unknown;
 }
 
-/** Extensions of the files an import is followed to, in the order they are tried. */
-export const SOURCE_EXTS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'];
 /** Condition keys tried, in order, when an export entry is a conditions object. */
 const CONDITION_ORDER = ['source', 'development', 'import', 'default', 'require', 'node', 'types'];
 /** Build-output directories whose files are mapped back to `src/`. */
@@ -71,16 +70,6 @@ export function clearWorkspaceCache(): void {
   workspaceRootCache.clear();
 }
 
-/** The text of a regular file, or `null`. A link to a device would never stop reading. */
-export function readText(file: string): string | null {
-  if (!isFile(file)) return null;
-  try {
-    return fs.readFileSync(file, 'utf-8');
-  } catch {
-    return null;
-  }
-}
-
 function readJson(file: string): PackageManifest | null {
   const text = readText(file);
   if (text === null) return null;
@@ -96,6 +85,14 @@ function stringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
 }
 
+/** A line up to its comment: a `#` at the start or after white space. */
+function stripComment(line: string): string {
+  for (let at = line.indexOf('#'); at !== -1; at = line.indexOf('#', at + 1)) {
+    if (at === 0 || /\s/.test(line[at - 1]!)) return line.slice(0, at).trimEnd();
+  }
+  return line.trimEnd();
+}
+
 function unquote(value: string): string {
   const v = value.trim();
   if ((v.startsWith("'") && v.endsWith("'")) || (v.startsWith('"') && v.endsWith('"'))) {
@@ -104,41 +101,42 @@ function unquote(value: string): string {
   return v;
 }
 
+/** The items of a flow sequence, `['a/*', 'b']`, which may go on over several lines. */
+function flowItems(lines: string[]): string[] {
+  const end = lines.findIndex((line) => line.endsWith(']'));
+  const text = lines
+    .slice(0, end === -1 ? undefined : end + 1)
+    .join(' ')
+    .trim();
+  return text
+    .slice(1, end === -1 ? undefined : -1)
+    .split(',')
+    .map(unquote)
+    .filter((item) => item.length > 0);
+}
+
+/** The items of a block sequence, one `- 'packages/*'` a line, up to the next key. */
+function blockItems(lines: string[]): string[] {
+  const end = lines.findIndex((line) => /^[^\s-]/.test(line));
+  return lines
+    .slice(0, end === -1 ? undefined : end)
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('-'))
+    .map((line) => unquote(line.slice(1)))
+    .filter((item) => item.length > 0);
+}
+
 /**
- * Minimal reader for the `packages:` list of `pnpm-workspace.yaml` — block
- * sequence (`- 'packages/*'`) or flow sequence (`packages: ['a/*', 'b']`).
- * Avoids a YAML dependency for the one key we need.
+ * Minimal reader for the `packages:` list of `pnpm-workspace.yaml`, as a block or a
+ * flow sequence. Avoids a YAML dependency for the one key we need.
  */
 export function parsePnpmWorkspacePackages(content: string): string[] {
-  const lines = content.split(/\r?\n/);
-  const globs: string[] = [];
-  let inPackages = false;
-  for (const raw of lines) {
-    const line = raw.replace(/(?<=\s)#.*$/, '');
-    if (!inPackages) {
-      const m = /^packages\s*:\s*(.*)$/.exec(line);
-      if (!m) continue;
-      const rest = m[1]!.trim();
-      if (rest.startsWith('[')) {
-        return rest
-          .replace(/^\[|\]$/g, '')
-          .split(',')
-          .map(unquote)
-          .filter((g) => g.length > 0);
-      }
-      inPackages = true;
-      continue;
-    }
-    if (line.trim() === '') continue;
-    const item = /^\s*-\s*(.+)$/.exec(line);
-    if (item) {
-      globs.push(unquote(item[1]!));
-      continue;
-    }
-    // Any other non-indented key ends the list.
-    if (/^\S/.test(line)) break;
-  }
-  return globs;
+  const lines = content.split(/\r?\n/).map(stripComment);
+  const start = lines.findIndex((line) => /^packages\s*:/.test(line));
+  if (start === -1) return [];
+  const first = lines[start]!.slice(lines[start]!.indexOf(':') + 1).trim();
+  const value = [first, ...lines.slice(start + 1)].filter((line) => line.trim() !== '');
+  return value[0]?.trim().startsWith('[') ? flowItems(value) : blockItems(value);
 }
 
 /** The workspace member globs: pnpm-workspace.yaml first, then package.json `workspaces`. */
@@ -241,8 +239,8 @@ function expandDirGlob(rootDir: string, glob: string): string[] {
 }
 
 /**
- * Map every workspace package name to its directory and manifest.
- * Returns an empty map for a repo that declares no workspace.
+ * Map every workspace package name to its directory and manifest. The root itself
+ * is a member too, unless another one has its name. Returns an empty map for a repo that declares no workspace.
  */
 export function loadWorkspacePackages(rootDir: string): Map<string, WorkspacePackage> {
   const globs = workspaceGlobs(rootDir);
@@ -250,19 +248,19 @@ export function loadWorkspacePackages(rootDir: string): Map<string, WorkspacePac
   const exclude = globs.filter((g) => g.startsWith('!')).map((g) => g.slice(1).replace(/\/+$/, ''));
 
   const packages = new Map<string, WorkspacePackage>();
+  if (include.length === 0) return packages;
+  const add = (dir: string): void => {
+    const manifest = readJson(path.join(dir, 'package.json'));
+    if (!manifest || typeof manifest.name !== 'string' || packages.has(manifest.name)) return;
+    packages.set(manifest.name, { name: manifest.name, dir, manifest });
+  };
   for (const pattern of include) {
     const dirs = expandDirGlob(rootDir, pattern)
       .filter((d) => !exclude.some((ex) => minimatch(d, ex)))
       .sort();
-    for (const rel of dirs) {
-      const dir = path.join(rootDir, rel);
-      const manifestPath = path.join(dir, 'package.json');
-      if (!fs.existsSync(manifestPath)) continue;
-      const manifest = readJson(manifestPath);
-      if (!manifest || typeof manifest.name !== 'string' || packages.has(manifest.name)) continue;
-      packages.set(manifest.name, { name: manifest.name, dir, manifest });
-    }
+    for (const rel of dirs) add(path.join(rootDir, rel));
   }
+  add(rootDir);
   return packages;
 }
 
@@ -284,25 +282,21 @@ export function splitBareSpecifier(specifier: string): { name: string; subpath: 
 /** Far deeper than any real `exports` map; keeps a malformed one off the call stack's end. */
 const MAX_EXPORTS_DEPTH = 100;
 
+/** The entries an array or a conditions object offers, in the order they are tried. */
+function exportChoices(entry: unknown): unknown[] {
+  if (Array.isArray(entry)) return entry;
+  if (!entry || typeof entry !== 'object') return [];
+  const conditions = entry as Record<string, unknown>;
+  return CONDITION_ORDER.filter((key) => key in conditions).map((key) => conditions[key]);
+}
+
 /** Pick a string target out of an export entry (string, conditions object, or array). */
 function exportTarget(entry: unknown, depth = 0): string | null {
   if (typeof entry === 'string') return entry;
   if (depth > MAX_EXPORTS_DEPTH) return null;
-  if (Array.isArray(entry)) {
-    for (const item of entry) {
-      const target = exportTarget(item, depth + 1);
-      if (target) return target;
-    }
-    return null;
-  }
-  if (entry && typeof entry === 'object') {
-    const conditions = entry as Record<string, unknown>;
-    for (const key of CONDITION_ORDER) {
-      if (key in conditions) {
-        const target = exportTarget(conditions[key], depth + 1);
-        if (target) return target;
-      }
-    }
+  for (const choice of exportChoices(entry)) {
+    const target = exportTarget(choice, depth + 1);
+    if (target) return target;
   }
   return null;
 }
@@ -332,23 +326,6 @@ function candidateTargets(target: string): string[] {
   const first = rel.split('/')[0]!;
   if (BUILD_DIRS.includes(first)) candidates.push('src/' + rel.slice(first.length + 1));
   return candidates;
-}
-
-/**
- * The stats of a file, or `null` when the path is missing, is no file or cannot
- * be read at all (no permission, a link to itself, an impossible name).
- */
-export function statFile(p: string): fs.Stats | null {
-  try {
-    const stat = fs.statSync(p, { throwIfNoEntry: false });
-    return stat?.isFile() ? stat : null;
-  } catch {
-    return null;
-  }
-}
-
-export function isFile(p: string): boolean {
-  return statFile(p) !== null;
 }
 
 /**
