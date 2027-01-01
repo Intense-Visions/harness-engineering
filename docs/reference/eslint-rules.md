@@ -160,7 +160,7 @@ Reports an import that is part of a cycle, within a package or between workspace
 
 **Source:** [`no-circular-deps.ts`](../../packages/eslint-plugin/src/rules/no-circular-deps.ts)
 
-**What it detects:** An `import`, `export … from` or `import x = require()` whose target leads back to the importing file. Relative specifiers are followed with or without an extension, through `.js` specifiers that stand for TypeScript files, and to `index` files. A specifier that names a workspace package (`@scope/pkg`) is followed to that package's source. The message names the whole cycle, relative to the working directory.
+**What it detects:** An `import`, `export … from` or `import x = require()` whose target leads back to the importing file. Relative specifiers are followed with or without an extension, through `.js` specifiers that stand for TypeScript files, and to `index` files. A specifier that names a workspace package (`@scope/pkg`) is followed to that package's source. The message names the files of the cycle, relative to the working directory. A cycle with more than ten names is shortened to the first five, the number left out, and the last four.
 
 **Violation:**
 
@@ -184,13 +184,16 @@ import { SharedType } from './types'; // No cycle — depends on a shared module
 
 **Not reported:**
 
-- Type-only imports and exports (`import type`, `export type`, or a list where every name is marked `type`): the compiler erases them. `harness check-deps` does count them, so it can report a cycle this rule does not.
-- `tsconfig` `paths` aliases, dynamic `import()` and `require()` calls: they are not followed.
+- Type-only imports and exports (`import type`, `export type`, or a list where every name is marked `type`). `harness check-deps` does count them, so it can report a cycle this rule does not. The compiler erases `import type` and `export type` always, but with `verbatimModuleSyntax` it keeps `import { type A } from './x'` as `import {} from './x'`, which still loads the module. The rule does not read `tsconfig`, so it misses that cycle: with that option on, write `import type` instead.
+- Imports nested in `declare module` or a namespace: the compiler erases them.
+- `tsconfig` `paths` aliases, `package.json` `imports` (`#name`), dynamic `import()` and `require()` calls: they are not followed.
+- Workspace packages whose source is in `lib/`, `build/` or `out/`: those directories count as build output, and only their `src/` counterpart is followed.
+- Cycles through a file that cannot be read, or that is nested too deeply for the TypeScript parser: such a file counts as having no imports.
 
 **Notes:**
 
 - The rule needs the `typescript` peer dependency. If it cannot be loaded, the lint fails with an error that says so.
-- In an editor, a cycle fixed in another file can still be reported for up to five seconds.
+- In an editor, a cycle fixed in another file can still be reported, and a new one missed, for a short time: usually five seconds, longer on a project that is slow to read.
 - ESLint's `--cache` keeps a file's old result when only the other half of a cycle changes. The edited file is always linted again, so a new cycle is still reported.
 
 ---
@@ -253,7 +256,7 @@ Requires Zod schema validation in exported functions at API boundaries. Ensures 
 
 **What it detects:** An `export function` in a boundary file that does not contain a Zod `.parse()` or `.safeParse()` call in its body.
 
-Patterns are matched against the path relative to `harness.config.json` (`packages/app/src/api/**`) and against the path from `src/` onward (`src/api/**`, which matches in every package).
+Patterns are matched against the path relative to `harness.config.json` (`packages/app/src/api/**`) and against the path from `src/` onward (`src/api/**`, which matches in every package). A negated pattern (`!src/internal/**`) excludes a file when either path matches the part after the `!`.
 
 **Violation:**
 
@@ -968,4 +971,4 @@ Rule registration is derived, not hand-written: [`generate-rules-barrel.mjs`](..
 
 ---
 
-_Last Updated: 2026-12-31_
+_Last Updated: 2027-01-01_

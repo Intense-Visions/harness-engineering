@@ -1,21 +1,22 @@
 // src/utils/workspace-packages.ts
 //
-// Workspace-package specifier resolution for `no-layer-violation` (#2216).
+// Workspace-package specifier resolution: maps a bare specifier that names a
+// workspace package (`@scope/pkg`, `@scope/pkg/sub`) to a source file inside
+// that package. Two rules use it:
 //
-// The rule only follows relative specifiers, so in a monorepo every
-// package-to-package import (`@scope/pkg`, `@scope/pkg/sub`) was skipped and a
-// cross-package layer violation could never be reported. This module maps a
-// bare specifier naming a workspace package to a source file inside that
-// package, so the rule can check it against the layer config.
+// - `no-layer-violation`, with its `resolveWorkspacePackages` option on, to check
+//   the file against the layer config. `null` means the import is not checked.
+// - `no-circular-deps`, always, through `import-graph.ts`, to follow cycles
+//   between packages. `null` means an edge is missing from the graph, so a cycle
+//   through it is not reported.
 //
 // Deliberately cheap, synchronous and best-effort (ESLint rules are sync): it
 // reads `pnpm-workspace.yaml` (or the root `package.json` `workspaces` field),
 // each member's `package.json` name and `exports`, and maps a `dist/`-style
-// export target back to `src/`. Anything it cannot resolve returns `null`,
-// which is exactly the behaviour without the option.
+// export target back to `src/`. Anything it cannot resolve returns `null`.
 //
 // NOTE: this mirrors the async resolver proposed for
-// `@harness-engineering/core` in #2572 (constraints/workspace-packages.ts).
+// `@harness-engineering/core` (constraints/workspace-packages.ts).
 // eslint-plugin does not depend on core today and must stay synchronous, so
 // the logic is duplicated here; consolidate once a sync variant lives in core.
 import * as fs from 'fs';
@@ -54,16 +55,17 @@ interface WorkspaceCacheEntry {
 }
 
 /**
- * Per-root cache. ESLint invokes `create()` once per linted file, so the
- * workspace map is built once per workspace root per process (i.e. per lint
- * run) and specifier resolutions are memoised alongside it.
+ * Per-root cache: the workspace map, and the specifier resolutions memoised
+ * alongside it. ESLint invokes `create()` once per linted file, so without it the
+ * map would be built for every file. It lasts for the process, except that
+ * `no-circular-deps` clears it whenever it starts a new import graph.
  */
 const workspaceCache = new Map<string, WorkspaceCacheEntry>();
 
 /** Directory to the workspace root above it, cached for the same lifetime. */
 const workspaceRootCache = new Map<string, string | null>();
 
-/** Clear the workspace cache (for testing / long-lived processes). */
+/** Clear the workspace cache (for a new import graph, and for testing). */
 export function clearWorkspaceCache(): void {
   workspaceCache.clear();
   workspaceRootCache.clear();
@@ -386,9 +388,9 @@ export function resolveWorkspaceSpecifier(
 }
 
 /**
- * Cached entry point used by the rule: resolve `specifier` against the
+ * Cached entry point used by both rules: resolve `specifier` against the
  * workspace rooted at `rootDir`. The workspace map and each resolution are
- * computed once per root per process.
+ * computed once per root until {@link clearWorkspaceCache} is called.
  */
 export function resolveWorkspaceImport(specifier: string, rootDir: string): string | null {
   const key = path.resolve(rootDir);

@@ -801,6 +801,7 @@
 - [packages/eslint-plugin/src/utils/schema.ts](../../packages/eslint-plugin/src/utils/schema.ts)
 - [packages/eslint-plugin/src/utils/ast-helpers.ts](../../packages/eslint-plugin/src/utils/ast-helpers.ts)
 - [packages/eslint-plugin/src/utils/path-utils.ts](../../packages/eslint-plugin/src/utils/path-utils.ts)
+- [packages/eslint-plugin/src/utils/import-graph.ts](../../packages/eslint-plugin/src/utils/import-graph.ts)
 - [packages/eslint-plugin/src/utils/index.ts](../../packages/eslint-plugin/src/utils/index.ts)
 - [packages/eslint-plugin/src/utils/config-loader.ts](../../packages/eslint-plugin/src/utils/config-loader.ts)
 - [packages/eslint-plugin/src/configs/recommended.ts](../../packages/eslint-plugin/src/configs/recommended.ts)

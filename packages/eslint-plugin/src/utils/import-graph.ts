@@ -110,6 +110,8 @@ function resolveInSnapshot(specifier: string, fromFile: string): string | null {
   return root ? resolveWorkspaceImport(specifier, root) : null;
 }
 
+// A list where every name is marked `type` counts as erased, in imports and exports.
+// That is not so with `verbatimModuleSyntax`; see `isErasedImport` in the rule.
 function hasRuntimeImport(clause: ts.ImportClause | undefined): boolean {
   if (!clause) return true; // import './x'
   if (clause.isTypeOnly) return false;
@@ -125,7 +127,7 @@ function hasRuntimeExport(node: ts.ExportDeclaration): boolean {
   return clause.elements.length === 0 || clause.elements.some((e) => !e.isTypeOnly);
 }
 
-/** The module a statement loads at run time, or `null` (type-only forms are erased). */
+/** The module a statement loads at run time, or `null` for a type-only form. */
 function runtimeSpecifier(tsc: typeof ts, node: ts.Statement): string | null {
   let source: ts.Expression | undefined;
   if (tsc.isImportDeclaration(node)) {

@@ -33,7 +33,7 @@ Goals:
 
 - A planted-case check inside `harness validate`. The issue mentions it; it is not in "Done when", and the plugin's own suite already stops a rule that cannot fire from shipping.
 - Workspace resolution for `no-layer-violation` and `no-forbidden-imports`. It is a separate item. The shared cause is that each rule follows relative specifiers only; the workspace-root lookup added here is exported from `utils/workspace-packages.ts` so that item can use it.
-- `tsconfig` `paths` aliases, dynamic `import()` and `require()` calls.
+- `tsconfig` `paths` aliases, `package.json` `imports` (`#name`), dynamic `import()` and `require()` calls.
 - Changing `harness check-deps`.
 
 ## Assumptions
@@ -41,7 +41,7 @@ Goals:
 - Node.js 22 or later, synchronous file access, UTF-8 sources.
 - `typescript` resolves from the plugin: it is a required peer dependency.
 - Paths may use `\` on Windows; graph keys use `/` throughout. Import specifiers match the case of the file name, as TypeScript enforces by default.
-- Workspace membership and package manifests do not change during one lint process.
+- Files may change during one lint process (an editor). Workspace membership, package manifests and resolved package files are read again with each new graph snapshot (D4), not within one.
 
 ## Decisions made
 
@@ -69,11 +69,13 @@ An import is on a cycle exactly when its target can reach the importing file. Co
 
 ### D4. The snapshot expires
 
-An editor keeps one process for hours. The graph is discarded after a few seconds and rebuilt on next use; a file whose size and modification time are unchanged is not parsed again. Without this an editor would go on reporting a cycle already fixed in another file.
+An editor keeps one process for hours. The graph is discarded after five seconds, or after ten times the time spent reading and searching it if that is longer, and rebuilt on next use; a file whose size and modification time are unchanged is not parsed again. Without an expiry an editor would go on reporting a cycle already fixed in another file. With a fixed one, a graph that takes longer than that to read would be rebuilt for every import; scaled, rebuilding takes at most about a tenth of a lint.
+
+The workspace package map and every package resolution, misses included, are discarded with the graph, so a package source file created later is followed. Expiry is checked when the rule asks a question, never while a graph is being built.
 
 ### D5. Type-only imports are not edges
 
-`import type`, `export type … from`, and lists where every specifier is marked `type` are erased by the compiler and cannot cause an initialisation-order fault. A value import used only as a type is an edge: the rule has no type information. `harness check-deps` does count type-only imports, so it can report a cycle this rule does not.
+`import type` and `export type … from` are always erased by the compiler and cannot cause an initialisation-order fault. Imports nested in `declare module` or a namespace are erased too, so only top-level statements are checked. Lists where every specifier is marked `type` are treated the same way, which is right unless `verbatimModuleSyntax` is on: then TypeScript keeps `import { type A } from './x'` as `import {} from './x'`, the cycle is real, and the rule does not report it. The rule does not read `tsconfig`, and reporting the form would be false for every project without the option, so this is a documented limit: with that option on, write `import type` instead. A value import used only as a type is an edge: the rule has no type information. `harness check-deps` does count type-only imports, so it can report a cycle this rule does not.
 
 ### D6. Workspace packages are followed, always
 
@@ -87,9 +89,9 @@ There is no cap on files read and no swallowed failure of the TypeScript import.
 
 Both presets already set `error`, and adopters already believe the check is on. Lowering it would change the contract to hide the fix. The release is `minor`, and the changeset says that lint can newly fail and how to lower the severity.
 
-### D9. The report names the whole cycle with paths relative to the working directory
+### D9. The report names the cycle with paths relative to the working directory
 
-Base names read `index.ts → index.ts` for a cycle between two packages.
+Base names read `index.ts → index.ts` for a cycle between two packages. A cycle can hold thousands of files, so one with more than ten names shows the first five, the number left out, and the last four; it still ends at the importing file.
 
 ### D10. The can-fire gate runs every rule through the ESLint engine in one two-package workspace
 
@@ -97,7 +99,7 @@ A table maps each rule to a firing and a silent source file. The test writes the
 
 ### D11. `require-boundary-schema` accepts project-relative patterns
 
-Writing that fixture shows a second rule that cannot fire in a workspace: it matches paths from `/src/` onward only, so a pattern such as `packages/app/src/api/**` never matches. It now matches the path relative to `harness.config.json`, as the other configured rules do, and still accepts the old form. Leaving it would mean writing a fixture that hides the fault.
+Writing that fixture shows a second rule that cannot fire in a workspace: it matches paths from `/src/` onward only, so a pattern such as `packages/app/src/api/**` never matches. It now matches the path relative to `harness.config.json`, as the other configured rules do, and still accepts the old form. A pattern matches through either form; a negated pattern must hold for both, or it would report the files it excludes. Leaving it would mean writing a fixture that hides the fault.
 
 ## Technical design
 
@@ -106,9 +108,9 @@ Writing that fixture shows a second rule that cannot fire in a workspace: it mat
 - `resolveImport(specifier, fromFile): string | null` returns an absolute, forward-slash path. Relative specifiers try, in order: the TypeScript source for a JavaScript extension (`.js` to `.ts`/`.tsx`, `.jsx` to `.tsx`, `.mjs` to `.mts`, `.cjs` to `.cts`), the exact path, appended extensions, `index` files. Bare specifiers go to `resolveWorkspaceImport`. Only files with a TypeScript or JavaScript extension count. Anything else is `null`.
 - `findImportCycle(fromFile, toFile): string[] | null` returns `[from, to, …, from]`, or `null`.
 - `clearImportGraph()` for tests.
-- Internals: a parse cache (path to modification time, size and runtime specifiers), a snapshot (edges and component ids, with a creation time), and an iterative Tarjan that reads a file's edges when it first visits it.
+- Internals: a parse cache (path to modification time, size and runtime specifiers), a snapshot (edges and component ids, with a creation time and the time spent on it), and an iterative Tarjan that reads a file's edges when it first visits it.
 
-Failure behaviour: an unreadable file has no edges. A file with syntax errors yields the imports the parser recovered; ESLint reports the syntax error itself. A specifier that resolves to nothing is no edge.
+Failure behaviour: a file that is only reached through imports never aborts the lint. A path that cannot be examined (no permission, a link to itself, a name that is too long or holds a null byte) is not a file. An unreadable file has no edges, and neither has one nested so deeply that the TypeScript parser overflows the call stack. A file with syntax errors yields the imports the parser recovered; ESLint reports the syntax error itself. A specifier that resolves to nothing is no edge. Failing to load `typescript` still fails the lint (D7).
 
 ### `src/utils/workspace-packages.ts`
 

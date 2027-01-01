@@ -9,7 +9,12 @@ const createRule = ESLintUtils.RuleCreator(
 
 type MessageIds = 'circularDep';
 
-/** `import { type A, type B } from './x'` is erased, like `import type`. */
+/**
+ * `import { type A, type B } from './x'` is taken as erased, like `import type`.
+ * With `verbatimModuleSyntax` the compiler keeps it as `import {} from './x'`, so
+ * a cycle through it is missed there: the rule does not read tsconfig, and
+ * reporting it would be false in every project without that option.
+ */
 function isErasedImport(node: TSESTree.ImportDeclaration): boolean {
   if (node.importKind === 'type') return true;
   return (
