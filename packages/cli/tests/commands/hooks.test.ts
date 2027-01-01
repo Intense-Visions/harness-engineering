@@ -4,16 +4,11 @@ import * as path from 'node:path';
 import * as os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { createHooksCommand } from '../../src/commands/hooks/index';
-import {
-  initHooks,
-  buildSettingsHooks,
-  buildHookCommand,
-  mergeSettings,
-  outdatedHookCommands,
-} from '../../src/commands/hooks/init';
+import { initHooks, buildSettingsHooks, mergeSettings } from '../../src/commands/hooks/init';
 import { listHooks } from '../../src/commands/hooks/list';
 import { removeHooks } from '../../src/commands/hooks/remove';
 import { addHooks } from '../../src/commands/hooks/add';
+import { buildHookCommand, outdatedHookCommands } from '../../src/commands/hooks/init';
 import { recordNodePath } from '../../src/hooks/node-path';
 import { SPAWN_BOUND, commandSucceeds, exitStatusOf } from '../e2e/support/spawn-bound';
 
@@ -1029,5 +1024,38 @@ describe('recording the running Node.js', () => {
     initHooks({ profile: 'minimal', projectDir: dir });
     addHooks('cost-tracker', dir);
     expect(recordNodePath).not.toHaveBeenCalled();
+  });
+});
+
+describe.skipIf(process.platform === 'win32')('symbolic links in .harness/hooks', () => {
+  let root: string;
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'hooks-links-'));
+  });
+  afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const FILES = ['launch-hook.sh', '.gitattributes', 'package.json', 'sentinel-pre.js'];
+
+  it.each([
+    ['hooks add', (dir: string) => addHooks('sentinel', dir)],
+    ['hooks init', (dir: string) => initHooks({ profile: 'standard', projectDir: dir })],
+  ])('%s replaces a link and leaves its target alone', (_command, install) => {
+    const project = path.join(root, 'project');
+    const hooksDir = path.join(project, '.harness', 'hooks');
+    fs.mkdirSync(hooksDir, { recursive: true });
+    const target = (file: string) => path.join(root, `outside-${file}`);
+    // The script's target is absent: `add` installs a script only when there is none.
+    for (const file of FILES) {
+      if (file !== 'sentinel-pre.js') fs.writeFileSync(target(file), 'mine\n');
+      fs.symlinkSync(target(file), path.join(hooksDir, file));
+    }
+    install(project);
+    for (const file of FILES) {
+      expect(fs.lstatSync(path.join(hooksDir, file)).isFile(), file).toBe(true);
+    }
+    expect(fs.existsSync(target('sentinel-pre.js'))).toBe(false);
+    for (const file of FILES.slice(0, 3)) {
+      expect(fs.readFileSync(target(file), 'utf-8'), file).toBe('mine\n');
+    }
   });
 });

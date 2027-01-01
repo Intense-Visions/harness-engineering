@@ -23,14 +23,14 @@ Once it runs, a hook follows a **fail-open** design: if a hook encounters a pars
 
 ### How a hook starts
 
-Claude Code runs each hook command with the environment it was started with. When Node.js comes from a version manager that only an interactive shell sets up, `node` is not on that PATH. The generated commands therefore start hooks through `.harness/hooks/launch-hook.sh`, which looks for a working Node.js in this order:
+Claude Code runs each hook command with the environment it was started with. When Node.js comes from a version manager that only an interactive shell sets up, `node` is not on that PATH. The generated commands therefore start hooks through `.harness/hooks/launch-hook.sh`, which looks for Node.js 22 or later in this order:
 
 1. the path in `~/.harness/node-path`, which `harness hooks init`, `hooks add`, `setup`, `update` and `init --tier minimal` write for the Node.js they run on;
 2. `node` on PATH;
 3. the highest major version under nvm, fnm, asdf, mise or nodenv, and Volta's `node`;
 4. the usual system locations, such as `/opt/homebrew/bin` and `/usr/local/bin`.
 
-When none of them works, the hook cannot run, and its event decides what happens:
+An older Node.js is skipped. The hook runs with the directory of the Node.js that was found first on its PATH, and without `NODE_OPTIONS`. When there is none, the hook cannot run, and its event decides what happens:
 
 | Hook event                                           | What happens                                                 |
 | ---------------------------------------------------- | ------------------------------------------------------------ |
@@ -40,7 +40,7 @@ When none of them works, the hook cannot run, and its event decides what happens
 
 Each failure is one line in `.harness/metrics/hook-launch-failures.jsonl`, until that file reaches 1 MB.
 
-**To recover,** run this in your own terminal, where `node` works. It takes effect on the next call:
+**To recover,** run this in your own terminal, where `node` is version 22 or later. It takes effect on the next call:
 
 ```bash
 mkdir -p ~/.harness && node -p process.execPath > ~/.harness/node-path

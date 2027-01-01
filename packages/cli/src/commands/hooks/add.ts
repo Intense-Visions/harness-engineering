@@ -2,19 +2,21 @@ import { Command } from 'commander';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { recordNodePath } from '../../hooks/node-path';
+import { replaceHookCommand } from '../../hooks/owned-entries';
 import { HOOK_SCRIPTS } from '../../hooks/profiles';
 import { HOOK_LAUNCHER_FILE, supportFilesFor } from '../../hooks/support-files';
+import { writeHookFile } from '../../hooks/write-hook-file';
 import { logger } from '../../output/logger';
 import {
   buildHookCommand,
   hashHookContent,
   isLocallyModified,
+  outdatedHookCommands,
   readRecordedHashes,
   resolveHookSourceDir,
   writeHooksGitattributes,
   writeHooksModuleMarker,
 } from './init';
-import { replaceHookCommand } from './owned-entries';
 
 const ALIASES: Record<string, string[]> = {
   sentinel: ['sentinel-pre', 'sentinel-post'],
@@ -36,7 +38,7 @@ function readJson(p: string): JsonObject {
 function registerHook(s: JsonObject, ev: string, matcher: string, name: string): void {
   if (!s.hooks[ev]) s.hooks[ev] = [];
   const cmd = buildHookCommand(name);
-  if (replaceHookCommand(s.hooks[ev], name, cmd) === 'absent') {
+  if (replaceHookCommand(s.hooks[ev], name, cmd, outdatedHookCommands(name)) === 'absent') {
     s.hooks[ev].push({ matcher, hooks: [{ type: 'command', command: cmd }] });
   }
 }
@@ -71,12 +73,12 @@ function installLauncher(srcDir: string, destDir: string): void {
   const hashes = readRecordedHashes(profilePath);
   if (fs.existsSync(dest) && isLocallyModified(HOOK_LAUNCHER_FILE, dest, hashes)) return;
   const content = fs.readFileSync(path.join(srcDir, HOOK_LAUNCHER_FILE));
-  fs.writeFileSync(dest, content);
+  writeHookFile(dest, content);
   // Record the hash only beside the others: without them this is not a profile install.
   if (Object.keys(hashes).length === 0) return;
   const fileHashes = { ...hashes, [HOOK_LAUNCHER_FILE]: hashHookContent(content) };
   const profile = readJson(profilePath);
-  fs.writeFileSync(profilePath, JSON.stringify({ ...profile, fileHashes }, null, 2) + '\n');
+  writeHookFile(profilePath, JSON.stringify({ ...profile, fileHashes }, null, 2) + '\n');
 }
 
 export function addHooks(hookName: string, projectDir: string): AddResult {
@@ -117,7 +119,7 @@ export function addHooks(hookName: string, projectDir: string): AddResult {
       result.notFound.push(name);
       continue;
     } else {
-      fs.copyFileSync(src, dest);
+      writeHookFile(dest, fs.readFileSync(src));
       result.added.push(name);
     }
     registerHook(settings, def.event, def.matcher, name);
@@ -130,7 +132,7 @@ export function addHooks(hookName: string, projectDir: string): AddResult {
     const src = path.join(srcDir, supportFile);
     const dest = path.join(destDir, supportFile);
     if (fs.existsSync(src)) {
-      fs.copyFileSync(src, dest);
+      writeHookFile(dest, fs.readFileSync(src));
     }
   }
 

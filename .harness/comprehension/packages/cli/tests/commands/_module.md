@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/commands'
-sourceHash: '42959fe781e27926f5642681f18036b0c29cc4c100f933135a30de5906271706'
+sourceHash: 'e888f31c04ed3092cf9eb2798fa721d7691f40945c02fd23f1dda246ab53c548'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -563,7 +563,7 @@ import { integerFlag, parseIntegerValue } from '../../src/utils/flag-parsers.js'
 import { CLI_VERSION } from '../../src/version'
 import { VocabularyRule, formatViolations, scanFiles, scanText } from '../../src/vocabulary/scanner'
 import { runHarness } from '../e2e/support/harness-cli'
-import { SPAWN_BOUND, commandSucceeds, exitStatusOf } from '../e2e/support/spawn-bound'
+import { SPAWN_BOUND, commandSucceeds, exitStatusOf, spawnSyncOrThrow } from '../e2e/support/spawn-bound'
 import { resolveProjectFrom } from '../helpers/resolve-project-mock'
 import { LaunchFixture, createLaunchFixture, withoutSystemLocations } from '../hooks/launch-fixture'
 import { ConsoleCapture, captureConsole, runToExit, stubProcessExit } from './cli-command-harness'

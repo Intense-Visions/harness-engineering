@@ -1,9 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { checkHookLaunch } from '../../src/commands/doctor-hook-launch';
-import { initHooks, outdatedHookCommands } from '../../src/commands/hooks/init';
+import { initHooks } from '../../src/commands/hooks/init';
+import { outdatedHookCommands } from '../../src/commands/hooks/init';
 import { NODE_PATH_RECOVERY } from '../../src/hooks/node-path';
+import { spawnSyncOrThrow } from '../e2e/support/spawn-bound';
 import {
   createLaunchFixture,
   withoutSystemLocations,
@@ -103,6 +105,52 @@ describe.skipIf(process.platform === 'win32')('checkHookLaunch', () => {
       status: 'fail',
       fix: 'Run: harness hooks init --profile minimal',
     });
+  });
+
+  it('names the main checkout when that is where the launcher is missing', () => {
+    const git = (...args: string[]) =>
+      spawnSyncOrThrow('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
+        cwd: fx.repo,
+      });
+    git('add', '.claude');
+    git('-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'settings');
+    const linked = path.join(fx.root, 'linked');
+    git('worktree', 'add', '-q', linked);
+    fs.rmSync(launcherFile());
+    const [result] = checkHookLaunch(linked, { homeDir: fx.home, searchPath: fx.bin });
+    expect(result).toMatchObject({
+      status: 'fail',
+      fix: `In ${fx.repo}, run: harness hooks init --profile minimal`,
+    });
+  });
+
+  it('is info when the temporary directory cannot be used', () => {
+    vi.stubEnv('TMPDIR', path.join(fx.root, 'gone'));
+    try {
+      expect(check()[0]).toMatchObject({
+        status: 'info',
+        message: expect.stringContaining('ENOENT'),
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('fails for an old command that starts on a Node.js too old for the hooks', () => {
+    writeCommands([outdatedHookCommands('block-no-verify')[0]!]);
+    const node = path.join(fx.bin, 'node');
+    // A real Node.js that reports an old version to the stub.
+    fs.writeFileSync(
+      node,
+      `#!/bin/sh\nexec "${process.execPath}" --import 'data:text/javascript,Object.defineProperty(process.versions,"node",{value:"14.21.3"})' "$@"\n`,
+      { mode: 0o755 }
+    );
+    expect(check()[0]!.status).toBe('fail');
+  });
+
+  it('treats a script name harness does not ship as a custom command', () => {
+    writeCommands(outdatedHookCommands('x'.repeat(300)));
+    expect(check()[0]!.status).toBe('info');
   });
 
   it('never runs a custom command or a real hook script', () => {

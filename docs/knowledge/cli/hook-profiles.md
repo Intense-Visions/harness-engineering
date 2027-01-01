@@ -30,7 +30,7 @@ Hooks are event-driven with pattern-based matchers:
 
 ## When a Hook Cannot Start
 
-Hooks split into guards and observers by what happens when no working Node.js is found:
+Hooks split into guards and observers by what happens when no Node.js 22 or later is found:
 
 - **Guards** (`PreToolUse`) fail closed: the call is blocked, with a recovery command.
 - **Observers** (`PostToolUse`, `Stop`) let the work continue and tell the user once per session.

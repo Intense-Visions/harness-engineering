@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/block-no-verify.js\"; [ -f \"$f\" ] || exit 0; l=\"${f%/*}/launch-hook.sh\"; [ -f \"$l\" ] && exec /bin/sh \"$l\" block \"$f\"; command -v node >/dev/null 2>&1 || { echo \"harness: this call was blocked because the block-no-verify guard could not start: .harness/hooks/launch-hook.sh is missing and node is not on PATH. To restore it, run harness setup in your own terminal.\" >&2; exit 2; }; exec node \"$f\""
+            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/block-no-verify.js\"; [ -f \"$f\" ] || exit 0; l=\"${f%/*}/launch-hook.sh\"; [ -f \"$l\" ] && exec /bin/sh \"$l\" block \"$f\"; command -v node >/dev/null 2>&1 || { echo \"harness: this call was blocked because the block-no-verify guard could not start: .harness/hooks/launch-hook.sh is missing and node is not on PATH. To restore it, run harness hooks init --profile <minimal, standard or strict> in $(dirname \"$g\"), in your own terminal.\" >&2; exit 2; }; exec node \"$f\""
           }
         ]
       },
@@ -15,7 +15,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/autonomy-guard.js\"; [ -f \"$f\" ] || exit 0; l=\"${f%/*}/launch-hook.sh\"; [ -f \"$l\" ] && exec /bin/sh \"$l\" block \"$f\"; command -v node >/dev/null 2>&1 || { echo \"harness: this call was blocked because the autonomy-guard guard could not start: .harness/hooks/launch-hook.sh is missing and node is not on PATH. To restore it, run harness setup in your own terminal.\" >&2; exit 2; }; exec node \"$f\""
+            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/autonomy-guard.js\"; [ -f \"$f\" ] || exit 0; l=\"${f%/*}/launch-hook.sh\"; [ -f \"$l\" ] && exec /bin/sh \"$l\" block \"$f\"; command -v node >/dev/null 2>&1 || { echo \"harness: this call was blocked because the autonomy-guard guard could not start: .harness/hooks/launch-hook.sh is missing and node is not on PATH. To restore it, run harness hooks init --profile <minimal, standard or strict> in $(dirname \"$g\"), in your own terminal.\" >&2; exit 2; }; exec node \"$f\""
           }
         ]
       },
@@ -24,7 +24,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/protect-config.js\"; [ -f \"$f\" ] || exit 0; l=\"${f%/*}/launch-hook.sh\"; [ -f \"$l\" ] && exec /bin/sh \"$l\" block \"$f\"; command -v node >/dev/null 2>&1 || { echo \"harness: this call was blocked because the protect-config guard could not start: .harness/hooks/launch-hook.sh is missing and node is not on PATH. To restore it, run harness setup in your own terminal.\" >&2; exit 2; }; exec node \"$f\""
+            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/protect-config.js\"; [ -f \"$f\" ] || exit 0; l=\"${f%/*}/launch-hook.sh\"; [ -f \"$l\" ] && exec /bin/sh \"$l\" block \"$f\"; command -v node >/dev/null 2>&1 || { echo \"harness: this call was blocked because the protect-config guard could not start: .harness/hooks/launch-hook.sh is missing and node is not on PATH. To restore it, run harness hooks init --profile <minimal, standard or strict> in $(dirname \"$g\"), in your own terminal.\" >&2; exit 2; }; exec node \"$f\""
           }
         ]
       },
@@ -33,7 +33,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/sentinel-pre.js\"; [ -f \"$f\" ] || exit 0; l=\"${f%/*}/launch-hook.sh\"; [ -f \"$l\" ] && exec /bin/sh \"$l\" block \"$f\"; command -v node >/dev/null 2>&1 || { echo \"harness: this call was blocked because the sentinel-pre guard could not start: .harness/hooks/launch-hook.sh is missing and node is not on PATH. To restore it, run harness setup in your own terminal.\" >&2; exit 2; }; exec node \"$f\""
+            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/sentinel-pre.js\"; [ -f \"$f\" ] || exit 0; l=\"${f%/*}/launch-hook.sh\"; [ -f \"$l\" ] && exec /bin/sh \"$l\" block \"$f\"; command -v node >/dev/null 2>&1 || { echo \"harness: this call was blocked because the sentinel-pre guard could not start: .harness/hooks/launch-hook.sh is missing and node is not on PATH. To restore it, run harness hooks init --profile <minimal, standard or strict> in $(dirname \"$g\"), in your own terminal.\" >&2; exit 2; }; exec node \"$f\""
           }
         ]
       }

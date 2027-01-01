@@ -172,7 +172,7 @@ It is **not a sandbox** against code running as your OS user. An agent with an u
 can still write `~/.harness/` through enough indirection. The
 [`autonomy-guard` hook](./hooks-system.md#autonomy-guard-js) narrows that gap by blocking agent
 raises and agent writes to `~/.harness/config.json`, `~/.harness/session-overrides/`,
-`~/.harness/autonomy-audit.log` and the decision log; it is in the `minimal` hook profile, so every
+`~/.harness/autonomy-audit.log`, `~/.harness/node-path` and the decision log; it is in the `minimal` hook profile, so every
 profile includes it. `~/.harness/autonomy-audit.log` makes successful raises visible afterwards.
 Treat the hook as a tripwire, not a wall.
 

@@ -1,11 +1,11 @@
 #!/bin/sh
-# launch-hook.sh <kind> <script>: find a working Node.js and run a harness hook with it.
+# launch-hook.sh <kind> <script>: find a Node.js 22 or later and run a harness hook with it.
 #
 # The host runs hook commands with its own environment, where a Node.js that comes from a
 # version manager is often not on PATH. A hook that cannot start exits 127, which the host
 # treats as "carry on", so a guard would silently stop guarding.
 #
-# <kind> says what to do when no Node.js works:
+# <kind> says what to do when there is no such Node.js:
 #   block   a guard: print how to recover on stderr and exit 2, which blocks the tool call
 #   notify  tell the user once per session with a systemMessage, and exit 0
 #   record  exit 0
@@ -16,8 +16,14 @@
 kind=$1
 script=$2
 tried='|'
+# The CLI's own minimum version.
+min_major=22
+# An option meant for another program, such as a debugger's preload, would stop every hook.
+unset NODE_OPTIONS
 
-# Run the hook with the Node.js at $1. Returns only when $1 is not a working Node.js.
+# Become the hook, run with the Node.js at $1. Returns only when $1 is not a Node.js that runs
+# and has the version the hooks are written for: an older one can fail inside a guard, and a
+# guard that fails does not block.
 try() {
   case $1 in
     /*/node | /*/node.exe | [A-Za-z]:[/\\]*[/\\]node.exe) ;;
@@ -26,12 +32,15 @@ try() {
   case $tried in *"|$1|"*) return 0 ;; esac
   tried="$tried$1|"
   [ -f "$1" ] && [ -x "$1" ] || return 0
-  "$1" "$script"
-  code=$?
-  case $code in 0 | 2) exit "$code" ;; esac
-  # The hook failed. Keep its exit code unless this Node.js cannot run anything.
-  "$1" -e 0 </dev/null >/dev/null 2>&1 && exit "$code"
-  return 0
+  version=$("$1" --version 2>/dev/null </dev/null) || return 0
+  version=${version#v}
+  version=${version%%.*}
+  case $version in '' | *[!0-9]* | ?????*) return 0 ;; esac
+  [ "$version" -ge "$min_major" ] || return 0
+  # Hooks start tools such as npx, which live beside node and need it on PATH. A Windows drive
+  # path cannot be a PATH entry here, because of its colon.
+  case $1 in /*) PATH=${1%/*}:$PATH && export PATH ;; esac
+  exec "$1" "$script"
 }
 
 # Try <dir>/<version>/<suffix> for the highest major version.
@@ -86,7 +95,7 @@ try "$(command -v node 2>/dev/null)"
 try_version_managers
 try_system_locations
 
-# --- No working Node.js ---------------------------------------------------------------------
+# --- No usable Node.js ----------------------------------------------------------------------
 
 LC_ALL=C
 hooks_dir=${script%/*}
@@ -160,17 +169,17 @@ record_failure
 case $kind in
   block)
     cat >&2 <<MESSAGE
-harness: this call was blocked because the "$hook" guard could not start: no working Node.js was found.
-To recover, run this in your own terminal, where node works, then retry (no restart needed):
+harness: this call was blocked because the "$hook" guard could not start: no Node.js 22 or later was found.
+To recover, run this in your own terminal, where node is version 22 or later, then retry (no restart needed):
   $recover
-If Node.js is not installed, install version 22 or later first.
+If there is no such Node.js, install one first.
 To turn the guards off instead, remove the harness entries from .claude/settings.json.
 MESSAGE
     exit 2
     ;;
   notify)
     if claim_notice; then
-      printf '{"systemMessage":"%s"}\n' "harness hooks are not running in this session: no working Node.js was found. To fix it, run this in your own terminal, where node works: $recover (install Node.js 22 or later first if there is none). Run harness doctor for details."
+      printf '{"systemMessage":"%s"}\n' "harness hooks are not running in this session: no Node.js 22 or later was found. To fix it, run this in your own terminal, where node is that version: $recover (install it first if there is none). Run harness doctor for details."
     fi
     ;;
 esac

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands'
-sourceHash: '526d5bb7bd00768048c281ec2044f2276a1be064f3b1cb91343be17b0dcf85e4'
+sourceHash: '6cb09d65f3d9e25f34da956fe3bfe5a9b16481633da433c1f8e7d8f1ff52dd9b'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -495,7 +495,8 @@ import { configureComprehensionMergeDriver, configureMergeOursDriver } from '../
 import { PrRead, defaultPrReader, listPrComments, resolvePrNumber } from '../github/pr'
 import { readHookLaunchFailures } from '../hooks/launch-failures'
 import { NODE_PATH_RECOVERY, recordNodePath } from '../hooks/node-path'
-import { HookProfile } from '../hooks/profiles'
+import { isHarnessHookEntry } from '../hooks/owned-entries'
+import { HOOK_SCRIPTS, HookProfile } from '../hooks/profiles'
 import { HOOK_LAUNCHER_FILE } from '../hooks/support-files'
 import { readIntegrationsConfig, readMcpConfig, writeMcpEntry, writeOpencodeMcpEntry } from '../integrations/config'
 import { reconcileIntegrations } from '../integrations/reconcile'
@@ -638,7 +639,6 @@ import { createHolidayConfidenceCommand } from './holiday-confidence'
 import { createHooksCommand } from './hooks'
 import { buildHookCommand, initHooks, outdatedHookCommands, resolveHookSourceDir } from './hooks/init'
 import { listHooks } from './hooks/list'
-import { isHarnessHookEntry } from './hooks/owned-entries'
 import { createImpactPreviewCommand } from './impact-preview'
 import { createInitCommand } from './init'
 import { printMinimalInitSuccess, runMinimalInit } from './init-minimal'

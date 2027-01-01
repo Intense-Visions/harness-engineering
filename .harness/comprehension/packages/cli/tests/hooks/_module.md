@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/hooks'
-sourceHash: '561c058e75d0d224f6955b10371a15392dc08210c6f3889676420975ad99bc83'
+sourceHash: '9bd19a1a9702412ec6fcb570d035630f79a0c9e66b89f227c60381cc5e4024e8'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -63,6 +63,7 @@ import { NODE_PATH_RECOVERY, recordNodePath } from '../../src/hooks/node-path'
 import { HOOK_SCRIPTS, HookProfile, PROFILES, hookLaunchKind } from '../../src/hooks/profiles'
 import { HOOK_SCRIPTS, PROFILES } from '../../src/hooks/profiles.js'
 import { parseCodexNotifyPayload } from '../../src/hooks/session-retrospect-core.js'
+import { checkNodeVersion } from '../../src/utils/node-version'
 import { SPAWN_BOUND, exitStatusOf, spawnSyncOrThrow } from '../e2e/support/spawn-bound'
 import { LaunchFixture, createLaunchFixture } from './launch-fixture'
 import { RoadmapMeta, Shard, parseRoadmap, serializeMeta, serializeShard } from '@harness-engineering/core'

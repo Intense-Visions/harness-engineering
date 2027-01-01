@@ -19,6 +19,13 @@ describe('readHookLaunchFailures', () => {
     expect(readHookLaunchFailures(root)).toEqual({ count: 0, lastAt: null });
   });
 
+  it('does not read a file too large to be the log', () => {
+    fs.writeFileSync(log(), '');
+    fs.truncateSync(log(), 3 * 1024 * 1024);
+    fs.appendFileSync(log(), '\n{"at":"2026-01-01T00:00:00Z"}\n');
+    expect(readHookLaunchFailures(root)).toEqual({ count: 0, lastAt: null });
+  });
+
   it('counts records and skips lines that are not records', () => {
     const line = (at: string) => JSON.stringify({ at, hook: 'x', kind: 'block', session: '' });
     fs.writeFileSync(

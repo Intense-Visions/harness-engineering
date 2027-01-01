@@ -4,11 +4,12 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { readHookLaunchFailures } from '../hooks/launch-failures';
 import { NODE_PATH_RECOVERY } from '../hooks/node-path';
+import { isHarnessHookEntry } from '../hooks/owned-entries';
+import { HOOK_SCRIPTS } from '../hooks/profiles';
 import { HOOK_LAUNCHER_FILE } from '../hooks/support-files';
 import type { CheckResult } from './doctor-types';
 import { buildHookCommand, outdatedHookCommands, resolveHookSourceDir } from './hooks/init';
 import { listHooks } from './hooks/list';
-import { isHarnessHookEntry } from './hooks/owned-entries';
 
 /**
  * The `hook-launch` check: does each installed hook command start its script when
@@ -21,6 +22,8 @@ import { isHarnessHookEntry } from './hooks/owned-entries';
  */
 
 const NAME = 'hook-launch';
+/** The first major version `launch-hook.sh` accepts. */
+const MIN_NODE_MAJOR = 22;
 const MINIMAL_PATH = '/usr/bin:/bin:/usr/sbin:/sbin';
 const SPAWN_LIMITS = { timeout: 15_000, killSignal: 'SIGKILL', encoding: 'utf-8' } as const;
 
@@ -43,6 +46,7 @@ interface InstalledCommand {
 function classify(command: string): InstalledCommand {
   const name = /\.harness\/hooks\/([\w.-]+)\.js/.exec(command)?.[1] ?? 'unknown';
   let state: CommandState = 'custom';
+  if (!HOOK_SCRIPTS.some((h) => h.name === name)) return { name, command, state };
   if (command === buildHookCommand(name)) state = 'current';
   else if (outdatedHookCommands(name).includes(command)) state = 'outdated';
   return { name, command, state };
@@ -61,7 +65,7 @@ function readInstalledCommands(cwd: string): InstalledCommand[] {
   const entries = Object.values(hooks)
     .flat()
     .flatMap((group: { hooks?: unknown } | null) => group?.hooks ?? [])
-    .filter(isHarnessHookEntry) as Array<{ command: string }>;
+    .filter(isHarnessHookEntry);
   return [...new Set(entries.map((e) => e.command))].map(classify);
 }
 
@@ -93,7 +97,8 @@ function findFailing(
     if (launcher !== null) fs.writeFileSync(path.join(hooksDir, HOOK_LAUNCHER_FILE), launcher);
     const marker = (name: string) => `harness-hook-started:${name}`;
     for (const { name } of commands) {
-      const stub = `console.log(${JSON.stringify(marker(name))});\n`;
+      // An older Node.js may start a hook and then fail to run it, which guards nothing.
+      const stub = `if (parseInt(process.versions.node, 10) >= ${MIN_NODE_MAJOR}) console.log(${JSON.stringify(marker(name))});\n`;
       fs.writeFileSync(path.join(hooksDir, `${name}.js`), stub);
     }
     return commands
@@ -117,10 +122,25 @@ function launcherState(root: string, shipped: string): LauncherState {
   return installed === shipped ? 'shipped' : 'differs';
 }
 
+function realPath(dir: string): string {
+  try {
+    return fs.realpathSync(dir);
+  } catch {
+    return dir;
+  }
+}
+
+/** The fix that re-installs the hooks of `dir`, which may not be the directory doctor runs in. */
+function reinitCommand(dir: string, cwd: string, profile: string): string {
+  const where = realPath(dir) === realPath(cwd) ? 'Run' : `In ${dir}, run`;
+  return `${where}: harness hooks init --profile ${profile}`;
+}
+
 const info = (message: string): CheckResult => ({ name: NAME, status: 'info', message });
 
 function checkCommands(
   commands: InstalledCommand[],
+  cwd: string,
   root: string,
   options: HookLaunchOptions
 ): CheckResult {
@@ -129,7 +149,10 @@ function checkCommands(
   const tested = commands.filter((c) => c.state !== 'custom');
   if (tested.length === 0) return info(`Hook launch not tested${note}`);
 
-  const reinit = `Run: harness hooks init --profile ${listHooks(root).profile ?? 'standard'}`;
+  // The commands live in the settings of `cwd`, the launcher in the main checkout.
+  const profile = listHooks(root).profile ?? listHooks(cwd).profile ?? 'standard';
+  const reinit = reinitCommand(cwd, cwd, profile);
+  const reinitRoot = reinitCommand(root, cwd, profile);
   const shipped =
     options.launcher ??
     fs.readFileSync(path.join(resolveHookSourceDir(), HOOK_LAUNCHER_FILE), 'utf-8');
@@ -148,19 +171,20 @@ function checkCommands(
   });
   if (failing === null) return info('Hook launch not tested: git did not run under a minimal PATH');
   if (failing.length > 0) {
-    const message = `Hooks that cannot start when node is not on the host's PATH: ${failing.join(', ')}`;
+    const message = `Hooks that cannot start with Node.js 22 or later under a minimal PATH: ${failing.join(', ')}`;
     // Only the launcher reads the recorded path, so without it recording one does not help.
-    const needsInit = launcher === 'missing' || failing.every((name) => outdated.includes(name));
-    return result('fail', message, needsInit ? reinit : `Run: ${NODE_PATH_RECOVERY}`);
+    if (failing.every((name) => outdated.includes(name))) return result('fail', message, reinit);
+    const fix = launcher === 'missing' ? reinitRoot : `Run: ${NODE_PATH_RECOVERY}`;
+    return result('fail', message, fix);
   }
   if (launcher === 'crlf') {
     const message = `.harness/hooks/${HOOK_LAUNCHER_FILE} has CRLF line endings: sh cannot run it, and every guard blocks every call`;
-    return result('fail', message, reinit);
+    return result('fail', message, reinitRoot);
   }
   if (launcher !== 'shipped' && outdated.length < tested.length) {
     const what = launcher === 'missing' ? 'is missing' : 'differs from the one this CLI ships';
     const message = `.harness/hooks/${HOOK_LAUNCHER_FILE} ${what}`;
-    return result('warn', message, `${reinit} (add --force if the file was edited by hand)`);
+    return result('warn', message, `${reinitRoot} (add --force if the file was edited by hand)`);
   }
   if (outdated.length > 0) {
     const message = `Hook commands from an earlier CLI version: ${outdated.join(', ')}`;
@@ -173,13 +197,22 @@ function checkCommands(
   };
 }
 
+/** A temporary directory that cannot be used must not end the whole doctor run. */
+function checkCommandsOrExplain(...args: Parameters<typeof checkCommands>): CheckResult {
+  try {
+    return checkCommands(...args);
+  } catch (err: unknown) {
+    return info(`Hook launch not tested: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 export function checkHookLaunch(cwd: string, options: HookLaunchOptions = {}): CheckResult[] {
   const commands = readInstalledCommands(cwd);
   if (commands.length === 0) return [info('Hook launch not tested: no harness hooks installed')];
   if (process.platform === 'win32') return [info('Hook launch not tested on Windows')];
 
   const root = mainCheckout(cwd);
-  const results = [checkCommands(commands, root, options)];
+  const results = [checkCommandsOrExplain(commands, cwd, root, options)];
   const { count, lastAt } = readHookLaunchFailures(root);
   if (count > 0) {
     results.push({

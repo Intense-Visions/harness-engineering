@@ -23,10 +23,11 @@ committed and shared. [ADR 0014](0014-doctor-live-state-checks.md) rejected runn
 1. **Machine state lives in the home directory.** The path of a working Node.js is recorded in
    `~/.harness/node-path`. No project file contains a machine path. The `autonomy-guard` hook
    protects the file, because pointing it at another program would switch off every guard.
-2. **Guards fail closed.** A `PreToolUse` hook that cannot start exits 2, which blocks the call, and
+2. **Guards fail closed.** A `PreToolUse` hook that cannot start on Node.js 22 or later exits 2, which blocks the call, and
    prints a recovery command that a person runs in their own terminal. `PostToolUse` and `Stop`
    hooks let the work continue and tell the user once per session. `PreCompact` and the Gemini CLI
-   and Cursor triggers only record the failure, because the host would discard a message.
+   and Cursor triggers only record the failure: Claude Code discards a message from `PreCompact`, and
+   the other two do not run in Claude Code.
 3. **Doctor may run a generated command against a stub.** This amends ADR 0014. The check runs in a
    throwaway repository whose hook scripts are stubs, and only for commands and launchers identical
    to ones this CLI generates. Real hook scripts are still never run.
@@ -34,7 +35,7 @@ committed and shared. [ADR 0014](0014-doctor-live-state-checks.md) rejected runn
 ## Consequences
 
 - One launcher, `launch-hook.sh`, holds the search and the failure rule, and every command names it.
-- On a machine with no Node.js at all, every guarded call is blocked until Node.js is installed or
+- On a machine with no Node.js 22 or later, every guarded call is blocked until one is installed or
   the harness entries are removed. That is intended: a guard that silently does not run is worse.
 - A launcher with CRLF line endings would block every call, because `sh` exits 2 on a syntax error.
   `hooks init` writes a `.gitattributes` beside it and repairs a converted copy; doctor reports one.

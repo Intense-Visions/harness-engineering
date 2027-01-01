@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { checkNodeVersion } from '../../src/utils/node-version';
 import { HOOK_SCRIPTS } from '../../src/hooks/profiles';
 import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 import { createLaunchFixture, type LaunchFixture } from './launch-fixture';
@@ -103,6 +104,55 @@ describe.skipIf(process.platform === 'win32')('hook launch', () => {
       expect(res.stdout).toBe('RAN:block-no-verify:2\n');
     });
 
+    it('prefers the recorded Node.js to the one on PATH', () => {
+      const recorded = path.join(fx.root, 'custom', 'node');
+      fx.linkNode(recorded);
+      fx.recordNode(recorded);
+      fx.fakeNode(path.join(fx.bin, 'node'), 'v22.0.0');
+      expect(fx.run(commands['block-no-verify']!, payload).stdout).toBe(ran);
+    });
+
+    it('reads a recorded path that ends in CRLF', () => {
+      const recorded = path.join(fx.root, 'custom', 'node');
+      fx.linkNode(recorded);
+      fx.recordNode(`${recorded}\r`);
+      expect(fx.run(commands['block-no-verify']!, payload).stdout).toBe(ran);
+    });
+
+    it('looks for nvm in NVM_DIR', () => {
+      const dir = path.join(fx.root, 'my-nvm');
+      fx.linkNode(path.join(dir, 'versions/node/v22.1.0/bin/node'));
+      const res = fx.run(commands['block-no-verify']!, payload, { NVM_DIR: dir });
+      expect(res.stdout).toBe(ran);
+    });
+
+    it('skips a Node.js that is too old for the hooks', () => {
+      fx.fakeNode(path.join(fx.bin, 'node'), 'v21.9.9');
+      const blocked = fx.run(commands['block-no-verify']!, payload);
+      expect({ status: blocked.status, stdout: blocked.stdout }).toEqual({ status: 2, stdout: '' });
+      fx.linkNode(path.join(fx.home, '.nvm/versions/node/v22.1.0/bin/node'));
+      expect(fx.run(commands['block-no-verify']!, payload).stdout).toBe(ran);
+    });
+
+    it('ignores a NODE_OPTIONS that would stop every Node.js', () => {
+      fx.linkNode(path.join(fx.bin, 'node'));
+      const env = { NODE_OPTIONS: '--require /nonexistent/preload.js' };
+      expect(fx.run(commands['block-no-verify']!, payload, env).stdout).toBe(ran);
+    });
+
+    it('lets the hook find the tools beside the Node.js it runs on', () => {
+      const node = path.join(fx.home, '.nvm/versions/node/v22.1.0/bin/node');
+      fx.linkNode(node);
+      fs.writeFileSync(path.join(path.dirname(node), 'npx'), '#!/bin/sh\necho NPX\n', {
+        mode: 0o755,
+      });
+      fs.writeFileSync(
+        path.join(fx.hooksDir, 'strict-quality-gate.js'),
+        "import { execFileSync } from 'node:child_process';\nprocess.stdout.write(execFileSync('npx'));\n"
+      );
+      expect(fx.run(commands['strict-quality-gate']!).stdout).toBe('NPX\n');
+    });
+
     it('runs again on the next call once the recovery command was followed', () => {
       expect(fx.run(commands['block-no-verify']!).status).toBe(2);
       const recovery = /^ {2}(mkdir .*)$/m.exec(fx.run(commands['block-no-verify']!).stderr)![1]!;
@@ -186,7 +236,8 @@ describe.skipIf(process.platform === 'win32')('hook launch', () => {
       fs.rmSync(path.join(fx.hooksDir, 'launch-hook.sh'));
       const res = fx.run(commands['block-no-verify']!);
       expect(res.status).toBe(2);
-      expect(res.stderr).toContain('run harness setup');
+      expect(res.stderr).toContain('run harness hooks init');
+      expect(res.stderr).toContain(` in ${fx.repo}, in your own terminal`);
     });
   });
 });
@@ -199,6 +250,10 @@ describe('launch-hook.sh source', () => {
 
   it('has LF line endings', () => {
     expect(source).not.toContain('\r');
+  });
+
+  it('accepts the Node.js versions the CLI accepts', () => {
+    expect(`>=${/^min_major=(\d+)$/m.exec(source)![1]}`).toBe(checkNodeVersion().required);
   });
 
   // dash and bash 3.2 are the two shells found as /bin/sh.

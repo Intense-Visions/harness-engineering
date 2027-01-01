@@ -9,6 +9,7 @@
  */
 
 type HookEntry = { command?: unknown } & Record<string, unknown>;
+type HarnessHookEntry = HookEntry & { command: string };
 type MatcherGroup = { hooks?: unknown } & Record<string, unknown>;
 
 const HARNESS_HOOK_SCRIPT = /\.harness\/hooks\/[\w.-]+\.js/;
@@ -18,7 +19,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /** True when a single hook entry runs a harness-managed script. */
-export function isHarnessHookEntry(entry: unknown): boolean {
+export function isHarnessHookEntry(entry: unknown): entry is HarnessHookEntry {
   return (
     isPlainObject(entry) &&
     typeof (entry as HookEntry).command === 'string' &&
@@ -73,11 +74,8 @@ function stripEventGroups(groups: unknown[]): unknown[] | undefined {
 export type ReplaceResult = 'absent' | 'current' | 'replaced';
 
 /** True when an entry runs the harness script `<name>.js`. */
-function runsHookScript(entry: unknown, name: string): entry is HookEntry {
-  return (
-    isHarnessHookEntry(entry) &&
-    ((entry as HookEntry).command as string).includes(`.harness/hooks/${name}.js`)
-  );
+function runsHookScript(entry: unknown, name: string): entry is HarnessHookEntry {
+  return isHarnessHookEntry(entry) && entry.command.includes(`.harness/hooks/${name}.js`);
 }
 
 /** Filter one item of an event's list: a matcher group, or a bare entry. False drops the item. */
@@ -92,18 +90,29 @@ function keepItem(item: unknown, keep: (entry: unknown, matcher: unknown) => boo
 }
 
 /**
- * Point every entry of one event's list that runs `<name>.js` at `command`, in
- * place. The list holds matcher groups (Claude Code, Gemini) or bare entries
+ * Point every generated entry of one event's list that runs `<name>.js` at
+ * `command`, in place. `outdated` holds the commands earlier versions generated; an
+ * entry with any other command was edited by the user: it counts as present and stays as it is. The list holds matcher groups (Claude Code, Gemini) or bare entries
  * (Cursor). An entry that would then repeat an earlier one under the same
  * matcher is removed, with its group when that empties it; the same hook under
  * another matcher is kept. Everything else, including a group of any other
  * shape, is the user's and stays as it is.
  */
-export function replaceHookCommand(list: unknown[], name: string, command: string): ReplaceResult {
+export function replaceHookCommand(
+  list: unknown[],
+  name: string,
+  command: string,
+  outdated: readonly string[]
+): ReplaceResult {
   const matchers = new Set<unknown>();
   let changed = false;
+  let hasCustom = false;
   const keepEntry = (entry: unknown, matcher: unknown): boolean => {
     if (!runsHookScript(entry, name)) return true;
+    if (entry.command !== command && !outdated.includes(entry.command)) {
+      hasCustom = true;
+      return true;
+    }
     const repeated = matchers.has(matcher);
     matchers.add(matcher);
     if (repeated || entry.command !== command) changed = true;
@@ -112,6 +121,6 @@ export function replaceHookCommand(list: unknown[], name: string, command: strin
   };
   const kept = list.filter((item) => keepItem(item, keepEntry));
   if (kept.length !== list.length) list.splice(0, list.length, ...kept);
-  if (matchers.size === 0) return 'absent';
+  if (matchers.size === 0) return hasCustom ? 'current' : 'absent';
   return changed ? 'replaced' : 'current';
 }

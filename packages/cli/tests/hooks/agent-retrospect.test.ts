@@ -9,7 +9,8 @@ import {
   writeCodexNotifyHook,
   RETROSPECT_HOOK_ENTRY_NAME,
 } from '../../src/hooks/agent-retrospect';
-import { buildHookCommand, initHooks, outdatedHookCommands } from '../../src/commands/hooks/init';
+import { initHooks } from '../../src/commands/hooks/init';
+import { buildHookCommand, outdatedHookCommands } from '../../src/commands/hooks/init';
 
 /**
  * Unit tests for the multi-agent session-retrospect wiring. Each writer must
@@ -118,11 +119,34 @@ describe('agent-retrospect writers', () => {
       const current = buildHookCommand('session-retrospect-gemini');
       const entry = { type: 'command', command: old, name: RETROSPECT_HOOK_ENTRY_NAME };
       write(p, { hooks: { SessionEnd: [{ hooks: [theirs, entry] }] } });
-      expect(writeGeminiSessionEndHook(p, current)).toBe('installed');
+      expect(
+        writeGeminiSessionEndHook(p, current, outdatedHookCommands('session-retrospect-gemini'))
+      ).toBe('installed');
       expect(read(p).hooks.SessionEnd).toEqual([
         { hooks: [theirs, { ...entry, command: current }] },
       ]);
-      expect(writeGeminiSessionEndHook(p, current)).toBe('skipped');
+      expect(
+        writeGeminiSessionEndHook(p, current, outdatedHookCommands('session-retrospect-gemini'))
+      ).toBe('skipped');
+    });
+
+    it('leaves a command the user edited as it is', () => {
+      const edited = (agent: string) =>
+        `MINE=1 node .harness/hooks/session-retrospect-${agent}.js && ./mine.sh`;
+      const gemini = path.join(dir, '.gemini', 'settings.json');
+      const geminiConfig = { hooks: { SessionEnd: [{ hooks: [{ command: edited('gemini') }] }] } };
+      write(gemini, geminiConfig);
+      const geminiCommand = buildHookCommand('session-retrospect-gemini');
+      expect(writeGeminiSessionEndHook(gemini, geminiCommand)).toBe('skipped');
+      expect(read(gemini)).toEqual(geminiConfig);
+
+      const cursor = path.join(dir, '.cursor', 'hooks.json');
+      const entries = [{ command: edited('cursor') }];
+      const cursorConfig = { version: 1, hooks: { stop: entries, sessionEnd: entries } };
+      write(cursor, cursorConfig);
+      const cursorCommand = buildHookCommand('session-retrospect-cursor');
+      expect(writeCursorRetrospectHooks(cursor, cursorCommand)).toBe('skipped');
+      expect(read(cursor)).toEqual(cursorConfig);
     });
 
     it('is replaced in place for Cursor, and a duplicate is removed', () => {
@@ -131,12 +155,16 @@ describe('agent-retrospect writers', () => {
       const current = buildHookCommand('session-retrospect-cursor');
       const stop = [{ command: old }, theirs, { command: current }];
       write(p, { version: 1, hooks: { stop, sessionEnd: [{ command: old }] } });
-      expect(writeCursorRetrospectHooks(p, current)).toBe('installed');
+      expect(
+        writeCursorRetrospectHooks(p, current, outdatedHookCommands('session-retrospect-cursor'))
+      ).toBe('installed');
       expect(read(p).hooks).toEqual({
         stop: [{ command: current }, theirs],
         sessionEnd: [{ command: current }],
       });
-      expect(writeCursorRetrospectHooks(p, current)).toBe('skipped');
+      expect(
+        writeCursorRetrospectHooks(p, current, outdatedHookCommands('session-retrospect-cursor'))
+      ).toBe('skipped');
     });
   });
 
@@ -234,8 +262,16 @@ describe('agent-retrospect writers', () => {
       try {
         fs.mkdirSync(path.join(rootA, '.codex'), { recursive: true });
         fs.mkdirSync(path.join(rootB, '.codex'), { recursive: true });
-        installAgentRetrospectHooks({ projectDir: rootA, buildCommand: () => 'ignored' });
-        installAgentRetrospectHooks({ projectDir: rootB, buildCommand: () => 'ignored' });
+        installAgentRetrospectHooks({
+          projectDir: rootA,
+          buildCommand: () => 'ignored',
+          outdatedCommands: () => [],
+        });
+        installAgentRetrospectHooks({
+          projectDir: rootB,
+          buildCommand: () => 'ignored',
+          outdatedCommands: () => [],
+        });
         const notifyOf = (root: string) =>
           fs
             .readFileSync(path.join(root, '.codex', 'config.toml'), 'utf-8')
@@ -314,7 +350,11 @@ describe('agent-retrospect writers', () => {
       fs.mkdirSync(path.join(dir, '.gemini'), { recursive: true });
       fs.mkdirSync(path.join(dir, '.cursor'), { recursive: true });
 
-      const results = installAgentRetrospectHooks({ projectDir: dir, buildCommand });
+      const results = installAgentRetrospectHooks({
+        projectDir: dir,
+        buildCommand,
+        outdatedCommands: () => [],
+      });
       const agents = results.map((r) => r.agent).sort();
       expect(agents).toEqual(['Cursor', 'Gemini CLI']);
       expect(results.every((r) => r.status === 'installed')).toBe(true);
@@ -324,7 +364,9 @@ describe('agent-retrospect writers', () => {
     });
 
     it('returns an empty result set for a Claude-only project', () => {
-      expect(installAgentRetrospectHooks({ projectDir: dir, buildCommand })).toEqual([]);
+      expect(
+        installAgentRetrospectHooks({ projectDir: dir, buildCommand, outdatedCommands: () => [] })
+      ).toEqual([]);
     });
   });
 });

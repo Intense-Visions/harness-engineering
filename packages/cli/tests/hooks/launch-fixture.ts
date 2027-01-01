@@ -51,6 +51,8 @@ export interface LaunchFixture extends Dirs {
   linkNode(file: string): void;
   /** Put a version-manager shim that always exits 1 at `file`. */
   brokenNode(file: string): void;
+  /** Put a Node.js at `file` that reports `version` and prints OLD for any script. */
+  fakeNode(file: string, version: string): void;
   /** Write `file` as the recorded Node.js of the temp HOME. */
   recordNode(file: string): void;
   /** The installed commands, by hook name. */
@@ -127,6 +129,14 @@ export function createLaunchFixture(profile: HookProfile = 'strict'): LaunchFixt
     linkNode: (file) => replaceFile(file, (f) => fs.symlinkSync(process.execPath, f)),
     brokenNode: (file) =>
       replaceFile(file, (f) => fs.writeFileSync(f, '#!/bin/sh\nexit 1\n', { mode: 0o755 })),
+    fakeNode: (file, version) =>
+      replaceFile(file, (f) =>
+        fs.writeFileSync(
+          f,
+          `#!/bin/sh\n[ "$1" = --version ] && { echo ${version}; exit 0; }\necho OLD\n`,
+          { mode: 0o755 }
+        )
+      ),
     recordNode: (file) =>
       replaceFile(path.join(dirs.home, '.harness', 'node-path'), (f) =>
         fs.writeFileSync(f, `${file}\n`)

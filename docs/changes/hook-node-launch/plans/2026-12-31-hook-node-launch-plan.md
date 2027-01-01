@@ -64,7 +64,7 @@ All under `packages/cli/` unless the path says otherwise.
 
 ## Working rules for every task
 
-- Work only in `WT=/private/tmp/claude-501/s/535201191142/scratchpad/wt/a`. Start each shell with `export PATH=$HOME/.nvm/versions/node/v22.20.0/bin:/opt/homebrew/bin:$PATH`.
+- Work only in the worktree of this branch, called `$WT` below. Use Node.js 22.
 - The code blocks below were run in a throwaway clone of this branch: the named tests, `tsc`, ESLint and Prettier passed. Each block starts with an `apply:` comment that names it. To apply one from the plan, run this from `$WT` with the block's name in place of `T1-tests`:
 
   ````sh

@@ -55,7 +55,8 @@ export const HOOK_SCRIPTS: HookScript[] = [
  * What `launch-hook.sh` does when no working Node.js is found.
  * - block: a guard; exit 2 so the host blocks the call
  * - notify: tell the user once per session, let the work continue
- * - record: let the work continue; the host would discard a message
+ * - record: let the work continue without a message: Claude Code discards one from
+ *   PreCompact, and the per-agent triggers are not Claude Code hooks
  */
 export type HookLaunchKind = 'block' | 'notify' | 'record';
 

@@ -8,10 +8,11 @@ import {
   type AgentRetrospectResult,
 } from '../../hooks/agent-retrospect';
 import { recordNodePath } from '../../hooks/node-path';
+import { stripHarnessHooks } from '../../hooks/owned-entries';
 import { HOOK_SCRIPTS, PROFILES, hookLaunchKind, type HookProfile } from '../../hooks/profiles';
 import { HOOK_LAUNCHER_FILE, supportFilesFor } from '../../hooks/support-files';
+import { writeHookFile } from '../../hooks/write-hook-file';
 import { logger } from '../../output/logger';
-import { stripHarnessHooks } from './owned-entries';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -58,7 +59,7 @@ export function resolveHookSourceDir(): string {
  * survives regeneration; removeHooks deletes the whole directory.
  */
 export function writeHooksModuleMarker(hooksDestDir: string): void {
-  fs.writeFileSync(
+  writeHookFile(
     path.join(hooksDestDir, 'package.json'),
     JSON.stringify({ type: 'module' }, null, 2) + '\n'
   );
@@ -73,10 +74,12 @@ const HOOKS_GITATTRIBUTES_LINE = '*.sh text eol=lf';
  */
 export function writeHooksGitattributes(hooksDestDir: string): void {
   const file = path.join(hooksDestDir, '.gitattributes');
-  const existing = fs.existsSync(file) ? fs.readFileSync(file, 'utf-8') : '';
+  // A symbolic link is replaced, so what it points at is not this file's content.
+  const isFile = fs.lstatSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
+  const existing = isFile ? fs.readFileSync(file, 'utf-8') : '';
   if (existing.split(/\r?\n/).includes(HOOKS_GITATTRIBUTES_LINE)) return;
   const separator = existing === '' || existing.endsWith('\n') ? '' : '\n';
-  fs.writeFileSync(file, `${existing}${separator}${HOOKS_GITATTRIBUTES_LINE}\n`);
+  writeHookFile(file, `${existing}${separator}${HOOKS_GITATTRIBUTES_LINE}\n`);
 }
 
 /** The start of every generated command: find the script, and do nothing when there is none. */
@@ -126,7 +129,8 @@ export function buildHookCommand(name: string): string {
   const blockWithoutNode =
     `command -v node >/dev/null 2>&1 || { echo "harness: this call was blocked because the ` +
     `${name} guard could not start: .harness/hooks/${HOOK_LAUNCHER_FILE} is missing and node is ` +
-    `not on PATH. To restore it, run harness setup in your own terminal." >&2; exit 2; }; `;
+    `not on PATH. To restore it, run harness hooks init --profile <minimal, standard or strict> in ` +
+    `$(dirname "$g"), in your own terminal." >&2; exit 2; }; `;
   return (
     hookCommandGuards(name) +
     `l="\${f%/*}/${HOOK_LAUNCHER_FILE}"; ` +
@@ -305,7 +309,7 @@ export function initHooks(options: { profile: HookProfile; projectDir: string; f
       return false;
     }
     const content = fs.readFileSync(srcFile);
-    fs.writeFileSync(destFile, content);
+    writeHookFile(destFile, content);
     newHashes[destName] = hashHookContent(content);
     return true;
   };
@@ -335,7 +339,7 @@ export function initHooks(options: { profile: HookProfile; projectDir: string; f
   }
 
   // 2. Write profile.json (profile + install-time content hashes)
-  fs.writeFileSync(profilePath, JSON.stringify({ profile, fileHashes: newHashes }, null, 2) + '\n');
+  writeHookFile(profilePath, JSON.stringify({ profile, fileHashes: newHashes }, null, 2) + '\n');
 
   // 3. Read or create .claude/settings.json and merge hooks
   const claudeDir = path.join(projectDir, '.claude');
@@ -367,7 +371,11 @@ export function initHooks(options: { profile: HookProfile; projectDir: string; f
   //    HARNESS_SESSION_RETROSPECTION, exactly like the Claude hook.
   let agentRetrospect: AgentRetrospectResult[] = [];
   if (PROFILES[profile].includes('session-retrospect')) {
-    agentRetrospect = installAgentRetrospectHooks({ projectDir, buildCommand: buildHookCommand });
+    agentRetrospect = installAgentRetrospectHooks({
+      projectDir,
+      buildCommand: buildHookCommand,
+      outdatedCommands: outdatedHookCommands,
+    });
   }
 
   return { copiedScripts, settingsPath, profilePath, skippedModified, agentRetrospect };

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/hooks'
-sourceHash: '5d659f54c27f725bd361a6ec9fb18374da17de198340db9fd86ce89a9db72313'
+sourceHash: '565de88919bb8820ea25b31dc1335fb4f3148a01e56d9718115ce7f0071a9d03'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -15,6 +15,7 @@ members:
     'format-check.js',
     'launch-failures.ts',
     'node-path.ts',
+    'owned-entries.ts',
     'pre-compact-state.js',
     'profiles.ts',
     'protect-config.js',
@@ -32,6 +33,7 @@ members:
     'support-files.test.ts',
     'support-files.ts',
     'telemetry-reporter.js',
+    'write-hook-file.ts',
   ]
 ---
 
@@ -47,26 +49,30 @@ export RETROSPECT_HOOK_ENTRY_NAME
 export detectFormatter
 export hookLaunchKind
 export installAgentRetrospectHooks
+export isHarnessHookEntry
 export isRetrospectionEnabled
 export parseCodexNotifyPayload
 export parseHookInput
 export readHookLaunchFailures
 export readHookStdin
 export recordNodePath
+export replaceHookCommand
 export retrospectLogLine
 export retrospectSession
 export runFormatCheck
+export stripHarnessHooks
 export supportFilesFor
 export writeCodexNotifyHook
 export writeCursorRetrospectHooks
 export writeGeminiSessionEndHook
+export writeHookFile
 ```
 
 ## Dependency Slice
 
 ```
-import { replaceHookCommand } from '../commands/hooks/owned-entries'
 import { parseHookInput, runFormatCheck } from './format-check.js'
+import { replaceHookCommand } from './owned-entries'
 import { HOOK_SCRIPTS } from './profiles'
 import { readHookStdin } from './read-hook-stdin.js'
 import { parseCodexNotifyPayload, readHookStdin, retrospectLogLine, retrospectSession } from './session-retrospect-core.js'
