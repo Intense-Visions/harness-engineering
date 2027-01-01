@@ -167,7 +167,7 @@
 
 - **`harness skill run harness-load-testing`** -- Primary CLI entry point. Runs all four phases.
 - **`harness validate`** -- Run after generating test scripts to verify project structure.
-- **`harness check-deps`** -- Verify load testing tool dependencies are declared (k6, artillery npm package).
+- **`harness check-deps`** -- Run after changes to confirm they add no layer violations or circular imports. It does not check installed packages or `package.json`.
 - **`emit_interaction`** -- Used before execution (checkpoint:human-verify) to confirm target environment and test profile.
 - **`Glob`** -- Discover existing load test files, result archives, and configuration.
 - **`Grep`** -- Search for endpoint definitions, route handlers, and threshold configurations.

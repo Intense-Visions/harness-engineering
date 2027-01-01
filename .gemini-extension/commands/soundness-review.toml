@@ -810,7 +810,7 @@ After Phase 2 auto-fixes, the convergence loop determines whether further progre
 
 #### Convergence Procedure
 
-1. **Record issue count** after Phase 2 as `count_previous`.
+1. **Record the issue count** from the latest check run, before applying its fixes, as `count_previous`.
 2. **Re-run all checks** against updated document. Note new total as `count_current`.
 3. **Compare:**
    - `count_current < count_previous`: progress made. Go to Phase 2, apply new auto-fixes, return here.
@@ -1029,7 +1029,7 @@ When a check produces ambiguous results, classify the ambiguity immediately:
 
 - **Blocking:** Cannot determine severity without user input (e.g., S1 finds a potential contradiction that might be intentional). Surface as a finding with `autoFixable: false`.
 - **Assumption:** Can classify if assumption is stated (e.g., "the spec uses 'fast' to mean sub-second, not sub-minute"). Apply the assumption, log it, and continue. If wrong, the convergence loop will catch it.
-- **Deferrable:** Ambiguity does not affect sign-off (e.g., unclear whether a non-goal is worth stating). Note as a suggestion-severity finding.
+- **Deferrable:** Ambiguity does not affect sign-off (e.g., unclear whether a non-goal is worth stating). Note as a `warning` finding with `autoFixable: false`.
 
 Do not auto-fix ambiguous findings. Ambiguity means you lack context — applying a "fix" without context is guessing.
 

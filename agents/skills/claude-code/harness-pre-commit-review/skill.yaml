@@ -1,5 +1,5 @@
 name: harness-pre-commit-review
-version: "1.0.0"
+version: '1.0.0'
 description: Lightweight pre-commit quality gate combining mechanical checks and AI review
 stability: static
 triggers: [manual, on_commit]
@@ -24,6 +24,9 @@ phases:
     required: true
   - name: classify-changes
     description: Determine if AI review is needed based on change type
+    required: true
+  - name: security-scan
+    description: Run harness check-security on staged files; error findings block
     required: true
   - name: ai-review
     description: Lightweight AI review of staged changes (skipped for docs/config-only)

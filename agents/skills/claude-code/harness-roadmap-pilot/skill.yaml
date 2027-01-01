@@ -1,5 +1,5 @@
 name: harness-roadmap-pilot
-version: "1.0.0"
+version: '1.0.0'
 description: AI-assisted selection of the next highest-impact roadmap item with scoring, assignment, and skill transition
 stability: static
 cognitive_mode: constructive-architect
@@ -25,7 +25,7 @@ cli:
       description: Project root path
       required: false
     - name: user
-      description: "Current user identifier (e.g., @cwarner) for affinity matching"
+      description: 'Current user identifier (e.g., @cwarner) for affinity matching'
       required: false
 mcp:
   tool: run_skill
@@ -45,8 +45,8 @@ phases:
   - name: confirm
     description: Present recommendation to human for approval
     required: true
-  - name: assign
-    description: Update assignee, history, sync external, transition to next skill
+  - name: transition
+    description: Hand off to the next skill; never writes assignee
     required: true
 state:
   persistent: false

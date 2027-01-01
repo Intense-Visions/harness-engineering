@@ -14,7 +14,7 @@ Your simulation should:
 
 Be realistic and specific. Reference actual system names from the spec. Err on the side of flagging potential issues -- it is better to over-predict failures than to miss them.
 
-Return your analysis using the structured_output tool.`;
+Return your analysis as JSON that matches the required schema.`;
 
 /**
  * Zod schema for the LLM simulation response.

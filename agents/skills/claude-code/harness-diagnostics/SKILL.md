@@ -206,7 +206,7 @@ This log accumulates over time and helps improve future classifications.
 
 - Follows Principle 7 — runs deterministic checks (typecheck, tests) before and after LLM reasoning
 - Builds on harness-debugging but adds structured classification layer
-- Writes to `.harness/anti-patterns.md` per Group B3 convention
+- Writes to `.harness/diagnostics/anti-patterns.md`
 - Category 3 (Design) escalates to human architect per human-architect model
 
 ## Success Criteria

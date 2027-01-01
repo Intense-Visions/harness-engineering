@@ -46,7 +46,7 @@ Phases:
 2. **Call `validate_strategy({ path: process.cwd() })` via the harness MCP server.** It returns `{ present, valid, error? }`. The MCP server already has `@harness-engineering/core` loaded, so the project does not need it installed.
    - **`{ present: false }`** → proceed to Phase 1 (first-run interview).
    - **`{ present: true, valid: true }`** → proceed to Phase 2 (update run).
-   - **`{ present: true, valid: false, error }`** → surface `error` verbatim, then offer three paths via `emit_interaction` (or numbered chat options when MCP is unavailable):
+   - **`{ present: true, valid: false, error }`** → surface `error` verbatim, then offer three paths as numbered options in your reply, in plain text (do not use `emit_interaction`; the human does not see it):
      - **a)** Fix the offending section now via the update flow → proceed to Phase 2 with the broken section pre-selected.
      - **b)** Move file to `STRATEGY.md.bak.<YYYY-MM-DD-HHmm>` and run Phase 1 fresh.
      - **c)** Exit; user repairs manually. No further action.

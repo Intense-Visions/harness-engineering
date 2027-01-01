@@ -32,7 +32,8 @@ A skill that passes happy-path execution but has untested discipline sections (R
    - `manual` — Only when explicitly invoked
    - `on_new_feature` — When starting a new feature
    - `on_bug_fix` — When fixing a bug
-   - `on_pr_review` — When reviewing a pull request
+   - `on_pr` — When a pull request is opened or updated
+   - `on_review` — When reviewing code
    - `on_project_init` — When initializing or entering a project
    - Multiple triggers are fine if the skill genuinely applies to all of them
 
@@ -71,7 +72,7 @@ Record the three roles in the skill's `## When to Use` or `## Harness Integratio
    - The agent should use judgment about which steps to emphasize
    - Different situations call for different subsets of the process
    - The process is more about guidelines than rigid procedure
-   - Examples: code review, onboarding, brainstorming, project initialization
+   - Examples: onboarding, project initialization
 
 3. **Key difference in SKILL.md:** Rigid skills require `## Gates` and `## Escalation` sections. Flexible skills may omit them (though they can include them if useful).
 
@@ -358,7 +359,7 @@ Use this checklist as a final quality gate before declaring a skill complete.
 - **`harness skill validate`** — Validate a skill's `skill.yaml` and `SKILL.md` against the schema and structure requirements.
 - **`harness skill run <name>`** — Execute a skill to test it in context.
 - **`harness skill list`** — List all available skills, useful for checking that a new skill appears after creation.
-- **`harness add skill <name> --type <type>`** — Scaffold a new skill directory with template files (alternative to manual creation).
+- **`harness add skill <name>`** — Scaffold a new skill directory with template files (alternative to manual creation).
 
 ## Success Criteria
 

@@ -388,7 +388,7 @@ Two terminal prohibitions close the phase. **The conductor never merges and neve
 ### Example: A conveyor-and-maintenance run under a red CI signal
 
 ```
-$ harness skill run fleet-command --slots 3 --max-fleets 8
+/harness:fleet-command --slots 3 --max-fleets 8
 
 Phase 1: SELECT
   Installed members: 10 of 13 (cleanup-fleet, perf-fleet and docs-fleet not

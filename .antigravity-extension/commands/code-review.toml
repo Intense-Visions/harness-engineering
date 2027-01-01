@@ -142,7 +142,7 @@ Set via `--fast` or `--thorough` flags (or passed by autopilot). Default is `sta
 
 | Phase      | `fast`                                        | `standard` (default)                                       | `thorough`                                                                                                                                                                                     |
 | ---------- | --------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 3. CONTEXT | Skip learnings entirely                       | Load learnings if file exists; score via filterByRelevance | Always load learnings; fail loudly if missing                                                                                                                                                  |
+| 3. CONTEXT | Skip learnings entirely                       | Load learnings if file exists; score via filterByRelevance | Always load learnings; warn if missing                                                                                                                                                         |
 | 4. FAN-OUT | All agents at fast tier. Reduced focus areas. | Default tier assignments                                   | Full roster + meta-judge confirms findings cited by multiple agents, flags contradictions, and surfaces cross-cutting concerns <!-- not-a-pause: describes the meta-judge, not a human ask --> |
 | 7. OUTPUT  | Standard format                               | Standard format                                            | Include "Learnings Applied" section with relevance scores                                                                                                                                      |
 
@@ -730,7 +730,7 @@ Constructs failure scenarios that fall _between_ the base 4 agents.
 - **Summary:** Top-level PR review comment with Strengths/Issues/Assessment.
 
 ```bash
-gh pr review --event APPROVE|REQUEST_CHANGES|COMMENT --body "<summary>"
+gh pr review <pr> --approve|--request-changes|--comment --body "<summary>"
 gh api repos/{owner}/{repo}/pulls/{pr}/comments \
   --field body="<rationale>\n\`\`\`suggestion\n<fix>\n\`\`\`" \
   --field path="<file>" --field line=<line>

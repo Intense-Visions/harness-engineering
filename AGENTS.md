@@ -16,7 +16,7 @@ This is the single source of truth for AI agents working on the Harness Engineer
 
 ### Current Phase
 
-**Complete** — All core packages (types, core, cli, eslint-plugin, linter-gen, graph, intelligence, dashboard, orchestrator), 741 skills (claude-code, gemini-cli, codex, and cursor), 16 personas, 19 templates, and 3 progressive examples are implemented. The project is in adoption and refinement mode. See `examples/` for progressive tutorials.
+**Complete** — All core packages (types, core, cli, eslint-plugin, linter-gen, graph, intelligence, dashboard, orchestrator), the skill catalog (claude-code, gemini-cli, codex, and cursor), 16 personas, 19 templates, and 3 progressive examples are implemented. The project is in adoption and refinement mode. See `examples/` for progressive tutorials.
 
 ## Strategic Anchor
 
@@ -100,13 +100,16 @@ harness-engineering/
 │   ├── graph/                # Unified Knowledge Graph: in-memory Map-based store, ContextQL queries, code/git/knowledge ingestion, FusionLayer search, 4 external connectors (Jira, Slack, Confluence, CI)
 │   ├── intelligence/         # Intelligence pipeline for spec enrichment, complexity modeling, and pre-execution simulation
 │   ├── stats/                # Statistical instruments (explore/exploit bandit, Bernoulli SPRT) as one namespace per instrument; leaf package depending only on types
+│   ├── local-models/         # Hardware-aware local-model recommender, pool manager, and proposal engine (LMLM)
+│   ├── signals/              # Curated repo-health signals (gatherSignals + registry); depends only on graph
+│   ├── burn/                 # Claude Code usage-burn HUD: transcript scanner, weekly rollup, statusline renderer
 │   ├── dashboard/            # Local web dashboard for project health and roadmap visualization
 │   └── orchestrator/         # Agent orchestration daemon for dispatching coding agents to issues; supports multi-backend routing via `agent.backends` / `agent.routing`
 ├── agents/                    # Agent configuration
-│   ├── skills/claude-code/   # 741 skills (skill.yaml + SKILL.md each)
-│   ├── skills/gemini-cli/    # 741 skills (mirrored from claude-code for platform parity)
-│   ├── skills/codex/         # 741 skills (mirrored from claude-code for platform parity)
-│   ├── skills/cursor/        # 741 skills (mirrored from claude-code for platform parity)
+│   ├── skills/claude-code/   # Canonical skills (skill.yaml + SKILL.md each)
+│   ├── skills/gemini-cli/    # Mirror of claude-code for platform parity
+│   ├── skills/codex/         # Mirror of claude-code for platform parity
+│   ├── skills/cursor/        # Mirror of claude-code for platform parity
 │   ├── skills/templates/     # Shared discipline template (Evidence Requirements, Red Flags, Rationalizations to Reject)
 │   └── personas/             # 16 personas (adversarial-reviewer, architecture-enforcer, code-reviewer, codebase-health-analyst, documentation-maintainer, entropy-cleaner, frontend-races-reviewer, graph-maintainer, harness-pm, parallel-coordinator, performance-guardian, planner, security-reviewer, task-executor, typescript-strict-reviewer, verifier)
 ├── templates/                 # 19 project scaffolding templates (language bases + framework overlays: Express, NestJS, Next.js, FastAPI, Django, Gin, Axum, Spring Boot, React Vite, Vue, and more) — plus the opt-in `ci-required-review` template that `harness init` renders into a GitHub Actions workflow + branch-protection ruleset wiring the `harness review-ci` required check, and the opt-in `ci-pre-merge-brief` template that renders a workflow + ruleset posting the senior-facing `harness pre-merge-brief` sticky PR comment
@@ -188,7 +191,7 @@ Each package has a clear responsibility:
   - **Staged dispatch (split-routing).** A unit is dispatched as a multi-stage workflow when a `>= 2`-stage workflow is declared for it in `agent.workflows` (`StagedWorkflowDecl[]`: `{ name, match: { identifierPrefix?, labels? }, stages, stageDeadlineMs? }`, parsed by `validateWorkflowConfig`). Staged _execution_ is **single opt-in** — the declaration alone selects the staged path via the pure `workflowFor(issue, config)` predicate (`workflow/workflow-for.ts`, which reads only `config.workflows`); `agent.routing.policy` is **not** required to run staged. Per-stage _tier routing_ is the additional (independent) opt-in: with a policy set the `AdaptiveRouter` routes each stage at its own required tier, and absent a policy each stage dispatches through the identity/default chain (`adaptiveRouter: null` → identity fallback). A 1-stage decl or no match falls back to the unchanged single-agent path (SC4); a 0-stage decl is a config error (D13). Each stage routes independently through the AMR at its own required tier on a **shared coherence unit** (one worktree, reused per attempt), with per-stage session/recorder/tokens/abort keyed by `stageAttemptKey(index, attempt)` (never the issue-level session — ADR 0068). The workflow owns exactly one terminal transition (success or failure+needs-human); issue-grain stall detection is bypassed for workflow units (their per-stage engine deadline owns liveness, D12). Homed in the orchestrator (ADR 0067). When no `>= 2`-stage workflow is declared, `dispatchIssue` is byte-behaviorally identical to single-agent dispatch. See ADRs 0065/0066/0067/0068 and `docs/changes/split-routing/proposal.md`.
   - **Enforced local-gate loop.** On a `local`/`pi` dispatch the orchestrator enforces the workflow gates itself rather than trusting the small local model's self-discipline. When the agent exits, `finalizeNormalCompletion` runs `runLocalWorkflowGate` BEFORE the exit is treated as terminal: it runs verify (typecheck + lint + test, via an injectable `verifyRunner`) and — when a spec is present — the shared `OutcomeEvaluator` core (`evaluateOutcomeCore`, un-gated from the AMR-active/`acceptanceEval.enabled` requirements the Claude path keeps). A red verify or a high-confidence `NOT_SATISFIED` verdict routes through the SHIPPED `emitWorkerExit('error', …)` retry branch — the re-dispatch is the re-prompt (the failure reason is appended to the next rendered prompt post-render, since the LiquidJS renderer is `strictVariables`), and retry-budget exhaustion queues `needs-human`. The gate is a no-op (`{ ok: true }`) for non-local backends, so the Claude/AMR completion path is unchanged and the local gate composes with (does not replace) the AMR quality/retrospective feeders. See ADR 0070 and `docs/changes/local-backend-full-workflow/proposal.md`.
   - **MCP tools for the local agent.** The `ollama` backend agent's built-in `bash`/`read_file`/`write_file` set can be extended with tools from configured MCP servers via `mcpServers` on the backend def — `context7` for live library docs, `harness-mcp` for code intelligence (`code_search`/`ask_graph`/`review_changes`/`outcome_eval`) against the agent's workspace. Tools are namespaced `<server>__<tool>`, opt-in per backend, and a server that fails to start is skipped so one flaky server never breaks a dispatch. See ADR 0073 and `docs/guides/multi-backend-routing.md#mcp-tools`.
-- **dashboard**: Web dashboard — React + Hono full-stack app with 13 pages (Signals default-landing panel, Adoption, Analyze, Attention, DecayTrends, Graph, Health, Impact, Maintenance, Orchestrator, Roadmap, Streams, Traceability), SSE-based live updates, and server-side data gathering. `/` redirects to `/s/signals` (Spec 534). (depends on types, core, graph)
+- **dashboard**: Web dashboard — React + Hono full-stack app (page list: `SYSTEM_PAGES` in `packages/dashboard/src/client/types/thread.ts`; Signals is the default landing panel), SSE-based live updates, and server-side data gathering. `/` redirects to `/s/signals` (Spec 534). (depends on types, core, graph)
 - **cli**: CLI tool and MCP server — top-level integration layer (depends on all packages)
 
 ### Notable Core Modules
@@ -609,7 +612,9 @@ _Notable single commands:_
 
 - `sentinel-pre.js` — PreToolUse hook that blocks destructive bash operations during tainted sessions
 - `sentinel-post.js` — PostToolUse hook that scans outputs for injection patterns and sets taint
-- `quality-gate.js` — PostToolUse hook that runs formatter/linter checks after edits
+- `quality-warner.js` — PostToolUse hook (standard profile) that runs formatter/linter checks after edits and warns, never blocks
+- `strict-quality-gate.js` — PostToolUse hook (strict profile) that runs the same checks and blocks on violations
+- `autonomy-guard.js` — PreToolUse hook (minimal profile) that blocks agent raises of trusted autonomy
 - `protect-config.js` — PreToolUse hook that blocks modifications to linter and formatter config files
 - `pre-compact-state.js` — PreCompact hook that saves a compact session summary before context compaction
 - `cost-tracker.js` — Stop hook that appends token usage to `.harness/metrics/costs.jsonl`
@@ -618,7 +623,7 @@ _Notable single commands:_
 - `telemetry-reporter.js` — Stop hook that reads adoption.jsonl, resolves consent, sends anonymous events to PostHog, and shows first-run privacy notice
 - `profiles.ts` — Defines hook profile tiers (minimal/standard/strict) with event matchers
 
-**MCP Tools** (`packages/cli/src/mcp/tools/`): ~62 tools organized by domain.
+**MCP Tools** (`packages/cli/src/mcp/tools/`), organized by domain:
 
 _Project & Validation:_ `init`, `validate`, `assess-project`, `phase-gate`, `review-receipt`, `state`, `compact`
 
@@ -685,7 +690,7 @@ Anonymous product analytics collection implemented across `packages/types`, `pac
 
 ### Orchestrator Gateway API (Hermes Phase 0)
 
-`packages/orchestrator/src/server/http.ts` exposes a token-scoped, versioned HTTP API. Phases 1, 2, and 3 of the Hermes proposal have landed the auth substrate, audit log, OpenAPI artifact, `/api/v1/*` route doubling with `Deprecation` headers, three bridge-primitive endpoints, an SSE event-bus stream, and HMAC-signed webhook subscriptions with in-memory fan-out. Phase 4 will add durable webhook delivery (SQLite queue, exponential-backoff retry ladder, DLQ, drain-on-shutdown); Phase 5 will add OTLP telemetry export.
+`packages/orchestrator/src/server/http.ts` exposes a token-scoped, versioned HTTP API. Phases 1, 2, and 3 of the Hermes proposal have landed the auth substrate, audit log, OpenAPI artifact, `/api/v1/*` route doubling with `Deprecation` headers, three bridge-primitive endpoints, an SSE event-bus stream, and HMAC-signed webhook subscriptions. Phase 4 added durable webhook delivery (SQLite queue, exponential-backoff retry ladder, DLQ, drain-on-shutdown), and Phase 5 added OTLP telemetry export.
 
 **Authentication model.** Every `/api/*` request flows through `dispatchAuthedRequest`. Tokens are bearer-format: `Authorization: Bearer tok_<16-hex-id>.<base64url-secret>`. Records persist in `.harness/tokens.json` as bcryptjs-hashed secrets (cost 12) with `id`, `name`, `scopes`, `createdAt`, optional `expiresAt`, optional `tenantId`, optional `bridgeKind`. The plaintext secret is returned exactly once at creation.
 
@@ -693,7 +698,7 @@ Anonymous product analytics collection implemented across `packages/types`, `pac
 
 **Audit log.** `.harness/audit.log` is append-only JSONL written best-effort by `AuditLogger`. Every request produces exactly one line: `{timestamp, tokenId, tenantId?, route, method, status}`. Status is captured at `res.on('finish')` — the wire-final status, not whatever was set before an async handler resolved. Request payloads and response bodies are never recorded. Write failures degrade silently (the request handler must keep serving).
 
-**Versioned `/api/v1/*` surface (Phase 2).** Every legacy `/api/<name>(/...)` route is reachable at `/api/v1/<name>(/...)` via a URL rewrite inside `dispatchAuthedRequest`. A twelve-slug `V1_WRAPPABLE` set in `http.ts:413-426` (interactions, plans, analyze, analyses, roadmap-actions, dispatch-actions, local-model, local-models, maintenance, streams, sessions, chat-proxy) gates the rewrite; `/api/v1/state` is handled by an inlined shortcut. Legacy `/api/*` responses carry `Deprecation: 2027-05-14` (override via `HARNESS_DEPRECATION_DATE` env-var); `/api/v1/*` responses do not. The Deprecation gating keys off the **pre-rewrite** URL — the load-bearing invariant verified in `http-v1-aliases.test.ts`.
+**Versioned `/api/v1/*` surface (Phase 2).** Every legacy `/api/<name>(/...)` route is reachable at `/api/v1/<name>(/...)` via a URL rewrite inside `dispatchAuthedRequest`. A twelve-slug `V1_WRAPPABLE` set in `http.ts` (interactions, plans, analyze, analyses, roadmap-actions, dispatch-actions, local-model, local-models, maintenance, streams, sessions, chat-proxy) gates the rewrite; `/api/v1/state` is handled by an inlined shortcut. Legacy `/api/*` responses carry `Deprecation: 2027-05-14` (override via `HARNESS_DEPRECATION_DATE` env-var); `/api/v1/*` responses do not. The Deprecation gating keys off the **pre-rewrite** URL — the load-bearing invariant verified in `http-v1-aliases.test.ts`.
 
 **Bridge primitives (Phase 2).** Three operational endpoints land natively under `/api/v1/`, handlers in `packages/orchestrator/src/server/routes/v1/`:
 
@@ -709,13 +714,13 @@ Anonymous product analytics collection implemented across `packages/types`, `pac
 
 **Webhook secret storage (Phase 3).** `WebhookStore` (`packages/orchestrator/src/gateway/webhooks/store.ts`) persists subscriptions to `.harness/webhooks.json` with `fs.chmod(path, 0o600)` after every write — secrets stored **plaintext at rest** per ADR 0011 § "Webhook secret storage model (Phase 3)" (industry pattern at single-tenant scope: infrastructure-layer encryption via FDE, not application-layer; alternatives rejected with rationale). `.gitignore` excludes `**/.harness/webhooks.json` (added alongside `tokens.json` and `audit.log` so all three runtime secret artifacts share one block). Rotation is delete-and-recreate.
 
-**Event-bus fan-out with segment-glob filter (Phase 3).** `wireWebhookFanout` (`packages/orchestrator/src/gateway/webhooks/events.ts`) subscribes to 9 orchestrator topics and normalizes colon-separated legacy topics to dotted form (`maintenance:started` → `maintenance.started`) before running the segment-glob filter (`eventMatches` in `signer.ts:43-51`). A subscription with `events: ['maintenance.*']` therefore matches all four `maintenance:*` emits. Match semantics: split on `.`, segment count must match (no `**`), each segment is literal or `*`. **Phase 3 delivery is in-memory, best-effort, 3-second timeout, no retry, no DLQ** — Phase 4 lands the durable counterpart with the same `WebhookDelivery.deliver(sub, event)` API shape (additive swap).
+**Event-bus fan-out with segment-glob filter (Phase 3).** `wireWebhookFanout` (`packages/orchestrator/src/gateway/webhooks/events.ts`) subscribes to 9 orchestrator topics and normalizes colon-separated legacy topics to dotted form (`maintenance:started` → `maintenance.started`) before running the segment-glob filter (`eventMatches` in `signer.ts`). A subscription with `events: ['maintenance.*']` therefore matches all four `maintenance:*` emits. Match semantics: split on `.`, segment count must match (no `**`), each segment is literal or `*`. Delivery is durable: `gateway/webhooks/queue.ts` holds deliveries in SQLite and `gateway/webhooks/delivery.ts` retries them with backoff, up to 5 attempts.
 
-**Dashboard `/s/webhooks` page (Phase 3).** `packages/dashboard/src/client/pages/Webhooks.tsx` provides list / create / revoke UI. Registered as the 12th entry in `SYSTEM_PAGES` (`packages/dashboard/src/client/types/thread.ts:67`) and bound in `ThreadView.tsx:40`. Create flow renders the one-shot secret reveal panel. The page inherits the `dashboard-browser-auth-context` carry-forward from Phase 2 — Phase 4 should address or escalate.
+**Dashboard `/s/webhooks` page (Phase 3).** `packages/dashboard/src/client/pages/Webhooks.tsx` provides list / create / revoke UI. Registered in `SYSTEM_PAGES` (`packages/dashboard/src/client/types/thread.ts`) and bound in `ThreadView.tsx`. Create flow renders the one-shot secret reveal panel. The page inherits the `dashboard-browser-auth-context` carry-forward from Phase 2 — Phase 4 should address or escalate.
 
 **CLI.** `harness gateway token create --name <label> --scopes <csv>` mints a new token (one-time secret reveal in stdout). `harness gateway token list` lists records with secrets redacted. `harness gateway token revoke <id>` deletes a record.
 
-**MCP tools (Phase 2 + Phase 3).** `trigger_maintenance_job` (tier-1, standard+) calls `POST /api/v1/jobs/maintenance`; `list_gateway_tokens` (tier-0, core+) calls `GET /api/v1/auth/tokens`. Phase 3 added `subscribe_webhook` at tier-1 (`packages/cli/src/mcp/tools/webhook-tools.ts`); tier assignments in `packages/cli/src/mcp/tool-tiers.ts` (`CORE_TOOL_NAMES` line 26 holds `list_gateway_tokens`; `STANDARD_EXTRA` holds `trigger_maintenance_job` and `subscribe_webhook` lines 57-58). Three separate test assertions across `server.test.ts`, `server-integration.test.ts`, and `setup-mcp.test.ts` pin the tool-count total so drift on additions or removals fails the test suite.
+**MCP tools (Phase 2 + Phase 3).** `trigger_maintenance_job` (tier-1, standard+) calls `POST /api/v1/jobs/maintenance`; `list_gateway_tokens` (tier-0, core+) calls `GET /api/v1/auth/tokens`. Phase 3 added `subscribe_webhook` at tier-1 (`packages/cli/src/mcp/tools/webhook-tools.ts`); tier assignments in `packages/cli/src/mcp/tool-tiers.ts` (`CORE_TOOL_NAMES` holds `list_gateway_tokens`; `STANDARD_EXTRA` holds `trigger_maintenance_job` and `subscribe_webhook`). Three separate test assertions across `server.test.ts`, `server-integration.test.ts`, and `setup-mcp.test.ts` pin the tool-count total so drift on additions or removals fails the test suite.
 
 **Dashboard.** `/s/tokens` (registered via `SYSTEM_PAGES` in `packages/dashboard/src/client/types/thread.ts`) provides a list/create/revoke UI. The dashboard does NOT mount a parallel `TokenStore`; the page calls `/api/v1/auth/*` on the dashboard server, and `packages/dashboard/src/server/orchestrator-proxy.ts` proxies the `/api/v1` prefix (in `ORCHESTRATOR_PREFIXES`) through to the orchestrator, preserving `Authorization`. Single-writer invariant on `.harness/tokens.json`: only the orchestrator writes it. See "Route Ownership" in [`docs/knowledge/orchestrator/gateway-api.md`](docs/knowledge/orchestrator/gateway-api.md).
 
@@ -727,7 +732,7 @@ Anonymous product analytics collection implemented across `packages/types`, `pac
 
 **OpenAPI artifact.** `docs/api/openapi.yaml` is generated from Zod schemas via `@asteasolutions/zod-to-openapi` (orchestrator npm script `openapi:generate`). Phase 3 extended coverage to **18 paths** (3 auth + 3 bridge + 10 documented legacy aliases + 2 webhook routes; `/api/v1/webhooks` is POST+GET on one path, `/api/v1/webhooks/{id}` is DELETE on another). Version bumped to v0.3.0. CI workflow `.github/workflows/openapi-drift-check.yml` regenerates the artifact on every PR and fails on drift; the emitter is byte-identical across re-runs.
 
-See [`docs/knowledge/orchestrator/gateway-api.md`](docs/knowledge/orchestrator/gateway-api.md) for the gateway API contract business-process node, [`docs/knowledge/orchestrator/webhook-fanout.md`](docs/knowledge/orchestrator/webhook-fanout.md) for the Phase 3 webhook fan-out pipeline (subscription lifecycle, segment-glob filter, delivery worker, Phase 4 extension points), and [ADR 0011](docs/knowledge/decisions/0011-orchestrator-gateway-api-contract.md) (status: in-progress, promotion to `accepted` deferred to Phase 4 + Phase 5) for the contract decisions including the "Webhook secret storage model (Phase 3)" addendum.
+See [`docs/knowledge/orchestrator/gateway-api.md`](docs/knowledge/orchestrator/gateway-api.md) for the gateway API contract business-process node, [`docs/knowledge/orchestrator/webhook-fanout.md`](docs/knowledge/orchestrator/webhook-fanout.md) for the Phase 3 webhook fan-out pipeline (subscription lifecycle, segment-glob filter, delivery worker, Phase 4 extension points), and [ADR 0011](docs/knowledge/decisions/0011-orchestrator-gateway-api-contract.md) (status: accepted) for the contract decisions including the "Webhook secret storage model (Phase 3)" addendum.
 
 ### Notifications (Hermes Phase 3)
 
@@ -807,7 +812,7 @@ Phase 7 exposes the local-model pool, hardware, recommendations, and model-propo
 
 `packages/dashboard/` is a React + Hono full-stack app providing a web-based project health dashboard.
 
-**Client** (`src/client/`): React SPA with 13 pages (Signals, Adoption, Analyze, Attention, DecayTrends, Graph, Health, Impact, Maintenance, Orchestrator, Roadmap, Streams, Traceability), reusable components (SignalCard, KpiCard, GanttChart, DependencyGraph, BlastRadiusGraph, ProgressChart, ActionButton, StaleIndicator, Layout), and SSE-based live data hooks (`useSSE`, `useApi`). Signals is the default landing panel — `/` redirects to `/s/signals` (Spec 534); chat threads remain reachable at `/t/:threadId`.
+**Client** (`src/client/`): React SPA with one component per page in `src/client/pages/`, reusable components (SignalCard, KpiCard, GanttChart, DependencyGraph, BlastRadiusGraph, ProgressChart, ActionButton, StaleIndicator, Layout), and SSE-based live data hooks (`useSSE`, `useApi`). Signals is the default landing panel — `/` redirects to `/s/signals` (Spec 534); chat threads remain reachable at `/t/:threadId`.
 
 **Server** (`src/server/`): Hono HTTP server with SSE connection manager running a shared polling loop. Routes: signals, actions, actions-claim-file-less, adoption, ci, decay-trends, graph, health, health-check, impact, overview, roadmap, sse, traceability. Data gatherers: signals, adoption, anomalies, arch, blast-radius, ci, decay-trends, entry-points, graph, health, perf, roadmap, security, traceability.
 
@@ -830,7 +835,7 @@ The dashboard `Maintenance` page renders a candidate-count badge on `compound-ca
 
 #### Custom Maintenance Tasks (Hermes Phase 2)
 
-`MaintenanceConfig.customTasks: Record<string, CustomTaskDefinition>` extends the scheduler beyond the 21 built-ins (see [docs/knowledge/orchestrator/custom-maintenance-jobs.md](docs/knowledge/orchestrator/custom-maintenance-jobs.md) and ADR [0015](docs/knowledge/decisions/0015-hermes-phase-2-custom-maintenance-jobs.md)). Custom tasks honor the same 4-task-type taxonomy and gain five optional fields:
+`MaintenanceConfig.customTasks: Record<string, CustomTaskDefinition>` extends the scheduler beyond the 22 built-ins (see [docs/knowledge/orchestrator/custom-maintenance-jobs.md](docs/knowledge/orchestrator/custom-maintenance-jobs.md) and ADR [0015](docs/knowledge/decisions/0015-hermes-phase-2-custom-maintenance-jobs.md)). Custom tasks honor the same 4-task-type taxonomy and gain five optional fields:
 
 - `checkScript: { path, args?, parseStdoutJson?, timeoutMs? }` — arbitrary executable (mutually-exclusive with `checkCommand`). The runner parses the last non-empty stdout line as a JSON envelope `{status: 'ok'|'findings'|'skip'|'error', findings?, wakeAgent?, message?, outputs?}`; falls back to the heuristic regex on absence.
 - `contextFrom: string[]` — upstream task IDs whose latest persisted output is injected into the agent prompt as `## Upstream context`. Cycles rejected at config-load by `validateCustomTasks`; stale entries (older than `contextFromMaxAgeMinutes`, default 1440) get a `[stale: omitted]` marker.
@@ -919,8 +924,8 @@ The tier is estimated during planning and confirmed from execution results. The 
 
 Skills are classified into three tiers to preserve context. Only Tier 1 and Tier 2 skills are registered as slash commands; Tier 3 skills are discoverable via the `search_skills` MCP tool.
 
-- **Tier 1 (Workflow, 14 skills):** Always-loaded slash commands for core workflow — brainstorming, planning, execution, autopilot, tdd, debugging, refactoring, skill-authoring, onboarding, initialize-project, add-component, harness-integration, harness-router, initialize-test-suite-project.
-- **Tier 2 (Maintenance, 26 skills):** Always-loaded slash commands for project health — integrity, verify, code-review, release-readiness, docs-pipeline, codebase-cleanup, enforce-architecture, detect-doc-drift, cleanup-dead-code, dependency-health, hotspot-detector, security-scan, perf, impact-analysis, test-advisor, soundness-review, architecture-advisor, roadmap, verification, supply-chain-audit, roadmap-pilot, harness-compound, harness-knowledge-pipeline, harness-pulse, maintenance-pipeline, pre-merge-brief.
+- **Tier 1 (Workflow, 17 skills):** Always-loaded slash commands for core workflow — brainstorming, planning, execution, autopilot, tdd, debugging, refactoring, skill-authoring, onboarding, initialize-project, add-component, harness-integration, harness-router, initialize-test-suite-project, harness-offboarding, product-advisor, uat-signoff.
+- **Tier 2 (Maintenance, `tier: 2` in `skill.yaml`):** Always-loaded slash commands for project health, plus the `-fleet` and `-craft` families — including integrity, verify, code-review, release-readiness, docs-pipeline, codebase-cleanup, enforce-architecture, detect-doc-drift, cleanup-dead-code, dependency-health, hotspot-detector, security-scan, perf, impact-analysis, test-advisor, soundness-review, architecture-advisor, roadmap, verification, supply-chain-audit, roadmap-pilot, harness-compound, harness-knowledge-pipeline, harness-pulse, maintenance-pipeline, pre-merge-brief.
 - **Tier 3 (Catalog, 697 skills):** Discoverable on demand via `search_skills`. Includes domain skills (API design, database, deployment, containerization, etc.), design skills, i18n, and specialized testing.
 - **Internal (6 skills):** Dependency-only, never surfaced. Invoked by other skills as part of pipelines.
 - **The `-craft` family (11 skills, Tier 2):** the ceiling layer — LLM-judgment critique above the rule-based floor. Ten of them **auto-wire at the review moment** (`harness-autopilot` at `after:REVIEW` / `after:FINAL_REVIEW`, `harness-code-review` at `after:mechanical`) through `resolveReviewHooksWithCraft` (`packages/core/src/hooks/craft-review-hooks.ts`). Activation is diff-driven and capability-gated; findings are **advisory** — never blocking, never counted toward review severity. Zero config; park a domain with `skillHooks` + `"enabled": false`. See [`docs/reference/configuration.md`](./docs/reference/configuration.md) → `skillHooks` → "Craft domains auto-wire".
@@ -980,8 +985,8 @@ The project roadmap lives at `docs/roadmap.md` and tracks features across milest
 All architectural decisions must be documented:
 
 1. **Design Documents** - Explain the "why" before implementing
-2. **Architecture Decisions** - Record key choices in `/docs/standard/`
-3. **Implementation Plans** - Track execution in `/docs/plans/`
+2. **Architecture Decisions** - Record key choices as ADRs in `/docs/knowledge/decisions/`
+3. **Implementation Plans** - Track execution in `/docs/changes/<topic>/plans/` (`/docs/plans/` is the legacy location)
 4. **Specifications** - Detailed technical specs in `/docs/changes/`
 5. **Guides** - How-to documentation for common tasks
 
@@ -1302,6 +1307,4 @@ This is the living documentation of our project - keep it accurate and comprehen
 
 ---
 
-**Last Updated**: 2026-04-27
-**Version**: 1.2
 **Maintained By**: AI Agents and Engineering Team

@@ -132,13 +132,13 @@
 If a knowledge graph exists at `.harness/graph/`, refresh it after code changes to keep graph queries accurate:
 
 ```
-harness scan [path]
+harness graph scan [path]
 ```
 
 ## Harness Integration
 
 - **`harness validate`** -- Run in VALIDATE phase after all factories and seed scripts are created. Confirms project health.
-- **`harness check-deps`** -- Run after SCAFFOLD phase to ensure test factory dependencies (Faker, fishery) are in devDependencies, not dependencies.
+- **`harness check-deps`** -- Run after changes to confirm they add no layer violations or circular imports. It does not check installed packages or `package.json`.
 - **`emit_interaction`** -- Used at design checkpoints to present factory pattern options and cleanup strategy choices to the human.
 - **Grep** -- Used in DETECT phase to find inline test data, hardcoded IDs, and existing factory patterns.
 - **Glob** -- Used to catalog model definitions, migration files, and existing fixture files.

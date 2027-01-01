@@ -21,7 +21,7 @@
    - `.dockerignore`
    - `k8s/`, `kubernetes/`, `manifests/` directories
    - `helm/`, `charts/` directories
-   - `skaffold.yaml`, `tilt.json` (dev tooling)
+   - `skaffold.yaml`, `Tiltfile` (dev tooling)
 
 2. **Identify base images.** Parse each Dockerfile for FROM directives:
    - Record base image name, tag, and digest (if pinned)
@@ -111,7 +111,7 @@
      ```dockerfile
      # Good: dependency layer cached separately
      COPY package.json package-lock.json ./
-     RUN npm ci --production
+     RUN npm ci --omit=dev
      COPY src/ ./src/
      ```
 
@@ -189,7 +189,7 @@
 
 - **`harness skill run harness-containerization`** -- Primary invocation for container review.
 - **`harness validate`** -- Run after configuration changes to verify project health.
-- **`harness check-deps`** -- Verify container tooling dependencies are available.
+- **`harness check-deps`** -- Run after changes to confirm they add no layer violations or circular imports. It does not check installed packages or `package.json`.
 - **`emit_interaction`** -- Present optimization recommendations and gather decisions.
 
 ## Success Criteria
@@ -289,6 +289,6 @@ Phase 4: VALIDATE
 ## Escalation
 
 - **When base images have known CVEs:** Flag the specific CVEs and recommend upgrading to a patched version. If no patched version exists, recommend an alternative base image and document the migration path.
-- **When Kubernetes manifest complexity exceeds review scope:** For clusters with 50+ resources, recommend focusing on changed resources only (`--changed-only` flag) and scheduling a full audit separately.
+- **When Kubernetes manifest complexity exceeds review scope:** For clusters with 50+ resources, recommend focusing on changed resources only (pass only the changed manifests, e.g. from `git diff --name-only origin/main...HEAD`) and scheduling a full audit separately.
 - **When Helm chart dependencies are outdated:** Report the version gap and recommend updating. If the update includes breaking changes, flag it as a decision point and present the changelog.
 - **When docker-compose is used for production:** Flag this as an architectural concern. Docker Compose is appropriate for development but production workloads should use an orchestrator (Kubernetes, ECS, Cloud Run). Present migration options.

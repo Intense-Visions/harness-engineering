@@ -194,7 +194,9 @@ jobs:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
       - run: npm ci
-      - run: eas update --branch production --message "${{ github.event.head_commit.message }}"
+      - run: eas update --branch production --message "$COMMIT_MESSAGE"
+        env:
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
 ```
 
 7. **Manage version numbers.** Use `autoIncrement` in EAS Build for automatic build number bumps. Semantic version the `version` field in `app.config.ts`.

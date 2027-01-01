@@ -167,7 +167,7 @@ Proceed to REPORT.
 - **`harness skill run harness-workflow-audit`** — Run the audit (args: `path`, `workflow`, `severity`).
 - **Composes into `harness:audit`** — the full-codebase audit orchestrator consumes this skill's findings as its CI-hygiene dimension.
 - **Complements `harness-security-scan`** — that skill scans application code mechanically; this one audits the workflow files that decide whether that scan (and every other gate) actually runs.
-- **`harness verify`** — after the user applies suggested patches, the quick gate confirms the repo's own checks still pass.
+- **`/harness:verify`** — after the user applies suggested patches, the quick gate confirms the repo's own checks still pass.
 
 ## Evidence Requirements
 

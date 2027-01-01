@@ -170,7 +170,7 @@ Each align run mutates source files via its safe codemods (T001/T002/T003 only).
 
 Set `context.bootstrapped.{designMd,tokensJson,componentRegistry,brandRules}` per-input.
 
-**5b. Invoke design-craft-elevator POLISH (critique phase).**
+**5b. Invoke harness-design-craft (CRITIQUE phase only).**
 
 1. Call `runDesignCraft({ phases: ['critique'] })`.
 2. Populate `context.craftFindings` (REPORT counts `craftSuggestions` from it).
@@ -187,7 +187,7 @@ Compute verdict:
 | Any error-severity finding remains after FIX                                                | `fail`  |
 | Any verifier abstained (`verifiersFailed` non-empty → `degradedBy`)                         | `fail`  |
 | Any warn-severity finding OR craft suggestion OR bootstrapped any input                     | `warn`  |
-| Any design-system input missing, whether or not FILL ran (#1960)                            | `warn`  |
+| Any design-system input missing, whether or not FILL ran                                    | `warn`  |
 | Zero findings, zero suggestions, zero bootstrapped, every verifier ran, every input present | `pass`  |
 
 **A verifier that could not run is not a pass.** The verdict is resolved from
@@ -312,7 +312,7 @@ Summary: 0 total findings (0 error, 0 warn, 0 info) in 89ms
 
 ## Status
 
-**v1 — in implementation.** See:
+**v1 — shipped.** See:
 
 - Spec: `docs/changes/design-pipeline/orchestrator/proposal.md`
 - Roadmap entry: part of the `design-pipeline` initiative (the orchestrator)

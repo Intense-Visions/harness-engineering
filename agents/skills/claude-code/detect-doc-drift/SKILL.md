@@ -7,7 +7,7 @@
 - After completing a feature, bug fix, or refactoring
 - During code review — check if the changed files have associated docs that need updating
 - As a periodic hygiene check (weekly or per-sprint)
-- When `on_post_feature` or `on_doc_check` triggers fire
+- When the `on_pr` trigger fires
 - When onboarding reveals confusion caused by outdated documentation
 - NOT during active development — wait until the code is stable before checking docs
 - NOT for writing new documentation from scratch (use align-documentation instead)
@@ -118,7 +118,7 @@ Group findings by documentation file so that fixes can be applied file-by-file.
 - **`harness check-docs`** — Primary tool. Scans all documentation files for broken references, stale paths, and missing entries.
 - **`harness cleanup --type drift`** — Deeper analysis that cross-references git history with documentation references to detect semantic drift.
 - **`harness cleanup --type drift --json`** — Machine-readable output for automated pipelines.
-- **`harness fix-drift`** — Auto-fix simple drift issues after review (use align-documentation skill for applying fixes).
+- **`align-documentation` skill** — Applies the documentation fixes. `harness fix-drift` does not edit documentation; its applied fixes are dead-code removals in source files.
 
 ## Success Criteria
 

@@ -81,11 +81,16 @@ export async function handleAddComponent(input: {
 
 export const runAgentTaskDefinition = {
   name: 'run_agent_task',
-  description: 'Run an agent task using the harness CLI',
+  description:
+    'Run one of the harness CLI agent tasks against a project: "review", "doc-review" or "test-review". Any other task name returns an error.',
   inputSchema: {
     type: 'object' as const,
     properties: {
-      task: { type: 'string', description: 'Task to run' },
+      task: {
+        type: 'string',
+        enum: ['review', 'doc-review', 'test-review'],
+        description: 'Which agent task to run',
+      },
       path: { type: 'string', description: 'Path to project root directory' },
       timeout: { type: 'number', description: 'Timeout in milliseconds' },
     },

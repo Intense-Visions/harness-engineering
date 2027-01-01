@@ -174,7 +174,7 @@ export function adaptClaudeCli(inner: ClaudeCliAnalysisProvider, model?: string)
 export function adaptAnthropic(inner: AnthropicAnalysisProvider, model?: string): LlmProvider {
   return new AnalysisProviderAdapter({
     providerId: 'anthropic',
-    model: model ?? 'claude-sonnet-4-20250514',
+    model: model ?? 'claude-sonnet-5-6',
     inner: inner as unknown as AnalyzeFn,
     supportsVision: true,
   });

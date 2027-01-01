@@ -134,7 +134,7 @@ One worktree-isolated subagent per confirmed area, each running the **real** per
    - **Whole-area scope.** The area's standing code is presented as a whole-area scope — mechanically, the area diffed against the empty tree — so every line is in scope rather than only recently-changed lines. Deep tier is therefore **expected, not exceptional**.
    - **MECHANICAL is informational, never a stop.** The review pipeline's mechanical phase normally halts on a red suite or a failing type-check. For a standing-code hunt that would make any repository with one pre-existing red test un-huntable — and a pre-existing failure is itself a **lead**. The hunt **records** the mechanical result and proceeds.
    - **Area size is bounded** (the confirmed bound, default 40 files / 4,000 LOC) so the whole-area fan-out stays inside the reviewers' context ratio.
-   - **Security review runs in full mode**, not the changed-files mode a diff would select, so its threat-model phase actually runs.
+   - **Security review runs in full mode with `--deep`**, not the changed-files mode a diff would select, so its threat-model phase actually runs.
 
 2. **REFUTE — actively try to prove the candidate cannot occur.** For each candidate the hunt surfaced, run an adversarial pass whose goal is **disproof**: the input is guarded upstream, the branch is unreachable, the type system prevents it, an existing test already covers it. This removes the plausible-but-impossible class **before** the expensive reproduction attempt, which is the whole reason it earns its place in the pipeline. Every refuted candidate is **recorded with its refutation reason** so a human can spot-check what was dropped — a silent refutation step is indistinguishable from a lazy one.
 
@@ -307,7 +307,7 @@ Candidate {
 ### Example: A five-area proactive sweep
 
 ```
-$ harness skill run bug-fleet --concurrency 2
+/harness:bug-fleet --concurrency 2
 
 Phase 1: SELECT
   Composed analyses:
@@ -323,7 +323,7 @@ Phase 2: CONFIRM  [checkpoint:human-verify]
   Ranked areas (5) presented with risk basis.
   Pinned base SHA: 4f2c9ab. Concurrency: 2. Area bound: 40 files / 4,000 LOC.
   Candidates/area cap: 8. Reproduction-attempt budget: 2.
-  Fix boundary confirmed: bounded-safe auto-fixed; risky-large + security filed.
+  Fix boundary confirmed: bounded-safe auto-fixed; risky-large filed; security routed to the human only.
   Human drops 1 low-risk area -> batch = 4.
 
 Phase 3: DISPATCH (governor = 2)

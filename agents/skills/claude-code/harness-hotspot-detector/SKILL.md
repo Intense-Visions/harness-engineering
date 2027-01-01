@@ -14,7 +14,7 @@
 
 A knowledge graph at `.harness/graph/` with git history enables full analysis. If no graph exists,
 the skill uses static analysis fallbacks (see Graph Availability section).
-Run `harness scan` to enable graph-enhanced analysis.
+Run `harness graph scan` to enable graph-enhanced analysis.
 
 ### Graph Availability
 
@@ -25,7 +25,7 @@ Git-based churn data in the graph remains useful even when slightly stale.)
 
 **If graph exists and is fresh (or refreshed):** Use graph tools as primary strategy.
 
-**If no graph exists:** Output "Running without graph (run `harness scan` to
+**If no graph exists:** Output "Running without graph (run `harness graph scan` to
 enable full analysis)" and use fallback strategies for all subsequent steps.
 
 ## Process
@@ -50,7 +50,7 @@ Flag distant co-change pairs as potential hotspots.
 Query commit nodes to find files with the highest change frequency:
 
 ```
-query_graph(rootNodeIds=[commit nodes], includeTypes=["commit", "file"], includeEdges=["co_changes_with"])
+query_graph(rootNodeIds=[commit nodes], includeTypes=["commit", "file"], includeEdges=["triggered_by"], bidirectional=true)
 ```
 
 Rank files by:
@@ -116,7 +116,7 @@ Use `get_relationships` to check structural edges between co-change pairs.
 
 ## Harness Integration
 
-- **`harness scan`** — Recommended before this skill for full graph-enhanced analysis. If graph is missing, skill uses git log fallbacks.
+- **`harness graph scan`** — Recommended before this skill for full graph-enhanced analysis. If graph is missing, skill uses git log fallbacks.
 - **`harness validate`** — Run after acting on findings to verify project health.
 - **Graph tools** — This skill uses `query_graph`, `get_impact`, and `get_relationships` MCP tools.
 

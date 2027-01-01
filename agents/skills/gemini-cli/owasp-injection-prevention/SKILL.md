@@ -101,7 +101,7 @@ const SearchSchema = z.object({
     .string()
     .max(100)
     .regex(/^[\w\s]+$/),
-  page: z.number().int().min(1).max(1000),
+  page: z.coerce.number().int().min(1).max(1000),
   sortBy: z.enum(['name', 'date', 'score']),
 });
 

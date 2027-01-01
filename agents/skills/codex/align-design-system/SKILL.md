@@ -6,7 +6,7 @@
 
 - After detect-design-drift reports DRIFT-T001/T002/T003 findings — align replaces literals with token references where the fix is unambiguous
 - Before a PR that touches UI code lands — pair with detect-design-drift to surface AND fix drift in one shot
-- Inside a (future) design-pipeline orchestrator's convergence loop — align is the FIX step the loop runs between DETECT and VERIFY
+- Inside the `harness-design-pipeline` orchestrator's convergence loop — align is the FIX step the loop runs between DETECT and VERIFY
 - When you want to dry-run the fixes first (`--dry-run`) and review the diff before writing
 - NOT for primitive-adoption codemods — v1 emits suggestions only for DRIFT-P\*; the prop-translation work lives in v1.x
 - NOT for adding new tokens to tokens.json (no auto-add of palette entries; that's a separate intentional act)
@@ -63,7 +63,7 @@ For each finding classified as `suggestion`: emit a human-readable description p
 
 ## Harness Integration
 
-- **`harness align-design-system`** — the CLI entry point. `--dry-run` for preview; `--write` is the default. Standard `--json` / `--verbose` / `--quiet` flags.
+- **`harness align-design-system`** — the CLI entry point. `--dry-run` for preview; writing is the default. Standard `--json` / `--verbose` / `--quiet` flags.
 - **`harness align-design-system --mode pipeline`** — orchestrator-driven mode. Reads pre-classified findings from handoff.json; writes outcomes back.
 - **`harness align-design-system --revert`** — inverse-applies the most-recent batch recorded at `.harness/align/last-batch.json`. Skips files edited externally since the apply (content-hash check). Idempotent: a second revert on the same batch is a no-op because the file no longer matches the recorded post-apply text.
 - **`mcp__harness__align_design_system`** — MCP tool for agent consumption. Same input/output shape as the function call.
@@ -197,7 +197,7 @@ If the file has been edited externally between apply and revert (the SHA-256 doe
 
 ## Status
 
-**v1 — in implementation.** See:
+**v1 — shipped.** See:
 
 - Spec: `docs/changes/design-pipeline/align-design-system/proposal.md`
 - Roadmap entry: part of the `design-pipeline` initiative (align half) in `docs/roadmap.md`

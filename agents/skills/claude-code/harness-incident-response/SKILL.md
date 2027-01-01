@@ -122,7 +122,7 @@
 
 - **`harness skill run harness-incident-response`** -- Primary CLI entry point. Runs all four phases.
 - **`harness validate`** -- Run after generating documents to ensure project structure is intact.
-- **`harness check-deps`** -- Verify service dependency declarations match the incident trace.
+- **`harness check-deps`** -- Run after changes to confirm they add no layer violations or circular imports. It does not check installed packages or `package.json`.
 - **`emit_interaction`** -- Used at severity classification (checkpoint:decision) to confirm severity with the operator before proceeding.
 - **`Glob`** -- Discover existing runbooks, postmortems, and SLO definitions.
 - **`Grep`** -- Search for error patterns, alert configurations, and incident-related code comments.
@@ -152,7 +152,7 @@ Phase 1: ASSESS
 
 Phase 2: INVESTIGATE
   Correlated change: commit abc123 "add user preferences join" deployed at 14:25 UTC
-  Root cause: N+1 query in GET /api/users/:id/preferences — new LEFT JOIN
+  Root cause: unindexed join in GET /api/users/:id/preferences — new LEFT JOIN
     on unindexed column `preferences.user_id` caused full table scan
   Contributing factors:
     - No query performance test for the preferences endpoint

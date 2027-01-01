@@ -290,7 +290,7 @@ Either way, link from the project's ADR index if one exists.
 - Extends the human-architect model — the skill is a thinking partner, not a decision maker
 - Respects architectural constraints defined in harness.config.json
 - Outputs structured ADR that other skills can reference
-- Reads prior ADRs from `<docs>/architecture/` (resolved from `harness.config.json` `docsDir`, default `docs/architecture/`) for consistency
+- Reads prior ADRs from `docs/knowledge/decisions/` and `<docs>/architecture/` (resolved from `harness.config.json` `docsDir`, default `docs/architecture/`) for consistency
 
 ## Success Criteria
 

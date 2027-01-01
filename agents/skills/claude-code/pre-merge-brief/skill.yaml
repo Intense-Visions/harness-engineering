@@ -1,9 +1,9 @@
 name: harness-pre-merge-brief
-version: "0.1.0"
+version: '0.1.0'
 description: >-
   Thin-wrapper skill that runs the `harness pre-merge-brief` command to compose
   and post the senior-facing pre-merge accountability brief — the diff summary,
-  the multi-persona review verdict (from review-ci --json), the review
+  the multi-persona review verdict (from review-ci --out), the review
   provenance stamp as the PR body states it, the curated Signal status
   snapshot, the outcome-eval result, the Guardian diff-coverage analysis, and a
   derived "Worth your eyes" section — as a single sticky PR comment (upsert by
@@ -34,16 +34,16 @@ cli:
       description: "Pull request number to read and comment on, digits only (default: the number in GITHUB_REF, else the current branch's PR). Any other value exits 1"
       required: false
     - name: from
-      description: Path to the review-ci --json CiReviewResult artifact to reuse
+      description: Path to the review-ci --out CiReviewResult artifact to reuse
       required: false
     - name: comment
       description: Upsert the brief as a sticky comment (by marker) on the PR --pr names, else the one in GITHUB_REF, else the current branch's, via gh
       required: false
     - name: diff
-      description: "git diff range for the diff summary (e.g. origin/main...HEAD)"
+      description: 'git diff range for the diff summary (e.g. origin/main...HEAD)'
       required: false
     - name: head
-      description: "head commit sha for the outcome-eval lookup (default: git rev-parse HEAD)"
+      description: 'head commit sha for the outcome-eval lookup (default: git rev-parse HEAD)'
       required: false
 mcp:
   tool: run_skill
@@ -54,7 +54,7 @@ type: rigid
 tier: 2
 phases:
   - name: gather
-    description: Locate the review-ci --json artifact, resolve the diff range, confirm gh auth for --comment
+    description: Locate the review-ci --out artifact, resolve the diff range, confirm gh auth for --comment
     required: true
   - name: compose
     description: Run `harness pre-merge-brief` with the resolved inputs; the command builds the brief and (with --comment) upserts the sticky PR comment

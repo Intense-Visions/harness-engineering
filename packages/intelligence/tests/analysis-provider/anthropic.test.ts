@@ -21,10 +21,10 @@ const testSchema = z.object({
   score: z.number(),
 });
 
-function makeToolUseResponse(input: unknown, overrides: Record<string, unknown> = {}) {
+function makeJsonResponse(input: unknown, overrides: Record<string, unknown> = {}) {
   return {
-    content: [{ type: 'tool_use', name: 'structured_output', id: 'call_1', input }],
-    stop_reason: 'tool_use',
+    content: [{ type: 'text', text: JSON.stringify(input) }],
+    stop_reason: 'end_turn',
     usage: { input_tokens: 120, output_tokens: 45 },
     ...overrides,
   };
@@ -41,7 +41,7 @@ describe('AnthropicAnalysisProvider', () => {
   describe('successful analysis', () => {
     it('returns parsed result with token usage and latency', async () => {
       const payload = { summary: 'All good', score: 0.95 };
-      mockCreate.mockResolvedValueOnce(makeToolUseResponse(payload));
+      mockCreate.mockResolvedValueOnce(makeJsonResponse(payload));
 
       const response = await provider.analyze({
         prompt: 'Analyze this code',
@@ -54,30 +54,30 @@ describe('AnthropicAnalysisProvider', () => {
         outputTokens: 45,
         totalTokens: 165,
       });
-      expect(response.model).toBe('claude-sonnet-4-20250514');
+      expect(response.model).toBe('claude-sonnet-5-6');
       expect(response.latencyMs).toBeGreaterThanOrEqual(0);
     });
 
     it('uses custom model when specified', async () => {
-      mockCreate.mockResolvedValueOnce(makeToolUseResponse({ summary: 'ok', score: 1 }));
+      mockCreate.mockResolvedValueOnce(makeJsonResponse({ summary: 'ok', score: 1 }));
 
       await provider.analyze({
         prompt: 'test',
         responseSchema: testSchema,
-        model: 'claude-opus-4-20250514',
+        model: 'claude-opus-5-6',
       });
 
       expect(mockCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ model: 'claude-opus-4-20250514' })
+        expect.objectContaining({ model: 'claude-opus-5-6' })
       );
     });
 
     it('uses defaultModel from constructor options', async () => {
       const customProvider = new AnthropicAnalysisProvider({
         apiKey: 'key',
-        defaultModel: 'claude-haiku-35',
+        defaultModel: 'claude-haiku-5-5',
       });
-      mockCreate.mockResolvedValueOnce(makeToolUseResponse({ summary: 'ok', score: 1 }));
+      mockCreate.mockResolvedValueOnce(makeJsonResponse({ summary: 'ok', score: 1 }));
 
       const response = await customProvider.analyze({
         prompt: 'test',
@@ -85,15 +85,15 @@ describe('AnthropicAnalysisProvider', () => {
       });
 
       expect(mockCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ model: 'claude-haiku-35' })
+        expect.objectContaining({ model: 'claude-haiku-5-5' })
       );
-      expect(response.model).toBe('claude-haiku-35');
+      expect(response.model).toBe('claude-haiku-5-5');
     });
   });
 
   describe('request construction', () => {
-    it('sends structured_output tool with forced tool_choice', async () => {
-      mockCreate.mockResolvedValueOnce(makeToolUseResponse({ summary: 'ok', score: 1 }));
+    it('sends the schema as output_config.format, with no tools', async () => {
+      mockCreate.mockResolvedValueOnce(makeJsonResponse({ summary: 'ok', score: 1 }));
 
       await provider.analyze({
         prompt: 'Analyze this',
@@ -101,13 +101,14 @@ describe('AnthropicAnalysisProvider', () => {
       });
 
       const call = mockCreate.mock.calls[0][0];
-      expect(call.tools).toHaveLength(1);
-      expect(call.tools[0].name).toBe('structured_output');
-      expect(call.tool_choice).toEqual({ type: 'tool', name: 'structured_output' });
+      expect(call.output_config.format.type).toBe('json_schema');
+      expect(call.output_config.format.schema.required).toEqual(['summary', 'score']);
+      expect(call.tools).toBeUndefined();
+      expect(call.tool_choice).toBeUndefined();
     });
 
     it('includes system prompt when provided', async () => {
-      mockCreate.mockResolvedValueOnce(makeToolUseResponse({ summary: 'ok', score: 1 }));
+      mockCreate.mockResolvedValueOnce(makeJsonResponse({ summary: 'ok', score: 1 }));
 
       await provider.analyze({
         prompt: 'Analyze this',
@@ -116,12 +117,11 @@ describe('AnthropicAnalysisProvider', () => {
       });
 
       const call = mockCreate.mock.calls[0][0];
-      expect(call.system).toContain('You are an expert reviewer.');
-      expect(call.system).toContain('structured_output');
+      expect(call.system).toBe('You are an expert reviewer.');
     });
 
-    it('always appends tool-use instruction to system prompt', async () => {
-      mockCreate.mockResolvedValueOnce(makeToolUseResponse({ summary: 'ok', score: 1 }));
+    it('omits system when no system prompt is provided', async () => {
+      mockCreate.mockResolvedValueOnce(makeJsonResponse({ summary: 'ok', score: 1 }));
 
       await provider.analyze({
         prompt: 'Analyze this',
@@ -129,11 +129,11 @@ describe('AnthropicAnalysisProvider', () => {
       });
 
       const call = mockCreate.mock.calls[0][0];
-      expect(call.system).toContain('structured_output');
+      expect(call.system).toBeUndefined();
     });
 
     it('passes custom maxTokens', async () => {
-      mockCreate.mockResolvedValueOnce(makeToolUseResponse({ summary: 'ok', score: 1 }));
+      mockCreate.mockResolvedValueOnce(makeJsonResponse({ summary: 'ok', score: 1 }));
 
       await provider.analyze({
         prompt: 'test',
@@ -144,21 +144,21 @@ describe('AnthropicAnalysisProvider', () => {
       expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ max_tokens: 2048 }));
     });
 
-    it('uses default maxTokens of 4096', async () => {
-      mockCreate.mockResolvedValueOnce(makeToolUseResponse({ summary: 'ok', score: 1 }));
+    it('uses default maxTokens of 16000', async () => {
+      mockCreate.mockResolvedValueOnce(makeJsonResponse({ summary: 'ok', score: 1 }));
 
       await provider.analyze({
         prompt: 'test',
         responseSchema: testSchema,
       });
 
-      expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ max_tokens: 4096 }));
+      expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ max_tokens: 16000 }));
     });
   });
 
   describe('vision / image content', () => {
     it('sends a plain string user prompt when no images are supplied', async () => {
-      mockCreate.mockResolvedValueOnce(makeToolUseResponse({ summary: 'ok', score: 1 }));
+      mockCreate.mockResolvedValueOnce(makeJsonResponse({ summary: 'ok', score: 1 }));
 
       await provider.analyze({ prompt: 'text only', responseSchema: testSchema });
 
@@ -167,7 +167,7 @@ describe('AnthropicAnalysisProvider', () => {
     });
 
     it('builds an image block (base64) ahead of the text prompt', async () => {
-      mockCreate.mockResolvedValueOnce(makeToolUseResponse({ summary: 'ok', score: 1 }));
+      mockCreate.mockResolvedValueOnce(makeJsonResponse({ summary: 'ok', score: 1 }));
 
       await provider.analyze({
         prompt: 'judge the rendered page',
@@ -188,7 +188,7 @@ describe('AnthropicAnalysisProvider', () => {
     });
 
     it('defaults mediaType to image/png when omitted', async () => {
-      mockCreate.mockResolvedValueOnce(makeToolUseResponse({ summary: 'ok', score: 1 }));
+      mockCreate.mockResolvedValueOnce(makeJsonResponse({ summary: 'ok', score: 1 }));
 
       await provider.analyze({
         prompt: 'p',
@@ -201,7 +201,7 @@ describe('AnthropicAnalysisProvider', () => {
     });
 
     it('builds a URL image source when a url is supplied', async () => {
-      mockCreate.mockResolvedValueOnce(makeToolUseResponse({ summary: 'ok', score: 1 }));
+      mockCreate.mockResolvedValueOnce(makeJsonResponse({ summary: 'ok', score: 1 }));
 
       await provider.analyze({
         prompt: 'p',
@@ -218,17 +218,30 @@ describe('AnthropicAnalysisProvider', () => {
   });
 
   describe('error handling', () => {
-    it('throws when response has no tool_use block', async () => {
+    it('throws when response has no text block', async () => {
       mockCreate.mockResolvedValueOnce({
-        content: [{ type: 'text', text: 'plain response' }],
+        content: [],
         stop_reason: 'end_turn',
         usage: { input_tokens: 10, output_tokens: 5 },
       });
 
       await expect(
         provider.analyze({ prompt: 'test', responseSchema: testSchema })
-      ).rejects.toThrow('did not contain a tool_use block');
+      ).rejects.toThrow('did not contain a text block');
     });
+
+    it.each(['refusal', 'max_tokens', 'schema_enforcement_failed'])(
+      'throws without parsing when stop_reason is %s',
+      async (stopReason) => {
+        mockCreate.mockResolvedValueOnce(
+          makeJsonResponse({ summary: 'partial', score: 1 }, { stop_reason: stopReason })
+        );
+
+        await expect(
+          provider.analyze({ prompt: 'test', responseSchema: testSchema })
+        ).rejects.toThrow(`Stop reason: ${stopReason}`);
+      }
+    );
 
     it('throws on API network error', async () => {
       mockCreate.mockRejectedValueOnce(new Error('Connection refused'));
@@ -239,7 +252,7 @@ describe('AnthropicAnalysisProvider', () => {
     });
 
     it('throws ZodError when response does not match schema', async () => {
-      mockCreate.mockResolvedValueOnce(makeToolUseResponse({ summary: 42, score: 'not-a-number' }));
+      mockCreate.mockResolvedValueOnce(makeJsonResponse({ summary: 42, score: 'not-a-number' }));
 
       await expect(
         provider.analyze({ prompt: 'test', responseSchema: testSchema })

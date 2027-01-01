@@ -30,7 +30,7 @@ export const runCIChecksDefinition = {
     'Run CI/CD validation checks on a harness project. Returns the full report: per-check ' +
     'status, issues, the summary counts, and `exitCode`. A check with `status: "skip"` and a ' +
     '`skipReason` ABSTAINED — it could not run, so it is counted in `summary.abstained` and ' +
-    'forces a non-zero `exitCode`; do not read it as a pass (#2071). A `status: "skip"` with ' +
+    'forces a non-zero `exitCode`; do not read it as a pass. A `status: "skip"` with ' +
     'no `skipReason` is a check the caller left out of `checks`. ' +
     'Checks: validate, deps, docs, entropy, security, perf, phase-gate, arch, traceability.',
   inputSchema: {

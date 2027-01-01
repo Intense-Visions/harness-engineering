@@ -66,7 +66,7 @@ app.use(
   helmet.contentSecurityPolicy({
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'nonce-{NONCE}'"], // nonce-based is better than unsafe-inline
+      scriptSrc: ["'self'", (req, res) => `'nonce-${res.locals.cspNonce}'`], // set a fresh random nonce per request; better than unsafe-inline
       styleSrc: ["'self'", "'unsafe-inline'"], // Tailwind requires this (or use nonces)
       imgSrc: ["'self'", 'data:', 'https:'],
       connectSrc: ["'self'"],
