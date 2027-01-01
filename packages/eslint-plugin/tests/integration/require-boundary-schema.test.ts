@@ -32,3 +32,23 @@ it.each(['packages/app/src/api/**', 'src/api/**'])(
     });
   }
 );
+
+it.each(['!packages/app/src/internal/**', '!src/internal/**'])(
+  'require-boundary-schema leaves out the files %s excludes',
+  async (pattern) => {
+    const code = 'export function create(input: unknown) {\n  return input;\n}\n';
+    root = createWorkspace({
+      'harness.config.json': JSON.stringify({
+        version: 1,
+        boundaries: { requireSchema: [pattern] },
+      }),
+      'packages/app/src/internal/users.ts': code,
+      'packages/app/src/other.ts': code,
+    });
+    const engine = createEngine(root, { '@harness-engineering/require-boundary-schema': 'error' });
+    expect(messagesByFile(root, await engine.lintFiles(['.']))).toEqual({
+      'packages/app/src/internal/users.ts': [],
+      'packages/app/src/other.ts': [expect.stringContaining('"create"')],
+    });
+  }
+);

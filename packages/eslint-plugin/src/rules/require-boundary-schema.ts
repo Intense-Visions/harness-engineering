@@ -22,13 +22,20 @@ function extractFunctionDeclaration(
   return fn;
 }
 
-/** Patterns may start at the project root (`packages/app/src/api/**`) or at `src/`. */
+/**
+ * Patterns may start at the project root (`packages/app/src/api/**`) or at `src/`,
+ * so a file has two path forms. A pattern matches through either form; a negated
+ * one (`!src/internal/**`) excludes through either, so it must hold for both.
+ */
 function isFileInBoundary(filename: string, patterns: string[]): boolean {
   const candidates = [
     normalizePath(filename, getConfigRoot(filename) ?? undefined),
     normalizePath(filename),
   ];
-  return patterns.some((pattern) => candidates.some((file) => matchesPattern(file, pattern)));
+  return patterns.some((pattern) => {
+    const matches = (file: string): boolean => matchesPattern(file, pattern);
+    return pattern.startsWith('!') ? candidates.every(matches) : candidates.some(matches);
+  });
 }
 
 function checkBoundaryExport(
