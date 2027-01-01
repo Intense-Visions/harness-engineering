@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/mcp/middleware'
-sourceHash: '2f262950347e82df4a085d895573ef7bf1573959b7b68e34a5975b9decf045db'
+sourceHash: '24ac179847248d95c1ffcb87dc0b3f20b30a8c78292f3923450a11f40d93976d'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent

@@ -96,6 +96,8 @@ async function streamCLIOutput(
 ): Promise<void> {
   const rl = readline.createInterface({ input: child.stdout!, terminal: false });
   child.stderr?.resume(); // drain stderr to prevent backpressure
+  let sentText = false;
+  let sawResult = false;
 
   for await (const line of rl) {
     if (isDisconnected()) break;
@@ -103,7 +105,18 @@ async function streamCLIOutput(
       // harness-ignore SEC-DES-001: parsing own subprocess (Claude CLI) stdout — trusted internal source
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const event = JSON.parse(line) as any;
+      if (event.type === 'result' || event.type === 'turn_complete') {
+        sawResult = true;
+        if (event.is_error === true) {
+          const reason = typeof event.result === 'string' ? event.result : event.subtype;
+          emit(res, { type: 'error', error: `Claude did not finish: ${reason ?? 'no reason'}` });
+          continue;
+        }
+        // The final answer already went out as an `assistant` text block.
+        if (sentText) continue;
+      }
       for (const chunk of extractChunks(event)) {
+        if (chunk.type === 'text') sentText = true;
         emit(res, chunk);
       }
     } catch {
@@ -112,6 +125,9 @@ async function streamCLIOutput(
   }
 
   rl.close();
+  if (!sawResult && !isDisconnected()) {
+    emit(res, { type: 'error', error: 'Claude stopped before finishing its reply.' });
+  }
 }
 
 /** Handle a single POST /api/chat request end-to-end. */

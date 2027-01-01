@@ -382,7 +382,8 @@ export async function runStageSession(
     if (onAbort) abort.signal.removeEventListener('abort', onAbort);
   }
 
-  ctx.recorder.finishRecording(ctx.issueId, key, 'normal', {
+  // `ret` is unset when the deadline or an abort cut the stage off.
+  ctx.recorder.finishRecording(ctx.issueId, key, ret ? 'normal' : 'error', {
     inputTokens: input,
     outputTokens: output,
     turnCount: 0,

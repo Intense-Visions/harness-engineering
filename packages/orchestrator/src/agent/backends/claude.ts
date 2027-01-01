@@ -384,11 +384,34 @@ function mapResultEvent(rawEvent: any, sessionId: string): AgentEvent[] {
   return [event];
 }
 
+/**
+ * `rate_limit_event` reports every rate-limit status change, not only a hit:
+ * `allowed` and `allowed_warning` mean the request went through. Only a
+ * rejection becomes a `rate_limit` event, carrying the reset time (Unix
+ * seconds) when the CLI gives one so the runner can sleep until then.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapRateLimitEvent(rawEvent: any, sessionId: string): AgentEvent[] {
+  const info = rawEvent.rate_limit_info;
+  if (info?.status === 'allowed' || info?.status === 'allowed_warning') {
+    return [mkEvent('status', `Rate limit status: ${info.status}`, sessionId)];
+  }
+  const message = 'Rate limit hit - waiting...';
+  if (typeof info?.resetsAt !== 'number') return [mkEvent('rate_limit', message, sessionId)];
+  return [
+    mkEvent(
+      'rate_limit',
+      { message, resetsAtMs: info.resetsAt * 1000, resolved: 'exact' },
+      sessionId
+    ),
+  ];
+}
+
 const CLAUDE_EVENT_HANDLERS: Record<string, ClaudeEventHandler> = {
   text: (e, s) => [mkEvent('text', e.content ?? e.text ?? '', s)],
   progress: (e, s) => (e.content ? [mkEvent('thought', e.content, s)] : []),
   call: (e, s) => [mkEvent('call', `Calling ${e.tool}(${JSON.stringify(e.args)})`, s)],
-  rate_limit_event: (_e, s) => [mkEvent('rate_limit', 'Rate limit hit - waiting...', s)],
+  rate_limit_event: mapRateLimitEvent,
   result: mapResultEvent,
   turn_complete: mapResultEvent,
   assistant: mapAssistantBlocks,
@@ -689,22 +712,18 @@ export class ClaudeBackend implements AgentBackend {
       });
     }
 
-    if (exitCode !== 0 && !lastResult) {
+    // The CLI ends every completed turn with a `result` event. Without one the
+    // turn did not finish, whatever the exit code says.
+    if (!lastResult) {
       return {
         success: false,
         sessionId: session.sessionId,
-        error: `Claude process exited with code ${exitCode}`,
+        error: `Claude process exited with code ${exitCode} without a result event`,
         usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
       };
     }
 
-    return (
-      lastResult || {
-        success: true,
-        sessionId: session.sessionId,
-        usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
-      }
-    );
+    return lastResult;
   }
 
   async stopSession(_session: AgentSession): Promise<Result<void, AgentError>> {

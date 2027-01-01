@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/tests/entropy/detectors'
-sourceHash: 'c3a44f90b9c531add54b64cc1ad55d20790844a5da2981b9645c68adb378950c'
+sourceHash: '5004e941a88f64fbeb298344a1f33434201a70ef76f2ed2c5c1831555c537589'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
