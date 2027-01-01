@@ -22,6 +22,9 @@ export interface PRDetectorLogger {
  */
 export type ExecFileFn = typeof execFile;
 
+/** Most open PRs one list call reads. */
+const OPEN_PR_LIMIT = 1000;
+
 /**
  * Detects whether GitHub issues or branches already have open pull requests.
  *
@@ -202,6 +205,10 @@ export class PRDetector {
    * limit on busy boards. A single `--state open` list returns every open PR
    * in one request regardless of candidate count, collapsing N calls into 1.
    *
+   * A repo with more open PRs than the limit logs a warning and still returns the
+   * closures it read: each one is right, and a candidate whose PR was not read
+   * passes through, as it does when the check fails.
+   *
    * Returns `null` if the check itself failed (gh missing, rate limited,
    * network error) so callers can fail open rather than block real work.
    */
@@ -219,18 +226,32 @@ export class PRDetector {
       const exec = promisify(this.execFileFn);
       const { stdout } = await exec(
         'gh',
-        ['pr', 'list', '--repo', repoPath, '--state', 'open', '--json', 'body', '--limit', '200'],
+        [
+          'pr',
+          'list',
+          '--repo',
+          repoPath,
+          '--state',
+          'open',
+          '--json',
+          'body',
+          '--limit',
+          String(OPEN_PR_LIMIT),
+        ],
         {
           cwd: this.projectRoot,
-          timeout: 15_000,
+          // Up to ten pages of PR bodies: past what 15s and the 1 MB default can hold.
+          timeout: 60_000,
+          maxBuffer: 256 * 1024 * 1024,
         }
       );
       const prs = JSON.parse(stdout) as Array<{ body?: string | null }>;
-      const closed = new Set<number>();
-      for (const pr of prs) {
-        for (const n of this.parseClosingIssueNumbers(pr.body ?? '')) closed.add(n);
+      if (prs.length >= OPEN_PR_LIMIT) {
+        this.logger.warn(
+          `Open PR list for ${owner}/${repo} reached its limit of ${OPEN_PR_LIMIT}; an issue whose PR is past it may be dispatched again`
+        );
       }
-      return closed;
+      return new Set(prs.flatMap((pr) => this.parseClosingIssueNumbers(pr.body ?? '')));
     } catch (err) {
       this.logger.debug(`Failed to list open PRs for ${owner}/${repo}`, {
         error: String(err),

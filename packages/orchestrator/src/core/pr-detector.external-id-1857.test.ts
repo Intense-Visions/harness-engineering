@@ -138,7 +138,7 @@ describe('#1857 PRDetector routes External-ID parsing through the core authority
       expect(execFileFn).toHaveBeenCalledWith(
         'gh',
         expect.arrayContaining(['--repo', 'Intense-Visions/harness-engineering']),
-        expect.objectContaining({ timeout: 15_000 }),
+        expect.objectContaining({ timeout: 60_000 }),
         expect.any(Function)
       );
     });

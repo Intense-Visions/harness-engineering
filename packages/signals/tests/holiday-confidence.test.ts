@@ -219,6 +219,28 @@ describe('computeHolidayConfidence', () => {
     expect(r.value).toBe(100);
   });
 
+  it.each([
+    [500, true],
+    [499, false],
+  ])('with %i PRs returned, says the list was cut off: %s', async (count, capped) => {
+    const r = await computeHolidayConfidence({
+      projectPath: '/x',
+      now: NOW,
+      runCommand: ghRunner(
+        Array.from({ length: count }, (_, i) => ({
+          number: i + 1,
+          mergedAt: IN_WINDOW,
+          reviews: [REVIEWED],
+        }))
+      ),
+      graphStore: graphWith([]),
+      signals: healthySignals(),
+    });
+    expect(r.mergedPrs).toBe(count);
+    expect(r.notes.some((n) => n.includes('cap of 500'))).toBe(capped);
+    expect(r.detail.includes('cap of 500')).toBe(capped);
+  });
+
   it('returns pending with a null value when no PRs merged in the window', async () => {
     const r = await computeHolidayConfidence({
       projectPath: '/x',
