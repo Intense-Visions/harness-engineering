@@ -36,7 +36,7 @@ Hooks split into guards and observers by what happens when no working Node.js is
 - **Observers** (`PostToolUse`, `Stop`) let the work continue and tell the user once per session.
 - **Silent observers** (`PreCompact`, the Gemini CLI and Cursor triggers) let the work continue.
 
-Every case is recorded in `.harness/metrics/hook-launch-failures.jsonl`. `hookLaunchKind` in
+Each case is recorded in `.harness/metrics/hook-launch-failures.jsonl`, up to 1 MB. `hookLaunchKind` in
 `profiles.ts` maps an event to its kind, and `launch-hook.sh` applies it.
 
 ## Implementation

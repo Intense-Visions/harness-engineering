@@ -47,7 +47,7 @@ Each was a default taken under the operator's standing instruction.
 | D7  | Recovery is one command that does not touch the project: `mkdir -p ~/.harness && node -p process.execPath > ~/.harness/node-path`.                                               | A blocked session cannot run tools, so the fix must be something a person runs in their own terminal. It works with any version manager and takes effect on the next call, with no restart. `harness hooks init` would also work but rewrites committed files. |
 | D8  | `doctor` runs each installed command in a throwaway repository whose hook scripts are stubs, and only commands and launchers that are byte-identical to ones this CLI generates. | ADR 0014 rejected running hook scripts in doctor because of side effects. Stubs have none. The identity check keeps doctor from executing text from a repository it is inspecting.                                                                             |
 | D9  | `autonomy-guard` also protects `~/.harness/node-path`.                                                                                                                           | Pointing that file at another program would switch off every guard, including that one.                                                                                                                                                                        |
-| D10 | Recording the path is a command-layer step (`hooks init`, `hooks add`, `setup`, `update`, `init --minimal`), separate from `initHooks`.                                          | `initHooks` writes only inside the project directory; writing to the user's home is a different effect.                                                                                                                                                        |
+| D10 | Recording the path is a command-layer step (`hooks init`, `hooks add`, `setup`, `update`, `init --tier minimal`), separate from `initHooks`.                                     | `initHooks` writes only inside the project directory; writing to the user's home is a different effect.                                                                                                                                                        |
 
 ### Approaches considered
 
@@ -102,7 +102,7 @@ The block message names the hook, says the call was blocked because a guard coul
 
 Re-running `hooks init` already replaces harness entries in `.claude/settings.json`. Two other writers compare whole commands and need to recognise the old form: `addHooks` (would add a second entry) and the Gemini and Cursor writers in `agent-retrospect.ts` (Gemini would keep the old command, Cursor would gain a second). Both replace an existing harness entry for the same script in place.
 
-Existing installs get the new command from `harness update` and `harness setup`, which already re-initialise hooks with the recorded profile. Someone who upgrades another way is told by `harness doctor`, which reports the old form and names the command with the installed profile.
+Existing installs get the new command from `harness setup`, which already re-initialises hooks with the recorded profile. `harness update` does the same, but in the process of the version being replaced, so the first update to this version still writes the old command and only a later one writes the new. The changeset therefore says to run `harness setup` after updating, and `harness doctor` reports the old form and names the command with the installed profile.
 
 ### `harness doctor`: `hook-launch`
 
@@ -126,7 +126,7 @@ When the log holds records, one more `info` result gives their number and the la
 
 ## Integration Points
 
-- **Entry Points:** `harness hooks init`, `hooks add`, `setup`, `update`, `init --minimal` (new launcher file and recorded path); `harness doctor` (new check).
+- **Entry Points:** `harness hooks init`, `hooks add`, `setup`, `update`, `init --tier minimal` (new launcher file and recorded path); `harness doctor` (new check).
 - **Registrations Required:** none beyond the launcher in the install path. The launcher is not a hook and has no `HOOK_SCRIPTS` entry. This repository's own installed hooks are regenerated.
 - **Documentation Updates:** `docs/guides/hooks-system.md` (launch, failure policy, recovery, upgrade), `docs/knowledge/cli/doctor-hardening.md`, `docs/knowledge/cli/hook-profiles.md`, AGENTS.md hooks and doctor sections, a changeset.
 - **Architectural Decisions:** one ADR for D1, D5 and D8: they set where machine-specific hook state lives, the failure policy for guards, and amend ADR 0014's ban on running hooks in doctor.
@@ -143,7 +143,7 @@ When the log holds records, one more `info` result gives their number and the la
 7. A hook's exit 2 still blocks, and a hook that crashes in a working Node.js keeps its exit code.
 8. `harness doctor` fails for a project whose commands cannot start under a minimal PATH, warns for outdated commands that start, and passes after re-initialising. It never runs a real hook script or a command it did not generate.
 9. `hooks init`, `hooks add`, and the Gemini and Cursor writers replace an old command and leave no duplicate.
-10. `hooks init`, `hooks add`, `setup`, `update` and `init --minimal` record the running Node.js in `~/.harness/node-path`, and no file they write in the project contains a machine path.
+10. `hooks init`, `hooks add`, `setup`, `update` and `init --tier minimal` record the running Node.js in `~/.harness/node-path`, and no file they write in the project contains a machine path.
 11. Following the recovery command makes a blocked hook run on the next call.
 12. The existing worktree, non-repository and missing-script behaviour is unchanged.
 

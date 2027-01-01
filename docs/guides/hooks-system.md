@@ -27,7 +27,7 @@ Claude Code runs each hook command with the environment it was started with. Whe
 
 1. the path in `~/.harness/node-path`, which `harness hooks init`, `hooks add`, `setup`, `update` and `init --tier minimal` write for the Node.js they run on;
 2. `node` on PATH;
-3. the newest version under nvm, fnm, asdf, mise or nodenv, and Volta's `node`;
+3. the highest major version under nvm, fnm, asdf, mise or nodenv, and Volta's `node`;
 4. the usual system locations, such as `/opt/homebrew/bin` and `/usr/local/bin`.
 
 When none of them works, the hook cannot run, and its event decides what happens:
@@ -38,7 +38,7 @@ When none of them works, the hook cannot run, and its event decides what happens
 | `PostToolUse` and `Stop`                             | The work continues, and you see one message per session      |
 | `PreCompact`, and the Gemini CLI and Cursor triggers | The work continues, and the failure is only recorded         |
 
-Every failure is one line in `.harness/metrics/hook-launch-failures.jsonl`.
+Each failure is one line in `.harness/metrics/hook-launch-failures.jsonl`, until that file reaches 1 MB.
 
 **To recover,** run this in your own terminal, where `node` works. It takes effect on the next call:
 
@@ -46,7 +46,7 @@ Every failure is one line in `.harness/metrics/hook-launch-failures.jsonl`.
 mkdir -p ~/.harness && node -p process.execPath > ~/.harness/node-path
 ```
 
-`harness doctor` runs each installed command against a stub script with a minimal PATH and names the ones that do not start. It also tells you when the installed commands come from an earlier CLI version; `harness update` and `harness setup` replace those, and so does `harness hooks init --profile <your profile>`.
+`harness doctor` runs each installed command against a stub script with a minimal PATH and names the ones that do not start. It also tells you when the installed commands come from an earlier CLI version; `harness setup` replaces those, and so does `harness hooks init --profile <your profile>`. `harness update` refreshes hooks with the version it is replacing, so run one of these after an update.
 
 The plugin manifests run `node` directly and do not use the launcher.
 
