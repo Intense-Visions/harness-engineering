@@ -101,9 +101,11 @@ function findFailing(
       const stub = `if (parseInt(process.versions.node, 10) >= ${REQUIRED_NODE_MAJOR}) console.log(${JSON.stringify(marker(name))});\n`;
       fs.writeFileSync(path.join(hooksDir, `${name}.js`), stub);
     }
-    return commands
-      .filter(({ name, command }) => !(sh(command).stdout ?? '').includes(marker(name)))
-      .map(({ name }) => name);
+    // All at once: each command is a chain of short processes, and doctor should stay quick.
+    commands.forEach(({ command }, i) => fs.writeFileSync(path.join(repo, `${i}.cmd`), command));
+    sh('for c in *.cmd; do /bin/sh "$c" </dev/null >"$c.out" 2>/dev/null & done; wait');
+    const output = (i: number) => fs.readFileSync(path.join(repo, `${i}.cmd.out`), 'utf-8');
+    return commands.filter(({ name }, i) => !output(i).includes(marker(name))).map((c) => c.name);
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }

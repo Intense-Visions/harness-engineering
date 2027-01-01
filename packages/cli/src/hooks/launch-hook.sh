@@ -1,4 +1,5 @@
 #!/bin/sh
+{ # The braces make sh reject a file that was cut off, which would otherwise exit 0.
 # launch-hook.sh <kind> <script>: find a Node.js 22 or later and run a harness hook with it.
 #
 # The host runs hook commands with its own environment, where a Node.js that comes from a
@@ -133,7 +134,8 @@ read_session() {
   value=${value# }
   case $value in '"'*) ;; *) return 0 ;; esac
   value=${value#'"'}
-  sanitize "${value%%'"'*}"
+  value=${value%%\"*}
+  sanitize "$value"
   session=$clean
 }
 
@@ -193,3 +195,4 @@ MESSAGE
     ;;
 esac
 exit 0
+}

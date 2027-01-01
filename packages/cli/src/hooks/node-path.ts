@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { REQUIRED_NODE_MAJOR } from '../utils/node-version';
 
 /**
  * What a person runs in their own terminal when no hook can find Node.js.
@@ -16,7 +17,8 @@ export const NODE_PATH_RECOVERY =
  * recorded; that is not an error, because the launcher has other candidates.
  */
 export function recordNodePath(homeDir: string = os.homedir()): boolean {
-  // The launcher accepts only programs with these names.
+  // The launcher accepts only this version and these names; a record it may hold is worth more.
+  if (parseInt(process.versions.node, 10) < REQUIRED_NODE_MAJOR) return false;
   if (!/[\\/]node(\.exe)?$/.test(process.execPath)) return false;
   try {
     const dir = path.join(homeDir, '.harness');

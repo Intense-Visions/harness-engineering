@@ -36,6 +36,17 @@ describe('recordNodePath', () => {
     expect(fs.existsSync(record())).toBe(false);
   });
 
+  it('keeps the record when the running Node.js is too old for the launcher', () => {
+    const original = Object.getOwnPropertyDescriptor(process.versions, 'node')!;
+    Object.defineProperty(process.versions, 'node', { ...original, value: '20.15.1' });
+    try {
+      expect(recordNodePath(home)).toBe(false);
+    } finally {
+      Object.defineProperty(process.versions, 'node', original);
+    }
+    expect(fs.existsSync(record())).toBe(false);
+  });
+
   it('the launcher prints the same recovery command', () => {
     const launcher = path.resolve(__dirname, '../../src/hooks/launch-hook.sh');
     expect(fs.readFileSync(launcher, 'utf-8')).toContain(`recover='${NODE_PATH_RECOVERY}'`);

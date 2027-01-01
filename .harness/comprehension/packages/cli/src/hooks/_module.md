@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/hooks'
-sourceHash: '565de88919bb8820ea25b31dc1335fb4f3148a01e56d9718115ce7f0071a9d03'
+sourceHash: '0709655e026f3f954832b56572978c68601ee4da92a6090d171fbef6a14c2607'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -71,6 +71,7 @@ export writeHookFile
 ## Dependency Slice
 
 ```
+import { REQUIRED_NODE_MAJOR } from '../utils/node-version'
 import { parseHookInput, runFormatCheck } from './format-check.js'
 import { replaceHookCommand } from './owned-entries'
 import { HOOK_SCRIPTS } from './profiles'

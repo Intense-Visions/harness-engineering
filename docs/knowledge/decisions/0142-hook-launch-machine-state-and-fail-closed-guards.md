@@ -41,8 +41,13 @@ committed and shared. [ADR 0014](0014-doctor-live-state-checks.md) rejected runn
   falls back to `node` on PATH, and a guard blocks when that is not version 22 or later. `hooks init` writes a `.gitattributes` beside it and repairs a converted copy; doctor reports one.
 - Without a usable launcher nothing is logged, and a hook that is not a guard exits 127 when `node` is
   not on PATH. Doctor reports the launcher.
-- Doctor spends one short process chain per installed hook.
-- The plugin manifests still run `node` directly and keep the defect.
+- Doctor starts about seven short processes per installed hook, all hooks at once. This breaks ADR
+  0014's budget of 1 second for projects with hooks: on the development machine, where security
+  software inspects every start, 10 hooks add about 3 seconds. ADR 0014 also rejected running hooks
+  as too slow. The cost is accepted because doctor is run by hand, and a guard that does not start is
+  invisible otherwise.
+- The plugin manifests and this repository's own `.codex/hooks.json`, which no command generates,
+  still run `node` directly and keep the defect.
 
 ## Alternatives rejected
 

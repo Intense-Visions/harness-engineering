@@ -1030,7 +1030,7 @@ describe('recording the running Node.js', () => {
 // An installed command is recognised by its exact text. When one of these changes after a
 // release, add the released text to outdatedHookCommands, or installs stop being upgraded.
 describe('the generated command text', () => {
-  it.each(['block-no-verify', 'cost-tracker'])('%s', (name) => {
+  it.each(['block-no-verify', 'cost-tracker', 'session-retrospect-cursor'])('%s', (name) => {
     expect(buildHookCommand(name)).toMatchSnapshot();
   });
 });

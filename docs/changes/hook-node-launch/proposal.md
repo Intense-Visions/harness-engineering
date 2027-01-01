@@ -22,6 +22,7 @@ Reproduced on this branch's base: with a generated `block-no-verify` command and
 - What the hook scripts decide once they run.
 - `harness hooks self-test` itself. This change supplies the log it would count.
 - The plugin manifests (`.claude-plugin/hooks.json`, `.cursor-plugin/hooks.json`). They run `node "<script>"` directly, with no shell logic, and that form also works where the host falls back to PowerShell on Windows. Pointing them at a POSIX script would stop them there. They keep the defect; it is named as a follow-up.
+- This repository's `.codex/hooks.json`, which is written by hand and runs `node` directly.
 - Codex `notify`, which runs the `harness` binary and not a script.
 
 ## Assumptions
@@ -56,7 +57,7 @@ Each was a default taken under the operator's standing instruction.
 
 **B. Inline resolver in every command.** Self-contained, needs no extra file. Rejected for D2's reason; the once-per-session notice and the log also need more shell than fits in a JSON string.
 
-**C. Launcher script plus user-level recorded path (chosen).** One reviewed file, the same command on every machine. Costs: one more file to install; a launcher checked out with CRLF line endings cannot be parsed. The command therefore checks the launcher with `sh -n` and falls back to `node` on PATH, `hooks init` writes `.harness/hooks/.gitattributes` with `*.sh text eol=lf`, and doctor reports a launcher that differs from the shipped one.
+**C. Launcher script plus user-level recorded path (chosen).** One reviewed file, the same command on every machine. Costs: one more file to install; a launcher checked out with CRLF line endings cannot be parsed. The command therefore checks the launcher with `sh -n` and falls back to `node` on PATH (its body is one brace group, so a file that was cut off does not parse either), `hooks init` writes `.harness/hooks/.gitattributes` with `*.sh text eol=lf`, and doctor reports a launcher that differs from the shipped one.
 
 ## Technical design
 
@@ -97,7 +98,7 @@ The block message names the hook, says the call was blocked because a guard coul
 
 ### Recording
 
-`recordNodePath(homeDir = os.homedir())` writes `process.execPath` to `<home>/.harness/node-path`. A failure is ignored: the launcher has other candidates.
+`recordNodePath(homeDir = os.homedir())` writes `process.execPath` to `<home>/.harness/node-path`, unless the launcher would reject it (older than 22, or not named `node`). A failure is ignored: the launcher has other candidates.
 
 ### Upgrading an installed command
 
@@ -123,7 +124,7 @@ Tests run with the shipped launcher, never with a differing installed one.
 
 When the log holds records, one more `info` result gives their number and the last time. `readHookLaunchFailures(projectRoot)` is exported for a later self-test.
 
-`runDoctor` stays synchronous. Doctor spends one short process chain per installed hook.
+`runDoctor` stays synchronous. Doctor spends one short process chain per installed hook and runs the chains at once; ADR 0142 exempts this check from doctor's 1-second budget.
 
 ## Integration Points
 

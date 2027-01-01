@@ -148,7 +148,12 @@ nothing existing is removed or renamed.
 - Baseline `< 30 days` → pass; `30–89 days` → warn; `≥ 90 days` → fail;
   absent → info.
 - Session corruption sample is fixed at the 5 most-recent sessions;
-  bounded to keep doctor under 1 second p95.
+  bounded to keep doctor under 1 second p95. The hook-launch check is outside that budget; see
+  the next rule.
+- Hook launch starts about seven short processes per installed hook, all hooks at once. It adds from
+  under a second to several seconds, depending on how long the machine takes to start a program
+  (security software that inspects every start makes it slow). A project without harness hooks does
+  not pay it.
 - Doctor exit code is non-zero if any check is `fail`. `warn` and
   `info` do not affect the exit code.
 

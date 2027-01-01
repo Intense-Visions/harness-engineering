@@ -67,7 +67,8 @@ Concrete commitments:
 ## Consequences
 
 - **Doctor stays fast.** No network calls means no timeouts, no proxy
-  surprises. p95 stays under 1 second.
+  surprises. p95 stays under 1 second. (ADR 0142 exempts the `hook-launch` check, which starts
+  processes.)
 - **Doctor runs anywhere.** Air-gapped environments, restricted CI,
   flaky proxies — all work.
 - **More noise.** The check count roughly doubles. Operators who

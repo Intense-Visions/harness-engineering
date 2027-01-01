@@ -68,8 +68,9 @@ describe.skipIf(process.platform === 'win32')('hook launch', () => {
 
     it('prefers the highest major version, comparing numbers', () => {
       const nvm = path.join(fx.home, '.nvm/versions/node');
-      fx.brokenNode(path.join(nvm, 'v9.9.9/bin/node'));
-      fx.linkNode(path.join(nvm, 'v22.1.0/bin/node'));
+      fx.fakeNode(path.join(nvm, 'v22.1.0/bin/node'), 'v22.1.0');
+      fx.fakeNode(path.join(nvm, 'v99.1.0/bin/node'), 'v99.1.0');
+      fx.linkNode(path.join(nvm, 'v100.1.0/bin/node'));
       expect(fx.run(commands['block-no-verify']!, payload).stdout).toBe(ran);
     });
 
@@ -281,9 +282,28 @@ describe('launch-hook.sh source', () => {
     expect(`>=${/^min_major=(\d+)$/m.exec(source)![1]}`).toBe(checkNodeVersion().required);
   });
 
-  // dash and bash 3.2 are the two shells found as /bin/sh.
-  it.each(['/bin/dash', '/bin/bash'].filter((sh) => fs.existsSync(sh)))('parses in %s', (sh) => {
-    const res = spawnSync(sh, ['-n'], { ...SPAWN_BOUND, input: source, encoding: 'utf-8' });
+  // dash and bash 3.2 are the usual /bin/sh; macOS can be set to use zsh.
+  const shells: Array<[string, string[]]> = [
+    ['/bin/dash', []],
+    ['/bin/bash', []],
+    ['/bin/zsh', ['--emulate', 'sh']],
+  ];
+  const present = shells.filter(([sh]) => fs.existsSync(sh));
+  it.each(present)('parses in %s', (sh, args) => {
+    const res = spawnSync(sh, [...args, '-n'], {
+      ...SPAWN_BOUND,
+      input: source,
+      encoding: 'utf-8',
+    });
     expect({ status: res.status, stderr: res.stderr }).toEqual({ status: 0, stderr: '' });
+  });
+
+  it.each(present)('%s rejects the file when it is cut off at any line', (sh, args) => {
+    const lines = source.split('\n');
+    const parsed = [2, 20, 30, 80, 130, 180, lines.length - 2].filter((n) => {
+      const input = `${lines.slice(0, n).join('\n')}\n`;
+      return spawnSync(sh, [...args, '-n'], { ...SPAWN_BOUND, input }).status === 0;
+    });
+    expect(parsed).toEqual([]);
   });
 });
