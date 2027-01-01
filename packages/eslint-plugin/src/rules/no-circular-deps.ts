@@ -40,6 +40,23 @@ function isTopLevel(node: TSESTree.Node): boolean {
   return statement.parent?.type === 'Program';
 }
 
+/** A cycle can hold thousands of files; the message names at most this many. */
+const MAX_NAMES = 10;
+const FIRST_NAMES = 5;
+const LAST_NAMES = 4;
+
+/** `a → b → a`; a long cycle keeps both ends, so it still ends at the importing file. */
+function formatCycle(names: string[]): string {
+  if (names.length <= MAX_NAMES) return names.join(' → ');
+  const hidden = names.length - FIRST_NAMES - LAST_NAMES;
+  const shown = [
+    ...names.slice(0, FIRST_NAMES),
+    `… (${hidden} more) …`,
+    ...names.slice(-LAST_NAMES),
+  ];
+  return shown.join(' → ');
+}
+
 export default createRule<[], MessageIds>({
   name: 'no-circular-deps',
   meta: {
@@ -64,7 +81,7 @@ export default createRule<[], MessageIds>({
       const cycle = target && findImportCycle(currentFile, target);
       if (!cycle) return;
       const names = cycle.map((file) => path.relative(context.cwd, file).replaceAll('\\', '/'));
-      context.report({ node, messageId: 'circularDep', data: { cycle: names.join(' → ') } });
+      context.report({ node, messageId: 'circularDep', data: { cycle: formatCycle(names) } });
     }
 
     return {

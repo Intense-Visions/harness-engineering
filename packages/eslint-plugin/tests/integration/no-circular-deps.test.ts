@@ -102,6 +102,16 @@ describe('no-circular-deps through the ESLint engine', () => {
     });
   });
 
+  it.each([
+    [9, 'f0 → f1 → f2 → f3 → f4 → f5 → f6 → f7 → f8 → f0'],
+    [12, 'f0 → f1 → f2 → f3 → f4 → … (4 more) … → f9 → f10 → f11 → f0'],
+  ])('names at most ten files of a cycle through %i', async (length, names) => {
+    const files: Files = {};
+    for (let i = 0; i < length; i++) files[`f${i}.ts`] = `import './f${(i + 1) % length}';\n`;
+    const messages = await lint(files);
+    expect(messages['f0.ts']).toEqual([cycle(names.replaceAll(/f\d+/g, '$&.ts'))]);
+  });
+
   it('reports a file that imports itself', async () => {
     const x = 'packages/a/src/x.ts';
     expect(await lint({ [x]: "import './x';\n" })).toEqual({ [x]: [cycle(x, x)] });
