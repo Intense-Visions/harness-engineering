@@ -5,6 +5,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import { runMinimalInit, buildUpgradePath } from '../../src/commands/init-minimal';
 import { runCheckArch } from '../../src/commands/check-arch';
+import { recordNodePath } from '../../src/hooks/node-path';
 import { SPAWN_BOUND } from '../e2e/support/spawn-bound';
 
 /** A temp git repo so the pre-commit verification loop can be installed. */
@@ -54,6 +55,7 @@ describe('runMinimalInit (ADR 0101)', () => {
       );
       expect(JSON.stringify(settings.hooks)).toContain('block-no-verify');
       expect(JSON.stringify(settings.hooks)).toContain('autonomy-guard');
+      expect(recordNodePath).toHaveBeenCalled();
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

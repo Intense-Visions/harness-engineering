@@ -61,8 +61,12 @@ describe('no unix commands in package.json scripts', () => {
 // -- Anti-pattern 2: .sh files without cross-platform equivalents -------------
 // Structural check — ESLint can't verify cross-file equivalents exist.
 describe('shell scripts have cross-platform equivalents', () => {
+  // This script finds Node.js for the hooks when it is not on PATH, so an equivalent that needs
+  // Node.js could not do its job. On Windows it runs in Git Bash, as the hook commands do.
+  const HOOK_LAUNCHER = resolve(ROOT, 'packages/cli/src/hooks/launch-hook.sh');
+
   const shFiles = findFiles('**/*.sh').filter(
-    (f) => !f.includes('husky') && !f.includes('docker-') // Docker scripts are Linux-only by design
+    (f) => !f.includes('husky') && !f.includes('docker-') && f !== HOOK_LAUNCHER // Docker scripts are Linux-only by design
   );
 
   if (shFiles.length === 0) {

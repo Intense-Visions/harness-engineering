@@ -622,6 +622,7 @@ _Notable single commands:_
 - `block-no-verify.js` — PreToolUse hook that blocks git commands using `--no-verify` flag
 - `adoption-tracker.js` — Stop hook that reads Claude Code events.jsonl, extracts skill invocations, and appends SkillInvocationRecords to `.harness/metrics/adoption.jsonl`
 - `telemetry-reporter.js` — Stop hook that reads adoption.jsonl, resolves consent, sends anonymous events to PostHog, and shows first-run privacy notice
+- `launch-hook.sh` — Not a hook: the POSIX launcher every generated command goes through. It finds a Node.js that is not on the host's PATH (`~/.harness/node-path` first) and, when there is none, blocks for `PreToolUse` hooks, tells the user once per session for `PostToolUse` and `Stop` hooks, and appends to `.harness/metrics/hook-launch-failures.jsonl` (ADR [0142](docs/knowledge/decisions/0142-hook-launch-machine-state-and-fail-closed-guards.md))
 - `profiles.ts` — Defines hook profile tiers (minimal/standard/strict) with event matchers
 
 **MCP Tools** (`packages/cli/src/mcp/tools/`), organized by domain:
@@ -767,14 +768,15 @@ See [`docs/knowledge/orchestrator/notification-sinks.md`](docs/knowledge/orchest
 
 ### Doctor Hardening (Hermes Phase 3 / A7)
 
-`harness doctor` runs four new check classes alongside the legacy presence checks (Node, slash commands, MCP, integrations registry). All are synchronous and file-IO only; outbound HTTP probes are explicitly out of scope per [ADR 0014](docs/knowledge/decisions/0014-doctor-live-state-checks.md).
+`harness doctor` runs five check classes alongside the legacy presence checks (Node, slash commands, MCP, integrations registry). All are synchronous; all but `checkHookLaunch` are file-IO only; outbound HTTP probes are explicitly out of scope per [ADR 0014](docs/knowledge/decisions/0014-doctor-live-state-checks.md).
 
 - **`checkLivePings`** — env-var presence + shape for `ANTHROPIC_API_KEY` (prefix `sk-ant-`), `OPENAI_API_KEY` (prefix `sk-`), `GITHUB_TOKEN` (length ≥ 30). Absent → `info`; malformed → `warn`; well-shaped → `pass`.
 - **`checkHookValidity`** — for each file under `.harness/hooks/`: JSON parse or shebang detection. Empty file → `fail`; missing shebang → `warn`; parses OK → `pass`. Directory absent → single `info`.
+- **`checkHookLaunch`** (`doctor-hook-launch.ts`) — starts each installed hook command in a throwaway repository with stub scripts and a minimal PATH. A command that does not start → `fail`; a launcher `sh` cannot parse → `fail`; commands from an earlier CLI version, or a launcher that differs or is missing → `warn`. Runs only commands and launchers this CLI generates.
 - **`checkBaselineFreshness`** — mtime check for `.harness/arch/baselines.json`, `benchmark-baselines.json`, `coverage-baselines.json`. < 30 days → `pass`; 30–89 → `warn`; ≥ 90 → `fail`; absent → `info`. Fix hints point at the canonical refresh commands.
 - **`checkSessionCorruption`** — parse the five most-recent `session-summary.json` files under `.harness/sessions/`. All parse → `pass`; some malformed → `warn`; all malformed → `fail`; no sessions → `info`.
 
-`runDoctor(cwd)` remains synchronous and the JSON output shape is additive (existing check names unchanged; new checks add `live-pings-*`, `hook-validity-*`, `baseline-freshness-*`, `session-corruption` entries). See [`docs/knowledge/cli/doctor-hardening.md`](docs/knowledge/cli/doctor-hardening.md).
+`runDoctor(cwd)` remains synchronous and the JSON output shape is additive (existing check names unchanged; new checks add `live-pings-*`, `hook-validity-*`, `hook-launch`, `hook-launch-failures`, `baseline-freshness-*`, `session-corruption` entries). See [`docs/knowledge/cli/doctor-hardening.md`](docs/knowledge/cli/doctor-hardening.md).
 
 ### Skill Proposals (Hermes Phase 4)
 

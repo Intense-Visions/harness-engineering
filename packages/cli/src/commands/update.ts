@@ -9,6 +9,7 @@ import { logger } from '../output/logger';
 import { prompt } from '../output/prompt';
 import { ExitCode } from '../utils/errors';
 import { initHooks } from './hooks/init';
+import { recordNodePath } from '../hooks/node-path';
 import type { HookProfile } from '../hooks/profiles';
 import { ensureTelemetryConfigured } from './telemetry-wizard';
 import { CLI_VERSION } from '../version';
@@ -383,6 +384,7 @@ function refreshHooks(): void {
 
   try {
     const result = initHooks({ profile, projectDir: cwd });
+    recordNodePath();
     logger.success(`Refreshed ${result.copiedScripts.length} hooks (${profile} profile)`);
     if (result.skippedModified.length > 0) {
       logger.warn(

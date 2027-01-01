@@ -19,7 +19,36 @@ Claude Code exposes four lifecycle events:
 
 Each hook script is registered in `.claude/settings.json` with a **matcher** that determines which tool invocations trigger it. A matcher of `*` means the hook runs on every tool call; a matcher of `Bash` means it only runs when Bash is invoked.
 
-All hooks follow a **fail-open** design: if a hook encounters a parse error, missing stdin, or an unexpected exception, it exits 0 (allow) rather than blocking the agent. Most blocking happens in `PreToolUse` hooks, which can stop a tool call before it runs. The one exception is `strict-quality-gate` (strict profile): a `PostToolUse` hook that exits 2 on confirmed format/lint violations, which Claude Code surfaces to the agent as a must-fix on the edit it just made.
+Once it runs, a hook follows a **fail-open** design: if a hook encounters a parse error, missing stdin, or an unexpected exception, it exits 0 (allow) rather than blocking the agent. Most blocking happens in `PreToolUse` hooks, which can stop a tool call before it runs. The one exception is `strict-quality-gate` (strict profile): a `PostToolUse` hook that exits 2 on confirmed format/lint violations, which Claude Code surfaces to the agent as a must-fix on the edit it just made.
+
+### How a hook starts
+
+Claude Code runs each hook command with the environment it was started with. When Node.js comes from a version manager that only an interactive shell sets up, `node` is not on that PATH. The generated commands therefore start hooks through `.harness/hooks/launch-hook.sh`, which looks for Node.js 22 or later in this order:
+
+1. the path in `~/.harness/node-path`, which `harness hooks init`, `hooks add`, `setup`, `update` and `init --tier minimal` write for the Node.js they run on;
+2. each `node` on PATH;
+3. the versions under nvm, fnm, asdf, mise or nodenv, highest major version first, and Volta's `node`;
+4. the usual system locations, such as `/opt/homebrew/bin` and `/usr/local/bin`.
+
+An older Node.js is skipped. The directory of the Node.js that was found is added to the end of the hook's PATH if it is missing there, and `NODE_OPTIONS` is unset. When there is none, the hook cannot run, and its event decides what happens:
+
+| Hook event                                           | What happens                                                 |
+| ---------------------------------------------------- | ------------------------------------------------------------ |
+| `PreToolUse` (a guard)                               | The call is blocked, with a message that says how to recover |
+| `PostToolUse` and `Stop`                             | The work continues, and you see one message per session      |
+| `PreCompact`, and the Gemini CLI and Cursor triggers | The work continues, and the failure is only recorded         |
+
+Each failure is one line in `.harness/metrics/hook-launch-failures.jsonl`, until that file reaches 1 MB. When the launcher itself is missing or damaged, the command runs `node` from PATH and records nothing; a guard then blocks unless that `node` is version 22 or later.
+
+**To recover,** run this in your own terminal, where `node` is version 22 or later. It takes effect on the next call:
+
+```bash
+mkdir -p ~/.harness && node -p process.execPath > ~/.harness/node-path
+```
+
+`harness doctor` runs each installed Claude Code hook command (a few seconds on a slow machine) against a stub script with a minimal PATH and names the ones that do not start. Hooks still starting after 60 seconds are reported as not tested. It also tells you when the installed commands come from an earlier CLI version; `harness setup` replaces those, and so does `harness hooks init --profile <your profile>`. `harness update` refreshes hooks with the version it is replacing, so run one of these after an update.
+
+The plugin manifests run `node` directly and do not use the launcher.
 
 ## Available Hooks
 
@@ -133,7 +162,7 @@ Blocks any Bash command containing `--no-verify` or `git commit -n`. This preven
 
 **Event:** `PreToolUse:Bash|Write|Edit|MultiEdit` | **Profile:** minimal | **Can block:** Yes
 
-Narrows the same-user residual of [trusted autonomy](../changes/trusted-autonomy-mode/proposal.md#threat-model) (D16). Blocks Bash invocations of `harness autonomy set` that raise autonomy (`trusted`, `--audit off`) or whose arguments are not literally a lowering (a quoted or `$VAR` level), including through `bash -c`, `eval` and command substitution. It also blocks a `harness` invocation with a runtime-built argument (`$VAR`, `$(…)`, backticks) when that argument could select `autonomy set`: the subcommand word is itself runtime-built (or a runtime-built option precedes it), or it is `autonomy` followed by anything other than a literal `log` or `show`. Runtime-built arguments to any other literal subcommand are allowed (`harness validate --path "$PWD"`, `harness autonomy log --session $s`). It blocks `cd` or a variable assignment aimed at `~/.harness`, and Bash, Write and Edit that target user-level autonomy state: `~/.harness/config.json`, `~/.harness/session-overrides/` and `~/.harness/autonomy-audit.log`, plus agent writes to a session's `auto-decisions.jsonl`. Lowering (`harness autonomy set supervised`, `--audit on`) stays allowed; use the Read tool or `harness autonomy show` to inspect the state. This is a tripwire, not a sandbox: a process running as the same user can still reach these files.
+Narrows the same-user residual of [trusted autonomy](../changes/trusted-autonomy-mode/proposal.md#threat-model) (D16). Blocks Bash invocations of `harness autonomy set` that raise autonomy (`trusted`, `--audit off`) or whose arguments are not literally a lowering (a quoted or `$VAR` level), including through `bash -c`, `eval` and command substitution. It also blocks a `harness` invocation with a runtime-built argument (`$VAR`, `$(…)`, backticks) when that argument could select `autonomy set`: the subcommand word is itself runtime-built (or a runtime-built option precedes it), or it is `autonomy` followed by anything other than a literal `log` or `show`. Runtime-built arguments to any other literal subcommand are allowed (`harness validate --path "$PWD"`, `harness autonomy log --session $s`). It blocks `cd` or a variable assignment aimed at `~/.harness`, and Bash, Write and Edit that target user-level autonomy state: `~/.harness/config.json`, `~/.harness/session-overrides/` and `~/.harness/autonomy-audit.log`, and `~/.harness/node-path`, which names the program every hook runs with, plus agent writes to a session's `auto-decisions.jsonl`. Lowering (`harness autonomy set supervised`, `--audit on`) stays allowed; use the Read tool or `harness autonomy show` to inspect the state. This is a tripwire, not a sandbox: a process running as the same user can still reach these files.
 
 See the [Trusted Autonomy guide](./trusted-autonomy.md) for what trusted mode is, how to enable it, and its threat model.
 
@@ -274,9 +303,10 @@ harness hooks remove
 
 ### What installation does
 
-1. **Copies hook scripts** to `.harness/hooks/` in your project. Each hook is a self-contained `.js` file.
+1. **Copies hook scripts** to `.harness/hooks/` in your project. Each hook is a self-contained `.js` file. It also copies the launcher, `launch-hook.sh`, and a `.gitattributes` that keeps its line endings LF.
 2. **Writes the profile** to `.harness/hooks/profile.json` so subsequent runs remember your choice.
 3. **Configures `.claude/settings.json`** with the hooks configuration that tells Claude Code when to run each script. Harness owns only the hook entries it writes (each runs a script under `.harness/hooks/`). Your own hook entries and every non-hooks setting are preserved, and `harness hooks remove` deletes only the harness entries. An empty event list you left in place (for example `"Notification": []`) is kept only on an event harness does not write to: on an event harness writes to (such as `Stop` or `PreCompact`), `init` adds its entries to that list, and `remove` then drops the event once it holds nothing else.
+4. **Records the running Node.js** in `~/.harness/node-path`, outside the project. No project file contains a path of your machine.
 
 When switching profiles (e.g., from `standard` to `strict`), `harness hooks init` cleans stale scripts before copying the new set. Downgrading from `strict` to `standard` removes sentinel and cost-tracker scripts.
 
@@ -393,6 +423,8 @@ After installation, the hooks system creates these files:
 .harness/
   hooks/
     profile.json              # Active profile (minimal/standard/strict)
+    launch-hook.sh            # finds Node.js and starts every hook
+    .gitattributes            # keeps launch-hook.sh LF
     block-no-verify.js        # Hook scripts (varies by profile)
     protect-config.js
     quality-warner.js
@@ -412,6 +444,7 @@ After installation, the hooks system creates these files:
   metrics/
     costs.jsonl               # Token usage log (cost-tracker)
     adoption.jsonl            # Skill invocation log (adoption-tracker)
+    hook-launch-failures.jsonl # one line per hook that could not start
   state/
     pre-compact-summary.json  # Last pre-compaction snapshot
   session-taint-<id>.json    # Taint state (sentinel hooks)

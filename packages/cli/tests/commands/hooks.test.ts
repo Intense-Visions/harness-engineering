@@ -1,18 +1,15 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { createHooksCommand } from '../../src/commands/hooks/index';
-import {
-  initHooks,
-  buildSettingsHooks,
-  buildHookCommand,
-  mergeSettings,
-} from '../../src/commands/hooks/init';
+import { initHooks, buildSettingsHooks, mergeSettings } from '../../src/commands/hooks/init';
 import { listHooks } from '../../src/commands/hooks/list';
 import { removeHooks } from '../../src/commands/hooks/remove';
 import { addHooks } from '../../src/commands/hooks/add';
+import { buildHookCommand, outdatedHookCommands } from '../../src/commands/hooks/init';
+import { recordNodePath } from '../../src/hooks/node-path';
 import { SPAWN_BOUND, commandSucceeds, exitStatusOf } from '../e2e/support/spawn-bound';
 
 describe('createHooksCommand', () => {
@@ -491,6 +488,78 @@ describe('initHooks ESM module marker (MODULE_TYPELESS_PACKAGE_JSON)', () => {
   });
 });
 
+describe('initHooks launcher', () => {
+  let tmpDir: string;
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-hooks-launcher-'));
+  });
+
+  afterEach(() => {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  const inHooks = (file: string) => path.join(tmpDir, '.harness', 'hooks', file);
+  const shipped = fs.readFileSync(
+    path.resolve(__dirname, '../../src/hooks/launch-hook.sh'),
+    'utf-8'
+  );
+
+  it.each(['minimal', 'standard', 'strict'] as const)(
+    'installs and hashes it for %s',
+    (profile) => {
+      initHooks({ profile, projectDir: tmpDir });
+      expect(fs.readFileSync(inHooks('launch-hook.sh'), 'utf-8')).toBe(shipped);
+      const { fileHashes } = JSON.parse(fs.readFileSync(inHooks('profile.json'), 'utf-8'));
+      expect(fileHashes['launch-hook.sh']).toMatch(/^[0-9a-f]{64}$/);
+    }
+  );
+
+  it('preserves a hand-edited launcher unless forced', () => {
+    initHooks({ profile: 'minimal', projectDir: tmpDir });
+    fs.appendFileSync(inHooks('launch-hook.sh'), '# mine\n');
+    const kept = initHooks({ profile: 'minimal', projectDir: tmpDir });
+    expect(kept.skippedModified).toEqual(['launch-hook.sh']);
+    expect(fs.readFileSync(inHooks('launch-hook.sh'), 'utf-8')).toBe(`${shipped}# mine\n`);
+    initHooks({ profile: 'minimal', projectDir: tmpDir, force: true });
+    expect(fs.readFileSync(inHooks('launch-hook.sh'), 'utf-8')).toBe(shipped);
+  });
+
+  it('repairs a launcher that a checkout gave CRLF line endings', () => {
+    initHooks({ profile: 'minimal', projectDir: tmpDir });
+    fs.writeFileSync(inHooks('launch-hook.sh'), shipped.replaceAll('\n', '\r\n'));
+    const result = initHooks({ profile: 'minimal', projectDir: tmpDir });
+    expect(result.skippedModified).toEqual([]);
+    expect(fs.readFileSync(inHooks('launch-hook.sh'), 'utf-8')).toBe(shipped);
+  });
+
+  it('keeps LF endings through .gitattributes and keeps lines already in it', () => {
+    fs.mkdirSync(path.join(tmpDir, '.harness', 'hooks'), { recursive: true });
+    fs.writeFileSync(inHooks('.gitattributes'), '*.js text');
+    initHooks({ profile: 'minimal', projectDir: tmpDir });
+    initHooks({ profile: 'minimal', projectDir: tmpDir });
+    expect(fs.readFileSync(inHooks('.gitattributes'), 'utf-8')).toBe(
+      '*.js text\n*.sh text eol=lf\n'
+    );
+  });
+
+  it('writes no machine path into any project file', () => {
+    for (const dir of ['.gemini', '.cursor', '.codex']) fs.mkdirSync(path.join(tmpDir, dir));
+    initHooks({ profile: 'strict', projectDir: tmpDir });
+    const files = fs
+      .readdirSync(tmpDir, { recursive: true, encoding: 'utf-8' })
+      .map((f) => path.join(tmpDir, f))
+      .filter((f) => fs.statSync(f).isFile());
+    expect(files.length).toBeGreaterThan(15);
+    for (const file of files) {
+      const text = fs.readFileSync(file, 'utf-8');
+      for (const machinePath of [process.execPath, os.homedir(), tmpDir]) {
+        expect(text, file).not.toContain(machinePath);
+      }
+    }
+  });
+});
+
 describe('listHooks', () => {
   let tmpDir: string;
 
@@ -856,5 +925,163 @@ describe('addHooks', () => {
     const settings = JSON.parse(fs.readFileSync(path.join(claudeDir, 'settings.json'), 'utf-8'));
     expect(settings.permissions).toEqual({ allow: ['Read'] });
     expect(settings.hooks).toBeDefined();
+  });
+
+  it('installs the launcher, and records its hash only in a profile install', () => {
+    const launcher = path.join(tmpDir, '.harness', 'hooks', 'launch-hook.sh');
+    const profilePath = path.join(tmpDir, '.harness', 'hooks', 'profile.json');
+    addHooks('cost-tracker', tmpDir);
+    expect(fs.existsSync(launcher)).toBe(true);
+    expect(fs.existsSync(profilePath)).toBe(false);
+
+    initHooks({ profile: 'minimal', projectDir: tmpDir });
+    const installed = fs.readFileSync(profilePath, 'utf-8');
+    const fileHashes = JSON.parse(installed).fileHashes as Record<string, string>;
+    delete fileHashes['launch-hook.sh'];
+    fs.writeFileSync(profilePath, JSON.stringify({ profile: 'minimal', fileHashes }));
+    fs.rmSync(launcher);
+    addHooks('cost-tracker', tmpDir);
+    expect(JSON.parse(fs.readFileSync(profilePath, 'utf-8'))).toEqual(JSON.parse(installed));
+  });
+
+  it('keeps a hand-edited launcher', () => {
+    initHooks({ profile: 'minimal', projectDir: tmpDir });
+    const launcher = path.join(tmpDir, '.harness', 'hooks', 'launch-hook.sh');
+    fs.appendFileSync(launcher, '# mine\n');
+    addHooks('cost-tracker', tmpDir);
+    expect(fs.readFileSync(launcher, 'utf-8')).toMatch(/# mine\n$/);
+  });
+
+  it.each(outdatedHookCommands('sentinel-pre'))('replaces the earlier command %s', (old) => {
+    const claudeDir = path.join(tmpDir, '.claude');
+    fs.mkdirSync(claudeDir, { recursive: true });
+    const mine = { type: 'command', command: 'echo mine' };
+    const group = (matcher: string, command: string) => ({
+      matcher,
+      hooks: [{ type: 'command', command }],
+    });
+    const current = buildHookCommand('sentinel-pre');
+    fs.writeFileSync(
+      path.join(claudeDir, 'settings.json'),
+      JSON.stringify({
+        hooks: {
+          PreToolUse: [
+            { matcher: '*', hooks: [mine, { type: 'command', command: old, timeout: 5 }] },
+            group('*', current), // the duplicate an earlier `hooks add` could leave
+            group('Bash', old), // the same hook under a matcher the user chose
+          ],
+        },
+      })
+    );
+    addHooks('sentinel-pre', tmpDir);
+    const settings = JSON.parse(fs.readFileSync(path.join(claudeDir, 'settings.json'), 'utf-8'));
+    expect(settings.hooks.PreToolUse).toEqual([
+      { matcher: '*', hooks: [mine, { type: 'command', command: current, timeout: 5 }] },
+      group('Bash', current),
+    ]);
+  });
+
+  it('initHooks replaces every earlier command', () => {
+    const claudeDir = path.join(tmpDir, '.claude');
+    fs.mkdirSync(claudeDir, { recursive: true });
+    const PreToolUse = outdatedHookCommands('block-no-verify').map((command) => ({
+      matcher: 'Bash',
+      hooks: [{ type: 'command', command }],
+    }));
+    fs.writeFileSync(
+      path.join(claudeDir, 'settings.json'),
+      JSON.stringify({ hooks: { PreToolUse } })
+    );
+    initHooks({ profile: 'minimal', projectDir: tmpDir });
+    const settings = JSON.parse(fs.readFileSync(path.join(claudeDir, 'settings.json'), 'utf-8'));
+    expect(settings.hooks).toEqual(buildSettingsHooks('minimal'));
+  });
+});
+
+describe('recording the running Node.js', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-hooks-record-'));
+    vi.mocked(recordNodePath).mockClear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it.each([[['init', '--profile', 'minimal']], [['add', 'cost-tracker']]])(
+    'hooks %j records it',
+    async (args) => {
+      vi.spyOn(process, 'cwd').mockReturnValue(dir);
+      await createHooksCommand().parseAsync(args, { from: 'user' });
+      expect(recordNodePath).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it('initHooks and addHooks themselves do not touch the home directory', () => {
+    initHooks({ profile: 'minimal', projectDir: dir });
+    addHooks('cost-tracker', dir);
+    expect(recordNodePath).not.toHaveBeenCalled();
+  });
+});
+
+// An installed command is recognised by its exact text. When one of these changes after a
+// release, add the released text to outdatedHookCommands, or installs stop being upgraded.
+describe('the generated command text', () => {
+  it.each(['block-no-verify', 'cost-tracker', 'session-retrospect-cursor'])('%s', (name) => {
+    expect(buildHookCommand(name)).toMatchSnapshot();
+  });
+});
+
+describe.skipIf(process.platform === 'win32')('symbolic links in .harness/hooks', () => {
+  let root: string;
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'hooks-links-'));
+  });
+  afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const FILES = ['launch-hook.sh', '.gitattributes', 'package.json', 'sentinel-pre.js'];
+
+  it('add says when it kept a launcher that was edited by hand', () => {
+    initHooks({ profile: 'minimal', projectDir: root });
+    expect(addHooks('sentinel', root).keptLauncher).toBe(false);
+    fs.appendFileSync(path.join(root, '.harness', 'hooks', 'launch-hook.sh'), '# mine\n');
+    expect(addHooks('sentinel', root).keptLauncher).toBe(true);
+  });
+
+  it.each(['elsewhere', 'nowhere'])('init replaces a launcher that became a link to %s', (to) => {
+    initHooks({ profile: 'minimal', projectDir: root });
+    fs.writeFileSync(path.join(root, 'elsewhere'), 'mine\n');
+    const launcher = path.join(root, '.harness', 'hooks', 'launch-hook.sh');
+    fs.rmSync(launcher);
+    fs.symlinkSync(path.join(root, to), launcher);
+    expect(initHooks({ profile: 'minimal', projectDir: root }).skippedModified).toEqual([]);
+    expect(fs.lstatSync(launcher).isFile()).toBe(true);
+    expect(fs.readFileSync(path.join(root, 'elsewhere'), 'utf-8')).toBe('mine\n');
+  });
+
+  it.each([
+    ['hooks add', (dir: string) => addHooks('sentinel', dir)],
+    ['hooks init', (dir: string) => initHooks({ profile: 'standard', projectDir: dir })],
+  ])('%s replaces a link and leaves its target alone', (_command, install) => {
+    const project = path.join(root, 'project');
+    const hooksDir = path.join(project, '.harness', 'hooks');
+    fs.mkdirSync(hooksDir, { recursive: true });
+    const target = (file: string) => path.join(root, `outside-${file}`);
+    // The script's target is absent: `add` installs a script only when there is none.
+    for (const file of FILES) {
+      if (file !== 'sentinel-pre.js') fs.writeFileSync(target(file), 'mine\n');
+      fs.symlinkSync(target(file), path.join(hooksDir, file));
+    }
+    install(project);
+    for (const file of FILES) {
+      expect(fs.lstatSync(path.join(hooksDir, file)).isFile(), file).toBe(true);
+    }
+    expect(fs.existsSync(target('sentinel-pre.js'))).toBe(false);
+    for (const file of FILES.slice(0, 3)) {
+      expect(fs.readFileSync(target(file), 'utf-8'), file).toBe('mine\n');
+    }
   });
 });

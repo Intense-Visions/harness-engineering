@@ -51,6 +51,28 @@ export const HOOK_SCRIPTS: HookScript[] = [
   { name: 'sentinel-post', event: 'PostToolUse', matcher: '*', minProfile: 'standard' },
 ];
 
+/**
+ * What `launch-hook.sh` does when no working Node.js is found.
+ * - block: a guard; exit 2 so the host blocks the call
+ * - notify: tell the user once per session, let the work continue
+ * - record: let the work continue without a message: Claude Code discards one from
+ *   PreCompact, and the per-agent triggers are not Claude Code hooks
+ */
+export type HookLaunchKind = 'block' | 'notify' | 'record';
+
+const LAUNCH_KIND: Record<HookScript['event'], HookLaunchKind> = {
+  PreToolUse: 'block',
+  PostToolUse: 'notify',
+  Stop: 'notify',
+  PreCompact: 'record',
+};
+
+/** Launch kind of a hook script. Scripts outside HOOK_SCRIPTS (the per-agent ones) record. */
+export function hookLaunchKind(name: string): HookLaunchKind {
+  const script = HOOK_SCRIPTS.find((h) => h.name === name);
+  return script ? LAUNCH_KIND[script.event] : 'record';
+}
+
 const PROFILE_ORDER: HookProfile[] = ['minimal', 'standard', 'strict'];
 
 function hooksForProfile(profile: HookProfile): string[] {

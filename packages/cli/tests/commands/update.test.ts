@@ -57,6 +57,7 @@ vi.mock('../../src/commands/hooks/init', () => ({
   initHooks: vi.fn(() => ({ copiedScripts: [] })),
 }));
 
+import { recordNodePath } from '../../src/hooks/node-path';
 import { execFileSync, execFile } from 'node:child_process';
 import { realpathSync, existsSync, readFileSync } from 'node:fs';
 
@@ -643,7 +644,8 @@ describe('update command', () => {
       expect(mockExit).toHaveBeenCalledWith(2);
     });
 
-    it('reports all packages up to date when no updates available', async () => {
+    it('refreshes hooks and records Node.js when all packages are up to date', async () => {
+      mockedExistsSync.mockImplementation((p) => String(p).endsWith('harness.config.json'));
       // getInstalledPackages
       mockedExecFileSync.mockReturnValueOnce(
         JSON.stringify({
@@ -676,6 +678,8 @@ describe('update command', () => {
       await expect(program.parseAsync(['node', 'test', 'update'])).rejects.toThrow('process.exit');
 
       expect(mockExit).toHaveBeenCalledWith(0);
+      expect(recordNodePath).toHaveBeenCalled();
+      mockedExistsSync.mockReturnValue(false);
     });
 
     // A FAILED REGISTRY LOOKUP IS NOT A PASS. `checkAllPackages` used to

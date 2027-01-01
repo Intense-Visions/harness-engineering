@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/hooks'
-sourceHash: '9a7c43e982460352cd213e8f64c554374b4746d3bd69acbcf21a1793523c777d'
+sourceHash: '6341079eec0ea5930cb61888737b19462f6cca70df5e71b108d75682e9a1aecf'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -13,6 +13,9 @@ members:
     'block-no-verify.js',
     'cost-tracker.js',
     'format-check.js',
+    'launch-failures.ts',
+    'node-path.ts',
+    'owned-entries.ts',
     'pre-compact-state.js',
     'profiles.ts',
     'protect-config.js',
@@ -30,35 +33,47 @@ members:
     'support-files.test.ts',
     'support-files.ts',
     'telemetry-reporter.js',
+    'write-hook-file.ts',
   ]
 ---
 
 ## Interface Contract
 
 ```ts
+export HOOK_LAUNCHER_FILE
 export HOOK_SCRIPTS
 export HOOK_SUPPORT_FILES
+export NODE_PATH_RECOVERY
 export PROFILES
 export RETROSPECT_HOOK_ENTRY_NAME
 export detectFormatter
+export hookLaunchKind
 export installAgentRetrospectHooks
+export isHarnessHookEntry
 export isRetrospectionEnabled
 export parseCodexNotifyPayload
 export parseHookInput
+export readHookLaunchFailures
 export readHookStdin
+export recordNodePath
+export replaceHookCommand
 export retrospectLogLine
 export retrospectSession
 export runFormatCheck
+export stripHarnessHooks
 export supportFilesFor
 export writeCodexNotifyHook
 export writeCursorRetrospectHooks
 export writeGeminiSessionEndHook
+export writeHookFile
 ```
 
 ## Dependency Slice
 
 ```
+import { REQUIRED_NODE_MAJOR } from '../utils/node-version'
 import { parseHookInput, runFormatCheck } from './format-check.js'
+import { replaceHookCommand } from './owned-entries'
 import { HOOK_SCRIPTS } from './profiles'
 import { readHookStdin } from './read-hook-stdin.js'
 import { parseCodexNotifyPayload, readHookStdin, retrospectLogLine, retrospectSession } from './session-retrospect-core.js'
@@ -70,7 +85,7 @@ import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import fs, { accessSync, appendFileSync, closeSync, existsSync, fsConstants, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs'
 import * as fs from 'node:fs'
-import os from 'node:os'
+import os, * as os from 'node:os'
 import path, { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import * as path from 'node:path'
 import process from 'node:process'

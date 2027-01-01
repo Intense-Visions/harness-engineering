@@ -2,7 +2,7 @@ import { Command } from 'commander';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { logger } from '../../output/logger';
-import { stripHarnessHooks } from './owned-entries';
+import { stripHarnessHooks } from '../../hooks/owned-entries';
 
 export interface RemoveResult {
   removed: boolean;

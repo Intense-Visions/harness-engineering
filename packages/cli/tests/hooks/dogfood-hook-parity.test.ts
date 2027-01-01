@@ -15,7 +15,7 @@ const read = (p: string) => fs.readFileSync(p, 'utf-8');
 const sha = (p: string) => createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 
 /** Security hooks that may never be exempted. */
-const MUST_MATCH = ['autonomy-guard.js', 'block-no-verify.js'];
+const MUST_MATCH = ['autonomy-guard.js', 'block-no-verify.js', 'launch-hook.sh'];
 
 const withSource = Object.keys(profile.fileHashes)
   .filter((n) => fs.existsSync(path.join(SOURCE, n)))

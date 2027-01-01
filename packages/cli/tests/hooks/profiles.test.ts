@@ -1,11 +1,21 @@
 import { describe, it, expect } from 'vitest';
-import { PROFILES, HOOK_SCRIPTS } from '../../src/hooks/profiles';
+import { PROFILES, HOOK_SCRIPTS, hookLaunchKind } from '../../src/hooks/profiles';
 
 describe('profiles', () => {
   it('exports minimal, standard, and strict profiles', () => {
     expect(PROFILES).toHaveProperty('minimal');
     expect(PROFILES).toHaveProperty('standard');
     expect(PROFILES).toHaveProperty('strict');
+  });
+
+  it('exactly the PreToolUse hooks block when they cannot start', () => {
+    for (const { name, event } of HOOK_SCRIPTS) {
+      expect(hookLaunchKind(name) === 'block', name).toBe(event === 'PreToolUse');
+    }
+    expect(hookLaunchKind('quality-warner')).toBe('notify');
+    expect(hookLaunchKind('cost-tracker')).toBe('notify');
+    expect(hookLaunchKind('pre-compact-state')).toBe('record');
+    expect(hookLaunchKind('session-retrospect-gemini')).toBe('record');
   });
 
   it('minimal is the safety floor: block-no-verify and autonomy-guard (D16)', () => {

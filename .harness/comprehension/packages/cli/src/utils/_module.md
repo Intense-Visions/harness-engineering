@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/utils'
-sourceHash: '7d1d62e62bee9b8a2f3c9f76a5ad6e61a02856fd016be1fe6dd1d801b6405b8a'
+sourceHash: '9729a5b5a2e8cef4917950bb4ee0e164e018915154bbc421e800daee233db8c8'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -32,6 +32,7 @@ export CLIError
 export ExitCode
 export GUARDED_COMMANDS
 export GUARDED_MCP_TOOLS
+export REQUIRED_NODE_MAJOR
 export REQUIRED_NODE_VERSION
 export checkNodeVersion
 export choiceListFlag

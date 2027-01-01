@@ -2,7 +2,7 @@
   "profile": "standard",
   "fileHashes": {
     "block-no-verify.js": "24849f041e7d4acb793b744f66ec4d6105390a1ea8156914e158adf91723c69d",
-    "autonomy-guard.js": "297218fc9ec9d643c6d8c8338178ee2c5e73b60ae2a5d161665a43d654233c0d",
+    "autonomy-guard.js": "17f4b0ef394c7cf8f5980a64e8b623870d9693ce60527f516a36c7259cc084e3",
     "protect-config.js": "36470916cdd0f84a97cf275f335daa06506b9562d5691fcf24e98e12bd454672",
     "quality-warner.js": "eb38e4a8753eda4cbc1c17a8008aad1df4f9355bd36389b77402ddc3138d6de2",
     "pre-compact-state.js": "4b562a64b69c293d73c7a9f902164a59865145a46393be09f3cea430542fb206",
@@ -16,6 +16,7 @@
     "session-retrospect-core.js": "d6b734cd0fbeb19b1c23ccec0b753965393edfad32da784bc3c5ed172208d909",
     "session-retrospect-gemini.js": "9e614ea2c6ff0dcee0170113850991f580c7f6760d015f3fb9119944bf5eaab0",
     "session-retrospect-codex.js": "a748fcf8860c7a3cd4ea4ffcd9736c58cb6c20fb65ee1805109192394173f498",
-    "session-retrospect-cursor.js": "655281322a654cc0b436445340df6ab9aeedfc185c81d87642d7977ffb824c79"
+    "session-retrospect-cursor.js": "655281322a654cc0b436445340df6ab9aeedfc185c81d87642d7977ffb824c79",
+    "launch-hook.sh": "84baea6a4396243b751d6eddb4e2198317a7046044fc3996ebcdd46d88717983"
   }
 }

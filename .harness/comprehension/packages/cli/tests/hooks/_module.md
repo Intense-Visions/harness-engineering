@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/hooks'
-sourceHash: '128ecbf2311f96de8f64005973d60404c3cfd2e04dbbd952e9e6006e302a2584'
+sourceHash: 'c3f12ebfd10fe0f0c889c442d6c7c2d02a780f13811283b812e4db8bc02e5406'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -16,6 +16,10 @@ members:
     'format-check.test.ts',
     'hooks-cli-integration.test.ts',
     'integration.test.ts',
+    'launch-failures.test.ts',
+    'launch-fixture.ts',
+    'launch-hook.test.ts',
+    'node-path.test.ts',
     'pre-commit-cicheck-gate.e2e.test.ts',
     'pre-commit-dogfood-managed-block.test.ts',
     'pre-commit-log-isolation.e2e.test.ts',
@@ -40,25 +44,30 @@ members:
 ## Interface Contract
 
 ```ts
-
+export createLaunchFixture
+export withoutSystemLocations
 ```
 
 ## Dependency Slice
 
 ```
 import '../../../../scripts/lib/plugin-config.mjs'
-import { initHooks } from '../../src/commands/hooks/init'
+import { buildHookCommand, initHooks, outdatedHookCommands } from '../../src/commands/hooks/init'
 import { listHooks } from '../../src/commands/hooks/list'
 import { removeHooks } from '../../src/commands/hooks/remove'
 import { DEFAULT_REGEN_COMMAND, HOOK_BLOCK_BEGIN, HOOK_BLOCK_END, buildRegenBlock } from '../../src/commands/roadmap/install-hook'
 import { RETROSPECT_HOOK_ENTRY_NAME, installAgentRetrospectHooks, writeCodexNotifyHook, writeCursorRetrospectHooks, writeGeminiSessionEndHook } from '../../src/hooks/agent-retrospect'
 import { detectFormatter, runFormatCheck } from '../../src/hooks/format-check.js'
-import { HOOK_SCRIPTS, PROFILES } from '../../src/hooks/profiles'
+import { readHookLaunchFailures } from '../../src/hooks/launch-failures'
+import { NODE_PATH_RECOVERY, recordNodePath } from '../../src/hooks/node-path'
+import { HOOK_SCRIPTS, HookProfile, PROFILES, hookLaunchKind } from '../../src/hooks/profiles'
 import { HOOK_SCRIPTS, PROFILES } from '../../src/hooks/profiles.js'
 import { parseCodexNotifyPayload } from '../../src/hooks/session-retrospect-core.js'
-import { SPAWN_BOUND, exitStatusOf } from '../e2e/support/spawn-bound'
+import { checkNodeVersion } from '../../src/utils/node-version'
+import { SPAWN_BOUND, exitStatusOf, spawnSyncOrThrow } from '../e2e/support/spawn-bound'
+import { LaunchFixture, createLaunchFixture } from './launch-fixture'
 import { RoadmapMeta, Shard, parseRoadmap, serializeMeta, serializeShard } from '@harness-engineering/core'
-import { execFile, execFileSync, execSync, spawn, spawnSync } from 'node:child_process'
+import { SpawnSyncReturns, execFile, execFileSync, execSync, spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { chmodSync, closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import * as fs from 'node:fs'

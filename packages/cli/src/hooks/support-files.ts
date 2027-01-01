@@ -43,6 +43,12 @@ export const HOOK_SUPPORT_FILES: Record<string, string[]> = {
 };
 
 /**
+ * The shell script every generated hook command starts its hook through. It is
+ * installed for every profile and is not a hook itself.
+ */
+export const HOOK_LAUNCHER_FILE = 'launch-hook.sh';
+
+/**
  * Collect the deduplicated set of support files required by the given active
  * hook names.
  */

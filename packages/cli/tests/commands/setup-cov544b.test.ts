@@ -51,6 +51,7 @@ vi.mock('fs', async (importOriginal) => {
 
 import { createSetupCommand, runSetup } from '../../src/commands/setup';
 import { initHooks } from '../../src/commands/hooks/init';
+import { recordNodePath } from '../../src/hooks/node-path';
 
 describe('setup command action + branches (cov544b)', () => {
   const originalVersion = process.version;
@@ -101,6 +102,7 @@ describe('setup command action + branches (cov544b)', () => {
     // ensureHooks initHooks success branch
     expect(initHooks).toHaveBeenCalled();
     expect(out).toContain('Installed 2 hooks (standard profile)');
+    expect(recordNodePath).toHaveBeenCalled();
   });
 
   it('action exits 1 and omits "Setup complete" when Node is too old', async () => {

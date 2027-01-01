@@ -40,6 +40,8 @@ describe.skipIf(skipUnlessBinPosix)('init --tier minimal → first commit (spawn
     env = {
       ...process.env,
       PATH: `${shimDir}${path.delimiter}${process.env.PATH ?? ''}`,
+      // `init` records the running Node.js in the home directory: use a temp one.
+      HOME: shimDir,
       HARNESS_NO_UPDATE_CHECK: '1',
       DO_NOT_TRACK: '1',
     };

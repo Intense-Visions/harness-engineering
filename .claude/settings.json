@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/block-no-verify.js\"; [ -f \"$f\" ] || exit 0; exec node \"$f\""
+            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/block-no-verify.js\"; [ -f \"$f\" ] || exit 0; l=\"${f%/*}/launch-hook.sh\"; [ -s \"$l\" ] && /bin/sh -n \"$l\" 2>/dev/null && exec /bin/sh \"$l\" block \"$f\"; node -e 'process.exit(parseInt(process.versions.node, 10) < 22 ? 1 : 0)' </dev/null >/dev/null 2>&1 || { echo \"harness: this call was blocked because the block-no-verify guard could not start: .harness/hooks/launch-hook.sh is missing or damaged, and node on PATH is not version 22 or later. To restore it, run harness hooks init --force --profile <minimal, standard or strict> in $(dirname \"$g\"), in your own terminal.\" >&2; exit 2; }; exec node \"$f\""
           }
         ]
       },
@@ -15,7 +15,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/autonomy-guard.js\"; [ -f \"$f\" ] || exit 0; exec node \"$f\""
+            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/autonomy-guard.js\"; [ -f \"$f\" ] || exit 0; l=\"${f%/*}/launch-hook.sh\"; [ -s \"$l\" ] && /bin/sh -n \"$l\" 2>/dev/null && exec /bin/sh \"$l\" block \"$f\"; node -e 'process.exit(parseInt(process.versions.node, 10) < 22 ? 1 : 0)' </dev/null >/dev/null 2>&1 || { echo \"harness: this call was blocked because the autonomy-guard guard could not start: .harness/hooks/launch-hook.sh is missing or damaged, and node on PATH is not version 22 or later. To restore it, run harness hooks init --force --profile <minimal, standard or strict> in $(dirname \"$g\"), in your own terminal.\" >&2; exit 2; }; exec node \"$f\""
           }
         ]
       },
@@ -24,7 +24,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/protect-config.js\"; [ -f \"$f\" ] || exit 0; exec node \"$f\""
+            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/protect-config.js\"; [ -f \"$f\" ] || exit 0; l=\"${f%/*}/launch-hook.sh\"; [ -s \"$l\" ] && /bin/sh -n \"$l\" 2>/dev/null && exec /bin/sh \"$l\" block \"$f\"; node -e 'process.exit(parseInt(process.versions.node, 10) < 22 ? 1 : 0)' </dev/null >/dev/null 2>&1 || { echo \"harness: this call was blocked because the protect-config guard could not start: .harness/hooks/launch-hook.sh is missing or damaged, and node on PATH is not version 22 or later. To restore it, run harness hooks init --force --profile <minimal, standard or strict> in $(dirname \"$g\"), in your own terminal.\" >&2; exit 2; }; exec node \"$f\""
           }
         ]
       },
@@ -33,7 +33,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/sentinel-pre.js\"; [ -f \"$f\" ] || exit 0; exec node \"$f\""
+            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/sentinel-pre.js\"; [ -f \"$f\" ] || exit 0; l=\"${f%/*}/launch-hook.sh\"; [ -s \"$l\" ] && /bin/sh -n \"$l\" 2>/dev/null && exec /bin/sh \"$l\" block \"$f\"; node -e 'process.exit(parseInt(process.versions.node, 10) < 22 ? 1 : 0)' </dev/null >/dev/null 2>&1 || { echo \"harness: this call was blocked because the sentinel-pre guard could not start: .harness/hooks/launch-hook.sh is missing or damaged, and node on PATH is not version 22 or later. To restore it, run harness hooks init --force --profile <minimal, standard or strict> in $(dirname \"$g\"), in your own terminal.\" >&2; exit 2; }; exec node \"$f\""
           }
         ]
       }
@@ -44,7 +44,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/quality-warner.js\"; [ -f \"$f\" ] || exit 0; exec node \"$f\""
+            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/quality-warner.js\"; [ -f \"$f\" ] || exit 0; l=\"${f%/*}/launch-hook.sh\"; [ -s \"$l\" ] && /bin/sh -n \"$l\" 2>/dev/null && exec /bin/sh \"$l\" notify \"$f\"; exec node \"$f\""
           }
         ]
       },
@@ -53,7 +53,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/sentinel-post.js\"; [ -f \"$f\" ] || exit 0; exec node \"$f\""
+            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/sentinel-post.js\"; [ -f \"$f\" ] || exit 0; l=\"${f%/*}/launch-hook.sh\"; [ -s \"$l\" ] && /bin/sh -n \"$l\" 2>/dev/null && exec /bin/sh \"$l\" notify \"$f\"; exec node \"$f\""
           }
         ]
       }
@@ -64,7 +64,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/pre-compact-state.js\"; [ -f \"$f\" ] || exit 0; exec node \"$f\""
+            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/pre-compact-state.js\"; [ -f \"$f\" ] || exit 0; l=\"${f%/*}/launch-hook.sh\"; [ -s \"$l\" ] && /bin/sh -n \"$l\" 2>/dev/null && exec /bin/sh \"$l\" record \"$f\"; exec node \"$f\""
           }
         ]
       }
@@ -75,7 +75,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/adoption-tracker.js\"; [ -f \"$f\" ] || exit 0; exec node \"$f\""
+            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/adoption-tracker.js\"; [ -f \"$f\" ] || exit 0; l=\"${f%/*}/launch-hook.sh\"; [ -s \"$l\" ] && /bin/sh -n \"$l\" 2>/dev/null && exec /bin/sh \"$l\" notify \"$f\"; exec node \"$f\""
           }
         ]
       },
@@ -84,7 +84,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/telemetry-reporter.js\"; [ -f \"$f\" ] || exit 0; exec node \"$f\""
+            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/telemetry-reporter.js\"; [ -f \"$f\" ] || exit 0; l=\"${f%/*}/launch-hook.sh\"; [ -s \"$l\" ] && /bin/sh -n \"$l\" 2>/dev/null && exec /bin/sh \"$l\" notify \"$f\"; exec node \"$f\""
           }
         ]
       },
@@ -93,7 +93,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/session-retrospect.js\"; [ -f \"$f\" ] || exit 0; exec node \"$f\""
+            "command": "g=\"$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)\" || exit 0; f=\"$(dirname \"$g\")/.harness/hooks/session-retrospect.js\"; [ -f \"$f\" ] || exit 0; l=\"${f%/*}/launch-hook.sh\"; [ -s \"$l\" ] && /bin/sh -n \"$l\" 2>/dev/null && exec /bin/sh \"$l\" notify \"$f\"; exec node \"$f\""
           }
         ]
       }

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands'
-sourceHash: '657c39b8477793f4f4aef461f87f82b458593dfc5bf44c64e96f86881a695ec0'
+sourceHash: '8f77d6b597fbda738b6d55419da233d2676dd984bb8d561ada624efd9372b09b'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -47,6 +47,8 @@ members:
     'design-pipeline.ts',
     'distortion.ts',
     'docs-craft.ts',
+    'doctor-hook-launch.ts',
+    'doctor-types.ts',
     'doctor.ts',
     'fix-drift.ts',
     'generate-agent-definitions.ts',
@@ -143,6 +145,7 @@ export BRIEF_MARKER
 export BRIEF_MAX_CHARS
 export CLEANUP_TARGETS
 export CURSOR_CURATED_TOOLS
+export CheckResult
 export DEFAULT_FIXTURES_DIR
 export DEFAULT_OPERATIONAL_DRIFT_POLICY
 export GIT_DIFF_MAX_BUFFER
@@ -177,6 +180,7 @@ export buildUpgradePath
 export changedThresholdPaths
 export checkBaselineFreshness
 export checkCatalogFreshness
+export checkHookLaunch
 export checkHookValidity
 export checkLivePings
 export checkSessionCorruption
@@ -489,7 +493,11 @@ import { loadDotenvWithNotice } from '../env/project-dotenv'
 import { runComprehensionMergeDriver } from '../git/comprehension-merge-driver'
 import { configureComprehensionMergeDriver, configureMergeOursDriver } from '../git/merge-driver-setup'
 import { PrRead, defaultPrReader, listPrComments, resolvePrNumber } from '../github/pr'
-import { HookProfile } from '../hooks/profiles'
+import { readHookLaunchFailures } from '../hooks/launch-failures'
+import { NODE_PATH_RECOVERY, recordNodePath } from '../hooks/node-path'
+import { isHarnessHookEntry } from '../hooks/owned-entries'
+import { HOOK_SCRIPTS, HookProfile } from '../hooks/profiles'
+import { HOOK_LAUNCHER_FILE } from '../hooks/support-files'
 import { readIntegrationsConfig, readMcpConfig, writeMcpEntry, writeOpencodeMcpEntry } from '../integrations/config'
 import { reconcileIntegrations } from '../integrations/reconcile'
 import { CATALOG_LAST_REVIEWED, INTEGRATION_REGISTRY } from '../integrations/registry'
@@ -569,7 +577,7 @@ import { CLIError, ExitCode, ExitCodeType, handleError } from '../utils/errors'
 import { findFiles } from '../utils/files'
 import { markSetupComplete } from '../utils/first-run'
 import { choiceListFlag, integerFlag, listFlag, numberFlag, parseDecimalValue, parseIntegerValue } from '../utils/flag-parsers'
-import { checkNode } from '../utils/node-version'
+import { REQUIRED_NODE_MAJOR, checkNode } from '../utils/node-version'
 import { resolveOutputMode } from '../utils/output'
 import { resolveCommunitySkillsDir, resolveGlobalCommunityBaseDir, resolveGlobalCommunitySkillsDir, resolveGlobalSkillsDir, resolvePersonasDir, resolveProjectSkillsDir, resolveSkillsDir, resolveTemplatesDir } from '../utils/paths'
 import { CLI_VERSION } from '../version'
@@ -616,6 +624,8 @@ import { createDistortionCommand } from './distortion'
 import { createDocsCraftCommand } from './docs-craft'
 import { createDocsPublishCommand } from './docs-publish'
 import { createDoctorCommand } from './doctor'
+import { checkHookLaunch } from './doctor-hook-launch'
+import { CheckResult } from './doctor-types'
 import { createFixDriftCommand } from './fix-drift'
 import { createFleetCommand } from './fleet'
 import { createGatewayCommand } from './gateway'
@@ -627,7 +637,8 @@ import { createGraphCommand } from './graph'
 import './graph/scan.js'
 import { createHolidayConfidenceCommand } from './holiday-confidence'
 import { createHooksCommand } from './hooks'
-import { initHooks } from './hooks/init'
+import { buildHookCommand, initHooks, outdatedHookCommands, resolveHookSourceDir } from './hooks/init'
+import { listHooks } from './hooks/list'
 import { createImpactPreviewCommand } from './impact-preview'
 import { createInitCommand } from './init'
 import { printMinimalInitSuccess, runMinimalInit } from './init-minimal'

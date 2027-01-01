@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/commands'
-sourceHash: '13b1a7a1b68fad70a03a122ed41f7ce30a59ec49f8083186c5ccf695d99d5360'
+sourceHash: 'fdadf0207f460cdd7a1bd2bdb9d6797ad13df7374999b6f5afaf958330bffbd1'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -93,6 +93,7 @@ members:
     'docs-craft-command.test.ts',
     'docs-craft-cov544.test.ts',
     'doctor-hardening.test.ts',
+    'doctor-hook-launch.test.ts',
     'doctor.test.ts',
     'entry-point-not-found-message.test.ts',
     'fix-drift-cov544.test.ts',
@@ -357,6 +358,7 @@ import '../../src/commands/distortion.js'
 import { createDocsCraftCommand } from '../../src/commands/docs-craft'
 import '../../src/commands/docs-craft.js'
 import { checkBaselineFreshness, checkCatalogFreshness, checkHookValidity, checkLivePings, checkSessionCorruption, isCatalogStale, runDoctor } from '../../src/commands/doctor'
+import { checkHookLaunch } from '../../src/commands/doctor-hook-launch'
 import { createFixDriftCommand, runFixDrift } from '../../src/commands/fix-drift'
 import '../../src/commands/fleet/budget-check.js'
 import '../../src/commands/fleet/clump-issues.js'
@@ -381,7 +383,7 @@ import { createHolidayConfidenceCommand } from '../../src/commands/holiday-confi
 import '../../src/commands/holiday-confidence.js'
 import { addHooks } from '../../src/commands/hooks/add'
 import { createHooksCommand } from '../../src/commands/hooks/index'
-import { buildHookCommand, buildSettingsHooks, initHooks, mergeSettings } from '../../src/commands/hooks/init'
+import { buildHookCommand, buildSettingsHooks, initHooks, mergeSettings, outdatedHookCommands } from '../../src/commands/hooks/init'
 import { listHooks } from '../../src/commands/hooks/list'
 import { removeHooks } from '../../src/commands/hooks/remove'
 import { runImpactPreview } from '../../src/commands/impact-preview'
@@ -504,6 +506,7 @@ import { DocsCraftOutput, DocsFinding } from '../../src/docs-craft/findings/sche
 import { DocsCraftInput, runDocsCraft } from '../../src/docs-craft/index.js'
 import { DriftFinding } from '../../src/drift/findings/finding.js'
 import { PrReader, resolvePrNumber } from '../../src/github/pr'
+import { NODE_PATH_RECOVERY, recordNodePath } from '../../src/hooks/node-path'
 import { createProgram } from '../../src/index'
 import { readMcpConfig, writeMcpEntry, writeOpencodeMcpEntry } from '../../src/integrations/config'
 import { CATALOG_LAST_REVIEWED, INTEGRATION_REGISTRY } from '../../src/integrations/registry'
@@ -560,8 +563,9 @@ import { integerFlag, parseIntegerValue } from '../../src/utils/flag-parsers.js'
 import { CLI_VERSION } from '../../src/version'
 import { VocabularyRule, formatViolations, scanFiles, scanText } from '../../src/vocabulary/scanner'
 import { runHarness } from '../e2e/support/harness-cli'
-import { SPAWN_BOUND, commandSucceeds, exitStatusOf } from '../e2e/support/spawn-bound'
+import { SPAWN_BOUND, commandSucceeds, exitStatusOf, spawnSyncOrThrow } from '../e2e/support/spawn-bound'
 import { resolveProjectFrom } from '../helpers/resolve-project-mock'
+import { LaunchFixture, createLaunchFixture, withoutSystemLocations } from '../hooks/launch-fixture'
 import { ConsoleCapture, captureConsole, runToExit, stubProcessExit } from './cli-command-harness'
 import { CraftCommandRun, DEFAULT_CWD, runCraftCommand } from './craft-command-harness-cohort-b'
 import { llmCalls, runCraftCommand } from './craft-command-harness.js'
