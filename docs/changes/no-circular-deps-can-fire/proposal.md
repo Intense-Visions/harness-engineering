@@ -40,7 +40,7 @@ Goals:
 
 - Node.js 22 or later, synchronous file access, UTF-8 sources.
 - `typescript` resolves from the plugin: it is a required peer dependency.
-- Paths may use `\\` on Windows; graph keys use `/` throughout. Import specifiers match the case of the file name, as TypeScript enforces by default.
+- Paths may use `\` on Windows; graph keys use `/` throughout. Import specifiers match the case of the file name, as TypeScript enforces by default.
 - Workspace membership and package manifests do not change during one lint process.
 
 ## Decisions made
