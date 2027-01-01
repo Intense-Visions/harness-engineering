@@ -100,6 +100,15 @@ describe('workspace globs', () => {
   it('expands braces, across segments too', () => {
     expect(members("['packages/{a,c/d}']")).toEqual(['packages/a', 'packages/c/d']);
   });
+  it('expands extended globs', () => {
+    expect(members("['packages/@(a|b)']")).toEqual(['packages/a', 'packages/b']);
+    expect(members("['packages/!(a)']")).toEqual(['packages/b']);
+  });
+  it('counts the root package of a workspace without other members', () => {
+    fs.writeFileSync(path.join(tmp, 'package.json'), '{"name":"root"}');
+    expect(loadWorkspacePackages(tmp).size).toBe(0);
+    expect(members('[]')).toEqual(['']);
+  });
   it('excludes the directory an exclusion ends in', () => {
     expect(members("['**', '!**/b/**', '!packages/c/*']")).toEqual(['packages/a']);
   });

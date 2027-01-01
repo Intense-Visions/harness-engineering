@@ -182,8 +182,10 @@ function parseSource(tsc: typeof ts, filePath: string, text: string): ts.SourceF
   try {
     return tsc.createSourceFile(filePath, text, tsc.ScriptTarget.Latest);
   } catch (error) {
-    if (error instanceof RangeError) return null;
-    throw error;
+    if (!(error instanceof RangeError)) throw error;
+    // The parser is shared with ESLint and clears its state only after a whole parse.
+    tsc.createSourceFile('empty.ts', '', tsc.ScriptTarget.Latest);
+    return null;
   }
 }
 
@@ -300,8 +302,14 @@ function closeComponents(graph: Snapshot, start: string): void {
   }
 }
 
-/** Shortest import path `[from, …, to]` by breadth-first search, or `null`. */
+/**
+ * Shortest import path `[from, …, to]` by breadth-first search, or `null`. When both
+ * are in one component the path is too, so nothing outside it is searched.
+ */
 function shortestPath(graph: Snapshot, from: string, to: string): string[] | null {
+  const { components } = graph;
+  const component = components.get(to);
+  const withinComponent = components.get(from) === component;
   const cameFrom = new Map<string, string | null>([[from, null]]);
   for (const file of cameFrom.keys()) {
     if (file === to) {
@@ -312,7 +320,9 @@ function shortestPath(graph: Snapshot, from: string, to: string): string[] | nul
       return steps;
     }
     for (const target of edgesOf(graph, file)) {
-      if (!cameFrom.has(target)) cameFrom.set(target, file);
+      if (cameFrom.has(target)) continue;
+      if (withinComponent && components.get(target) !== component) continue;
+      cameFrom.set(target, file);
     }
   }
   return null;

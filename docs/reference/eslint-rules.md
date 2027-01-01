@@ -196,6 +196,7 @@ import { SharedType } from './types'; // No cycle — depends on a shared module
 
 **Notes:**
 
+- The name of a workspace package is always followed to its source in the workspace, even when a package depends on a published version of it.
 - A value import that is used only as a type is reported, because the rule has no type information. Write `import type` to say that the module is not loaded.
 - Each import on a cycle is searched on its own to word its message. The cost grows with the square of the number of files that are tied together in one cycle: a few hundred files add well under a second, but 5,000 generated files with five imports each added about 20 seconds.
 - The rule needs the `typescript` peer dependency. If it cannot be loaded, the lint fails with an error that says so.

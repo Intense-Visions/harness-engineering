@@ -321,9 +321,9 @@ Configures boundary enforcement for files that must have a corresponding schema 
 
 ### BoundaryConfig Object
 
-| Field           | Type       | Required | Description                                     |
-| --------------- | ---------- | -------- | ----------------------------------------------- |
-| `requireSchema` | `string[]` | Yes      | Glob patterns for files that must have a schema |
+| Field           | Type       | Required | Description                                                                                                                                                                                                         |
+| --------------- | ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `requireSchema` | `string[]` | Yes      | Glob patterns for files that must have a schema, relative to this file (`packages/app/src/api/**`) or from `src/` onward (`src/api/**`). See [`require-boundary-schema`](./eslint-rules.md#require-boundary-schema) |
 
 ### Example
 

@@ -169,9 +169,9 @@ function descendants(rootDir: string, rel: string): string[] {
 /** Apply one glob segment to one root-relative directory. */
 function expandSegment(rootDir: string, rel: string, segment: string): string[] {
   if (segment === '**') return descendants(rootDir, rel);
-  if (!/[*?[{]/.test(segment)) return [joinRel(rel, segment)];
+  if (!/[*?[{(]/.test(segment)) return [joinRel(rel, segment)];
   return listDirs(path.join(rootDir, rel))
-    .filter((child) => minimatch(child, segment))
+    .filter((child) => minimatch(child, segment, { nonegate: true }))
     .map((child) => joinRel(rel, child));
 }
 
@@ -210,7 +210,7 @@ export function loadWorkspacePackages(rootDir: string): Map<string, WorkspacePac
     .map((g) => `${normalizeGlob(g.slice(1))}/package.json`);
 
   const packages = new Map<string, WorkspacePackage>();
-  if (include.length === 0) return packages;
+  if (!isWorkspaceRoot(rootDir)) return packages;
   const add = (dir: string): void => {
     const manifest = readJson(path.join(dir, 'package.json'));
     if (!manifest || typeof manifest.name !== 'string' || packages.has(manifest.name)) return;

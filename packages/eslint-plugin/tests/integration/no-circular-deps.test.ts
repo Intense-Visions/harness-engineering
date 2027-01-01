@@ -112,6 +112,15 @@ describe('no-circular-deps through the ESLint engine', () => {
     expect(messages['f0.ts']).toEqual([cycle(names.replaceAll(/f\d+/g, '$&.ts'))]);
   });
 
+  it('keeps a line break in a file name out of the message', async (context) => {
+    if (process.platform === 'win32') context.skip(); // no such names there
+    const messages = await lint({
+      'x.ts': "import './a\\nb/y';\n",
+      'a\nb/y.ts': "import '../x';\n",
+    });
+    expect(messages['x.ts']).toEqual([cycle('x.ts', 'a?b/y.ts', 'x.ts')]);
+  });
+
   it('reports a file that imports itself', async () => {
     const x = 'packages/a/src/x.ts';
     expect(await lint({ [x]: "import './x';\n" })).toEqual({ [x]: [cycle(x, x)] });
@@ -192,6 +201,20 @@ describe('no-circular-deps through the ESLint engine', () => {
       [b]: "import '@fixture/a';\n",
     });
     expect(messages).toEqual({ [a]: [cycle(a, b, a)], [b]: [cycle(b, a, b)] });
+  });
+
+  it('leaves the parser usable for the next file after one nested too deeply', async () => {
+    let n = 0;
+    // The parser remembers each `(` that starts no arrow function, by position.
+    const depth = 100_000;
+    root = createWorkspace({
+      'a.ts': "import './deep';\n",
+      'b.ts': 'export const b = (x) => x;\n'.repeat(40).replaceAll(' b ', () => ` b${n++} `),
+      'deep.ts': `${'(a);'.repeat(400)}\nexport const deep = ${'['.repeat(depth)}${']'.repeat(depth)};\n`,
+    });
+    const engine = createEngine(root, { '@harness-engineering/no-circular-deps': 'error' });
+    const messages = messagesByFile(root, await engine.lintFiles(['a.ts', 'b.ts']));
+    expect(messages).toEqual({ 'a.ts': [], 'b.ts': [] });
   });
 
   it('follows the name of the workspace root package', async () => {

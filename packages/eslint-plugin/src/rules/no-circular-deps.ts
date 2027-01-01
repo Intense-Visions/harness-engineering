@@ -62,7 +62,9 @@ const FIRST_NAMES = 5;
 const LAST_NAMES = 4;
 
 /** `a → b → a`; a long cycle keeps both ends, so it still ends at the importing file. */
-function formatCycle(names: string[]): string {
+function formatCycle(files: string[]): string {
+  // A line break in a file name must not start a line of its own in a CI log.
+  const names = files.map((file) => file.replace(/\p{Cc}/gu, '?'));
   if (names.length <= MAX_NAMES) return names.join(' → ');
   const hidden = names.length - FIRST_NAMES - LAST_NAMES;
   const shown = [
