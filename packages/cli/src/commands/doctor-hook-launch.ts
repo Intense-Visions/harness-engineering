@@ -111,17 +111,21 @@ function findFailing(
   }
 }
 
-type LauncherState = 'missing' | 'crlf' | 'differs' | 'shipped';
+type LauncherState = 'missing' | 'damaged' | 'differs' | 'shipped';
 
 function launcherState(root: string, shipped: string): LauncherState {
   let installed: string;
   try {
-    installed = fs.readFileSync(path.join(root, '.harness', 'hooks', HOOK_LAUNCHER_FILE), 'utf-8');
+    const file = path.join(root, '.harness', 'hooks', HOOK_LAUNCHER_FILE);
+    if (!fs.statSync(file).isFile()) return 'missing';
+    installed = fs.readFileSync(file, 'utf-8');
   } catch {
     return 'missing';
   }
-  if (installed.includes('\r')) return 'crlf';
-  return installed === shipped ? 'shipped' : 'differs';
+  if (installed === shipped) return 'shipped';
+  // `-n` only parses: nothing in the file is run. The commands ask the same question.
+  const parses = spawnSync('/bin/sh', ['-n'], { ...SPAWN_LIMITS, input: installed }).status === 0;
+  return installed !== '' && parses ? 'differs' : 'damaged';
 }
 
 function realPath(dir: string): string {
@@ -138,6 +142,9 @@ function reinitCommand(dir: string, cwd: string, profile: string): string {
   return `${where}: harness hooks init --profile ${profile}`;
 }
 
+const scriptPath = (root: string, name: string) =>
+  path.join(root, '.harness', 'hooks', `${name}.js`);
+
 const info = (message: string): CheckResult => ({ name: NAME, status: 'info', message });
 
 function checkCommands(
@@ -147,8 +154,11 @@ function checkCommands(
   options: HookLaunchOptions
 ): CheckResult {
   const custom = commands.filter((c) => c.state === 'custom').map((c) => c.name);
-  const note = custom.length > 0 ? ` (custom commands, not tested: ${custom.join(', ')})` : '';
   const tested = commands.filter((c) => c.state !== 'custom');
+  const absent = tested.filter((c) => !fs.existsSync(scriptPath(root, c.name))).map((c) => c.name);
+  const note =
+    (custom.length > 0 ? ` (custom commands, not tested: ${custom.join(', ')})` : '') +
+    (absent.length > 0 ? ` (script missing, so the hook does nothing: ${absent.join(', ')})` : '');
   if (tested.length === 0) return info(`Hook launch not tested${note}`);
 
   // The commands live in the settings of `cwd`, the launcher in the main checkout.
@@ -167,6 +177,11 @@ function checkCommands(
     fix,
   });
 
+  if (launcher === 'damaged' && outdated.length < tested.length) {
+    const message = `.harness/hooks/${HOOK_LAUNCHER_FILE} is damaged (for example by CRLF line endings or a merge conflict): sh cannot run it, so hooks start only when node is on the host's PATH`;
+    return result('fail', message, `${reinitRoot} --force`);
+  }
+
   const failing = findFailing(tested, launcher === 'missing' ? null : shipped, {
     homeDir: options.homeDir ?? os.homedir(),
     searchPath: options.searchPath ?? MINIMAL_PATH,
@@ -178,10 +193,6 @@ function checkCommands(
     if (failing.every((name) => outdated.includes(name))) return result('fail', message, reinit);
     const fix = launcher === 'missing' ? reinitRoot : `Run: ${NODE_PATH_RECOVERY}`;
     return result('fail', message, fix);
-  }
-  if (launcher === 'crlf') {
-    const message = `.harness/hooks/${HOOK_LAUNCHER_FILE} has CRLF line endings: sh cannot run it, so hooks start only when node is on the host's PATH`;
-    return result('fail', message, reinitRoot);
   }
   if (launcher !== 'shipped' && outdated.length < tested.length) {
     const what = launcher === 'missing' ? 'is missing' : 'differs from the one this CLI ships';

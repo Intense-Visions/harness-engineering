@@ -73,7 +73,7 @@ when its stub ran. Only commands and launchers identical to ones this CLI genera
 | Situation                                                         | Result               |
 | ----------------------------------------------------------------- | -------------------- |
 | A command did not start its script                                | `fail`               |
-| The installed launcher has CRLF line endings                      | `fail`               |
+| The installed launcher is empty or cannot be parsed               | `fail`               |
 | The installed launcher is missing or differs from the shipped one | `warn`               |
 | All start, some commands come from an earlier CLI version         | `warn`               |
 | Custom commands                                                   | listed as not tested |

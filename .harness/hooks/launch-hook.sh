@@ -27,7 +27,7 @@ unset NODE_OPTIONS
 # guard that fails does not block.
 try() {
   case $1 in
-    /*/node | /*/node.exe | [A-Za-z]:[/\\]*[/\\]node.exe) ;;
+    /*/node | /*/node[0-9]* | /*/node-[0-9]* | /*/node.exe | [A-Za-z]:[/\\]*[/\\]node.exe) ;;
     *) return 0 ;;
   esac
   case $tried in *"|$1|"*) return 0 ;; esac
@@ -48,26 +48,30 @@ try() {
   exec "$1" "$script"
 }
 
-# Try <dir>/<version>/<suffix>, one version per major, from the highest major down.
+# Set $major to the major version in the directory name $1, or to nothing.
+read_major() {
+  major=${1##*/}
+  major=${major#v}
+  major=${major%%.*}
+  case $major in *[!0-9]* | ?????*) major= ;; esac
+}
+
+# Try every <dir>/<version>/<suffix> of a usable major version, the highest major first.
 try_versions() {
   below=100000
   while :; do
-    newest=
-    newest_major=$((min_major - 1))
+    newest=$((min_major - 1))
     for entry in "$1"/*; do
-      [ -x "$entry/$2" ] || continue
-      major=${entry##*/}
-      major=${major#v}
-      major=${major%%.*}
-      case $major in '' | *[!0-9]* | ?????*) continue ;; esac
-      if [ "$major" -gt "$newest_major" ] && [ "$major" -lt "$below" ]; then
-        newest=$entry/$2
-        newest_major=$major
-      fi
+      read_major "$entry"
+      [ -n "$major" ] && [ -x "$entry/$2" ] || continue
+      if [ "$major" -gt "$newest" ] && [ "$major" -lt "$below" ]; then newest=$major; fi
     done
-    [ -n "$newest" ] || return 0
-    try "$newest"
-    below=$newest_major
+    [ "$newest" -ge "$min_major" ] || return 0
+    for entry in "$1"/*; do
+      read_major "$entry"
+      [ "$major" = "$newest" ] && try "$entry/$2"
+    done
+    below=$newest
   done
 }
 

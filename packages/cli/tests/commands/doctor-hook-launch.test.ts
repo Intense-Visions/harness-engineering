@@ -81,10 +81,25 @@ describe.skipIf(process.platform === 'win32')('checkHookLaunch', () => {
     expect(check()[0]!.status).toBe('pass');
   });
 
-  it('fails for a launcher with carriage returns', () => {
+  it.each([
+    ['CRLF line endings', SHIPPED.replaceAll('\n', '\r\n')],
+    ['a merge conflict', `<<<<<<< HEAD\n${SHIPPED}=======\n>>>>>>> theirs\n`],
+    ['a cut-off end', SHIPPED.slice(0, SHIPPED.length / 2)],
+    ['no content', ''],
+  ])('fails for a launcher with %s', (_damage, text) => {
     recordWorkingNode();
-    fs.writeFileSync(launcherFile(), SHIPPED.replaceAll('\n', '\r\n'));
-    expect(check()[0]).toMatchObject({ status: 'fail', message: expect.stringContaining('CRLF') });
+    fs.writeFileSync(launcherFile(), text);
+    expect(check()[0]).toMatchObject({
+      status: 'fail',
+      message: expect.stringContaining('is damaged'),
+      fix: 'Run: harness hooks init --profile minimal --force',
+    });
+  });
+
+  it('names the hooks whose script is missing', () => {
+    recordWorkingNode();
+    fs.rmSync(path.join(fx.hooksDir, 'block-no-verify.js'));
+    expect(check()[0]!.message).toContain('does nothing: block-no-verify)');
   });
 
   it.each([

@@ -81,10 +81,10 @@ exec node "$f"
 
 Source: `packages/cli/src/hooks/launch-hook.sh`, shipped to `dist/hooks/`, installed by `initHooks` and `addHooks` for every profile, hashed in `profile.json`, and covered by the same local-modification guard as the hook scripts. The installer replaces a symbolic link where one of its files belongs and never writes through it.
 
-1. Candidates in order, each accepted only when it is an absolute path to an executable file named `node` or `node.exe`:
+1. Candidates in order, each accepted only when it is an absolute path to an executable file named `node` (also with a version, such as `node-22`) or `node.exe`:
    1. first line of `$HOME/.harness/node-path`;
    2. `command -v node`;
-   3. each major version from 22 up, highest first, under nvm (`$NVM_DIR` or `~/.nvm`), fnm, asdf, mise and nodenv, and Volta's `~/.volta/bin/node`;
+   3. every version from 22 up, highest major first, under nvm (`$NVM_DIR` or `~/.nvm`), fnm, asdf, mise and nodenv, and Volta's `~/.volta/bin/node`;
    4. `/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin`, Linuxbrew, and `Program Files/nodejs`.
 2. Ask the candidate for its version. Below 22, or no answer: go to the next one. Otherwise add its directory to the end of PATH if it is missing there, and `exec "$candidate" "$script"`.
 3. No candidate left: append one JSON line to `<project>/.harness/metrics/hook-launch-failures.jsonl` and apply the kind.
@@ -98,7 +98,7 @@ The block message names the hook, says the call was blocked because a guard coul
 
 ### Recording
 
-`recordNodePath(homeDir = os.homedir())` writes `process.execPath` to `<home>/.harness/node-path`, unless the launcher would reject it (older than 22, or not named `node`). A failure is ignored: the launcher has other candidates.
+`recordNodePath(homeDir = os.homedir())` writes `process.execPath` to `<home>/.harness/node-path`, unless the launcher would reject it (older than 22, or not named `node`) or it is a project's dependency (under `node_modules`). A failure is ignored: the launcher has other candidates.
 
 ### Upgrading an installed command
 
@@ -113,14 +113,14 @@ New module `packages/cli/src/commands/doctor-hook-launch.ts`. It reads the harne
 | Situation                                                          | Status                                                                                                        |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | Any command did not start its script                               | `fail`, names the hooks, gives the D7 command, or the re-init command for outdated ones or a missing launcher |
-| The installed launcher contains carriage returns                   | `fail`: `sh` cannot run it; re-init                                                                           |
+| The installed launcher is empty or `sh` cannot parse it            | `fail`, re-init with `--force`                                                                                |
 | The installed launcher differs from the shipped one, or is missing | `warn`, re-init                                                                                               |
 | All start, some commands are outdated                              | `warn`, re-init                                                                                               |
 | Custom commands                                                    | listed as not tested                                                                                          |
 | All current and starting                                           | `pass`                                                                                                        |
 | No harness entries, Windows, or git unavailable                    | `info`, says it was not tested                                                                                |
 
-Tests run with the shipped launcher, never with a differing installed one.
+Tests run with the shipped launcher, never with a differing installed one; that one is only parsed (`sh -n`). Hooks whose script is missing are named in the message.
 
 When the log holds records, one more `info` result gives their number and the last time. `readHookLaunchFailures(projectRoot)` is exported for a later self-test.
 

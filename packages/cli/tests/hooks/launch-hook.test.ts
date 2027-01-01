@@ -81,6 +81,20 @@ describe.skipIf(process.platform === 'win32')('hook launch', () => {
       expect(fx.run(commands['block-no-verify']!, payload).stdout).toBe(ran);
     });
 
+    it('tries the other versions of a major when one is broken', () => {
+      const nvm = path.join(fx.home, '.nvm/versions/node');
+      fx.brokenNode(path.join(nvm, 'v22.1.0/bin/node'));
+      fx.linkNode(path.join(nvm, 'v22.9.0/bin/node'));
+      expect(fx.run(commands['block-no-verify']!, payload).stdout).toBe(ran);
+    });
+
+    it('accepts a recorded binary with its version in the name', () => {
+      const node = path.join(fx.root, 'custom', 'node-22');
+      fx.linkNode(node);
+      fx.recordNode(node);
+      expect(fx.run(commands['block-no-verify']!, payload).stdout).toBe(ran);
+    });
+
     it('skips a recorded path that is gone', () => {
       fx.recordNode(path.join(fx.root, 'gone', 'node'));
       fx.linkNode(path.join(fx.bin, 'node'));

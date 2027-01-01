@@ -766,7 +766,7 @@ See [`docs/knowledge/orchestrator/notification-sinks.md`](docs/knowledge/orchest
 
 - **`checkLivePings`** — env-var presence + shape for `ANTHROPIC_API_KEY` (prefix `sk-ant-`), `OPENAI_API_KEY` (prefix `sk-`), `GITHUB_TOKEN` (length ≥ 30). Absent → `info`; malformed → `warn`; well-shaped → `pass`.
 - **`checkHookValidity`** — for each file under `.harness/hooks/`: JSON parse or shebang detection. Empty file → `fail`; missing shebang → `warn`; parses OK → `pass`. Directory absent → single `info`.
-- **`checkHookLaunch`** (`doctor-hook-launch.ts`) — starts each installed hook command in a throwaway repository with stub scripts and a minimal PATH. A command that does not start → `fail`; a launcher with CRLF endings → `fail`; commands from an earlier CLI version, or a launcher that differs or is missing → `warn`. Runs only commands and launchers this CLI generates.
+- **`checkHookLaunch`** (`doctor-hook-launch.ts`) — starts each installed hook command in a throwaway repository with stub scripts and a minimal PATH. A command that does not start → `fail`; a launcher `sh` cannot parse → `fail`; commands from an earlier CLI version, or a launcher that differs or is missing → `warn`. Runs only commands and launchers this CLI generates.
 - **`checkBaselineFreshness`** — mtime check for `.harness/arch/baselines.json`, `benchmark-baselines.json`, `coverage-baselines.json`. < 30 days → `pass`; 30–89 → `warn`; ≥ 90 → `fail`; absent → `info`. Fix hints point at the canonical refresh commands.
 - **`checkSessionCorruption`** — parse the five most-recent `session-summary.json` files under `.harness/sessions/`. All parse → `pass`; some malformed → `warn`; all malformed → `fail`; no sessions → `info`.
 

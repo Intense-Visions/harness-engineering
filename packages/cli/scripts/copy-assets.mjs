@@ -1,5 +1,5 @@
 // packages/cli/scripts/copy-assets.mjs — Cross-platform replacement for `cp -r`
-// Copies ../../templates, ../../agents, and src/hooks/*.js into dist/
+// Copies ../../templates, ../../agents, and src/hooks (scripts and launch-hook.sh) into dist/
 
 import { cp, rm, mkdir } from 'node:fs/promises';
 import { resolve, dirname, basename } from 'node:path';
@@ -21,7 +21,7 @@ const filter = (src) => {
   const name = basename(src);
   if (name === 'node_modules') return false;
   if (name === 'commands' && src.includes('agents')) return false;
-  // Exclude .ts source files from hooks — only .js scripts should be copied
+  // Exclude .ts source files from hooks; the .js scripts and launch-hook.sh ship
   if (src.endsWith('.ts') && !src.endsWith('.d.ts') && src.includes('hooks')) return false;
   return true;
 };

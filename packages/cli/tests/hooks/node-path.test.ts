@@ -25,16 +25,19 @@ describe('recordNodePath', () => {
     expect(recordNodePath(home)).toBe(false);
   });
 
-  it('keeps the record when the running program is not named node', () => {
-    const original = process.execPath;
-    process.execPath = '/opt/other/bun';
-    try {
-      expect(recordNodePath(home)).toBe(false);
-    } finally {
-      process.execPath = original;
+  it.each(['/opt/other/bun', '/repo/node_modules/node/bin/node'])(
+    'does not record %s',
+    (program) => {
+      const original = process.execPath;
+      process.execPath = program;
+      try {
+        expect(recordNodePath(home)).toBe(false);
+      } finally {
+        process.execPath = original;
+      }
+      expect(fs.existsSync(record())).toBe(false);
     }
-    expect(fs.existsSync(record())).toBe(false);
-  });
+  );
 
   it('keeps the record when the running Node.js is too old for the launcher', () => {
     const original = Object.getOwnPropertyDescriptor(process.versions, 'node')!;

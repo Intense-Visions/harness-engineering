@@ -19,7 +19,9 @@ export const NODE_PATH_RECOVERY =
 export function recordNodePath(homeDir: string = os.homedir()): boolean {
   // The launcher accepts only this version and these names; a record it may hold is worth more.
   if (parseInt(process.versions.node, 10) < REQUIRED_NODE_MAJOR) return false;
-  if (!/[\\/]node(\.exe)?$/.test(process.execPath)) return false;
+  if (!/[\\/]node(-?\d+)?(\.exe)?$/.test(process.execPath)) return false;
+  // A project's own `node` dependency must not run the hooks of other projects.
+  if (/[\\/]node_modules[\\/]/.test(process.execPath)) return false;
   try {
     const dir = path.join(homeDir, '.harness');
     fs.mkdirSync(dir, { recursive: true });
