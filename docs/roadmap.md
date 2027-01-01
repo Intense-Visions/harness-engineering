@@ -671,6 +671,50 @@ last_manual_edit: 2026-06-27T12:51:51.967Z
 - **Priority:** —
 - **External-ID:** github:Intense-Visions/harness-engineering#2249
 
+### Persona workflow generator emits one consolidated workflow
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** The persona-workflow generator emits one GitHub Actions workflow per persona, and each one checks out, installs, builds and runs its commands on its own. On a pull request several fire for the same commit and repeat the same work: over one week of this repository's own PR runs (260 runs, 20 commits) two advisory persona workflows each ran `harness scan` for about 10 minutes per commit (275 of 1,285 job-minutes, 21%), and `pnpm build` ran in every one of about 12 jobs (110 job-minutes, 9%). Change the generator to emit one consolidated workflow in which a single job installs and builds once, runs each shared command (scan, validate, check-docs) once, and reports each persona's verdict as its own step or summary line, so an advisory finding for one persona stays visible and attributable. Keep per-persona triggers (paths, schedule) expressible. Done when a PR commit builds once and scans once across all personas, the generated workflows stay fresh under `generate:persona-workflows:check`, and job-minutes per PR commit are reported before and after.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2865
+
+### Reuse the scan graph across CI jobs on the same commit
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** `harness scan` rebuilds the knowledge graph from nothing every time a CI job calls it, and several jobs call it for the same commit. In this repository's own PR runs the scan step averaged 9.8 minutes and ran 28 times in a week across two advisory workflows (275 job-minutes, the largest single step after tests). Give CI a supported way to build the graph once per commit and reuse it: a documented cache recipe keyed on the tree hash plus the graph schema version, and a scan mode that verifies a restored graph against that key and skips the rebuild when it matches (and rebuilds, saying so, when it does not). A restored graph of a different schema version or a different tree must never be served as fresh. Done when a second job on the same commit restores the graph in seconds, the scan output states whether it rebuilt or reused and how many files it examined, and the shipped CI templates use the recipe.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2866
+
+### Ship the CI check and required-review templates as one job with a cached CLI install
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** The shipped CI templates render the harness check and the required-review check as separate workflows, each with its own checkout, dependency install and CLI install. Measured on an adopter's pull requests over one day, each of the two spent about 1.6 of 1.7 minutes on setup and a few seconds on the check itself, and the uncached global CLI install ran 139 times at about half a minute each. On a private repository each job is also billed rounded up to a whole minute, so two workflows cost at least double one. Change the templates so both checks can run as steps of one job with one setup, each keeping its own pass, fail or abstained result and its own required-check name where the adopter needs separate contexts; and ship a setup step (a composite action or documented cache recipe) that restores the pinned CLI from cache instead of reinstalling it. Done when a rendered project runs both checks with one setup, a cache hit installs the CLI in seconds, an abstained check still fails closed, and setup time per PR commit is reported before and after.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2867
+
+### Trim this repository's own pull-request CI
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Over one week of this repository's PR runs (260 runs, 20 commits) pull-request workflows used about 1,285 job-minutes, roughly 64 per pushed commit, and several parts repeat work that the change did not need. `ci.yml` has no change detection, so a docs-only PR runs the full suite on three operating systems, and the `changeset-release/main` branch alone triggered 8 full CI runs in the week. `pnpm format:check` checks the whole repository on every PR commit (2.5 minutes). The test step averages 7 to 11 minutes per operating system (448 job-minutes, 35%) and the Turbo cache hit rate behind it has not been measured; only `ci.yml` restores that cache. macOS jobs waited 9.6 minutes on average for a runner, which makes them the wall-clock long pole. Scope: add a detect-changes job that short-circuits the matrix when nothing testable changed while still reporting every required check; run the format check on changed files on PRs and the whole repository on main; measure and record the Turbo cache hit rate and fix what keeps it low. Open decision, not to be taken without the maintainer: whether macOS and Windows run on every push or only after Ubuntu passes, given that ADR 0075 makes the full three-OS matrix authoritative in CI. Done when job-minutes and median wall time per PR commit are reported before and after and no required check is ever left unreported.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2868
+
 ## Fleet Family — Batch Orchestration
 
 ### issue-fleet — autonomous intake/triage of the open-issue backlog
@@ -870,6 +914,72 @@ last_manual_edit: 2026-06-27T12:51:51.967Z
 - **Assignee:** —
 - **Priority:** —
 - **External-ID:** github:Intense-Visions/harness-engineering#2467
+
+### pr-fleet captures a session landing policy once and applies it
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** In eight weeks of recorded sessions the operator typed a merge authorisation about 44 times, most of them the same standing instruction repeated per PR ("land what is ready", "land anything with the reviews it needs"). `pr-fleet` takes a checked land set at CONFIRM but has no way to hold a standing policy for PRs that become ready later in the session, so it stops at each one. Let CONFIRM capture a session-scoped landing policy in explicit terms (which authors, which paths or labels are excluded, what review and check evidence is required, whether a human change request always blocks), record it as a typed decision, and apply it to every PR that later meets it, re-asking only for PRs outside the policy. The policy never widens itself, expires with the session, and every land made under it is listed in the report with the clause that authorised it. Done when a PR that becomes ready mid-session lands under a recorded policy without a new prompt, and a PR outside the policy still stops for the human. Allow project scope as well as session scope, with an expiry: 11 of 96 formal questions in that adoption asked the same landing scope again in a later run, and a long policy was pasted twice. A project-scoped policy is stored where only a human can loosen it, is shown at CONFIRM each time it is used, and lapses at its expiry.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2871
+
+### Fleet spine names the shared-state hazards between concurrent lanes
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Concurrent fleet lanes share more mutable state than the worktree isolation suggests, and each collision is silent. Observed in real runs: `FETCH_HEAD` is one file per repository, so a concurrent lane's fetch made a 25-file PR diff read as empty, which looks identical to "already merged"; lanes share one scratch directory, so a generic temp filename let one lane's PR body overwrite another's and the PR nearly shipped describing unrelated work; a worktree sweep that removes "clean and fully pushed" trees deleted a just-created lane's tree and a running combined check; a host-managed worktree left unchanged is reclaimed and the resumed lane then runs git in the operator's own checkout; and long runs reached 74 worktrees and 153 GB. `docs/reference/fleet-family.md` does not mention fetch refs, scratch filenames or disk. State these in the spine as rules every member inherits: fetch into a lane-private ref or read diffs through the host API, never `FETCH_HEAD`; lane-unique temp filenames; sweeps run only between rounds and exclude live and resumable lanes by explicit id; a lane whose worktree disappears stops and reports; and a teardown step that reports disk reclaimed. Add a verification step that a PR body matches its own item. Done when the spine and each member state the rules and a two-lane fixture test proves the private-ref and temp-name rules hold.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2875
+
+### Fleet lanes survive usage limits with report-first writing and a calibrated budget
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Unattended runs were ended by the account usage limit, not by the fleet's own budget envelope, at least eight times in one adoption, and lanes killed mid-run lost their reports: one sweep lost all 20 first-wave agents and later 3 of 4. Where lanes had been told to write the report skeleton first and append after each item, the reports of killed lanes survived. Separately, `harness fleet budget-check` read about 1.6 times the operator's real usage meter on one run and lagged far behind it on another, so a run was stopped early with budget left and another ran into the hard limit. The fleet spine says nothing about usage limits. Make report-first writing and commit-per-wave a spine rule, persist lane briefs under `.harness/` so a run can resume after a reset, let the operator supply their real usage percentage so `budget-check` rescales its envelope, label its output as a pacing proxy, and require any stop "for budget" to say which number it is based on. Also accept an explicit spend or deadline target so a run keeps taking rounds until the target instead of winding down after one. Done when a lane killed mid-run leaves a usable partial report, a resumed run picks up from persisted briefs, and `budget-check` accepts a calibration input.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2876
+
+### pr-fleet verifies the combined tree before a landing burst
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Each PR being green against its own base says nothing about the set landed together. In one adoption a PR that was green on every check against an old base merged 90 minutes later and broke the default branch; a burst of merges cancelled 9 of 10 default-branch CI runs, so nothing verified the result; and where 13 heads were merged into one throwaway tree and verified before landing, the check took about ten minutes and caught the collisions. `pr-fleet` enforces base freshness and a SHA-pinned merge per PR but has no check of the land set as a whole, and the planned speculative merge queue depends on several other rows. Add the cheap version now: before landing more than one PR, merge the authorised set into a scratch tree at the current base, run the project's verify there, drop and report any PR whose removal makes it green, and after the burst confirm one completed default-branch run on the final commit. Also re-read mergeability after each land instead of trusting a value read before the previous merge. Done when a two-PR fixture that is green apart and red together is caught before either lands, and the report names the final verified commit.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2879
+
+### Session status view and a closing line that names the next human action
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** In eight weeks of recorded long-running sessions the operator's most frequent typed messages were not corrections but scheduling: "what's next?" about 48 times, a status request about 39 times, a nudge to keep going with budget left about 37 times, and a typed confirmation of an out-of-band step (a secret set, a token added, a console setting changed) about 37 times. The agent ended turns with a summary and no single next action, had no view of what was in flight, and could only learn that a human step was finished by being told. Add three things shared by autopilot and the fleet family. A closing contract: every turn that stops ends with one line saying what the human must do next, if anything, and what continues without them. A session status command and tool that lists lanes, open PRs, pending decisions and what is blocked on the human, with a short resume brief on re-entry after a gap. And a human-step primitive: the agent posts a checklist item with a probe it can run itself (does the secret resolve, does the setting read back) and polls the probe instead of waiting for a chat message. Done when a stopped fleet turn names exactly one next human action or says none is needed, status lists blocked-on-human items, and a human step completes on its probe with no typed confirmation.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2894
+
+### Generated lane brief with command rules for isolated worktrees
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Every fleet run hand-writes the instructions its lanes need, and what it writes misses the things that fail most. In 740 subagent transcripts from one adoption, 76% of prompts pointed at a brief file written for that run (32 different brief names), yet only 18% of prompts stated a commit, 10% a verification command and 37% the worktree. The largest single source of agent errors, 58% of all flagged tool errors and 63% of subagent Bash errors, was the host's worktree-isolation guard refusing a command: about 2,144 refusals hitting 305 of 326 isolated subagents, with 188 of 664 commits and 127 of 730 pushes refused. The triggers are command shapes: a runtime PATH or version-manager prefix in the same command as git (present in 14.5% of all Bash commands), changing directory and running git in one command, sourcing an env file, command substitution and loops. No harness skill or guide mentions the guard. 438 of 740 subagents ran a dependency install and 310 copied an env file from the main checkout. Add a brief generator the fleet members and `harness-parallel-agents` call: from project config it emits the lane's base commit, worktree path, one-time bootstrap (install, env, runtime on PATH so no per-command prefix is needed), the project's verify commands, the report schema, and the command-shape rules for isolated lanes. Document those rules in `docs/guides/agent-worktree-patterns.md` and the fleet spine. Done when a fleet fixture dispatches lanes from a generated brief containing a pinned commit and verify command, and the guide lists the refused command shapes.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2919
 
 ### Budget governor for unattended dispatch
 
@@ -1102,6 +1212,50 @@ last_manual_edit: 2026-06-27T12:51:51.967Z
 - **Priority:** P2
 - **External-ID:** github:Intense-Visions/harness-engineering#1971
 
+### Away mode: ask everything up front, keep working, and queue the rest
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Leaving an agent to work unattended does not work today. After nine messages of the form "I'm away, keep going" in one adoption, the agent stopped within 48 minutes in six, and there were 13 stalls of four hours or more on a single pending question. Median run length between human inputs was under a minute in six of eight weeks. Add an away mode started by the human with a return time and a scope. Before the human leaves, the session looks ahead over the queued work, collects every question it can foresee into one batch with a recommended default for each, and lists the actions it will not take without them. While away, a blocked item is parked with its question and the next independent item starts; reversible judgment calls take the default and are logged; irreversible actions and gates are queued, never taken. When the queue runs dry it pulls the next ready item within the declared scope and budget. On return the human gets one screen: what finished, decisions taken with their defaults, questions waiting in order of what they unblock, and what was not attempted. Away mode does not raise autonomy; it only changes what happens after a stop. Done when a fixture queue with one blocked and two independent items finishes the two, parks the first with its question, takes no irreversible action, and produces the return report.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2938
+
+### Approvals dismissed by a base-branch sync can be re-approved on proof
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Branch protection that dismisses stale approvals also dismisses them when the only new commits are merges of the base branch. In one adoption this caused 279 dismissals, rising from 39 pull requests in one month to 125 three months later; 216 were re-approved after a median of 1.3 hours and 63 never were, for about 2,861 pull-request hours of waiting, and every pull request with four or more review rounds had at least one. Reviewers wrote the proof by hand. Review attribution already recognises clean base merges. Expose it: `harness review-delta --pr <n>` compares the approved commit with the current head and reports either that every commit since is a clean merge of the base with the change itself identical (same patch identity), or exactly which files and hunks differ. `pr-fleet` posts that statement when it asks for a re-approval and prefers sync methods that do not dismiss one. It never approves on anyone's behalf. Done when a fixture branch with only clean base merges is reported as unchanged, one with a conflict resolution lists the resolved hunks, and an approved commit missing from history is reported as unprovable.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2941
+
+### Code review of a pull request runs in its own temporary worktree
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Standalone review assumes the working tree is the change under review. Reviewing someone else's pull request from a shared clone therefore skips the mechanical phase or reviews the wrong tree: ten reviews in one adoption said the phases were performed by hand, giving reasons such as needing a checkout or stale build output. Accept a pull-request number: fetch its head into a temporary worktree, run the readiness probe, execute the mechanical phase and the review there against the pull request's own base, write the receipt where the gate expects it, and remove the worktree afterwards whether or not the review succeeded. Never run a fork's install scripts or hooks without an explicit opt-in. Done when a fixture pull request is reviewed without changing the caller's branch or files, the receipt passes its gate, and an interrupted run leaves a worktree the next run cleans up.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2944
+
+### Test fleet finds and proves gaps by mutation, not only coverage
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** `test-fleet` ranks under-covered areas and verifies by a coverage increase. One adoption had 95 to 100% coverage in every package, so that queue was empty, yet targeted mutation rounds found 30 surviving mutants, several real defects and three security questions. The same record shows why judgment alone is not enough: of 65 sampled "this test cannot fail" findings, 1 was real and 55 were false. Add a mutation queue: for recently changed, high-risk files, generate a bounded set of mutants, run only the tests that reach them, and rank survivors. The unit of proof becomes "this new test kills the named mutant, and it ran". Use the same mechanism to confirm a `test-craft` finding that a test cannot fail before it is reported with high confidence. Add a rubric for tests that match production source text instead of running it, which were 12 of 186 sampled files and the audit's single real vacuous test. Bound the run by time and mutant count and report how many were not tried. Done when a fixture with full coverage and one assertion-free path yields a survivor, a new test is accepted only if it kills it, and an unconfirmed finding is labelled so.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2954
+
 ## v5.0 — Enforcement Hardening
 
 ### Audit and cap the pre-commit --skip list
@@ -1236,6 +1390,193 @@ last_manual_edit: 2026-06-27T12:51:51.967Z
 - **Priority:** —
 - **External-ID:** github:Intense-Visions/harness-engineering#1469
 
+### Phase verification builds and tests the consumers of what changed
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Across 48 recorded autopilot sessions in one adoption, phase verification never failed (95 of 95 passed), integration never failed (69 of 69) and `check-phase-gate` passed 64 of 64 at a median of one millisecond, while a real application build at final review caught a package-boundary break that five phase gates had passed. A gate that has never produced a negative is not evidence. Make the phase-level verify step run the build, typecheck and tests of every package that depends on a changed package (not only the changed one), make `check-phase-gate` report what it examined and abstain when that is nothing, and record per session how often each gate has failed so a gate that never fails is surfaced. Done when a seeded break in a dependent package fails phase verification, the phase gate prints its denominator, and a session report shows pass and fail counts per gate.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2870
+
+### One exceptions ledger whose expired entries fail validate
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Temporary softening becomes permanent when nothing reads the expiry. In one adoption the harness CI job stayed `continue-on-error` for six months, a `--skip` outlived the expiry written beside it, all five entries in `.harness/config-overrides.json` had expired and were still in the file, and a step-level `continue-on-error` showed a failing review with two blocking findings as green. `protect-config` already ignores an expired override, and this repository gates its dependency-audit register, but there is no general ledger for skipped checks, known-red gates, soft-gated CI steps or quarantined tests, and nothing reports an entry past its date. Define one exceptions ledger (what is excepted, owner, tracking issue, expiry, reason), have `harness validate` fail on an expired or malformed entry and warn ahead of expiry, give soft gates a dated promotion plan in the same ledger, and add a strict mode that runs with every exception lifted to show what they hide. Done when an expired entry fails validate with the entry named, a skip or soft gate without a ledger entry is reported, and `--strict` prints the findings the exceptions currently suppress. Include test quarantine: an entry for a parked test needs an issue and an expiry of 90 days or less, closing the issue while the test is still parked fails, and the entry is released when the test passes unparked. In one adoption 75 tests were parked in ten weeks and stayed so for a median of about 33 days. Credentials with a known expiry fit the same ledger and open a rotation issue before the date.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2874
+
+### Entry points accept globs and ship framework presets
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Entry points in `harness.config.json` are literal paths and are never globbed, so a framework that routes by file convention has to list every route by hand. One adoption hand-listed about 230 route files and kept adding more; each route that was missed made everything reachable only from it look dead, and correcting the list took the dead-code count from 3,171 to 902. A detector that is wrong that often stops being read. Let entry points be glob patterns, and ship presets for the common file-routed frameworks (route, page, layout and handler files; test and story files; config files loaded by name) that `harness init` selects from the detected stack. Report how many files each pattern matched, and warn on a pattern that matches none. Done when a file-routed fixture project reports no route file as dead with a preset and no hand-listed paths, and the entry-point resolution prints its match counts.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2878
+
+### Hooks self-test and tell a strengthening edit from a weakening one
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Hooks fail in two silent ways and one loud one. Silent: a hook that is installed but cannot fire (a missing hook directory in a fresh worktree, so a push runs nothing and prints nothing), and a hook that fires on the wrong tree (git passes the git directory but not the work tree, producing dozens of blocking findings that a direct run does not show). Loud: `protect-config` blocks by file basename in both directions, so in one adoption it stopped three edits that made a config stricter, including registering a new lint rule, and the no-verify block was routinely sidestepped by disabling the hook runner entirely. Add `harness hooks self-test` (also run by `harness doctor`) that proves each installed hook fires and blocks on a known-bad input and passes a known-good one, and that refuses to report healthy when the hook directory is absent. Give `protect-config` a human-approved, logged edit path and let it pass an edit that only adds rules or raises severity. Give the no-verify block a sanctioned, logged, expiring skip so bypasses are recorded instead of hidden. Done when self-test fails on a worktree with no hook directory, a rule-adding config edit passes, and every bypass appears in one log. The configuration guard also covers only the edit tools: one project's learnings log records overwriting the linter configuration with a shell heredoc as the standard way around it. Cover shell redirects and in-place edits of protected files with the same strengthening-or-weakening test.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2881
+
+### Branch protection and code owners declared in the repository and checked for drift
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** The checks a project runs and the checks it requires drift apart, and nothing in the repository shows it. In one adoption only 2 of about 37 pull-request checks were required for most of the project, more than half of merged PRs had no approving review, 64 of 100 consecutive merges were unreviewed at one point, and a fleet round read approvers from a stale local owners file and framed a non-required red check as blocking eleven PRs. The `ci-required-review` template renders one ruleset, but there is no declared source for the whole protection policy and no comparison with what the host actually enforces. Let `harness.config.json` declare the intended policy (required checks, required reviews, who may bypass, owners for the gate and policy files themselves), add `harness check-protection` to diff it against the live host settings, exit with the abstain code when the settings cannot be read, and have `pr-fleet` read live protection instead of local files. Flag any check that runs on every PR, has never been required and has no exceptions-ledger entry. Done when a removed required check or an unowned gate file is reported as drift, and the command abstains rather than passes without host access.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2882
+
+### Init baselines every check so only new findings turn it red
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** A check that is red from its first run is ignored as surely as one that cannot fail. In one adoption's usage log `check-docs` failed 30 of 30 runs, `cleanup` 26 of 26, `check-perf` 11 of 11, `check-arch` 6 of 6 and `check-security` 24 of 28; `harness validate` failed every run for five separate months; across 71 maintenance runs nothing was fixed and no PR was opened while the reported counts sat in the thousands; and a CLI upgrade that began scanning one more file type flipped `ci check` from passing to failing with no way to baseline the new findings. Make `harness init` and `harness update` record a baseline for every check that supports one, so that existing findings are a counted, shrinking debt and only a new finding fails; give every remaining check a ratchet; print "N baselined, M new" on each run; and when an upgrade widens what a check scans, offer the baseline update explicitly instead of failing. Done when a freshly initialised project with pre-existing findings passes every check, a single new finding fails the relevant one, and an upgrade that widens a scan reports the new findings as baseline candidates. Documentation coverage is the clearest case: `check-docs` was red, set to advisory or given a zero threshold in all five other projects measured (red in 60 of 65 local runs) because its default of 80 is far above any first measurement and its metric counts links from documentation, not comments in code. Baseline the threshold at the measured value and ratchet it, and print what the metric counts whenever it fails. Architecture volume has the opposite defect: gating on the repository-wide sum of module size and dependency depth made every pull request need an allowance (40 allowance changes in 211 commits, two red default-branch runs because allowances were keyed by branch), so gate those per module and fold an allowance into the baseline on merge.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2886
+
+### Review flags fixtures written alongside the code they test
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** A test double that the author of the change also wrote proves only that the code agrees with its author. Across 212 bug reports in one adoption that stated why the defect went unnoticed, the most common reason (about 46, 22%) was that tests passed against a fixture, mock or local runner that differed from the live system: a payload shape guessed instead of recorded, a mock that accepted what the real service refuses, a path never run end to end before being called done. Green CI did not help: of 45 PRs later named as introducing a bug, 30 had a green head commit and 26 were approved. Neither the review nor the TDD skill asks where a fixture came from. Add fixture provenance as a first-class review item: a fixture or mock for an external contract records its source (recorded from a live response on a date, generated from a schema, or hand-written); the review pipeline flags any external-contract fixture created or reshaped in the same change as the code that consumes it and hand-written; `harness-tdd` and `test-craft` prefer recorded or schema-derived doubles; and outcome evaluation requires evidence of one run against the real dependency for a path that crosses one. Done when a change adding both a client and its hand-written response fixture draws a finding, and a recorded fixture with provenance does not.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2890
+
+### Review checks the claims a change makes in prose against the code
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** The largest named class of finding in a 316-PR review sample was prose that asserts something the code does not do: a comment citing a test that does not exist, an ADR describing a guard that is not there, a PR description claiming coverage the diff lacks. It accounted for 42 of 473 blocking review items and the largest share of three independent reviewers' threads, and it is the class an agent author produces most readily, because the prose and the code are written by the same pass. These claims are mostly checkable without judgment. Add a claim-verification step to the review pipeline's mechanical phase: extract checkable claims from changed comments, docs, ADRs and the PR description ("test X covers this", "guarded at file:line", "validated by function Y", "no callers remain", "flag defaults to off"), resolve each against the tree at the reviewed head, and report each as verified, false or unresolvable, with false claims blocking. Feed the unresolvable ones to the reviewers as questions. Done when a fixture change whose comment cites a non-existent test and whose description claims a guard at a line that has none yields two false-claim findings, and true claims yield none.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2891
+
+### ci check gets a diff-scoped PR mode, verdict-first output and a memory bound
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** `harness ci check` could not become a required check in a large adopter repository, so it stayed advisory for six months. Measured there: the step took a median of 343 seconds and 508 at the 90th percentile on push; the dependency, entropy and performance dimensions each took 400 to 500 seconds; each log ran to about 27,000 lines with the verdict cut off; the dependency pass ran out of memory at the default heap; and the findings were thousands of lines about files the PR did not touch. The adopter skipped five of nine dimensions on PRs, wrote a wrapper to print the verdict first and raised the heap to 6 GB. `harness validate` already has changed-surface scope; `packages/cli/src/commands/ci/check.ts` offers only `--skip`, `--fail-on` and `--stage`. Add `--base <ref>` / `--changed` that restricts the repo-wide dimensions (arch, deps, entropy, perf, docs) to findings introduced by or touching the diff while still reporting the whole-repo count as context; print the verdict and per-dimension counts first and write a step summary when running in CI; cap printed findings with a stated remainder; bound memory in the dependency pass; and ship a PR preset in the CI template with the full run left to push and schedule. Done when a PR run on a large fixture finishes within a stated budget, reports only diff-attributable findings as failures, and the first screen of output states the verdict.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2897
+
+### Soft gates record their true verdict and expire
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** The shipped CI templates introduce a check as advisory with `continue-on-error`, which turns a failing job into a green run and leaves no record of the real result. In one adoption `harness ci check` failed at the job level on every sampled default-branch push for four months (33 of 33) while about 1,230 runs showed green, and the cause never changed: an architecture regression against a frozen baseline. The required-review job had the same shape, with a failed gate step inside 6 of 40 sampled green runs. The check was introduced as "non-blocking during bake-in" and was still advisory 185 days later. Replace the pattern with a soft-gate mode the CLI owns: the command always exits zero in soft mode but publishes its true verdict as a separate check run or commit status and in the step summary, keeps a count of consecutive red verdicts on the default branch, carries a declared end date after which soft mode refuses to run without renewal, and feeds the exceptions ledger. Update both templates to use it and remove job-level `continue-on-error`. Done when a soft-gated failing check shows a red advisory status alongside a green run, the streak is visible, and an expired soft gate fails with a message naming the renewal step.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2898
+
+### no-circular-deps detects cycles, and every shipped lint rule has a can-fire fixture
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Bug. `@harness-engineering/no-circular-deps` (`packages/eslint-plugin/src/rules/no-circular-deps.ts`) cannot report a cycle in an ordinary TypeScript workspace: it keys files from `/src/` onward so files in different packages collide, it does not resolve extensionless imports, and its result depends on the order ESLint visits files with no state carried across runs. An adopter turned the rule off, recorded the exemption as "while it cannot detect cycles" and wrote its own import-cycle script; a fix proposed upstream was closed without merging. A rule that is enabled and never fires is worse than no rule, because it is counted as coverage. Fix the rule (resolve extensions and index files, key by package-qualified path) or retire it in favour of a graph-based cycle check in `harness check-deps`, which already has the import graph. Then add a release gate for the plugin: every shipped rule has a fixture that must produce at least one report and one that must produce none, run against a multi-package workspace layout, and `harness validate` warns on an enabled rule that has produced zero reports and fails its planted case. Done when a two-package fixture with a cycle is reported, and the plugin's test suite fails if any rule lacks a firing fixture.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2899
+
+### Ship the CI health alarm to adopters and count runs that never ran
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** This repository watches its own default branch with `scripts/main-health-check.mjs`; adopters get nothing, and the evidence from one adopter's 160,233 workflow runs says they need it more. Its integration branch's main CI was red 40% of the time, with one red stretch of 113 hours during which 92 pushes landed. A third of commits on one default branch and over half on the other never received a completed run, although the workflow was configured not to cancel in-progress runs, because a queued run is still dropped when a newer one arrives. One scheduled workflow failed 145 of 145 runs over five months and eight others had streaks of 10 to 167; 35 commits exist only to fix a job that had been red for a long stretch or had never succeeded. And 83% of all recorded failures were runs that never executed a job: a bot-opened PR whose runs waited for approval and expired, which moved the apparent PR failure rate from 3.4% to 26%. Ship the alarm as a template covering every default-branch and scheduled workflow: unhealthy on N consecutive decisive reds or no success in a window, reporting pushes landed while red and commits with no decisive run. Fix the decisive-run rule here and in the template to exclude zero-job and approval-expired runs as "never ran" alongside cancelled and skipped. Have the workflow audit flag PRs opened with a token that cannot trigger runs, concurrency groups that drop default-branch commits, and scheduled workflows with no alarm. Done when the template raises one tracking issue for a red scheduled job and the health script abstains on a history of zero-job failures.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2903
+
+### review-ci prints its findings and abstains on an empty diff
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Two gaps in `harness review-ci` beyond the open report that a floor-only run with nothing examined returns approve. First, the command reports counts and not findings: `summarize()` in `packages/core/src/review/ci/orchestrator.ts` emits totals only, so a failing run reads "findings: 1 (blocking: 1)" with no file, line or message. An adopter wrote a 500-line script to render the findings and, before that, merged a PR with a red review check because nobody could see what it objected to; reviewers then told authors the red check was a false positive in 14 sampled PRs. Second, an empty diff and a requested tier that did not run are both reported as a clean approval. Print each blocking finding (rule, file, line, message, and how to suppress with a reason) in the log and the step summary by default; when the requested model tier did not run for any reason report `skipped: true` for that tier and exit with the abstain code unless the caller passed an explicit floor-only flag; treat an empty or unresolvable diff as an abstention; and add a policy setting under which the mechanical floor can object but cannot clear. Done when a failing run shows the finding text, a run with no credential exits with the abstain code and says which tier was skipped, and an empty diff does not approve.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2904
+
+### Layer and forbidden-import checks resolve workspace packages by default and print what they examined
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** In a pnpm or npm workspace most cross-package imports are bare package specifiers, not relative paths. With `deps.resolveWorkspacePackages` off by default, `harness check-deps` resolves only relative imports, so the layer and forbidden-import rules examine almost none of the edges that matter and report success. An adopter found that `check-deps` had been ignoring its `forbiddenImports` and wrote a 730-line boundary script to replace it; earlier it had found the generated ESLint `from` patterns never matched a single import. A separate case of the same blindness: a text-matching import scanner missed multi-line import statements, leaving 830 edges invisible. Turn workspace resolution on automatically when a workspace is detected; have `check-deps`, `check-arch` and the generated lint rules print the number of files, import edges and rules examined, and how many edges were unresolved; exit with the abstain code when a configured rule matched zero candidate edges; and test the import extraction against multi-line, type-only, dynamic and re-export forms. Done when a workspace fixture with a forbidden cross-package import fails with defaults, a rule that matches nothing is reported as examining nothing, and the extraction fixture covers the listed syntactic forms.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2905
+
+### Deterministic check for CI gates that cannot fail or never start
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** The same defect was rediscovered in five separate months of one adoption: a CI gate that is wired so it cannot produce a red. One audit found eight across 4,992 job rows, including a test job on the default branch that replayed 23 cached tasks and executed zero tests, a test glob that matched no files and exited zero, a linter run with its auto-fix flag in CI, a build script that was an `echo`, and a ratchet that passed on zero inputs. The adopter wrote 24 scripts to guard its own wiring (does the gate dispatch, does it reach files, does it fail closed, do the required-check names match real jobs) and two sirens for PRs that received no runs at all, after two PRs sat 19 hours with nothing running. Fifteen bug reports trace to a workflow that never started and eleven to a cache serving a green for work that did not run; 226 fix commits describe a check that passed without checking. `harness-workflow-audit` is an on-demand judgment skill and checks none of these mechanically; the planned gate-cavitation row is broader and unbuilt. Add `harness check-workflows` with deterministic rules: `continue-on-error` or `|| true` on a gating step, job-level conditions or path filters that skip the real step while reporting success, test commands whose glob matches nothing, fix-mode linters, cache-restored test tasks with no execution, ratchets with no input, required-check names that match no job, and expected workflows that produced no run for a recent commit. Add the same rules to `check-harness-strength`. Done when each pattern in a fixture workflow set is reported and a clean set passes. Re-scoped by the toolkit's own history: fixes to checks that pass without checking do not converge when made one at a time (33 such issues in one month, still 7 and 8 in the two months after; the abstention exit code is used in 13 of 149 command files). So also make the property structural: one result type for every check, MCP tool and collector that requires the count examined and distinguishes pass, fail and abstained, with a test that no command returns a pass on an empty input. Add the workflow hazards recorded since: a frozen pull-request base commit used as the diff base; consumers of a path filter that skip when the filter job itself fails; a branch filter that leaves stacked pull requests with no checks; a missing ready-for-review trigger; a failed diff hidden by a pipe; renames hiding a moved file; a review-triggered run creating a second check of the same name; automation pull requests that start no checks; step-level continue-on-error shown as green; and cached test results replayed as a run.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2906
+
+### Traceability reports unparsed and unresolved requirement tags
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Bug. Requirement annotations fail silently in two ways. A malformed `@req` tag does not match the ingest pattern in `packages/graph/src/ingest/CodeIngestor.ts` and is skipped with no report, and an unresolved one is only a console warning; one adopter found 70 malformed tags that had been counted as nothing. And because traceability shares `analysis.exclude` with the other scanners, a project that excludes test files from analysis also removes them from tag scanning, so annotations on tests never link and coverage reads lower than it is. The adopter wrote its own annotation checker. Have `harness traceability` and the `check_traceability` tool report, with counts: tags found, tags parsed, tags that look like a requirement tag but did not parse (with file and line), tags that parsed but resolve to no requirement, and requirements with no tag. Give traceability its own include scope that covers test files regardless of the analysis exclude. Exit with the abstain code when zero tags were examined. Done when a fixture with one malformed and one unresolved tag reports both with locations, and a tag in an excluded test file links.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2908
+
+### Suppression census tracks everything switched off and when its blocker closed
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Gates get turned off and rarely come back, and most of it is never recorded anywhere a ledger could read. Over eight months in one adoption `continue-on-error: true` grew from 2 occurrences to 72 across 69 workflows, inline lint suppressions from 403 to 916, and skipped or fixme-marked tests from 11 to 105; no commit subject in 8,014 contains "re-enable". Of the gate-disables traced by hand, three were undone and five were still off at the end, two of them citing upstream defects that had since been fixed. An audit of skipped tests found 41 switched off through six different mechanisms, and about 21 of 37 parked tests cited a blocker that had already merged. The exceptions ledger covers recorded exceptions with a date; this is the census of unrecorded ones and the second expiry condition. Add a signal that counts, per run and over time: soft-gated workflow steps, `--skip` flags and disabled dimensions in CI commands, inline lint and type suppressions, skipped, todo and quarantined tests by mechanism, and lint rules set to off. Report the trend and the net change per PR in the pre-merge brief. For every suppression that cites an issue or PR, check whether that reference has closed and list it as ready to remove. Done when a fixture PR adding a suppression shows a positive net change, and a skip whose cited issue is closed is listed.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2912
+
 ### Risk-tier the review gate instead of reviewing uniformly
 
 - **Status:** planned
@@ -1273,7 +1614,7 @@ last_manual_edit: 2026-06-27T12:51:51.967Z
 
 - **Status:** planned
 - **Spec:** —
-- **Summary:** Per-change human oversight has an arithmetic ceiling. At the throughput a single operator already sustains, skimming every pull request at five minutes each consumes over three hours a day before any work happens; at twice that rate it exceeds a working day. Every review-side item on this roadmap — `risk-tiered-review-gate`, `pre-merge-brief` — reduces the volume a human reads, but the model stays "a person looks at changes." The next model is "a person declares constraints and the machine proves conformance": acceptance criteria, invariants, forbidden transitions and risk classifications authored once per surface, enforced on every change, with human attention spent on *changing the policy* rather than on reading diffs. Build: a declarative policy surface per repository, versioned and reviewable like code; mechanical conformance checks bound to it; and an escalation path that surfaces only changes the policy cannot adjudicate. Prerequisite for any operating point where nobody can read the day's output.
+- **Summary:** Per-change human oversight has an arithmetic ceiling. At the throughput a single operator already sustains, skimming every pull request at five minutes each consumes over three hours a day before any work happens; at twice that rate it exceeds a working day. Every review-side item on this roadmap — `risk-tiered-review-gate`, `pre-merge-brief` — reduces the volume a human reads, but the model stays "a person looks at changes." The next model is "a person declares constraints and the machine proves conformance": acceptance criteria, invariants, forbidden transitions and risk classifications authored once per surface, enforced on every change, with human attention spent on *changing the policy* rather than on reading diffs. Build: a declarative policy surface per repository, versioned and reviewable like code; mechanical conformance checks bound to it; and an escalation path that surfaces only changes the policy cannot adjudicate. Prerequisite for any operating point where nobody can read the day's output. Adopter evidence: required per-change approval degrades into bursts. One reviewer gave 615 approvals in eight months, a third of them within a minute of another and none with an inline comment; one burst covered 16 pull requests and 5,796 lines in 21 seconds, and the operator typed a merge authorisation about 44 times in eight weeks. Generalise standing delegation: any approval given repeatedly with the same answer becomes a proposed policy clause with its scope, evidence requirement, exclusions and expiry, which the human accepts once; each use is logged against the clause. Label an approval backed only by a receipt as such, report approvals per minute against lines changed, and route a random sample to real reading (`statistical-audit-sampling`) so the policy is itself audited.
 - **Blockers:** —
 - **Plan:** —
 - **Assignee:** —
@@ -1284,7 +1625,7 @@ last_manual_edit: 2026-06-27T12:51:51.967Z
 
 - **Status:** planned
 - **Spec:** —
-- **Summary:** Measured on a dogfood consumer, the merge gate runs a median of **21.4 minutes**. At an operator's current rate that is tolerable; at double it, the same gate implies well over a dozen gate-hours of compute per person per day. Parallelism hides the latency but not the cost, and the cost is paid per change — so test-suite execution as the primary correctness mechanism becomes the binding constraint on throughput long before authoring does. Build the complement: correctness established by construction rather than by running everything. Stronger types and exhaustiveness at boundaries, contracts and invariants on the paths that matter, property-based and specification-derived tests replacing hand-enumerated cases, and a tiered gate where the cheap conformance layer runs on every change and full execution runs once per merge train. The goal is a verification cost curve that flattens as change volume rises, instead of tracking it linearly.
+- **Summary:** Measured on a dogfood consumer, the merge gate runs a median of **21.4 minutes**. At an operator's current rate that is tolerable; at double it, the same gate implies well over a dozen gate-hours of compute per person per day. Parallelism hides the latency but not the cost, and the cost is paid per change — so test-suite execution as the primary correctness mechanism becomes the binding constraint on throughput long before authoring does. Build the complement: correctness established by construction rather than by running everything. Stronger types and exhaustiveness at boundaries, contracts and invariants on the paths that matter, property-based and specification-derived tests replacing hand-enumerated cases, and a tiered gate where the cheap conformance layer runs on every change and full execution runs once per merge train. The goal is a verification cost curve that flattens as change volume rises, instead of tracking it linearly. Adopter evidence for the by-construction half: in one eight-month adoption, single defect classes were fixed site by site for months because nothing made the wrong form unwritable. Missing tenant scoping drew about 167 fix commits, day-boundary handling 49, and a failed read shown as empty 24; authorisation and tenancy gaps were the largest named bug class (112 of 900 reports) and most were found by late security sweeps. Each was a call an author could simply omit. Extend this row with generated constructs: from the same configuration that today generates lint rules, generate the small typed primitives that remove a class (a data-access helper that does not compile without a tenant argument, a route or handler wrapper that requires a declared access gate, a clock and day-boundary type that replaces raw dates, a result type that distinguishes empty from failed), plus the lint rule that forbids the raw form outside the primitive. Detection after the fact (the route access inventory row) becomes the fallback for code that predates the primitive. Done, for this half, when a fixture project adopting a generated primitive cannot compile the omitted-argument form and the raw form is reported by lint.
 - **Blockers:** Pairs with `policy-level-human-control` — the policy surface is what the conformance layer checks against
 - **Plan:** —
 - **Assignee:** —
@@ -1577,6 +1918,72 @@ last_manual_edit: 2026-06-27T12:51:51.967Z
 - **Priority:** P3
 - **External-ID:** —
 
+### Fix and standalone reviews carry a provenance stamp, and stamp coverage is reported
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** The review provenance stamp renders only from an autopilot session, so any change made another way cannot carry one. In the toolkit's own repository, none of the 46 human pull requests merged in the ten days after the stamp shipped had one, 472 of 1,167 human pull requests are fixes that never pass through autopilot, and 6% have any platform review. The mechanism built to show that a review ran is absent from the changes most likely to need it. Let `harness review-provenance render` accept a standalone review directory and produce the same block with one `standalone` row, gated and parsed by the same code, stating plainly that it covers one review and no phases. Have `harness-code-review` and the fix-oriented skills place it in the pull-request body. Add `harness review-provenance coverage`, which reports the share of merged pull requests carrying a readable stamp over a period, by kind of change, with its denominator and with unreadable stamps counted separately. Done when a standalone receipt renders and parses back, a failed gate shows on it, and the coverage report on a fixture set counts stamped, unstamped and unreadable correctly.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2943
+
+### The published package is installed and exercised before and after every release
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Maintainers run the build output of the current commit; adopters run the package from the registry. Workflows in this repository call the built output 46 times and the installed package once, for its version, help and imports, so packaging, version-pin, upgrade and fresh-project defects reach adopters unseen: 37 of 85 environment-class bugs were reported by people outside the primary authors, a higher share than for bugs overall, and 89 of 120 releases were followed by another within 48 hours. Add a job that packs the packages as they would be published, installs them into empty fixture projects (a single-package repository, a workspace, a non-JavaScript project, and Windows), then runs initialisation, a first commit through the generated hooks, validation, the CI check and an upgrade from the previous release. Run it before publishing and nightly against the registry version. Each step reports what it examined, so an empty pass fails. Done when a package with a missing file, a hook that cannot launch, or a template pinned to an old version turns the job red.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2948
+
+### Every configuration key and command flag has a reader
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Twenty-two issues in the toolkit's history have the same cause: a configuration key or flag is accepted, validated and documented, and nothing reads it. Five were negated flags whose parsed name differs from the one the command checks. The user sets it, sees no error, and gets the default. Add a test that enumerates every key in the configuration schemas and every declared command option and requires each to have a reader in source, with an explicit list of accepted exceptions carrying a reason; cover negated flags by asserting the parsed value changes. At run time, warn on unknown configuration keys with the closest known name instead of dropping them, and have any command that rewrites a file refuse when the input holds keys it does not know: a stale build silently removed 116 lines from a generated file this way. Done when adding an unread key or flag fails the test, a misspelt key produces a warning that names the right one, and a rewrite of a file with an unknown key stops without writing.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2949
+
+### Skill dependencies resolve and tests bundled with a skill are run
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** `depends_on` in a skill is a plain list of strings that nothing resolves, so a dangling name passes both `harness skill validate` and `harness validate`; one project built its own workflow and tool to catch it. Scripts and tests that ship inside a skill are equally unwatched: one skill carried 24 tests that no runner reached, 7 of 32 local skill directories in the same project held 83 tests, and this toolkit has had the same defect. Resolve every dependency against the merged catalogue (project, installed and bundled) and fail on an unknown name or a cycle. Discover test files under skill directories, report any that no configured test command reaches, and have skill authoring require a run command when a skill bundles scripts. Done when a dangling dependency and a cycle each fail validation with the skill named, and a bundled test outside every runner's reach is reported.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2950
+
+### Commands that read a remote list say when the list was cut off
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Bug. `harness rollback` decides whether a later merge depends on the change being reverted by listing merged pull requests with a limit of 100 and treating the result as complete (`packages/cli/src/rollback/io.ts`). A busy repository merges more than that in a few days, so a dependent merge can be missed and a revert proposed as clean. The roadmap tracker adapter reads milestones the same way, one page of 100. The rule adopted elsewhere is that a list which fills its limit is an abstention. Page until the target date is passed or the list ends; where a hard cap is kept, return a truncated marker that callers must handle, and have rollback classify as not ready with that reason. Sweep the other `gh` and REST list calls for the same shape. Done when a fixture with more than 100 later merges finds the dependent one, a capped list makes rollback refuse with the reason, and milestones past the first page resolve.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2951
+
+### Shipped code and skills do not assume this repository's own layout
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Defaults written for this repository fail quietly elsewhere: its decision-record directory, a `src/index.ts` entry point, a workspace task runner, one token file path, a single default branch, and one language. Reporters outside the primary authors filed 44% of environment-class bugs against 30% of all bugs. Add a lint over shipped source, templates and skills that flags literal paths, package names, branch names and task-runner commands which exist in this repository and are not read from configuration, with a reasoned allow list, and run the core commands against fixture projects of other shapes (single package, other languages, documentation-heavy, no default `main`). A command that finds nothing because of a layout assumption must say what it looked for. Done when a new hard-coded repository path in a shipped skill fails the lint and each fixture shape gets a result or an explicit abstention from every core command.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2953
+
 ## v5.0 — Catalog Rationalization
 
 ### Change init skill default recommendation away from "basic"
@@ -1667,6 +2074,17 @@ last_manual_edit: 2026-06-27T12:51:51.967Z
 - **Priority:** P1
 - **External-ID:** github:Intense-Visions/harness-engineering#549
 
+### Workflow skills run their own gates so they hold up inside subagents
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** In 773 session transcripts from one adoption's last two months (78,196 tool calls), agents made 24 harness MCP calls, none of them from a subagent; `harness review-tier` and `harness check-review-receipt` were never run; and of 20 invocations of the code-review skill, calibration and dedup were never referenced, reviewer fan-out was absent in 17, and the 13 that ran inside subagents dispatched no reviewers at all, so the review receipt gate was never exercised. The causes are mechanical. Harness MCP tools sit behind deferred tool search and subagents rarely load them. A subagent cannot dispatch reviewers, and the skill has no path written for that case beyond a note. The generated slash-command stub (`packages/cli/src/slash-commands/normalize.ts`) tells the agent to call `run_skill` first even though the skill text is already attached, and one such call returned a 63,000-character error. `search_skills` returned nothing for three of six sentence-shaped queries. Changes: give every gate a one-line CLI form and have skills state that form, not the MCP tool, as the default; have code-review run the tier and receipt commands as numbered steps with their output pasted into the result; write an explicit single-reviewer path for sessions that cannot dispatch; drop the `run_skill` step from the stub when SKILL.md is attached; and make `search_skills` rank by any-term match. Done when a subagent-run review on a fixture produces a gated `light` receipt, and a sentence query returns ranked results.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2901
+
 ### Skill P&L — measured realized value per skill and gate
 
 - **Status:** planned
@@ -1756,6 +2174,182 @@ last_manual_edit: 2026-06-27T12:51:51.967Z
 - **Assignee:** —
 - **Priority:** —
 - **External-ID:** github:Intense-Visions/harness-engineering#1471
+
+### Skill adoption telemetry records completions and durations correctly
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** In an eight-month adoption every one of 102 skill rows in `.harness/metrics/adoption.jsonl` was marked `abandoned`, 91 with `duration: 0` and `phasesReached: ["start"]`, and autopilot showed 2 rows against 48 session directories on disk. The adoption-tracker hook reports `completed` only when it sees a handoff or a final-phase event, which real runs (fleets, subagent-driven skills, runs spanning sessions or worktrees) rarely produce where the hook looks. Every measurement built on this file (skill value, shelf-ware retirement, effectiveness scoring) is therefore wrong. Fix the outcome and duration derivation so a skill that ran to its end is recorded as completed with a real duration, wherever it ran; add a fixture-based test per skill family; and have the reader report the share of rows with zero duration so a broken feed is visible. Done when a completed autopilot, code-review and fleet run each produce a `completed` row with non-zero duration, and a feed that is more than a set share zero-duration is flagged rather than aggregated.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2869
+
+### Learnings recurrence counter that proposes a guard and prunes the log
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** The learnings log is written far more than it is read. In one adoption `.harness/learnings.md` reached about 230 KB and 480 entries; the same lesson was recorded about 30 times (unprepared worktrees) and 18 times (pre-existing validate findings); and writes fell from 81 commits a month to none. `pruneLearnings` is reachable only from the manual `harness learnings prune` command, the budgeted loader reads 1,000 tokens by default, and nothing notices that an entry repeats an earlier one. Add recurrence detection at append time (content-hash plus similarity against existing entries), keep a count on the entry instead of appending a duplicate, and on the second or third recurrence emit a proposal for a mechanical guard (a check, hook, lint rule or skill edit) through the existing proposal queue, retiring the prose entry when the guard lands. Run pruning from a maintenance task. The one learnings file that stayed alive in that adoption was read by a named skill phase and written when a finding was rejected, which is the model to copy. Done when a repeated lesson increments a counter instead of growing the file, a third recurrence produces a proposal, and the log size is bounded without manual pruning.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2872
+
+### Trend snapshots are written only when a value changes
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Timeline capture that appends on every run turns measurement into commit noise. In one adoption the architecture and security timelines produced about 900 snapshot commits; of 640 stored snapshots only 29 held distinct values, and the headline stability score was the same number in every one. The headless orchestrator also rewrote the security timeline unformatted in the shared checkout, which failed format checks on unrelated branches. Security timeline capture is already opt-in behind `--record`; apply one rule to every timeline writer: append a snapshot only when a tracked value differs from the last one stored (or a maximum interval has passed), write the file in the project's formatter-stable form, and never write it from a read-only or report-mode command. Report a score that has not moved across a set number of snapshots as possibly insensitive, since a metric that cannot change is not measuring anything. Done when repeated runs on an unchanged tree add no snapshot and no diff, and a constant score is flagged.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2880
+
+### Compound candidate scan ignores generated churn and categorises honestly
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** The weekly candidate scan that is meant to surface undocumented learnings produced mostly noise in a real adoption: its hotspot list was dominated by files rewritten by automation (baselines, timelines, the generated roadmap aggregate, lockfiles), and every candidate that matched no rule was filed as a logic error because `suggestCategory` falls back to `bug-track/logic-errors`. The scan has no exclusion for bot authors or generated paths. Exclude commits by bot authors and paths marked generated or matched by the project's ignore lists from hotspot and churn inputs, replace the fallback category with an explicit `uncategorised` that the report counts, and have the scan report how many inputs it examined and excluded. Done when a fixture history made mostly of bot commits to generated files yields no candidates from them, and no candidate is given a category by default.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2883
+
+### Cost and session state are recorded on the default hook profile and from worktrees
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Two gaps left an eight-month adoption with almost no record of what its agent work cost or did. The `cost-tracker` hook is installed only on the `strict` profile, so on the default profile `.harness/metrics/costs.jsonl` never existed and cost per session, skill or merged change could not be answered. And once work moved to git worktrees, session directories, autopilot state and review artifacts were written inside the worktree's own gitignored `.harness/` and removed with it: the newest session record was five months older than the last session. The graph directory already resolves to the main worktree; sessions, state events and metrics do not. Move `cost-tracker` to the standard profile, resolve session, state and metrics directories to the main worktree the way the review-attribution log already does (with the same refusals for symlinks and bare repositories), and have `harness doctor` report when the newest session record is much older than the newest commit. Done when a session run entirely in a linked worktree leaves its state, receipts and cost rows in the main worktree after the linked one is removed.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2885
+
+### Learnings entries are stored one per file and the template stops recording successes
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Two faults in how learnings are written, separate from recurrence detection. Storage: `.harness/learnings.md` is one append-only file that every branch edits at the end, and in one adoption it was the single most conflicted file in the repository, appearing in 55 of the 295 merges that needed manual resolution; writes then stopped. The CLI installs merge drivers for the roadmap aggregate and the comprehension store but not for learnings. Content: the execution skill's template tags each entry with an outcome, and about a third of tagged entries (64 of 359 in the main log, 141 of 448 in session logs) are `success` entries saying all tasks completed, which is status, not a lesson. The `failure` tag that execution is told to read for dead ends was written zero times, and the separate failures file it mentions existed nowhere. Entries were corrected in place despite the append-only rule, because there is no way to supersede one. Store learnings as one small file per entry (or install a union merge driver for the single file), drop the success tag and the completion recap from the template, write dead ends and failed approaches to the place the reader actually looks, allow a dated supersede that links old to new, and add a conflict-frequency signal to the hotspot detector so the next such file is noticed. Done when two branches adding learnings merge without conflict, the template produces no success entries, and a failed approach recorded in one session is read at the start of the next.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2913
+
+### Doctor reports subsystems that run with no input, no reader or unstable counts
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Several harness subsystems in one adoption ran for months producing output that meant nothing, and every one of them looked healthy. The pulse report queried zero sources each time. Persona specialization profiles had been empty since the first month. Five stored analyses had null scores. Release readiness applied package-publishing checks to a private application. A knowledge-gap report read 0 of 8,158. The skill advisor wrote 83 recommendation files with 732 recommendations of which none scored 0.7 or above (median 0.48) and one generic skill appeared in 66 of 83; use of the files fell to one directory in a month. Finding counts were not stable either: one maintenance signal read 1, 31,937, 1, 1 and 7,159 on consecutive runs, and a dirty working tree inflated one scanner about 27-fold. Add a `harness doctor` section that, for each subsystem that writes artifacts, reports whether it had any input on its recent runs, whether anything has read its output, and whether its headline number is constant or swings by more than an order of magnitude; mark a subsystem dormant instead of healthy when it has no input. Make scanners count over tracked files only by default and print the file denominator. Make the skill advisor write nothing when no recommendation clears a real threshold, and down-weight a skill it recommends almost everywhere. Make release readiness select its checks from the project type. Done when a fixture project with an unconfigured pulse and an empty profile store reports both as dormant, and a scan of a tree with untracked build output matches a scan of a clean one.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2918
+
+### Repository-wide flake ledger and an ageing report for decisions waiting on a human
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Two queues that only a person can drain have no report. Flakes: in one adopter's CI history 639 runs were re-run and 495 of those ended green with no new commit; in a sample of 140, the first attempt failed in a live-integration job 36 times, the unit test job 17 times and the harness check job 15 times; re-runs rose from 43 to 290 in a month. `harness ci attribute-failure` explains one PR's failure and `cicd-fleet` works a backlog, but nothing keeps a ranked, repository-wide record of which jobs and tests pass on re-run. Decisions: of that adopter's issues, 70% of those labelled as questions and 76% of those needing a design decision were still open, with a median time to close of 45 to 49 days against 2 to 4 days for CI, docs and testing work, and a third to a half of them were eventually closed as not planned; 449 open issues were unassigned and 94 had never been touched after creation. `adr-fleet` drafts pending decisions but nothing shows how long they have waited. Add a flake ledger built from re-run data (job, step, test where available, pass-on-rerun count, first and last seen), ranked and fed to `cicd-fleet` as its queue, with a per-PR note when a failure matches a known flake. And add an ageing report for decision-shaped items (issues by label, pending decisions in state, needs-human interactions, Proposed decision records): count, median and oldest age, and what each blocks, surfaced in the session status view and the pulse report. Done when a fixture run history yields a ranked flake list, and the ageing report lists the oldest pending decision with what it blocks. Decisions deserve a record, not only an age: 64 of 900 bugs in one adoption needed a product or human decision, and those stayed open a median of 94 days against 33 for the rest. Mark such an item with its options, a recommended default, the deciding role and a date, and surface them in the fleet confirmation round. For a reversible decision with a named decider, allow the default to stand after a stated period following a direct request, recorded and notified; never for security, compliance or irreversible actions.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2923
+
+### Backtest a gate against the repository's own history before enabling it
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** A new check, reviewer prompt or lint rule is enabled on opinion and disabled on annoyance, because nothing measures what it would have done. A project's own history already holds the labels: merged changes later named as introducing a defect, changes that were followed by a fix to the same files, review findings that were fixed and review findings that were rejected, and the large majority of changes that were fine. In one adoption 45 bug reports named the PR that introduced them, 30 of those PRs had been green and 26 approved; a scanner turned on without measurement reported 1,614 findings and was switched off; another was later measured at one real finding in 65. Add `harness backtest`: given a candidate gate (a check command, a lint rule, a review-floor rule or a reviewer configuration) and a labelled set of historical changes, run the candidate against each change at its own commit and report how many known-bad changes it would have caught, how many known-good changes it would have flagged, the runtime, and the examples behind each number. Build the labelled set from history with stated rules (defect reports that cite a change, fix-follows-change within a window on shared files, reverted changes, dismissed and fixed review findings) and keep a held-out portion that is reported separately and never used for tuning. Make a backtest result the evidence attached to a proposal that adds or tightens a gate, and ship a public labelled set built from this repository's history so the command has a corpus on day one. Done when a candidate rule backtested on a fixture history reports catch and false-flag counts with examples, and a held-out split is reported apart from the tuning split.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2925
+
+### Escaped defects become replayable cases that measure review recall
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Review attribution records, for each blocking finding, the earliest stage that should have caught it, and the roadmap plans to harvest agent trajectories into evals. Neither turns a defect that escaped into a case the review pipeline is re-run against, so review recall is unmeasured and a change to a reviewer brief, a tier rule or a model can lower it without anyone knowing. Add an escape case store. When a defect is traced to the change that introduced it (from attribution's `escapedFrom`, a defect report citing a change, or a fix that names what it repairs), record a case: the introducing change's base and head, the defect's location and class, and the stage that should have caught it. `harness review-recall` replays the review pipeline, at a chosen tier and configuration, over the stored cases and reports the share in which a blocking finding lands on the defect's location, by class and by stage, alongside the count of other blocking findings raised (the cost side). Run it in CI for any PR that changes reviewer briefs, tier selection, review-floor rules or the default model, and fail on a drop beyond a stated margin. Keep a held-out portion of cases. Report recall next to the per-PR measure that attribution already prints. Done when a fixture store of cases yields a recall figure by class, and a deliberately weakened reviewer brief fails the CI check.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2926
+
+### Per-rule precision ledger that demotes rules which are mostly wrong
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Every finding a human or a later review dismisses, and every one that is fixed, is a label on the rule that produced it, and none of those labels is kept. The result in one adoption: a drift scan reporting 9,870 findings of which about 34 were real, a dead-code detector measured 98.7% wrong, a mutation audit that classified 65 sampled scanner findings as 1 real and 55 false, a secret rule reported three times in four months for the same false positive, and an external reviewer whose threads were rejected as false, intended or unreachable about a third of the time. In each case the noise was discovered by a person, late, and the response was to switch the whole check off. Keep a precision ledger per rule and per reviewer: count findings raised, fixed, dismissed with a reason, suppressed inline, and left untouched, from review receipts and their dismissal records, from inline suppressions that cite the rule, from baseline additions, and from an explicit `harness finding label` command. Report precision with its sample size on every run and in `harness doctor`. Below a configured floor with enough samples, demote the rule to advisory automatically, say so in the output, and open a proposal with the dismissed examples as a false-positive corpus the rule must pass before it can block again. Never promote automatically. Done when a fixture rule with mostly dismissed findings is demoted with its examples attached, and a rule with too few samples is reported as unmeasured. Source the labels from review-thread dispositions as well as receipts: automated reviewers were least reliable where they rated severity highest (47% pushback on major correctness findings against none on vacuous-test findings), so precision must be reported per class, not only per rule.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2927
+
+### Skill wording is tuned by measured trials, not by audit
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Skill text is the largest lever harness has over agent behaviour and it is changed by reading and judgment. The golden-fixture regression evaluator exists and a behaviour eval harness is planned, but there is no loop that proposes a wording change, measures it and keeps it only if it wins. Observed behaviour gives concrete targets: in one adoption's transcripts the code-review skill's calibration and dedup phases were never referenced in 20 invocations and its fan-out was absent in 17; a generated stub instruction was followed once in about 50 invocations; and 89% of verification commands discarded their exit status despite skills saying otherwise. Build the loop on the planned eval harness. For a skill, assemble a task set from recorded sessions and harvested cases with a held-out split. A trial changes one thing in the skill text, runs the task set several times on both versions, and compares a small fixed scorecard: whether each required phase and gate command actually ran, whether the result passed its gate, tokens used, tool errors, and human interventions needed. Use the existing sequential test from the stats package to stop a trial early, and the bandit to choose which candidate to try next. A change is accepted only if the primary measure improves on the held-out split and no guarded measure worsens; accepted and rejected trials are both recorded with their numbers, and accepted ones flow through the skill proposal queue for human approval. Done when a trial on a fixture skill reports a decision with its scorecard and sample count, and a change that improves the tuning split but not the held-out split is rejected.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2928
+
+### One outcome label for improvement loops: a merged change that needed no follow-up fix
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Routing, gate backtests, review recall, rule precision and skill tuning each need something to optimise, and today each would pick its own proxy: gate pass rate, findings raised, tokens spent, PRs merged. Proxies chosen one at a time get gamed one at a time; a gate that never fails has a perfect pass rate, and one adoption recorded 95 of 95 phase verifications passing while roughly 15% of its merged changes were followed by a fix to the same files within 48 hours. Define one outcome label and compute it in one place. A merged change is clean when, inside a window (default 14 days), no later change repairs it: no fix that cites it, no fix sharing most of its files, no revert, no defect report naming it, no reopened issue it closed. Join the label to cost per merged PR, which already exists, and to human effort for the session that produced it (typed messages, decisions, typed approvals), and publish three numbers per period and per skill, model tier and fleet: clean-merge rate, tokens per clean merge and human interventions per clean merge. State the denominators and the share of changes still inside the window. Require every improvement loop to name this as its primary measure or say why not, to name the counter-measure it must not worsen (findings raised per change, time to merge, suppressions added), and to report on a held-out portion it never tunes against. Done when the label is computed for a fixture history with a known set of repaired changes, the three numbers print with denominators, and a loop definition without a counter-measure fails validation.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2929
+
+### Adopter lifecycle review as a repeatable skill that files findings upstream
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** The toolkit learns what is wrong with it from whoever happens to file an issue. A structured review of one adopter's full history, done by hand over several rounds, produced about seventy findings that no issue had reported, and running the same measurements on six other projects reproduced the main ones (hooks failing open, skill telemetry recording nothing, checks red from the first run, gates switched off and never restored, scripts written to replace a toolkit command). That review is a procedure, not an insight, and it can be run on any project that uses the toolkit. Package it as a skill with a fixed set of readers, each over one source with stated measurements: what the project built for itself (check scripts, workflows, local skills, lint rules, instruction-file rules and when each was added); commit effort by category and what was switched off; CI run history (soft gates, red stretches, runs that never ran); the tracker (defect reports that name the toolkit, why defects went unnoticed, backlog growth); session transcripts (hook health, tool errors, toolkit tool usage, what the human had to type); and the toolkit's own artifacts in the project (telemetry, learnings, sessions, overrides). Every reader checks its candidates against the current toolkit and against open upstream issues, reports what it did not read, and separates counts from inference. The output is a local report for the project plus, with the owner's consent, anonymised upstream findings deduplicated against existing rows, limited to a stated number per run. Report the yield of new findings per run so the review stops when it stops paying. Done when the skill run on a fixture project produces the per-source report with denominators, and a second run reports its findings as already known.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2931
+
+### Steps agents repeat the same way become commands the skill calls
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Agents re-derive routine procedure on every run. In one adoption's 740 subagent transcripts, 438 ran a dependency install and 310 copied an environment file, each reasoning its way to the same commands; 89% of verification commands were piped through a truncating filter that hid the exit status; and about a third of command time was spent polling for a remote result. Each of these is a fixed procedure paid for in tokens, time and variance every time, and each failure of one (a wrong flag, a missed step) looks like a new problem to the agent that hits it. Skills today describe such steps in prose. Add a mechanical pass over session transcripts that finds command sequences repeated across many sessions with little variation, ranks them by frequency times tokens spent reaching them, and proposes each as a script or CLI subcommand that the owning skill calls in one step, through the existing skill-proposal queue so a reviewer approves it. Ship the obvious ones directly: worktree preparation (the readiness probe row), run-and-report-exit-status, and wait-for-remote-result (the run and wait row) are the first three instances and should be cited as such. Measure the effect per compiled step as tokens and wall time per invocation before and after. Done when the pass run on a fixture transcript set proposes the repeated sequence with its count and cost, and a compiled step reports its before and after figures.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2932
+
+### Iteration time is measured and the default verify path runs only what the change can affect
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Iterations per hour is the rate every other improvement multiplies, and nothing reports it. In one adoption, pull-request checks took a median of 20 minutes and 78 at the 90th percentile, runs per pull-request commit rose from 3.1 to 9.9, and agents spent about a third of their command time waiting on remote results. In the toolkit's own sessions, 17 of 25 push attempts failed the local gate and 15 of those failures were not caused by the change (test timeouts under load that pass alone); one gate run took 24 minutes, a 12-line fix took 57 minutes and was never pushed, and stale generated pages surfaced one push at a time. The roadmap row for a deterministic pre-push gate is marked done and should be reopened on this evidence. Three changes. First, report the loop: time from edit to verdict for the local gate and for CI, at median and 90th percentile, with the share of failures not caused by the change. Second, make affected-only selection the default in the verify and pre-push paths (the test advisor already computes it), with the full run kept for the merge and with the output stating how many tests ran against how many were replayed from cache, since a cached or affected-scoped run that leaves a failing test unexecuted was a recorded cause of defects reaching the default branch. Third, make a failed gate cheap to retry: rerun a failed test alone before failing and label it a load flake, report every failing stage in one pass, and record a passed gate against the tree so a retry after a transport failure does not rerun it. `verification-by-construction` covers reducing what must be run at all, and `content-addressed-gate-memoization` covers reuse across runs. Done when the loop report exists with its denominators, a fixture change runs only its affected tests by default and says so, and a gate that passed on a tree is not rerun for the same tree.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2934
 
 ### Join burn's token attribution to shipped outcomes — cost per merged PR
 
@@ -2120,6 +2714,39 @@ last_manual_edit: 2026-06-27T12:51:51.967Z
 - **Priority:** P3
 - **External-ID:** github:Intense-Visions/harness-engineering#1678
 
+### Status documents for other people are generated from bound sources
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Reports written for stakeholders go stale the day they are written and are refreshed by hand. In one adoption 34 human turns asked for an artifact for someone else, 17 of them to refresh one, 8 to mark items done by hand, and one asked for a report that already existed. The pulse report and pre-merge brief serve the team, not outside readers. Add a report manifest: each section or row names its source (a tracker query, a check result, a file, a release record), its owner and its audience, and `harness report render` rebuilds the document from the sources with an as-of time. Rows without a source are allowed but flagged as hand-maintained with their age. A schedule can re-render; publishing outside the repository stays a human action. Never include a source whose audience is narrower than the document's. Done when a fixture report re-renders with a changed tracker item reflected, an unsourced row past its age is flagged, and a source marked internal is refused in an external report.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2940
+
+### Every review finding ends with a recorded disposition, and reviewer coverage is counted
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Two facts about review are invisible. First, what happened to a finding. Of 916 threads from an automated reviewer in one adoption, authors pushed back on 335 and the reviewer conceded 231, conceding most on the class that mattered most (authorisation, 44%); 25 dismissed threads reappeared as later bugs naming the same file, and 57 of 152 deferred findings cited no issue. Second, whether a reviewer ran at all: the third-party reviewer posted a rate-limit, skipped or draft notice instead of a review on 55% of pull requests, and nobody counted it. Record a disposition for each posted finding (fixed with the commit, refuted with evidence, deferred with an issue, conceded without evidence) from review threads and receipts, and refuse deferral without an issue. Treat a concession without evidence as open when the finding is about access control, tenancy or data exposure. Add a coverage line to the pre-merge brief listing each configured reviewer as reviewed at this head, abstained, rate-limited or absent. On a further review round, walk the previous round's findings one by one before looking for new ones, since an earlier finding not fully fixed was the commonest reason for a fourth round. Feeds the per-rule precision ledger. Done when fixture threads of each kind get the right disposition, a deferral without an issue is reported, and a rate-limited reviewer is never shown as a review.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2942
+
+### Pre-merge brief and automation comments stay silent when they have nothing to say
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Automation wrote about 15,000 of 17,237 pull-request comments in one adoption, and most carried no information: of 3,283 comments from a coverage bot, 286 were actionable. The toolkit's pre-merge brief was posted on three pull requests, each time with every section reading "unavailable / not configured", and was never used again. Omit a section whose input is not configured, collapse the omitted ones into one line naming what to configure, and post nothing when no section has content. Edit one comment in place. Add a comment census to the workflow audit: comments per pull request by author, the share that differ from the previous one, and the share that got a reply or a change. Done when a brief with one configured section shows that section and one line for the rest, a brief with none posts nothing and exits saying so, and the census ranks fixture commenters by noise.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2945
+
 ## v5.0 — Trust & Security Model
 
 ### Move sentinel-pre/post to standard hook profile
@@ -2198,6 +2825,61 @@ last_manual_edit: 2026-06-27T12:51:51.967Z
 - **Assignee:** —
 - **Priority:** —
 - **External-ID:** github:Intense-Visions/harness-engineering#1059
+
+### Default-deny inventory where every route declares its access gate
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Missing authorisation is an absence, and diff review is poor at seeing absences. In one adoption authorisation, tenancy and caller-gate gaps were the largest named bug class (112 of 900 bug reports); 45 of them were found by dedicated security sweeps or a penetration test and very few by PR review, and the same class had already produced about 167 fix commits over the project. A new route or handler that simply omits its check looks complete in a diff. Make the omission mechanical: a generated lint rule or check that enumerates every externally reachable entry (HTTP routes, server actions, webhook and job handlers, using the same framework presets as entry-point detection) and requires each to declare its gate (public, authenticated, role, tenant-scoped, signed caller) in a form the check can read, failing on any entry with no declaration and reporting the inventory with counts. Feed the inventory to the security reviewer so exploit-style review starts from the list of public and newly added entries. Done when a fixture route added without a declaration fails the check, the report prints entries by gate type, and the count of undeclared entries is a ratcheted baseline for existing projects.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2892
+
+### Generated Claude hooks fail open when node is not on the hook shell's PATH
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Bug. `buildHookCommand` in `packages/cli/src/commands/hooks/init.ts` ends every generated hook command in `exec node "$f"`. The host runs hook commands under a minimal shell, and when `node` is not on that shell's PATH (a version manager initialised only in interactive shells is the common case) the command exits with "node: not found", the host records a non-blocking hook error, and the tool call proceeds. Across 773 session transcripts from one adoption there were 92,173 such hook errors against 8,478 successful hook runs; in one two-week stretch 78,255 errors against 105 successes over 24,736 tool calls, and 235 transcripts had no successful hook at all. Every hook is affected: the injection sentinel, block-no-verify, protect-config, autonomy-guard, the quality hooks, and the adoption, cost and telemetry Stop hooks, which also explains skill telemetry that records nothing. Nothing tells the user. Fix: resolve an absolute node path at `harness hooks init` time and bake it in with a PATH fallback; make a blocking hook that cannot start fail closed with a clear message while observability hooks fail open with one loud notice per session; add a `harness doctor` check that runs each installed hook command under a minimal-PATH `/bin/sh`; and record hook launch failures where `harness hooks self-test` can count them. Done when a fixture with node absent from the minimal PATH still runs every hook, a blocking hook that cannot launch blocks, and doctor reports the condition. Later measurement: success records are written only when a hook prints output, so the error and success totals above are not a failure rate. The sound figure is per session: of 33 main sessions in that adoption, 8 had hooks failing throughout and 5 were mixed. The same failure was reproduced in two other projects (451 errors against 58 successes, and 129 against 41) and in one of the toolkit's own two recorded sessions (785 errors, no success). The hook commands are identical in failing and working sessions, so the cause is the environment the host was launched from.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2896
+
+### Pre-merge brief flags gate edits riding with product code and a shrinking knowledge map
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Two kinds of change pass review unnoticed because they sit inside a larger diff. Gate edits: in one adoption 642 commits (8% overall, 15% in the last month) changed product code together with CI workflows, check scripts, baselines, quarantine lists or agent configuration, so the change that weakens a check ships inside the change the check was meant to judge; 314 commits exceeded 2,000 changed lines. Knowledge-map loss: a merge from a stale base silently removed nine sections (103 lines) of the project's agent instruction file, and it stayed that way for ten weeks; nothing compares the map against its previous shape. Add two sections to `harness pre-merge-brief` and matching review-floor rules. One lists every changed file that is a gate, baseline, exceptions or quarantine file, a workflow, a hook, or agent configuration, says for each whether the edit tightens or loosens (rules removed, thresholds lowered, baseline counts raised, skips added), and recommends splitting when such files change alongside product code. The other compares headings and section sizes of the agent instruction files and the knowledge map against the base and reports removed sections and large shrinkage, with a `harness validate` rule that fails on removed top-level sections unless the PR says so. Done when a fixture PR that raises a baseline count next to a product change is flagged as loosening, and one that drops a section of the instruction file is reported.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2915
+
+### Secret detector needs a literal value, and both security entry points share one exclude list
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Bug. The review floor's hardcoded-secret rule (`packages/core/src/review/agents/security-agent.ts`) reports critical findings on text that holds no secret: a shell example inside a Markdown code block, a workflow line with an unterminated quote, and a placeholder string that says the key is unavailable. One adopter filed this three times over four months, once per file type, and it is still present. A critical false positive on a required review check teaches reviewers that a red review is noise; in a sample of that adopter's PRs, reviewers told authors the red harness review check was a false positive or advisory in 14. Separately, standalone `harness check-security` does not apply the `analysis.exclude` list that `harness ci check` applies to the same scan, so the two commands disagree on one tree and a finding excluded in CI fails locally. Require the rule to see a literal of plausible secret shape (length and entropy, not a placeholder, variable reference or documented example) assigned to a sensitive name; skip fenced code in documentation unless the value passes the same test; add a per-rule path exclude with a required reason; resolve excludes through one function used by both entry points; and build a false-positive corpus from the reported cases that the rule must pass in CI. Done when the three reported shapes produce no finding, a real planted key still does, and both commands report the same findings on a fixture with an exclude.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2921
+
+### Projects declare their own irreversible and operator-only actions
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** The pause protocol's list of irreversible actions is fixed: merge, push, PR, publish, and deleting branches, issues, remote resources or unrecoverable local work. Real projects have their own: a live push of configuration to a production tenant, a content publish, a data migration, a store submission, sending to real users. In one adoption's learnings log, 35 entries across 31 sections restate the same fact, that one such live push is never an agent action, because there was nowhere to declare it; the orchestrator dispatched the human-gated item behind it as a fresh attempt at least six times; and agents separately excluded files that deploy on merge without being asked, because nothing told them which paths were deploy-coupled. Let the project declare, in configuration that only a human can loosen: command patterns and tool names that are irreversible or operator-only, paths whose change deploys on merge, and for each a class (always pause, or never an agent action) with a one-line reason. Feed the list to the pause protocol, the autonomy guard hook, the orchestrator's dispatch filter (an item whose remaining work is operator-only ends as blocked on a human, once) and the fleet confirm step, which shows the declared exclusions. Done when a declared operator-only command is refused by the guard with the project's reason, and an item that needs it is routed to a human once and not re-dispatched. Give each declared action an owner role as well as a class. In the same adoption a live push authorised by the operator after 23 seconds was challenged afterwards by the person who owned that environment; the question had gone to the wrong human. The pause names the owning role and does not accept an answer from another one without recording that it did.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2922
 
 ### Emit a machine-readable provenance trailer from agent-authored commits
 
@@ -2308,6 +2990,72 @@ last_manual_edit: 2026-06-27T12:51:51.967Z
 - **Assignee:** —
 - **Priority:** P2
 - **External-ID:** github:Intense-Visions/harness-engineering#1674
+
+### Offers and questions that end a turn follow the pause protocol
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** The largest avoidable cost to a human operator is the conversational offer. In one adoption, 929 human turns over 42 active days were labelled by hand: 43% were avoidable, and 180 of them were bare approvals. 312 agent runs ended on an offer or a question; of 146 offers answered directly, 115 (79%) were accepted unchanged, 166 were not answered in the next message, and 118 turn endings restated an unanswered ask. The agent sat idle about 46 hours after questions. The pause protocol classifies pauses as ceremony, judgment, irreversible or gate, but only at marked points inside workflow skills, and only 23 of those 929 turns touched a skill. A standing note saying "decide, don't ask" was loaded and did not hold. Extend the protocol to every turn ending: a short rule set shipped in the generated agent instructions, plus a Stop hook that reads the final message and, when it ends on an offer to do reversible, in-scope work the agent has already recommended, returns the turn with the instruction to do it and record it. Irreversible actions, gates, product and security decisions, and facts only the human has always stop: a third of the recommended defaults on product and security questions in the same record were overridden. Raising autonomy remains the human's alone; in supervised mode the hook reports and does not continue the turn. Done when fixture endings of each class are handled as specified, an offer of an irreversible action always stops, and the hook never returns the same turn twice.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2935
+
+### Supervised decisions are recorded so trust can widen on evidence
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** The pause protocol records auto-decisions only in trusted mode; in supervised mode its rule is to record nothing. That discards the evidence needed to decide whether trust is warranted. In one adoption 53 of 79 recommended defaults (67%) were accepted unchanged in formal questions and 79% of conversational offers were, but the acceptance differed sharply by class, and nobody could see it: 52 sessions held no decision log and autonomy was never raised. Record, in supervised mode, each recommendation with its class, the option recommended, the option the human chose and the time it waited, in the same decision log with a distinct decider value. Report acceptance per class with sample sizes, and propose (never apply) widening for a class whose acceptance is above a configured floor over enough samples, naming the overrides as counter-evidence. A class that includes irreversible actions or gates is never proposed. Done when a supervised fixture session writes one record per recommendation, `harness autonomy log` reports acceptance per class with its denominator, and a class below the floor or the sample size is reported as not eligible.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2936
+
+### Standing preferences are captured once and injected at the pauses they answer
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Operators restate the same preference across sessions because nothing holds it where it is used. In one adoption: ask one decision at a time was restated 7 times, clean up worktrees 8, report usage burn 7, sync with the base branch first 4, and a message format 4 times including once after a note about it was written. 21 of 96 formal questions (22%) were the same policy questions asked again across seven runs of one fleet (landing scope, how to meet a required approval, concurrency, pushing to others' branches), and a long landing policy was pasted twice. Free-text memory did not fix it. Add a typed preference ledger at user and project level: each entry has a key, a value, the pauses or question kinds it answers, who set it and when, and an optional expiry. Pauses and fleet CONFIRM steps look up matching entries before asking and say which one they used. Count restatements; after the second, offer to record the preference. An entry can narrow what an agent does without asking but can never authorise an irreversible action by itself. Done when a fixture fleet run with recorded answers asks none of the recorded questions and cites each entry used, an expired entry is asked again, and an entry that would authorise an irreversible action is refused.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2937
+
+### Autonomy guard judges the command that runs, not text that mentions it
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Bug. The `autonomy-guard` hook blocked five calls in one recorded session and all five were false: the protected phrase appeared in a search pattern, in the body of a heredoc being written to a file, or beside an unrelated variable. A guard that fires on discussion of itself teaches agents to route around it, and blocks work on the guard's own code and documentation. Match only at positions a shell would execute, treat search patterns, commit messages, and heredoc bodies fed to a non-shell command as data, and keep refusing when a value that is executed cannot be determined. Build the regression set from the recorded false positives together with the existing raise attempts, and require both: no raise attempt passes, and none of the recorded benign calls is blocked. Done when both sets pass.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2952
+
+### Declared scoping keys make a missing tenant or subject term visible to a static rule
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Access and tenancy gaps are present from the first version and are found late. Of 153 authorisation, tenancy and exposure issues classified in one adoption only 12 read as regressions, and the median file was 91 days old when the issue was filed. The shapes were visible in the source: a cache key built from a member id with no tenant term, a document id with the same omission, a filter applied only in the client, each beside a sibling that did it correctly. No rule in the security scanner covers access control. Let a project declare its scoping keys and, per store (cache, documents, database, storage), where they must appear; add a rule that reports keys, ids and queries built from a subject identifier without the scoping term, and a sibling check that reports the one call in a group which omits what the others include. Complements the generated primitives in `verification-by-construction` and the route access inventory. Without a declaration the rule abstains and says so. Done when the three recorded shapes are reported in a fixture, correct siblings are not, and an undeclared project reports not configured.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2955
+
+### Secrets guard matches the values in local environment files
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Pattern-based secret detection trades missed secrets against noise; both have been reported here. One project using the toolkit wrote a check with no false positives: it reads the values in the developer's own untracked environment files and refuses a commit whose staged diff contains any of them verbatim. Add it as a pre-commit and agent-hook check. Read only untracked, ignored environment files; skip short, common and non-secret values (booleans, ports, local addresses, public prefixes); compare in memory; and report the variable name and location, never the value. It complements pattern rules and replaces none. Done when a staged file with a value from an ignored environment file is refused naming only the variable, common values never match, and no output or log contains the value.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2956
 
 ## v5.0 — Article-Framing Docs & Personas
 
@@ -2576,6 +3324,17 @@ last_manual_edit: 2026-06-27T12:51:51.967Z
 - **Assignee:** —
 - **Priority:** P3
 - **External-ID:** github:Intense-Visions/harness-engineering#1644
+
+### User-facing changes are exercised in a running build before sign-off
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Source-only review cannot see what only appears when the product runs. In one adoption human QA and sign-off found 73 bugs that no earlier stage had caught (wrong or unwired content, differences between platforms, stale screens after a change, layout and copy, a live backend refusing a request, acceptance criteria never implemented); 20 of 50 release candidates were closed and cut again; one area had seven rounds of design critique on source before a first browser render found five crashing routes; and the usage record shows the sign-off, acceptance and outcome evaluation skills were never run. The pieces exist but nothing puts them in the path. For a change that touches a user-facing surface, make the review and autopilot flow require run evidence: the build started, each changed route or screen rendered at the declared widths and text scale without a crash, and each acceptance criterion in the spec walked against the running build and marked passed, failed or not run, with "not run" blocking rather than noted. Run the same walk per environment before a promotion, and have `harness doctor` or the adoption report name lifecycle skills that have never run in a project that is shipping. Done when a fixture change that renders a crashing route fails the run step, and an unwalked acceptance criterion blocks sign-off.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2895
 
 ### Derive candidate work from production signal, not only from human specification
 
@@ -2911,6 +3670,61 @@ last_manual_edit: 2026-06-27T12:51:51.967Z
 - **Priority:** —
 - **External-ID:** github:Intense-Visions/harness-engineering#746
 
+### Worktree readiness probe before any fleet or parallel lane trusts a red
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** A fresh git worktree has no installed dependencies, no environment file, no built workspace packages and often no hook directory. In one adoption this produced about two months of repeated false failures (module-resolution errors, floods of project-reference errors, a lint config that would not load) and pushes that ran no hooks and printed nothing. It is also biased toward false-clean: `bug-fleet` rightly rejects a reproducing test that fails with a module-resolution error at the pinned base, so in an uninstalled scratch worktree 24 genuinely reproduced defects would have been rejected. The orchestrator has `hooks.afterCreate` and ecosystem detection, but host-managed worktrees used by fleets and `harness-parallel-agents` do not go through it, and `docs/guides/agent-worktree-patterns.md` has no bootstrap step. Add a shared readiness probe (dependencies installed, declared env present, one known-good test green, hook directory present) that every lane runs before it trusts any failure, and a distinct `environment-blocked` verdict so an unprepared tree is never reported as a code failure or as a clean result. Done when a lane in an unprepared worktree reports `environment-blocked` with the missing piece named, and the fleet spine and worktree guide state the probe.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2873
+
+### Orchestrator checks for shipped work before dispatch and expires needs-human items
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** The orchestrator repeatedly dispatched work that was already done or could not be done by an agent. In one adoption about 39 operator notes existed only to record that a re-dispatch was a no-op; one human-gated item was dispatched as a fresh first attempt at least six times in ten days; 45 of 49 needs-human interactions were still pending months later, 29 of them reading "exceeded max retries while waiting for slots"; the orchestrator and an interactive session built the same feature on two branches; parallel agents each took the same next ADR number; and the headless process chose claims from the local roadmap in a stale checkout and rewrote tracked files in the operator's working tree. Before dispatch, fetch the default branch and check whether the item's linked issue is closed or its acceptance evidence already exists there; add terminal outcomes `already-shipped` and `blocked-external` that stop re-dispatch until the item changes; give needs-human interactions an expiry and a digest instead of an unbounded queue; make claims visible to interactive sessions so a second builder is refused or warned; allocate sequence numbers such as ADR ids through one lock; and have the headless orchestrator work only in its own worktrees, never the operator's checkout. Done when a shipped item is recorded as `already-shipped` once and not dispatched again, and pending interactions older than the expiry are summarised and closed.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2889
+
+### Start-of-work probe for open pull requests that touch the same files
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Work is started on files that an open PR is already rewriting, and the collision is found at merge time or not at all. In one adoption a PR was opened against a route that an open PR had rewritten and was closed as dead; 27 of 473 blocking review items were stale-versus-main or cross-PR sequencing problems that only a reviewer with whole-repository context caught; and there were 462 catch-up merges of the base into branches, 34 of them in one hour. The adopter wrote an in-flight check script. The planned collision-detection row depends on a lease design and two other rows. Add the cheap version independently: at the start of work (planning, autopilot's first phase, each fleet lane) list open PRs and unmerged claimed branches whose changed files overlap the files the plan names, show the overlap with each PR's age and state, and treat a heavy overlap as a judgment pause: rebase onto it, wait for it, or proceed with the reason recorded. Use paged file lists so PRs with more than 100 files are not silently truncated. Done when a plan naming a file changed by an open fixture PR reports that PR before the first edit, and a PR with more than 100 changed files is read in full.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2911
+
+### harness run and harness wait keep exit status and replace polling loops
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Two habits of coding agents cost accuracy and time, and both come from wanting short output. Exit status is thrown away: of 6,227 verification commands in one adoption's transcripts, 89% were piped through `tail`, `grep` or `head` and only 31% of those captured the exit code; 1,539 of 2,742 commit and push commands were piped the same way; 1,754 command results carried error text with no error flag; and operator notes record three separate times a red gate was read as green for this reason. Polling: 4,392 sleep-and-check calls took 179 of 507 hours of command wall time, most of them watching a local background log, and 60 chained sleeps were refused by the host. Add two small commands and have the skills use them. `harness run -- <command>` runs the command, writes the full output to a log file, and prints the exit code, the duration, the log path and only the failing lines or a bounded tail, returning the command's own exit code. `harness wait` blocks in one call on a named condition (a PR's checks reaching a decisive state, a background job's log reaching a marker or its process exiting, a file appearing), with a timeout, and prints a summary and a distinct exit code for success, failure and timeout. State both in the verify, execution and fleet skills as the way to run gates and to wait. Done when a failing command wrapped in `harness run` returns non-zero with its failing lines shown, and `harness wait` on a PR's checks returns once with the verdict.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2920
+
+### Conflict hot files are found and restructured so parallel lanes stop serialising on them
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Parallel lanes are limited less by how many agents can run than by a handful of files every change edits. In one adoption, 295 merge resolutions were done by hand and a small set of files accounted for most of them: an append-only learnings log (55 of 295), the generated roadmap aggregate, two locale catalogues, architecture baselines, root barrel exports and a per-file debt map. The toolkit's own history shows the same shape: 453 of 1,734 merged pull requests were automated baseline refreshes, a quarter of all commits touch its state directory, and generated comprehension summaries were the only conflicts in two observed merges. Every one of these is an artifact of how a file is stored, not a real disagreement between changes. Add a report that ranks files by conflict and co-edit frequency from merge history, classifies each by cause (append-only log, generated aggregate, sorted registry, counter, barrel), and names the standard remedy for the class: one file per entry, a union or regenerate-on-merge driver that is actually installed in each clone and in CI, generation outside the tracked tree, or storage outside the default branch. Apply the remedies to the artifacts the toolkit itself writes (baselines, trend ledgers, comprehension units, the roadmap aggregate), since those conflict in every adopter. `concurrent-change-coordination-at-scale` handles semantic collisions between lanes; this row removes the textual ones that need no coordination at all. Done when the report on a fixture history names the top files with their class and remedy, and two lanes that both write each toolkit-owned artifact merge without a manual resolution.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2933
+
 ### Make fan-out rate-limit aware, not just slot aware
 
 - **Status:** done
@@ -3221,6 +4035,94 @@ last_manual_edit: 2026-06-27T12:51:51.967Z
 - **Priority:** —
 - **External-ID:** github:Intense-Visions/harness-engineering#1404
 
+### Fix step sweeps every instance and sibling of a defect class
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Fixes land at the cited site and miss its twins. In one adoption six consecutive review rounds each found one more site of the same bug in one module, until a close-out audited all 94 call sites at once; "fixed on one surface but not its sibling" (the other platform, a copied file, readers versus writers) was the stated reason about 28 of 212 bugs went unnoticed and accounted for 60 of 900 bug issues; and bug classes recurred for months (tenant scoping about 167 fixes, day-boundary handling 49, a failed read shown as empty 24). `harness-code-review` and `harness-debugging` have no step that enumerates other instances. Add a sweep to the fix step of debugging, code-review remediation and `bug-fleet`: before a finding is closed, search for the same expression, pattern or contract elsewhere (including declared sibling surfaces), then fix or file each one and list them in the result. When a review round finds another instance of a class already fixed in the session, the next action is a full enumeration, not another single fix. Done when a fix result carries an "other instances" list with a disposition for each, and a fixture with three copies of a defect is fully found from one cited site.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2877
+
+### Planning records integration state, expensive-to-reverse decisions and sibling surfaces
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Four planning omissions cost one eight-month project more time than any missing gate. First, features were built against mocked backends and called done; when the mocks were removed four months in, the fix-to-feature commit ratio went from under 1 to above 4 and stayed there, and "tests passed against a fixture that differs from the live system" was the most common stated reason a bug escaped (about 46 of 212). Second, decisions that are cheap on day one and expensive later (identity and tenancy model, time and day-boundary handling, money and idempotency, the authorisation default, the branching and environment model, a threat model) were settled late, and each became a recurring bug class. Third, work was planned for one surface while a sibling (another platform, a copied module) was left to drift. Fourth, work was built that nothing consumed: about 167,000 lines were written and later deleted, 80,000 of them in a service that never deployed, and 20 of 50 release candidates were cut and then recut. No planning step asked what would use the work or when it would ship. Add four things to brainstorming and planning: an integration-state field per spec and task (`mocked`, `recorded`, `live`), where `mocked` carries an expiry and blocks a done status past it; a short expensive-to-reverse checklist the spec must answer or explicitly defer with an owner; a declared sibling-surface list that every later plan and review reads; and a consumer field per spec naming what calls or deploys the work and the release it ships in, with unconsumed work past a stated age reported alongside the never-deployed code the hotspot ledger row finds. Done when a spec cannot reach approved with an unanswered checklist item or an empty consumer field, a mocked integration past expiry fails the phase gate, and plans list the sibling surfaces they touch or skip. Indicative evidence from the same project: integration was the last phase in 12 of 16 plans read and five of those reworked earlier phases, and every one of six fix chains traced to the spec was a runtime condition no criterion exercised (a cold CI runner, a real device, a second account). Order the first phase to prove the riskiest integration end to end, and require one success criterion that names the consumer and one that names the real runtime it was observed in.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2884
+
+### Specs carry a status that closes when the work merges or is abandoned
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Nothing closes a spec. Of 470 change directories in one adoption, 290 had a proposal, 90 had a proposal and no plan, 77 had plans and no proposal, only 25 had a verification or review artifact and 2 an outcome; 127 proposals had no status header and 87 still said draft or proposed months after the work shipped, so "specified but never built" could not be counted and agents re-read superseded proposals as current. Roadmap rows auto-close on merge; the specs they point at do not. Give proposals a required, validated status (`draft`, `approved`, `in-progress`, `shipped`, `superseded`, `withdrawn`) with a `superseded-by` link, flip it from the same merge-triggered path that marks the roadmap row done, have `harness validate` warn on a spec with no status, a shipped row whose spec is still draft, and a plan with no proposal, and add a report of specs by status and age. Done when merging a PR that closes a roadmap-linked issue marks its spec shipped, and validate lists specs whose status contradicts their row.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2888
+
+### Adjacent findings are filed and deduplicated instead of scoped out
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Reviews and build work surface real defects outside the change in front of them, and those defects are then dropped. In one adoption 127 of 900 bug reports (14%) were filed from the review of a different PR and 80 more (9%) while building something else, and those are only the ones a person remembered to file; at least one follow-up promised in a review was never created. The review pipeline has no output for a finding that is real but out of scope, so reviewers either block the PR on it or mention it in prose. Add a typed `adjacent` finding to the findings schema (location, evidence, why it is out of scope), exclude it from the blocking count, and at the end of a review, autopilot phase or fleet lane offer to file each one to the tracker, deduplicated against open issues by location and fingerprint. Record in the receipt how many adjacent findings were filed, matched to an existing issue or declined, and add a check that a follow-up promised in a PR description or review resolves to an open issue. Done when a review that finds a pre-existing defect emits an adjacent finding, filing it twice produces one issue, and the receipt carries the three counts.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2893
+
+### Plans are checked against the repository and their assumptions are closed
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Plans state things about the repository that are not true, and the executor finds out one failure at a time. In one adoption's session learnings, 61 entries across 16 of 18 sessions record a plan with a wrong path, package name, API or filename, and 64 more record a task tripping one of the project's own lint rules that the planner never saw (one documentation rule alone, 24 entries across 11 sessions). The same plans carry 844 `[ASSUMPTION]`, 508 `[DEFERRABLE]` and 24 `[BLOCKING]` markers against 74 resolved and 12 falsified: planning writes the markers and nothing reads them back, while false assumptions about a backend appear in 115 change directories and only 9% of proposals were ever amended. `harness-planning` does not mention lint, and soundness review checks existence by prose instruction. Add a mechanical grounding pass run by planning and soundness review: every path, package name, import specifier, script name and exported symbol a plan cites resolves in the tree at the planning commit or is marked as created by a named task; the project's active lint rules and their options are loaded into planner context; commands are emitted in a shell-neutral form that stops on the first failure. Then make verification resolve or falsify each assumption marker for the phase and write falsified ones back to the spec as an amendment. Done when a fixture plan citing a non-existent file fails grounding with the line named, and a phase cannot verify with an open blocking assumption. Evidence from reading 29 specs and 16 plans against what shipped (small sample, indicative only): listing an assumption had no measurable effect on the outcome (4 of 12 specs that listed them had trouble, 5 of 15 that did not), so the step that matters is the probe that settles it before the design is locked, not the list. Breadth was the stronger signal: 8 of 18 specs touching three or more surfaces had trouble against 1 of 9 others. Citations need an anchor that survives: across 291 specs, 93% of `file:line` references were right when written and 16% still pointed at the same line at the end of the period. Cite a symbol or quoted text with the base commit.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2902
+
+### Roadmap reconcile survives a slug collision and accepts the standard token variables
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Bug. Two faults kept an adopter's nightly roadmap job red for five months (145 failures in 145 runs). `packages/core/src/roadmap/store/apply-diff.ts` throws on a duplicate slug, so one colliding row (usually a copy added to the Intake lane by an inbound sync) aborts the entire reconcile and no other row is updated. And `roadmap reconcile` reads only `GITHUB_TOKEN`, so a job that provides the token under the other common variable name fails before doing anything; the job was added and never succeeded once. The adopter wrote a slug-collision check, a 780-line drift report and four tracker-label scripts around this. Skip a colliding row, report it with both sources and continue; add a `harness validate` rule that fails on duplicate slugs and on two rows carrying one external id so the collision is caught at commit time; accept both token variable names in every roadmap command and say which one was used; and make reconcile's exit distinguish "converged", "converged with skipped rows" and "could not run". Done when a fixture roadmap with one duplicate slug reconciles every other row and names the duplicate, and reconcile runs with either token variable.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2909
+
+### Agents file and close issues against the repository's own forms and evidence
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Agents file issues faster than they are closed and in a shape that makes them hard to close. In one adopter's 2,373 issues: 1,513 had no acceptance criteria, done-when or checklist text (70 to 88% a month until the adopter built its own filing skill and hook, then 7%); only 66 of 569 used the repository's issue forms before that; issues without criteria were reopened six times as often (3.6% against 0.6%); the open count grew by about 155 a month at peak; 18 exact-title groups and 35 near-identical pairs were filed, one pair by a double-fired tool call. Closing has its own faults: autopilot's PR step mandates a closing keyword unconditionally, and nine reopen events were partial fixes that closed the whole issue; 12 of 43 reopens after a non-PR close name an automated sweep or sync as the closer; 14 closed issues were later reported as still broken. No harness skill reads the repository's issue templates. Add a shared filing step used by the fleets, adjacent-finding filing and the roadmap tool: render against the repository's issue forms, require the form's required fields and at least one checkable acceptance criterion, search open issues for a duplicate before creating, and make creation idempotent on a content key. For closing: use a non-closing reference when any acceptance criterion of the issue remains unmet and say which; require an evidence comment on every automated close; and report issues reopened or contradicted after an agent closed them. Done when a filing against a fixture form with a missing required field is refused, a second identical filing creates nothing, and a partial fix does not close its issue.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2910
+
+### Validate checks the shape of specs, handoffs and decision records
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** The documents the workflow depends on are free-form, so they decay without anyone seeing it. Specs: comparing one adoption's first-quarter proposals (96) with its last (63), those with an assumptions section fell from 35% to 6%, non-goals from 82% to 37%, risks from 34% to 11%, and success criteria that cite a runnable command from 70% to 43%; 58 change directories held only a provenance file and all ten of the last month's proposals had no plan. Handoffs: 42 handoff files used about 170 distinct top-level keys, the `blockers` field was empty in every one, 28 carried leftover work (half under invented keys) and about 16 said complete with open items. A typed handoff schema exists in core, but the skills show raw JSON to write. Decision records: 48 of 82 ADRs were still Proposed or Draft after the code they describe had shipped, ten decisions were reversed after two to seven months, and all 90 decisions in one state snapshot still read "pending user response". Add shape checks to `harness validate`: a proposal has the required sections and at least one criterion with a runnable check, and a change directory is not empty; handoffs are written only through the typed save path, and a handoff that says complete with leftovers fails, with leftovers turned into tracker items at session end; a Proposed decision record whose cited files have merged is flagged, a superseding record must link what it supersedes, and pending decisions older than a threshold are listed. Done when each of the three fixtures (a spec without criteria, a complete handoff with leftovers, a Proposed record for merged code) is reported. Drop spec subsections that have nothing to say instead of requiring them: 20 of 29 specs read carried boilerplate there, and a stated "none" for registrations was wrong four times, so treat "none" as a claim to check. Report a spec whose shipped change differs from it and was never updated (5 of 11 such specs).
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2917
+
 ### Trustworthy spec-to-task decomposition without a human picking
 
 - **Status:** planned
@@ -3297,6 +4199,39 @@ last_manual_edit: 2026-06-27T12:51:51.967Z
 - **Assignee:** —
 - **Priority:** P3
 - **External-ID:** github:Intense-Visions/harness-engineering#1670
+
+### Requests to other people are tracked so the operator stops relaying
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** In an agent-first project the operator becomes the message bus. In one adoption 75 of 929 human turns relayed something between the agent and another person, 41 acknowledged a step done elsewhere (28 of them observable through an API), and 34 asked the agent to draft a message; about 75 agent turns ended waiting on a named third party. One relayed fact was wrong and was acted on after a compliance record had been changed. Add an outbound request record: the role asked, the question, the evidence that would answer it, a due date, the work it blocks, and where it was posted (an issue or pull-request comment the agent can read back). Session status lists waiting-on by role with age, a probe checks for the reply or the observable effect before the operator is asked, and a relayed fact is recorded with its source and marked unverified until the evidence is seen. Posting is an outward action and keeps its pause. Done when a fixture request answered in an issue comment unblocks its item without operator input, an overdue one appears in session status, and a relayed fact without evidence is shown as unverified.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2939
+
+### Promotion between environment branches: pinned candidates, same-tree proof and recorded sign-off
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** The toolkit covers publishing a package and checking that a deploy gate exists, but not the common shape of promoting a commit through environment branches. One adoption cut 50 candidates in 16 days and 20 were closed and recut; the stated causes were the head moving minutes after sign-off, the target gaining commits the candidate lacked, a required check red with its fix only on the source branch, and known blockers discovered after testing began. `uat-signoff` could not help because it fixes both its basis (the proposal) and its record (`signoff.md`), so both local sign-off skills replaced them. Provide the reusable shape: a candidate pinned to one commit; a readiness report before a human starts (can it merge, are required checks green judged by job, are known blockers open); a same-tree check that the merge result equals the approved head outside declared bookkeeping paths; stale detection when either branch moves; approval bound to the head by a named list of approvers, with the checker read from the base branch; an automatic back-merge; and a release record whose change list is rebuilt from history. Give `uat-signoff` a configurable basis and record target, and have it confirm the signer is the authenticated account and that the head has not moved. Done when a fixture candidate whose source moves is reported stale, a merge result that differs from the approved tree fails, and a sign-off against a checklist issue is recorded without `signoff.md`.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2946
+
+### Intake is measured against throughput, and discovery runs have a filing budget
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Finding work is now cheaper than doing it, and nothing pushes back. In the toolkit's own repository 149 of 168 planned rows were more than 90 days old, 164 of 173 unstarted rows had no spec, 86 depended on an unfinished row while only 8 were marked blocked, and 10 of 11 in-progress rows had been so for over 90 days with no assignee; in one adoption the backlog grew every month. Report intake against completions per month, median age by status, and the depth of blocking chains. Derive blocked status from the dependencies instead of a hand-set field, and flag in-progress rows with no activity or owner. Give every fleet or review that files work a budget per run, shown at CONFIRM: past it, new findings are merged into existing rows or listed in the report without being filed, ranked so the cut is visible. Done when the flow report on a fixture roadmap shows intake, completions and age with denominators, a row with an unfinished blocker reads as blocked without being edited, and a run over budget files only its top-ranked items and lists the rest.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2947
 
 ## Dashboard & Visualization
 
@@ -3467,6 +4402,28 @@ last_manual_edit: 2026-06-27T12:51:51.967Z
 - **Priority:** —
 - **External-ID:** github:Intense-Visions/harness-engineering#695
 
+### Tool output spill has a size cap and a cleanup target
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Large MCP tool results are spilled to disk with a locator, but nothing bounds or removes them. In one adoption `.harness/spill/` held 434 MB in 48 files, one performance-check result alone was 408 MB and one entropy result 28 MB, and none was removed over three months. `harness cleanup-sessions` has registered targets for sessions, cache, maintenance output and others, but none for spill. This repository shows the same shape from the other side: a single roadmap `add` returns about 400,000 characters because it echoes the whole roadmap. Add a `spill` cleanup target with a short default lifetime, a per-result size cap above which a tool returns a summary plus counts instead of writing everything, a total-size budget for the directory, and compact result envelopes for write actions that today echo whole documents. Done when spill older than its lifetime is removed by `cleanup-sessions --all`, an oversized result is summarised with its true counts, and a roadmap write returns only what changed. Existing projects do not get ignore entries added after they were initialised, and one committed three spill files that way. `harness validate` should warn when the state directory's ignore file lacks a current runtime entry and offer to add it.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2887
+
+### Small adopter-reported defects in arch metrics, ratchets, generated commands and three checks
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Seven small defects reported by an adopter and still present, grouped because each is a contained fix. (1) Architecture volume metrics (module size, file count, complexity totals) compare a branch against a snapshot of the default branch, so every branch that adds code fails and the baseline goes stale within minutes of a merge; offer a per-PR delta budget instead, and compare against the merge base. (2) Ratchets compare a branch to a recorded floor but never the default branch to the floor, so a merge that lowers the real number goes unnoticed until someone else's PR fails; check the default branch on push. (3) `harness generate-slash-commands` has no `--check` mode, and its output differs between CLI versions, so a local upgrade made every branch's pre-push fail on a generated-file diff; add `--check` and stamp the generating version. (4) `harness check-docs` coverage counts only literal links, so documents reached through an index or generated navigation read as uncovered. (5) The session-retrospect hook picks the session by modification time and shares one `unknown` id across sessions that lack one, so parallel sessions overwrite each other's record. (6) The responsive probe checks horizontal overflow only and misses content clipped vertically. (7) An update banner is appended inside MCP tool results, where it is parsed as tool output. Done when each has a fixture that fails before the fix and passes after.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2924
+
 ## Knowledge Federation
 
 ### Cross-Project Knowledge Federation
@@ -3484,7 +4441,7 @@ last_manual_edit: 2026-06-27T12:51:51.967Z
 
 - **Status:** planned
 - **Spec:** —
-- **Summary:** A gate audited only against itself cannot detect its own decay: `audit-strength` scores a project's setup, but the verdict is self-referential — nothing tells an adopter that their review gate approving 99.2% of changes is two sigma looser than the fleet-wide distribution. Build privacy-preserving federation of gate-outcome statistics: each installation contributes anonymized distributions (pass rates, override rates, latency, finding density per gate type), and every installation can compare its own gates against the fleet baseline. "Your review gate approves 99.2%; the fleet median for this gate class is 91% — likely theatre" is a norm-referenced diagnosis no amount of local telemetry can produce. Aggregation must be privacy-preserving (no code, no identities, coarse buckets, minimum-cohort suppression). This is the calibration counterpart of `cross-project-knowledge-federation`, which federates knowledge; nothing today federates instrument calibration.
+- **Summary:** A gate audited only against itself cannot detect its own decay: `audit-strength` scores a project's setup, but the verdict is self-referential — nothing tells an adopter that their review gate approving 99.2% of changes is two sigma looser than the fleet-wide distribution. Build privacy-preserving federation of gate-outcome statistics: each installation contributes anonymized distributions (pass rates, override rates, latency, finding density per gate type), and every installation can compare its own gates against the fleet baseline. "Your review gate approves 99.2%; the fleet median for this gate class is 91% — likely theatre" is a norm-referenced diagnosis no amount of local telemetry can produce. Aggregation must be privacy-preserving (no code, no identities, coarse buckets, minimum-cohort suppression). This is the calibration counterpart of `cross-project-knowledge-federation`, which federates knowledge; nothing today federates instrument calibration. Rule-level precision belongs in the same exchange: running one set of measurements on seven projects showed that the same checks are red or disabled in all of them and the same rules are noisy, which no single project could tell from a local fault. Contribute, with explicit opt-in, per-rule counts of findings raised, fixed and dismissed, and hook launch failures, so a default threshold or a rule's blocking status can be set from the pooled record.
 - **Blockers:** Depends on `cross-project-knowledge-federation`
 - **Plan:** —
 - **Assignee:** —
@@ -3494,6 +4451,39 @@ last_manual_edit: 2026-06-27T12:51:51.967Z
 ## v1.0 Foundation
 
 ## v1.0 Distribution
+
+### CLI version staleness is reported and upgrades preview what they change
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** An adopter's CI ran the CLI six major versions behind for months without any signal, then ran one version in one workflow and another in seven for four more months, so local and CI runs disagreed on the same tree. Upgrades were avoided because each one changed results with no way to tell a new detector from new code: one release began scanning another file type and flipped `ci check` from passing to failing on 18 findings, and an earlier one enabled a drift detector that reported 1,614 findings, after which the gate was disabled and stayed disabled after the upstream fix shipped. Two CI failures were a transitive dependency returning 404 during an unpinned global install. Three additions. Staleness: `harness doctor` and `ci check` print the running version against the latest and against a repo-declared pin, warn past a threshold of majors, and fail when workflows in one repository pin different versions; templates stamp the current version at render time and install from a lockfile-backed manifest that dependency bots can update. Upgrade preview: `harness update --preview` runs old and new versions on the same tree, reports the delta by check as "new detector" findings, and offers to baseline exactly that delta. Unblock report: on update, list disabled gates, skips and overrides whose cited upstream issue has closed. Done when a stale or mixed pin is reported, a preview shows the finding delta before anything changes, and a skip citing a fixed upstream issue is listed.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2900
+
+### Ship this repository's own CI workflows as a catalogue adopters can install
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** The templates ship two CI workflows. This repository runs many more for itself, and an adopter copied seven of them by hand, each with a header saying it adopts the upstream pattern: security and architecture snapshots, baseline refresh after merge (546 lines in the copy), `ci check`, required review, roadmap auto-done on merge, nightly roadmap sync (440 lines), generated-file drift, and the coverage ratchet script. Hand copies drift from the source, miss later fixes (two of the copies still carried workarounds for defects fixed upstream) and each pins the CLI separately. Add a catalogue behind `harness ci init`: a list of named workflows with a one-line purpose, the permissions and secrets each needs, and whether it writes to the repository; `harness ci init --add <name>` renders one from the same source this repository uses, with the CLI version stamped once in a shared manifest; `harness ci init --check` reports installed workflows that differ from the current template. Include the coverage ratchet and a helper for adopter-written check scripts that provides the denominator report, the abstain exit code and a planted-failure self-test, since 197 of that adopter's fix commits were about counts and denominators in its own checks. Done when each catalogue workflow renders and passes the workflow check on a fixture repository, and a drifted copy is reported.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2907
+
+### One configured base branch honoured by commands, hooks and skills
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Harness assumes the default branch is where work integrates. `packages/cli/src/config/schema.ts` has no base-branch setting, sixteen shipped skills name `origin/main` literally, and one command reads a base ref from an environment variable that adopters must discover. When one adopter moved to an integration branch with staged promotion to a test and a production branch, 140 of that month's 796 commits (18%) were branch-model work: re-pointing skills and scripts, 32 promotion PRs, 9 back-merges and 28 fixes for things that still compared against the wrong branch. Add one setting for the integration branch and an optional ordered promotion chain; resolve it through a single helper used by every command that takes a base (review tier and receipts, arch baselines, affected-scope checks, roadmap auto-done, the fleets' base-freshness rules, the pre-push hook) and expose it to skills as a value they read, not a literal; make promotion PRs a recognised kind so review and attribution treat them as promotions, not as features; and have `harness doctor` report any skill or workflow in the project that still names a literal default branch different from the setting. Done when a fixture project with a non-default integration branch passes review, arch and fleet base checks with only the one setting changed.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2914
 
 ## v2.0 Knowledge Graph & Personas
 
@@ -3592,6 +4582,17 @@ last_manual_edit: 2026-06-27T12:51:51.967Z
 - **Assignee:** —
 - **Priority:** P3
 - **External-ID:** github:Intense-Visions/harness-engineering#1608
+
+### Hotspot detector names hand-maintained ledgers and code that never deploys
+
+- **Status:** planned
+- **Spec:** —
+- **Summary:** Two structural wastes show up plainly in commit history and the hotspot detector names neither. Hand-maintained ledgers: the two files with the most fix commits in one adoption were a hand-edited override list and the test that pinned its entries (230 of 285 and 175 of 227 touching commits were fixes); an inventory file had 73, and seven of the top forty were flow documents. Each is a sidecar that must change whenever some source file changes, so every feature PR touches it and every miss is a follow-up fix. Never-deployed code: one service received about 80,000 added lines over eight months and was deleted as never deployed; a 30,000-line migration to another runtime was reversed forty days later; 71 directories and about 167,000 lines were removed in all. Reachability from entry points said this code was live. Add two classes to the hotspot detector and its skill. A mandatory co-change sidecar: a data or test file whose commits are mostly fixes and which changes with a large share of commits to some source set, with a recommendation to generate it from the source or shard it per owner. And deploy reachability: a package or directory with sustained churn that no deploy target, build output or published artifact includes for a configurable number of weeks, reported as unshipped investment with its line count. Done when a fixture history with a pinned ledger file and an undeployed package reports both with the supporting counts.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:Intense-Visions/harness-engineering#2916
 
 ## v3.0 Viral Flywheel
 
