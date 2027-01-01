@@ -1,6 +1,7 @@
 import type { ContextBundle, ReviewFinding, ReviewAgentDescriptor } from '../types';
 import { makeFindingId } from '../constants';
 import {
+  firstLiteralSecretMatch,
   isReferenceOnlySecretValue,
   quoteClosesEnclosingString,
   QuoteTracker,
@@ -33,12 +34,10 @@ const EVAL_PATTERN = /\beval\s*\(|new\s+Function\s*\(/;
 const SECRET_PATTERNS = [
   /(?:api[_-]?key|secret|password|token|private[_-]?key)\s*=\s*(?:"((?:\\.|[^"\\]){8,})|'((?:\\.|[^'\\]){8,}))/gi,
   /["']((?:sk|pk|api|key|secret|token|password)[-_][a-zA-Z0-9]{10,})["']/gi,
-];
+] as const;
 
 /**
- * Return the captured secret VALUE for the first matching pattern, or `null`
- * when no pattern matches. An empty string is a valid (matched-but-empty) value
- * distinct from `null` (no match).
+ * True when a pattern matches with a literal value.
  *
  * Pattern 1 branches per quote character so the value runs to the *matching*
  * close quote: a single `["']([^"']{8,})` class stops at the first quote of
@@ -46,38 +45,36 @@ const SECRET_PATTERNS = [
  * `"${TOKEN#\"}"` to `${TOKEN#\`. Neither fragment parses as a reference, so
  * the value read as a literal and every env-plumbing line in a shell script
  * was reported as a hardcoded secret (capwell#1372). Two branches means two
- * groups, hence the `m[1] ?? m[2]` — only one can be defined per match.
+ * groups, hence the `m[1] ?? m[2]`: only one can be defined per match.
  *
  * The closing quote stays optional, so an unterminated string is still
  * scanned. A match whose quote merely closes an enclosing string
  * (`grep '^API_KEY=' .env`, capwell#3311) is skipped, and the line is
- * rescanned just past its start so a later real literal is still found.
+ * rescanned just past its start so a later real literal is still found. A value
+ * that is only a reference (`$VAR`, `${{ secrets.X }}`) is resolved at runtime,
+ * not embedded in source, so the search resumes after it.
  *
  * Pattern 2 also skips a value that is a prefix plus ONE plain word
- * (`'key-unavailable'`, `'token_expired'`, `'API_UNAVAILABLE'`): see
+ * (`'key-unavailable'`, `'API_UNAVAILABLE'`): see
  * `isPrefixedPlainWord`.
  */
-function matchSecretValue(text: string): string | null {
+function hasLiteralSecret(text: string): boolean {
   const tracker = new QuoteTracker(text);
-  for (const pattern of SECRET_PATTERNS) {
-    pattern.lastIndex = 0;
-    for (let m = pattern.exec(text); m; m = pattern.exec(text)) {
-      const value = m[1] ?? m[2] ?? '';
-      // Pattern 1's match ends with its value, so the quote sits just before it.
-      const quoteIndex = m.index + m[0].length - value.length - 1;
-      const skip =
-        pattern === SECRET_PATTERNS[0]
-          ? quoteClosesEnclosingString(text, m.index, quoteIndex, tracker)
-          : isPrefixedPlainWord(value);
-      if (!skip) return value;
-      pattern.lastIndex = m.index + 1;
-    }
+  const [assignment, prefixed] = SECRET_PATTERNS;
+  assignment.lastIndex = 0;
+  for (let m = assignment.exec(text); m; m = assignment.exec(text)) {
+    const value = m[1] ?? m[2] ?? '';
+    // The match ends with its value, so the quote sits just before the value.
+    const quoteIndex = m.index + m[0].length - value.length - 1;
+    if (quoteClosesEnclosingString(text, m.index, quoteIndex, tracker)) {
+      assignment.lastIndex = m.index + 1;
+    } else if (!isReferenceOnlySecretValue(value)) return true;
   }
-  return null;
+  return [...text.matchAll(prefixed)].some((m) => !isPrefixedPlainWord(m[1] ?? ''));
 }
 
 /** Pattern 2's prefix, split from the rest of the captured value. */
-const PREFIXED_VALUE = /^(?:sk|pk|api|key|secret|token|password)[-_]([a-zA-Z0-9]+)$/i;
+const PREFIXED_VALUE = /^(?:api|key|secret|token|password)[-_]([a-zA-Z0-9]+)$/i;
 
 /**
  * True when pattern 2's value is its prefix plus a single plain word — all
@@ -85,13 +82,12 @@ const PREFIXED_VALUE = /^(?:sk|pk|api|key|secret|token|password)[-_]([a-zA-Z0-9]
  * a key. `'key-unavailable'` (an error-mode name in a Neo DAG edge) matched
  * `key` + `-` + 11 letters and was reported as a critical CWE-798 secret,
  * hard-blocking a PR whose JSON had to quote that edge verbatim
- * (empower-plus#6319). Generated keys (`sk-…`, `pk_…`) mix case and digits, so
- * a one-word suffix carries no key-like entropy and is skipped. A mixed-case or
- * digit-bearing suffix is still reported.
+ * (empower-plus#6319). Still reported: a mixed-case or digit-bearing suffix, one
+ * longer than any plain word, and every `sk-` / `pk-` value, which only names keys.
  */
 function isPrefixedPlainWord(value: string): boolean {
   const rest = PREFIXED_VALUE.exec(value)?.[1];
-  return rest !== undefined && /^(?:[a-z]+|[A-Z]+)$/.test(rest);
+  return rest !== undefined && /^(?:[a-z]{1,20}|[A-Z]{1,20})$/.test(rest);
 }
 
 /**
@@ -319,7 +315,9 @@ const GENERIC_SECRET_RULE_ID = 'SEC-SEC-002';
 const GENERIC_SECRET_RULE_IDS: ReadonlySet<string> = new Set(['SEC-SEC-002', 'SEC-SEC-004']);
 
 function secretRulesFor(line: string): { primary: string; ruleIds: string[] } {
-  const ruleIds = secretRules.filter((r) => r.patterns.some((p) => p.test(line))).map((r) => r.id);
+  const ruleIds = secretRules
+    .filter((r) => r.patterns.some((p) => firstLiteralSecretMatch(p, line) !== null))
+    .map((r) => r.id);
   if (ruleIds.length === 0)
     return { primary: GENERIC_SECRET_RULE_ID, ruleIds: [GENERIC_SECRET_RULE_ID] };
   const primary = ruleIds.find((id) => !GENERIC_SECRET_RULE_IDS.has(id)) ?? ruleIds[0]!;
@@ -461,12 +459,7 @@ function detectHardcodedSecrets(bundle: ContextBundle): ReviewFinding[] {
       const line = lines[i]!;
       if (codeFile && isCommentLine(line)) continue;
       const codePart = codeFile ? stripTrailingLineComment(line) : line;
-      const value = matchSecretValue(codePart);
-      if (value === null) continue;
-      // A `$VAR` / `${{ secrets.X }}` reference is resolved at runtime, not
-      // embedded in source — flagging it as a hardcoded literal mis-fires on
-      // essentially every CI workflow line that wires a secret into an env var.
-      if (isReferenceOnlySecretValue(value)) continue;
+      if (!hasLiteralSecret(codePart)) continue;
       findings.push(makeSecretFinding(cf.path, i + 1, secretRulesFor(line)));
     }
   }

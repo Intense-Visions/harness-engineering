@@ -39,6 +39,10 @@ describe('quoteClosesEnclosingString (capwell#3311)', () => {
     `grep '^API_KEY='`,
     `$(grep '^API_KEY=')`,
     `grep '^API_KEY='|cut -d= -f2`,
+    `grep '^API_KEY='; echo`,
+    `grep '^API_KEY='&& echo`,
+    `grep '^API_KEY='>out`,
+    `grep '^expo.app-API_KEY=' "apps/mobile/.env.production"`,
   ])('is true when the quote ends the enclosing word: %s', (text) => {
     expect(closes(text)).toBe(true);
   });
@@ -49,6 +53,11 @@ describe('quoteClosesEnclosingString (capwell#3311)', () => {
     ['an unquoted value', `grep '^API_KEY=x`],
     ['a string that closed before the name', `x='a'API_KEY=' b'`],
     ['a string that opened well before the name', `don't API_KEY=' b'`],
+    ['a name with no anchor', `echo 'API_KEY=' x`],
+    [
+      'a key-like literal later on the line',
+      `$(grep '^API_KEY=' .env || echo "hunter2RealValue99")`,
+    ],
     ['text joined to the closing quote', `docker run -e 'API_KEY='hunter2RealValue99 app`],
   ])('is false for %s', (_label, text) => {
     expect(closes(text)).toBe(false);

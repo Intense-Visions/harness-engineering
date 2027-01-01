@@ -2,12 +2,7 @@ import * as fs from 'node:fs/promises';
 import { minimatch } from 'minimatch';
 import { RuleRegistry } from './rules/registry';
 import { resolveRuleSeverity } from './config';
-import {
-  isReferenceOnlySecretValue,
-  extractQuotedSecretValue,
-  quoteClosesEnclosingString,
-  QuoteTracker,
-} from './secret-reference';
+import { firstLiteralSecretMatch } from './secret-reference';
 import { detectStack } from './stack-detector';
 import { secretRules } from './rules/secrets';
 import { injectionRules } from './rules/injection';
@@ -32,31 +27,6 @@ import { maskComments, supportsCommentMasking } from './comment-mask';
 // Re-exported so the existing `security/scanner` import path (and index barrel)
 // stays stable after the parser was extracted to its dependency-free module.
 export { parseHarnessIgnore } from './harness-ignore';
-
-/**
- * The first secret-assignment match on the line whose value quote does not
- * merely close an enclosing string (`grep '^API_KEY=' .env`, capwell#3311).
- * A skipped match is rescanned from one character past its start, so a real
- * literal later on the line is still found. Index-preserving: the returned
- * match's `index` is relative to the whole line.
- */
-function firstSecretAssignment(pattern: RegExp, text: string): RegExpExecArray | null {
-  const tracker = new QuoteTracker(text);
-  for (let from = 0; from < text.length; ) {
-    pattern.lastIndex = 0;
-    const m = pattern.exec(text.slice(from));
-    if (!m) return null;
-    const at = from + m.index;
-    const opener = /[:=]\s*['"]/.exec(m[0]);
-    const quoteIndex = opener ? at + opener.index + opener[0].length - 1 : -1;
-    if (quoteIndex < 0 || !quoteClosesEnclosingString(text, at, quoteIndex, tracker)) {
-      m.index = at;
-      return m;
-    }
-    from = at + 1;
-  }
-  return null;
-}
 
 /** The text a rule is matched against, plus the masked code for context checks. */
 interface LineView {
@@ -188,18 +158,14 @@ export class SecurityScanner {
     const text = view.lines[view.index] ?? '';
     for (const pattern of rule.patterns) {
       pattern.lastIndex = 0; // Reset regex lastIndex for global/sticky patterns
-      const match =
-        rule.category === 'secrets' ? firstSecretAssignment(pattern, text) : pattern.exec(text);
-      if (!match) continue;
+      // A secret rule needs an embedded literal: a `$VAR` / `${{ secrets.X }}`
+      // reference is resolved at runtime, and a grep pattern holds no value.
+      const matched =
+        rule.category === 'secrets'
+          ? firstLiteralSecretMatch(pattern, text) !== null
+          : pattern.test(text);
+      if (!matched) continue;
       if (rule.isMitigated?.(view.masked, view.index)) continue;
-      // Secret rules match assignment shapes like `TOKEN="..."`. When the value
-      // is a variable/expression reference (`$VAR`, `${{ secrets.X }}`) rather
-      // than a literal, nothing is embedded in source — the secret is resolved
-      // at runtime — so a "hardcoded secret" finding here is a false positive.
-      if (rule.category === 'secrets') {
-        const value = extractQuotedSecretValue(match[0]);
-        if (value !== null && isReferenceOnlySecretValue(value)) continue;
-      }
       return {
         ruleId: rule.id,
         ruleName: rule.name,

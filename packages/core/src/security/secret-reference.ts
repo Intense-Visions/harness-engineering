@@ -103,6 +103,9 @@ export function extractQuotedSecretValue(matchText: string): string | null {
   return m ? (m[2] ?? '') : null;
 }
 
+/** A quoted run of 8+ key characters with both a letter and a digit. */
+const QUOTED_KEY = /(['"])(?=[\w+=-]*\d)(?=[\w+=-]*[a-z])[\w+=-]{8,}\1/gi;
+
 /** A string still open at some index: its quote character and where it opened. */
 export interface OpenQuote {
   quote: '"' | "'";
@@ -120,6 +123,7 @@ export interface OpenQuote {
  */
 export class QuoteTracker {
   private pos = 0;
+  private lastLiteral: number | undefined;
   private open: OpenQuote | null = null;
 
   constructor(private readonly text: string) {}
@@ -137,14 +141,24 @@ export class QuoteTracker {
     return this.open;
   }
 
+  /** True when a quoted, key-like literal (letters AND digits) starts after `index`. */
+  hasLiteralAfter(index: number): boolean {
+    this.lastLiteral ??= [...this.text.matchAll(QUOTED_KEY)].at(-1)?.index ?? -1;
+    return this.lastLiteral > index;
+  }
+
   private toggle(quote: '"' | "'"): void {
     if (this.open === null) this.open = { quote, at: this.pos };
     else if (this.open.quote === quote) this.open = null;
   }
 }
 
-/** What a grep pattern puts between its opening quote and the matched name: `^`, `EXPO_`. */
-const PATTERN_PREFIX = /^[\^\w.-]*$/;
+/**
+ * What a grep pattern puts between its opening quote and the matched name: a
+ * `^` anchor, then perhaps a name prefix (`EXPO_`). The anchor is required: a
+ * bare `'API_KEY='` is as likely to be half of `'API_KEY=' + "<secret>"`.
+ */
+const PATTERN_PREFIX = /^\^[\w.-]*$/;
 
 /** What may follow a shell word's closing quote: the word ends there. */
 const WORD_END = /^[\s;|&)>]?$/;
@@ -157,15 +171,18 @@ const WORD_END = /^[\s;|&)>]?$/;
  * (capwell#3311). A value quoted with the OTHER character is still a nested
  * literal (`echo "API_KEY='…'"`) and is not excused.
  *
- * Missing a secret is worse than a false positive, so two more things must hold:
+ * Missing a secret is worse than a false positive, so three more things must hold:
  *
- *  - **The enclosing string opens right before the name.** `QuoteTracker` reads
+ *  - **The enclosing string is `^` plus the name.** `QuoteTracker` reads
  *    shell quoting, so a contraction, regex literal or template literal earlier
  *    on the line looks like an open string, and trusting it alone would excuse
  *    a real literal that follows.
  *  - **The word ends at the closing quote.** Shell joins adjacent text into one
  *    word, so `docker run -e 'API_KEY='hunter2…` assigns the secret that
  *    follows the quote.
+ *  - **No key-like literal follows on the line.** In
+ *    `$(grep '^API_KEY=' .env || echo "<secret>")` the pattern is harmless but
+ *    the line is not.
  */
 export function quoteClosesEnclosingString(
   text: string,
@@ -176,5 +193,36 @@ export function quoteClosesEnclosingString(
   const open = tracker.openAt(nameIndex);
   if (open === null || text[quoteIndex] !== open.quote) return false;
   if (!WORD_END.test(text.charAt(quoteIndex + 1))) return false;
-  return PATTERN_PREFIX.test(text.slice(open.at + 1, nameIndex));
+  if (!PATTERN_PREFIX.test(text.slice(open.at + 1, nameIndex))) return false;
+  return !tracker.hasLiteralAfter(quoteIndex);
+}
+
+/** The quote that opens the value of a matched secret assignment. */
+const VALUE_OPENER = /[:=]\s*['"]/;
+
+/**
+ * The first match of a secret rule's `pattern` on the line that embeds a
+ * literal, or `null`. Skipped, with the search resuming after each: a match
+ * whose quote merely closes a grep pattern (`quoteClosesEnclosingString`), and
+ * a value that is only a reference (`isReferenceOnlySecretValue`). Returns the
+ * matched text.
+ */
+export function firstLiteralSecretMatch(pattern: RegExp, text: string): string | null {
+  const tracker = new QuoteTracker(text);
+  for (let from = 0; from < text.length; ) {
+    pattern.lastIndex = 0;
+    const m = pattern.exec(text.slice(from));
+    if (!m) return null;
+    const at = from + m.index;
+    const opener = VALUE_OPENER.exec(m[0]);
+    const quoteIndex = opener ? at + opener.index + opener[0].length - 1 : -1;
+    if (quoteIndex >= 0 && quoteClosesEnclosingString(text, at, quoteIndex, tracker)) {
+      from = at + 1;
+      continue;
+    }
+    const value = extractQuotedSecretValue(m[0]);
+    if (value === null || !isReferenceOnlySecretValue(value)) return m[0];
+    from = at + m[0].length;
+  }
+  return null;
 }

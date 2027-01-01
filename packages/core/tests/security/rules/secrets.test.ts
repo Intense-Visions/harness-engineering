@@ -93,12 +93,15 @@ describe('SecurityScanner secret reference suppression', () => {
     expect(scan(line, file).length).toBeGreaterThan(0);
   });
 
-  it.each(["x = 'API_KEY='hunter2RealValue99'", "'^API_KEY='hunter2RealValue99'"])(
-    'STILL flags a secret joined to a quoted NAME=: %s',
-    (line) => {
-      expect(scan(line).length).toBeGreaterThan(0);
-    }
-  );
+  it.each([
+    "x = 'API_KEY='hunter2RealValue99'",
+    "'^API_KEY='hunter2RealValue99'",
+    "'API_KEY=' + (process.env.API_KEY || 'Xy7kQ9pL2mN4vB8z')",
+    `$(grep '^API_KEY=' .env || echo "hunter2RealValue99")`,
+    `KEY=$(grep '^API_KEY=' .env); ACCESS_TOKEN="$CI_ACCESS_TOKEN"; API_KEY="hunter2RealValue99"`,
+  ])('STILL flags a secret near a quoted NAME=: %s', (line) => {
+    expect(scan(line).length).toBeGreaterThan(0);
+  });
 
   it('STILL flags a literal nested in a string of the other quote type', () => {
     expect(scan(`echo "API_KEY='sk-live-abc123def456'" >> .env`).length).toBeGreaterThan(0);

@@ -724,11 +724,29 @@ describe('runSecurityAgent()', () => {
     ['export', "export 'API_KEY='hunter2RealValue99"],
     ['an assignment', "x = 'API_KEY='hunter2RealValue99'"],
     ['an anchored name', "'^API_KEY='hunter2RealValue99'"],
-  ])('STILL flags a secret joined to a quoted NAME= in %s', (_label, content) => {
+    ['a concatenation', `'API_KEY=' + "hunter2RealValue99"`],
+    ['a separate word', "echo 'API_KEY=' hunter2RealValue99"],
+    ['a concatenated fallback', "'API_KEY=' + (process.env.API_KEY || 'Xy7kQ9pL2mN4vB8z')"],
+    ['a grep fallback', `$(grep '^API_KEY=' .env || echo "hunter2RealValue99")`],
+    [
+      'a line with a grep pattern and a reference first',
+      `KEY=$(grep '^API_KEY=' .env); ACCESS_TOKEN="$CI_ACCESS_TOKEN"; API_KEY="hunter2RealValue99"`,
+    ],
+    ['an all-lowercase sk- key', "k = 'sk-abcdefghijklmnop'"],
+    ['a long run-together word', "k = 'password-correcthorsebatterystaple'"],
+  ])('STILL flags a secret near a quoted NAME= or plain word: %s', (_label, content) => {
     const bundle = makeBundle({
       changedFiles: [{ path: 'deploy/run.sh', content, reason: 'changed', lines: 1 }],
     });
     expect(runSecurityAgent(bundle).length).toBe(1);
+  });
+
+  it('names only the rules that see a literal, not the grep pattern', () => {
+    const content = `grep '^PASSWORD=' .env; API_KEY="$X"; AUTH_TOKEN='sk-live_abcdefgh'`;
+    const [finding] = runSecurityAgent(
+      makeBundle({ changedFiles: [{ path: 'a.sh', content, reason: 'changed', lines: 1 }] })
+    );
+    expect(finding?.securityRuleIds).toEqual(['SEC-SEC-002']);
   });
 
   // The other direction: widening extraction must not create a blind spot.
