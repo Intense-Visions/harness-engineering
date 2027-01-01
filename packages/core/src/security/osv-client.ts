@@ -113,11 +113,21 @@ export function createOsvClient(options: OsvClientOptions = {}): OsvClient {
   };
 }
 
-async function queryOsv(fetchFn: typeof fetch, pkg: OsvPackageRef): Promise<OsvAdvisory[]> {
+interface OsvPage {
+  vulns?: OsvAdvisory[];
+  next_page_token?: string;
+}
+
+async function queryOsvPage(
+  fetchFn: typeof fetch,
+  pkg: OsvPackageRef,
+  pageToken: string | undefined
+): Promise<OsvPage> {
   const body: Record<string, unknown> = {
     package: { ecosystem: pkg.ecosystem, name: pkg.name },
   };
   if (pkg.version) body.version = pkg.version;
+  if (pageToken) body.page_token = pageToken;
 
   const response = await fetchFn(OSV_ENDPOINT, {
     method: 'POST',
@@ -127,8 +137,25 @@ async function queryOsv(fetchFn: typeof fetch, pkg: OsvPackageRef): Promise<OsvA
   if (!response.ok) {
     throw new Error(`OSV returned HTTP ${response.status}`);
   }
-  const json = (await response.json()) as { vulns?: OsvAdvisory[] };
-  return json.vulns ?? [];
+  return (await response.json()) as OsvPage;
+}
+
+/**
+ * Every advisory for a package. OSV cuts a long answer into pages and can even return an empty
+ * page with a `next_page_token`, so stopping at the first one could miss a `MAL-*` advisory.
+ */
+async function queryOsv(fetchFn: typeof fetch, pkg: OsvPackageRef): Promise<OsvAdvisory[]> {
+  const advisories: OsvAdvisory[] = [];
+  let pageToken: string | undefined;
+  do {
+    const page = await queryOsvPage(fetchFn, pkg, pageToken);
+    advisories.push(...(page.vulns ?? []));
+    if (page.next_page_token && page.next_page_token === pageToken) {
+      throw new Error('OSV returned the same page token twice');
+    }
+    pageToken = page.next_page_token;
+  } while (pageToken);
+  return advisories;
 }
 
 function classify(advisories: OsvAdvisory[]): { malicious: OsvAdvisory[]; other: OsvAdvisory[] } {

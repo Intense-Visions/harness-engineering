@@ -46,6 +46,25 @@ describe('OsvClient', () => {
     expect(result.other[0]?.id).toBe('GHSA-xxxx');
   });
 
+  it('finds a MAL-* advisory past the first page, even when that page is empty', async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    const pages = [
+      { next_page_token: 'p2' },
+      { vulns: [{ id: 'GHSA-xxxx' }], next_page_token: 'p3' },
+      { vulns: [{ id: 'MAL-2026-0042' }] },
+    ];
+    const fetchFn = (async (_url: string, init: { body: string }) => {
+      bodies.push(JSON.parse(init.body) as Record<string, unknown>);
+      return { ok: true, status: 200, json: async () => pages[bodies.length - 1] };
+    }) as unknown as typeof fetch;
+    const client = createOsvClient({ cacheDir, fetchFn });
+    const result = await client.check({ ecosystem: 'npm', name: 'bad-pkg', version: '1.0.0' });
+    expect(result.malicious.map((a) => a.id)).toEqual(['MAL-2026-0042']);
+    expect(result.other).toHaveLength(1);
+    expect(bodies.map((b) => b.page_token)).toEqual([undefined, 'p2', 'p3']);
+    expect(bodies[2]).toMatchObject({ version: '1.0.0', package: { name: 'bad-pkg' } });
+  });
+
   it('returns cached results on warm fetch within TTL', async () => {
     const fetchFn = vi.fn(makeFetchOk([{ id: 'MAL-2026-0001', summary: 's' }]));
     const client = createOsvClient({ cacheDir, fetchFn: fetchFn as unknown as typeof fetch });
