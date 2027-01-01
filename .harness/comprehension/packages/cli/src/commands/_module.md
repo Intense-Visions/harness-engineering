@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands'
-sourceHash: '657c39b8477793f4f4aef461f87f82b458593dfc5bf44c64e96f86881a695ec0'
+sourceHash: 'd7fdbb968c0cb4d71409d922b13709abf7a87ad1969dc4043ca46e12725805f3'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -489,6 +489,7 @@ import { loadDotenvWithNotice } from '../env/project-dotenv'
 import { runComprehensionMergeDriver } from '../git/comprehension-merge-driver'
 import { configureComprehensionMergeDriver, configureMergeOursDriver } from '../git/merge-driver-setup'
 import { PrRead, defaultPrReader, listPrComments, resolvePrNumber } from '../github/pr'
+import { recordNodePath } from '../hooks/node-path'
 import { HookProfile } from '../hooks/profiles'
 import { readIntegrationsConfig, readMcpConfig, writeMcpEntry, writeOpencodeMcpEntry } from '../integrations/config'
 import { reconcileIntegrations } from '../integrations/reconcile'

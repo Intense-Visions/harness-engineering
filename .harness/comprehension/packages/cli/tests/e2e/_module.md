@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/e2e'
-sourceHash: 'd7f7f2c1bf170af34ec989b28a3957058793f959fa5555cfe79cc8be8b251e36'
+sourceHash: '787418575efe6f5ebb7ac5e4cf2b5999ffc6bbf76abfb5327f569d30ac271c53'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent

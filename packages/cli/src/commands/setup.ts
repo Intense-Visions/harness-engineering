@@ -11,6 +11,7 @@ import { ExitCode } from '../utils/errors';
 import { readMcpConfig, writeMcpEntry, writeOpencodeMcpEntry } from '../integrations/config';
 import { INTEGRATION_REGISTRY } from '../integrations/registry';
 import { initHooks } from './hooks/init';
+import { recordNodePath } from '../hooks/node-path';
 import type { HookProfile } from '../hooks/profiles';
 import { ensureTelemetryConfigured } from './telemetry-wizard';
 import { detectLegacyArtifacts } from './migrate';
@@ -169,6 +170,7 @@ function ensureHooks(cwd: string): StepResult {
 
   try {
     const result = initHooks({ profile, projectDir: cwd });
+    recordNodePath();
     if (result.skippedModified.length > 0) {
       return {
         status: 'warn',

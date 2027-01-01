@@ -1,6 +1,7 @@
 import { Command } from 'commander';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { recordNodePath } from '../../hooks/node-path';
 import { HOOK_SCRIPTS } from '../../hooks/profiles';
 import { HOOK_LAUNCHER_FILE, supportFilesFor } from '../../hooks/support-files';
 import { logger } from '../../output/logger';
@@ -145,6 +146,7 @@ export function createAddCommand(): Command {
       const projectDir = process.cwd();
       try {
         const res = addHooks(hookName, projectDir);
+        recordNodePath();
         if (cmd.optsWithGlobals().json) {
           console.log(JSON.stringify(res));
           return;

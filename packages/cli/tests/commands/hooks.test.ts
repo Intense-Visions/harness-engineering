@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
@@ -14,6 +14,7 @@ import {
 import { listHooks } from '../../src/commands/hooks/list';
 import { removeHooks } from '../../src/commands/hooks/remove';
 import { addHooks } from '../../src/commands/hooks/add';
+import { recordNodePath } from '../../src/hooks/node-path';
 import { SPAWN_BOUND, commandSucceeds, exitStatusOf } from '../e2e/support/spawn-bound';
 
 describe('createHooksCommand', () => {
@@ -999,5 +1000,34 @@ describe('addHooks', () => {
     initHooks({ profile: 'minimal', projectDir: tmpDir });
     const settings = JSON.parse(fs.readFileSync(path.join(claudeDir, 'settings.json'), 'utf-8'));
     expect(settings.hooks).toEqual(buildSettingsHooks('minimal'));
+  });
+});
+
+describe('recording the running Node.js', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-hooks-record-'));
+    vi.mocked(recordNodePath).mockClear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it.each([[['init', '--profile', 'minimal']], [['add', 'cost-tracker']]])(
+    'hooks %j records it',
+    async (args) => {
+      vi.spyOn(process, 'cwd').mockReturnValue(dir);
+      await createHooksCommand().parseAsync(args, { from: 'user' });
+      expect(recordNodePath).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it('initHooks and addHooks themselves do not touch the home directory', () => {
+    initHooks({ profile: 'minimal', projectDir: dir });
+    addHooks('cost-tracker', dir);
+    expect(recordNodePath).not.toHaveBeenCalled();
   });
 });

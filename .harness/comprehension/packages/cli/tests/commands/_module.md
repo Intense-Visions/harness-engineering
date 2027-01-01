@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/tests/commands'
-sourceHash: '7d7dfaa8ebb05a711da7c4a47afb52e4610d738573efad69726af873ca2a1f2b'
+sourceHash: '36938bfd55e033e323e9e25df915ce4944feb3578538add83649f2de120f165b'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -504,6 +504,7 @@ import { DocsCraftOutput, DocsFinding } from '../../src/docs-craft/findings/sche
 import { DocsCraftInput, runDocsCraft } from '../../src/docs-craft/index.js'
 import { DriftFinding } from '../../src/drift/findings/finding.js'
 import { PrReader, resolvePrNumber } from '../../src/github/pr'
+import { recordNodePath } from '../../src/hooks/node-path'
 import { createProgram } from '../../src/index'
 import { readMcpConfig, writeMcpEntry, writeOpencodeMcpEntry } from '../../src/integrations/config'
 import { CATALOG_LAST_REVIEWED, INTEGRATION_REGISTRY } from '../../src/integrations/registry'

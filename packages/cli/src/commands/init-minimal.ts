@@ -7,6 +7,7 @@ import { Ok, Err, generateAgentsMap, ArchBaselineManager } from '@harness-engine
 import { logger } from '../output/logger';
 import { CLIError, ExitCode } from '../utils/errors';
 import { initHooks } from './hooks/init';
+import { recordNodePath } from '../hooks/node-path';
 import { ensureHarnessGitignore } from '../templates/post-write';
 import { decideReinit } from './init-tier';
 
@@ -205,6 +206,7 @@ async function writeRepoGuide(cwd: string): Promise<MinimalArtifact> {
 
 function installPermissionBoundary(cwd: string, force: boolean): MinimalArtifact {
   const result = initHooks({ profile: 'minimal', projectDir: cwd, force });
+  recordNodePath();
   const files = [
     path.relative(cwd, result.settingsPath).replaceAll('\\', '/'),
     ...result.copiedScripts.map((s) => `.harness/hooks/${s}.js`),

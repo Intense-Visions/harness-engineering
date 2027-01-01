@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/cli/src/commands/hooks'
-sourceHash: '40cd5d1ea8c33d9d48646ec2e8cf760e07647aed2c55d3c13b963b7a4e2e7718'
+sourceHash: 'abe2a67821d42755ac939bfcb0770625645acc296203208d96b4ce28c831ce8a'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -18,6 +18,7 @@ export createHooksCommand
 
 ```
 import { AgentRetrospectResult, installAgentRetrospectHooks } from '../../hooks/agent-retrospect'
+import { recordNodePath } from '../../hooks/node-path'
 import { HOOK_SCRIPTS, HookProfile, PROFILES, hookLaunchKind } from '../../hooks/profiles'
 import { parseCodexNotifyPayload, retrospectLogLine, retrospectSession } from '../../hooks/session-retrospect-core.js'
 import { HOOK_LAUNCHER_FILE, supportFilesFor } from '../../hooks/support-files'

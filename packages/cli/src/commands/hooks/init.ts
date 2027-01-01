@@ -7,6 +7,7 @@ import {
   installAgentRetrospectHooks,
   type AgentRetrospectResult,
 } from '../../hooks/agent-retrospect';
+import { recordNodePath } from '../../hooks/node-path';
 import { HOOK_SCRIPTS, PROFILES, hookLaunchKind, type HookProfile } from '../../hooks/profiles';
 import { HOOK_LAUNCHER_FILE, supportFilesFor } from '../../hooks/support-files';
 import { logger } from '../../output/logger';
@@ -420,6 +421,7 @@ export function createInitCommand(): Command {
 
       try {
         const result = initHooks({ profile, projectDir, force: opts.force === true });
+        recordNodePath();
 
         if (globalOpts.json) {
           console.log(
