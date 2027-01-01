@@ -39,6 +39,8 @@ interface OtherRun {
 
 interface Fixture {
   prFiles?: string[];
+  /** The PR's own file count, when it differs from the files the API will list. */
+  changedFiles?: number;
   /** Override the PR's check rollup (default: one failing macOS job, one green lint). */
   rollup?: Array<{ name: string; conclusion: string; detailsUrl?: string }>;
   /** argv prefixes that should fail (exit 1) or return garbage JSON. */
@@ -67,11 +69,17 @@ function fakeGh(fx: Fixture): { gh: GhRunner; calls: string[][] } {
       return { code: 1, stdout: '', stderr: 'HTTP 502: boom' };
     if (fx.garbage?.some((p) => a.startsWith(p))) return { code: 0, stdout: '<html>', stderr: '' };
     if (a === `api repos/${REPO}`) return ok({ full_name: REPO, default_branch: 'main' });
+    const prFiles = fx.prFiles ?? ['packages/cli/src/unrelated.ts'];
+    if (args.includes(`repos/${REPO}/pulls/42/files?per_page=100`)) {
+      return ok(prFiles.map((path) => `${JSON.stringify(path)}\n`).join(''));
+    }
     if (a.startsWith(`pr view 42 --repo ${REPO}`)) {
       return ok({
         headRefName: 'feat/mine',
         headRefOid: 'a'.repeat(40),
-        files: (fx.prFiles ?? ['packages/cli/src/unrelated.ts']).map((path) => ({ path })),
+        // gh returns the first 100 and no marker.
+        files: prFiles.slice(0, 100).map((path) => ({ path })),
+        changedFiles: fx.changedFiles ?? prFiles.length,
         statusCheckRollup: fx.rollup ?? [
           {
             __typename: 'CheckRun',
@@ -191,6 +199,38 @@ describe('attributePrFailure (fake gh)', () => {
     expect(report.jobs[0]!.result.tests[0]!.diffMatches).toEqual([
       `packages/orchestrator/${TEST_FILE}`,
     ]);
+  });
+
+  describe('a PR with more than 100 changed files', () => {
+    const many = Array.from({ length: 150 }, (_, i) => `docs/${i}.md`);
+    // Enough independent failures that only the diff can keep this from being excused.
+    const others: OtherRun[] = [
+      { id: 201, branch: 'fix/a', conclusion: 'failure', jobId: 2010 },
+      { id: 202, branch: 'fix/b', conclusion: 'failure', jobId: 2020 },
+    ];
+
+    it('in-diff: the failing test is file 151', async () => {
+      const { gh } = fakeGh({ prFiles: [...many, `packages/cli/${TEST_FILE}`], others });
+      expect((await attributePrFailure(gh, OPTS)).verdict).toBe('in-diff');
+    });
+
+    it('fails when the list stays short, instead of excusing the failure', async () => {
+      const { gh } = fakeGh({ prFiles: many, changedFiles: 3100, others });
+      await expect(attributePrFailure(gh, OPTS)).rejects.toThrow(
+        /changed 3100 files and only 150 could be listed/
+      );
+    });
+
+    it('fails when the listing fails', async () => {
+      const { gh } = fakeGh({ prFiles: many, others, failing: ['api --paginate'] });
+      await expect(attributePrFailure(gh, OPTS)).rejects.toThrow(/file listing failed/);
+    });
+
+    it('asks for no listing when the inline files are all of them', async () => {
+      const { gh, calls } = fakeGh({ prFiles: many.slice(0, 100), others });
+      await attributePrFailure(gh, OPTS);
+      expect(calls.some((c) => c.includes('--paginate'))).toBe(false);
+    });
   });
 
   it('inconclusive: one unrelated failure plus greens is below the floor, denominator reported', async () => {
