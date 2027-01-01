@@ -1,0 +1,269 @@
+// src/utils/import-graph.ts
+//
+// The runtime import graph behind `no-circular-deps`, read from disk on demand.
+//
+// The graph is a function of the files on disk only: linted files never write
+// into it, so a result does not depend on lint order, on worker split or on
+// which files are linted. An import is on a cycle exactly when its target can
+// reach the importing file, so strongly connected components (computed once per
+// snapshot) answer the question without one search per import.
+import * as fs from 'node:fs';
+import { createRequire } from 'node:module';
+import * as path from 'node:path';
+import type * as ts from 'typescript';
+import { findWorkspaceRoot, resolveWorkspaceImport } from './workspace-packages';
+
+/** How long a snapshot of the disk is trusted. An editor keeps one process for hours. */
+export const SNAPSHOT_TTL_MS = 5_000;
+
+const SOURCE_EXTS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'];
+
+/** The TypeScript sources a JavaScript extension in a specifier can stand for. */
+const TS_TWINS: Record<string, string[]> = {
+  '.js': ['.ts', '.tsx'],
+  '.jsx': ['.tsx'],
+  '.mjs': ['.mts'],
+  '.cjs': ['.cts'],
+};
+
+/** A specifier that names a directory: `.`, `..`, `./x/`, `../..`. */
+const DIRECTORY_SPECIFIER = /(?:^|\/)\.{0,2}$/;
+
+interface ParsedFile {
+  mtimeMs: number;
+  size: number;
+  specifiers: string[];
+}
+
+interface Snapshot {
+  createdAt: number;
+  edges: Map<string, string[]>;
+  /** File to the id of its strongly connected component, set once that component is final. */
+  components: Map<string, number>;
+}
+
+const parseCache = new Map<string, ParsedFile>();
+let snapshot: Snapshot | null = null;
+let typescript: typeof ts | null = null;
+
+/** Forget everything read so far (for testing). */
+export function clearImportGraph(): void {
+  parseCache.clear();
+  snapshot = null;
+}
+
+/** Use `/` separators, the form every graph key has. */
+export function toPosix(filePath: string): string {
+  return filePath.replaceAll('\\', '/');
+}
+
+function loadTypeScript(): typeof ts {
+  if (typescript) return typescript;
+  try {
+    typescript = createRequire(import.meta.url)('typescript') as typeof ts;
+  } catch (cause) {
+    throw new Error(
+      '@harness-engineering/no-circular-deps reads imports with the "typescript" package, ' +
+        'which could not be loaded. Install typescript next to @harness-engineering/eslint-plugin.',
+      { cause }
+    );
+  }
+  return typescript;
+}
+
+function isFile(filePath: string): boolean {
+  return fs.statSync(filePath, { throwIfNoEntry: false })?.isFile() ?? false;
+}
+
+function relativeCandidates(specifier: string, fromFile: string): string[] {
+  const base = path.resolve(path.dirname(fromFile), specifier);
+  const indexFiles = SOURCE_EXTS.map((ext) => path.join(base, `index${ext}`));
+  if (DIRECTORY_SPECIFIER.test(specifier)) return indexFiles;
+
+  const ext = path.extname(base);
+  const stem = base.slice(0, base.length - ext.length);
+  return [
+    ...(TS_TWINS[ext] ?? []).map((twin) => stem + twin),
+    ...(SOURCE_EXTS.includes(ext) ? [base] : []),
+    ...SOURCE_EXTS.map((sourceExt) => base + sourceExt),
+    ...indexFiles,
+  ];
+}
+
+/**
+ * Resolve an import to an absolute, forward-slash source path, or `null` when it
+ * names no TypeScript or JavaScript file of this project.
+ */
+export function resolveImport(specifier: string, fromFile: string): string | null {
+  if (specifier.startsWith('.')) {
+    const found = relativeCandidates(specifier, fromFile).find(isFile);
+    return found ? toPosix(found) : null;
+  }
+  const root = findWorkspaceRoot(fromFile);
+  return root ? resolveWorkspaceImport(specifier, root) : null;
+}
+
+function hasRuntimeImport(clause: ts.ImportClause | undefined): boolean {
+  if (!clause) return true; // import './x'
+  if (clause.isTypeOnly) return false;
+  const bindings = clause.namedBindings;
+  if (clause.name || !bindings || !('elements' in bindings)) return true;
+  return bindings.elements.length === 0 || bindings.elements.some((e) => !e.isTypeOnly);
+}
+
+function hasRuntimeExport(node: ts.ExportDeclaration): boolean {
+  if (node.isTypeOnly) return false;
+  const clause = node.exportClause;
+  if (!clause || !('elements' in clause)) return true; // export * / export * as ns
+  return clause.elements.length === 0 || clause.elements.some((e) => !e.isTypeOnly);
+}
+
+/** The module a statement loads at run time, or `null` (type-only forms are erased). */
+function runtimeSpecifier(tsc: typeof ts, node: ts.Statement): string | null {
+  let source: ts.Expression | undefined;
+  if (tsc.isImportDeclaration(node)) {
+    if (hasRuntimeImport(node.importClause)) source = node.moduleSpecifier;
+  } else if (tsc.isExportDeclaration(node)) {
+    if (hasRuntimeExport(node)) source = node.moduleSpecifier;
+  } else if (tsc.isImportEqualsDeclaration(node) && !node.isTypeOnly) {
+    const reference = node.moduleReference;
+    if (tsc.isExternalModuleReference(reference)) source = reference.expression;
+  }
+  return source && tsc.isStringLiteral(source) ? source.text : null;
+}
+
+function parseSpecifiers(filePath: string, text: string): string[] {
+  const tsc = loadTypeScript();
+  const sourceFile = tsc.createSourceFile(filePath, text, tsc.ScriptTarget.Latest);
+  const specifiers = new Set<string>();
+  for (const statement of sourceFile.statements) {
+    const specifier = runtimeSpecifier(tsc, statement);
+    if (specifier !== null) specifiers.add(specifier);
+  }
+  return [...specifiers];
+}
+
+function readText(filePath: string): string | null {
+  try {
+    return fs.readFileSync(filePath, 'utf-8');
+  } catch {
+    return null;
+  }
+}
+
+/** Runtime specifiers of a file on disk; none when it cannot be read. */
+function readSpecifiers(filePath: string): string[] {
+  const stat = fs.statSync(filePath, { throwIfNoEntry: false });
+  if (!stat?.isFile()) return [];
+  const cached = parseCache.get(filePath);
+  if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
+    return cached.specifiers;
+  }
+  const text = readText(filePath);
+  if (text === null) return [];
+  const specifiers = parseSpecifiers(filePath, text);
+  parseCache.set(filePath, { mtimeMs: stat.mtimeMs, size: stat.size, specifiers });
+  return specifiers;
+}
+
+function currentSnapshot(): Snapshot {
+  const now = Date.now();
+  if (!snapshot || now - snapshot.createdAt >= SNAPSHOT_TTL_MS) {
+    snapshot = { createdAt: now, edges: new Map(), components: new Map() };
+  }
+  return snapshot;
+}
+
+function edgesOf(graph: Snapshot, filePath: string): string[] {
+  const known = graph.edges.get(filePath);
+  if (known) return known;
+  const targets = new Set<string>();
+  for (const specifier of readSpecifiers(filePath)) {
+    const target = resolveImport(specifier, filePath);
+    if (target) targets.add(target);
+  }
+  const edges = [...targets];
+  graph.edges.set(filePath, edges);
+  return edges;
+}
+
+interface Frame {
+  file: string;
+  index: number;
+  low: number;
+  next: number;
+}
+
+/**
+ * Tarjan's algorithm from `start`, with an explicit stack so a long import chain
+ * cannot overflow the call stack. A component is closed only after everything it
+ * reaches has been read, so its id is final and later calls reuse it.
+ */
+function closeComponents(graph: Snapshot, start: string): void {
+  if (graph.components.has(start)) return;
+  const indexes = new Map<string, number>();
+  const open: string[] = [];
+  const frames: Frame[] = [];
+
+  const enter = (file: string): void => {
+    const index = indexes.size;
+    indexes.set(file, index);
+    open.push(file);
+    frames.push({ file, index, low: index, next: 0 });
+  };
+
+  enter(start);
+  while (frames.length > 0) {
+    const frame = frames[frames.length - 1]!;
+    const target = edgesOf(graph, frame.file)[frame.next++];
+    if (target !== undefined) {
+      if (graph.components.has(target)) continue; // closed: cannot reach back here
+      const seen = indexes.get(target);
+      if (seen === undefined) enter(target);
+      else frame.low = Math.min(frame.low, seen);
+      continue;
+    }
+    frames.pop();
+    const parent = frames[frames.length - 1];
+    if (parent) parent.low = Math.min(parent.low, frame.low);
+    if (frame.low === frame.index) {
+      const id = graph.components.size;
+      for (const member of open.splice(open.lastIndexOf(frame.file)))
+        graph.components.set(member, id);
+    }
+  }
+}
+
+/** Shortest import path `[from, …, to]` by breadth-first search, or `null`. */
+function shortestPath(graph: Snapshot, from: string, to: string): string[] | null {
+  const cameFrom = new Map<string, string | null>([[from, null]]);
+  for (const file of cameFrom.keys()) {
+    if (file === to) {
+      const steps: string[] = [];
+      for (let step: string | null = to; step !== null; step = cameFrom.get(step) ?? null) {
+        steps.unshift(step);
+      }
+      return steps;
+    }
+    for (const target of edgesOf(graph, file)) {
+      if (!cameFrom.has(target)) cameFrom.set(target, file);
+    }
+  }
+  return null;
+}
+
+/**
+ * The cycle an import `fromFile -> toFile` closes, as `[from, to, …, from]`, or
+ * `null`. Both paths are absolute with forward slashes. `fromFile` may import
+ * `toFile` only in an unsaved buffer; everything else is read from disk.
+ */
+export function findImportCycle(fromFile: string, toFile: string): string[] | null {
+  if (fromFile === toFile) return [fromFile, fromFile];
+  const graph = currentSnapshot();
+  closeComponents(graph, fromFile);
+  const sameComponent = graph.components.get(fromFile) === graph.components.get(toFile);
+  // An import that is on disk but leaves the component cannot lead back.
+  if (!sameComponent && edgesOf(graph, fromFile).includes(toFile)) return null;
+  const back = shortestPath(graph, toFile, fromFile);
+  return back ? [fromFile, ...back] : null;
+}

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/eslint-plugin/tests/utils'
-sourceHash: 'ba3c1173301e154e68a459ce784f527d8fa0b51e6657ef0a3121a09193b5ba53'
+sourceHash: 'f31261b058d3875a9a3402c52b414bf6e9da94e521b05c0475dcfe56cdcbf973'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -9,6 +9,7 @@ members:
   [
     'ast-helpers.test.ts',
     'config-loader.test.ts',
+    'import-graph.test.ts',
     'path-utils.test.ts',
     'schema.test.ts',
     'workspace-packages.test.ts',
@@ -26,12 +27,15 @@ members:
 ```
 import { hasJSDocComment, hasZodValidation, isTestModifierCall } from '../../src/utils/ast-helpers'
 import { clearConfigCache, getConfig, getConfigRoot } from '../../src/utils/config-loader'
+import { clearImportGraph, findImportCycle, resolveImport, toPosix } from '../../src/utils/import-graph'
 import { getLayerForFile, matchesPattern, normalizePath, resolveImportPath } from '../../src/utils/path-utils'
 import { HarnessConfigSchema, Layer } from '../../src/utils/schema'
 import { clearWorkspaceCache, findWorkspaceRoot, loadWorkspacePackages, parsePnpmWorkspacePackages, resolveWorkspaceImport, resolveWorkspaceSpecifier, splitBareSpecifier } from '../../src/utils/workspace-packages'
+import { Files, createWorkspace, removeWorkspace } from '../helpers/lint-workspace'
 import { parse } from '@typescript-eslint/parser'
 import { TSESTree } from '@typescript-eslint/utils'
 import * as fs from 'fs'
+import * as path from 'node:path'
 import * as os from 'os'
 import * as path from 'path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'

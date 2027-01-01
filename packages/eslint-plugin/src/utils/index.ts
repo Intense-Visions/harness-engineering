@@ -4,3 +4,4 @@ export * from './config-loader';
 export * from './path-utils';
 export * from './ast-helpers';
 export * from './workspace-packages';
+export * from './import-graph';
