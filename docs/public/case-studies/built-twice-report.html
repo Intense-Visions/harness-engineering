@@ -436,7 +436,7 @@ table.checks td{font-size:var(--s-sm);color:var(--ink-2)}
     <div class="sec-head">
       <div class="eyebrow">How the teams grew</div>
       <h2>The conventional build scaled up its team. The AI build didn't need to.</h2>
-      <p>Both charts line the builds up by month since the first commit. The conventional build doubled its committer count in the last three months before launch. The AI build levelled off at about a dozen people.</p>
+      <p>Both charts line the builds up by month since the first commit. The conventional build more than doubled its committer count between months 6 and 9, just before launch. The AI build levelled off at about a dozen people.</p>
     </div>
     <div class="charts">
       <figure class="card">
@@ -521,13 +521,13 @@ table.checks td{font-size:var(--s-sm);color:var(--ink-2)}
     <div class="sec-head">
       <div class="eyebrow">The cost after launch</div>
       <h2>The conventional team didn't go away after launch</h2>
-      <p>About 15 people kept committing to the conventional build every month through the following year: another 209 person-months, as much as the whole build. Some of that was new features, not only maintenance. Activity fell off as the AI build started. AI shows up in the conventional codebase only from then, and by the end most of its little remaining work was AI-written.</p>
+      <p>About 17 people a month kept committing to the conventional build through the following year: another 209 person-months, as much as the whole build. Some of that was new features, not only maintenance. Activity fell off as the AI build started. AI barely shows up in the conventional codebase before then, and by the end most of its little remaining work was AI-written.</p>
     </div>
     <div class="charts">
       <figure class="card wide">
         <h3>People committing each month, across both builds</h3>
         <div class="legend"><span class="key o">Conventional</span><span class="key e">AI build</span></div>
-        <div class="plot" id="c-life" role="img" aria-label="Conventional committers: build peaks at 38, then about 15 a month for the following year, falling to 6. The AI build grows from 2 in its first month to 12."></div>
+        <div class="plot" id="c-life" role="img" aria-label="Conventional committers: build peaks at 38, then about 17 a month for the following year, falling to 6. The AI build grows from 2 in its first month to 12."></div>
         <figcaption>Months counted from the start of the conventional build. The last month is partial.</figcaption>
       </figure>
       <figure class="card wide">
@@ -629,8 +629,8 @@ table.checks td{font-size:var(--s-sm);color:var(--ink-2)}
     </div>
     <div class="cmds">
       <div class="cmd"><span class="cmd-l">Build-phase commits in one repository, de-duplicated across rebases</span><pre><code>git -C legacy-app log --all --no-merges --since=&lt;build-start&gt; --until=&lt;launch&gt; --format='%ae|%aI|%s' | sort -u | wc -l</code></pre></div>
-      <div class="cmd"><span class="cmd-l">Commits marked as written with an AI agent</span><pre><code>git -C rebuild log --all --no-merges --since=&lt;build-start&gt; --format=%B | grep -ciE 'co-authored-by:.*claude|claude-session:'</code></pre></div>
-      <div class="cmd"><span class="cmd-l">First file for a feature area</span><pre><code>git -C rebuild log --all --diff-filter=A --format=%ad --date=short -- ':(icase,glob)apps/**/*&lt;feature&gt;*' | sort | head -1</code></pre></div>
+      <div class="cmd"><span class="cmd-l">Commits marked as written with an AI agent</span><pre><code>git -C rebuild log --all --no-merges --since=&lt;build-start&gt; -i -E --grep='co-authored-by:.*claude' --grep='claude-session:' --format=%H | wc -l</code></pre></div>
+      <div class="cmd"><span class="cmd-l">First file for a feature area</span><pre><code>git -C rebuild log --all --diff-filter=A --format=%ad --date=short -- ':(icase,glob)apps/**/*&lt;feature&gt;*' ':(icase,glob)apps/**/*&lt;feature&gt;*/**' | sort | head -1</code></pre></div>
     </div>
     <p class="note small">Two parts involve judgment: merging each person's identities, and the file rules that separate product, test and generated code.</p>
   </section>

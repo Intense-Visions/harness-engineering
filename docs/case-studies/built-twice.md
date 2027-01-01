@@ -32,7 +32,7 @@ A consumer engagement platform in a regulated industry was built in 2024 by a co
 
 **Where the conventional build did better:** 72% of its pull requests had a person's review, against 48% for the AI build. Counting the AI build's automatic AI review, which started in its third month and covered about 95% of PRs from its fourth, 93% of its PRs were reviewed by a person or AI.
 
-**Not settled yet:** cost in dollars and AI spend, client implementation effort, security audits, and quality after launch. See [Six Gaps the Git History Can't Close](#six-gaps-the-git-history-cant-close).
+**Not settled yet:** cost in dollars and AI spend, client implementation effort, security audits, and quality after launch. See [Six Gaps the Git History Cannot Close](#six-gaps-the-git-history-cannot-close).
 
 ## The Ledger
 
@@ -104,7 +104,7 @@ _Method note:_ Secrets: `gitleaks` over each build's full history and each launc
 
 ## How the Teams Grew
 
-The conventional build doubled its committer count in the last three months before launch. The AI build levelled off at about a dozen people. Month 1 is each build's first month; the AI build's month 9 ends four days before launch.
+The conventional build more than doubled its committer count between months 6 and 9, just before launch. The AI build levelled off at about a dozen people. Month 1 is each build's first month; the AI build's month 9 ends four days before launch.
 
 | Build month | Conventional committers | Conventional person-months (cum.) | AI build committers | AI build person-months (cum.) |
 | ----------: | ----------------------: | --------------------------------: | ------------------: | ----------------------------: |
@@ -191,7 +191,7 @@ By build month, from reviews by someone other than the author; automated reviewe
 
 ## The Cost After Launch
 
-About 15 people kept committing to the conventional build every month through the following year: another 209 person-months, as much as the whole build. Some of that was new features, not only maintenance. Activity fell off as the AI build started. AI shows up in the conventional codebase only from then, and by the end most of its little remaining work was AI-written.
+About 17 people a month kept committing to the conventional build through the following year: another 209 person-months, as much as the whole build. Some of that was new features, not only maintenance. Activity fell off as the AI build started. AI barely shows up in the conventional codebase before then, and by the end most of its little remaining work was AI-written.
 
 ### Share of commits written with AI, 2026
 
@@ -252,7 +252,7 @@ Both builds cover the same core user journey. All but one of the conventional bu
 - Reverts are the only rework measure used, because git itself writes "Revert" in both histories. Commits mentioning "fix" are 17% and 33%, but that isn't comparable: the AI build uses conventional-commit prefixes, so every correction, including test hardening, is labelled `fix:`.
 - Code imported at the start of a build doesn't count as built.
 
-## Six Gaps the Git History Can't Close
+## Six Gaps the Git History Cannot Close
 
 The repositories show engineering effort and output. These would complete the picture, and each has a known source.
 
@@ -276,13 +276,13 @@ git -C legacy-app log --all --no-merges --since=<build-start> --until=<launch> -
 Commits marked as written with an AI agent:
 
 ```bash
-git -C rebuild log --all --no-merges --since=<build-start> --format=%B | grep -ciE 'co-authored-by:.*claude|claude-session:'
+git -C rebuild log --all --no-merges --since=<build-start> -i -E --grep='co-authored-by:.*claude' --grep='claude-session:' --format=%H | wc -l
 ```
 
 First file for a feature area:
 
 ```bash
-git -C rebuild log --all --diff-filter=A --format=%ad --date=short -- ':(icase,glob)apps/**/*<feature>*' | sort | head -1
+git -C rebuild log --all --diff-filter=A --format=%ad --date=short -- ':(icase,glob)apps/**/*<feature>*' ':(icase,glob)apps/**/*<feature>*/**' | sort | head -1
 ```
 
 Two parts involve judgment: merging each person's identities, and the file rules that separate product, test and generated code.
