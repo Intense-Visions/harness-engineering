@@ -28,8 +28,15 @@ vi.mock('../../src/rollback/io', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   createNodeRollbackIO: () => ({
     revertDryRun: async () => ({ clean: true, conflictPaths: [] }),
-    resolveTarget: async () => ({ mergeSha: 'sha1', changedFiles: ['src/a.ts'], title: 'Add A' }),
-    listLaterMerges: async () => [{ pr: 9, changedFiles: ['src/a.ts'] }],
+    resolveTarget: async () => ({
+      mergeSha: 'sha1',
+      changedFiles: { complete: true, items: ['src/a.ts'] },
+      title: 'Add A',
+    }),
+    listLaterMerges: async () => ({
+      complete: true,
+      items: [{ pr: 9, changedFiles: ['src/a.ts'] }],
+    }),
   }),
 }));
 vi.mock('../../src/rollback/breadcrumb', async (importOriginal) => ({

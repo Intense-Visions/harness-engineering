@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { classifyRevert } from './classify';
 import type { RollbackIO } from './io';
-import type { ClassifyInput } from './types';
+import type { BoundedList, ClassifyInput } from './types';
+
+/** The whole list. */
+const all = <T>(...items: T[]): BoundedList<T> => ({ complete: true, items });
 
 function fakeIo(clean: boolean, conflictPaths: string[] = []): Pick<RollbackIO, 'revertDryRun'> {
   return { revertDryRun: async () => ({ clean, conflictPaths }) };
@@ -11,8 +14,8 @@ const base: ClassifyInput = {
   targetPr: 100,
   trigger: 'signal',
   mergeSha: 'abc123',
-  changedFiles: ['src/foo.ts'],
-  laterMerges: [],
+  changedFiles: all('src/foo.ts'),
+  laterMerges: all(),
 };
 
 describe('classifyRevert', () => {
@@ -36,7 +39,7 @@ describe('classifyRevert', () => {
   it('dependent later merge blocks a clean revert', async () => {
     const input: ClassifyInput = {
       ...base,
-      laterMerges: [{ pr: 101, changedFiles: ['src/foo.ts', 'src/bar.ts'] }],
+      laterMerges: all({ pr: 101, changedFiles: ['src/foo.ts', 'src/bar.ts'] }),
     };
     const d = await classifyRevert(input, fakeIo(true));
     expect(d.cleanRevert).toBe(true);
@@ -48,7 +51,7 @@ describe('classifyRevert', () => {
   it('non-intersecting later merge does not block', async () => {
     const input: ClassifyInput = {
       ...base,
-      laterMerges: [{ pr: 102, changedFiles: ['src/unrelated.ts'] }],
+      laterMerges: all({ pr: 102, changedFiles: ['src/unrelated.ts'] }),
     };
     const d = await classifyRevert(input, fakeIo(true));
     expect(d.dependentMerges).toEqual([]);
@@ -58,12 +61,12 @@ describe('classifyRevert', () => {
   it('migration paths emit warnings as context without gating', async () => {
     const input: ClassifyInput = {
       ...base,
-      changedFiles: [
+      changedFiles: all(
         'db/migrations/0007_add_users.ts',
         'schema/orders.sql',
         'prisma/schema.prisma',
-        'src/foo.ts',
-      ],
+        'src/foo.ts'
+      ),
     };
     const d = await classifyRevert(input, fakeIo(true));
     expect(d.migrationWarnings.length).toBeGreaterThan(0);
@@ -81,7 +84,7 @@ describe('classifyRevert', () => {
   it('classifies an empty changedFiles set as skipped, not proposed (#2)', async () => {
     const io = { revertDryRun: async () => ({ clean: true, conflictPaths: [] }) };
     const decision = await classifyRevert(
-      { targetPr: 10, trigger: 'signal', mergeSha: 'abc', changedFiles: [], laterMerges: [] },
+      { targetPr: 10, trigger: 'signal', mergeSha: 'abc', changedFiles: all(), laterMerges: all() },
       io
     );
     expect(decision.action).toBe('skipped');
@@ -103,8 +106,8 @@ describe('classifyRevert', () => {
         targetPr: 55,
         trigger: 'signal',
         mergeSha: '',
-        changedFiles: ['src/a.ts'],
-        laterMerges: [],
+        changedFiles: all('src/a.ts'),
+        laterMerges: all(),
       },
       io
     );
@@ -121,8 +124,8 @@ describe('classifyRevert', () => {
         targetPr: 42,
         trigger: 'signal',
         mergeSha: 'abc',
-        changedFiles: ['src/a.ts'],
-        laterMerges: [{ pr: 42, changedFiles: ['src/a.ts'] }],
+        changedFiles: all('src/a.ts'),
+        laterMerges: all({ pr: 42, changedFiles: ['src/a.ts'] }),
       },
       io
     );
@@ -137,8 +140,8 @@ describe('classifyRevert', () => {
         targetPr: 7,
         trigger: 'signal',
         mergeSha: 'abc',
-        changedFiles: ['db/migrations/001.SQL', 'prisma/schema.prisma', 'src/x.ts'],
-        laterMerges: [],
+        changedFiles: all('db/migrations/001.SQL', 'prisma/schema.prisma', 'src/x.ts'),
+        laterMerges: all(),
       },
       io
     );
@@ -152,8 +155,8 @@ describe('classifyRevert', () => {
         targetPr: 9,
         trigger: 'signal',
         mergeSha: 'abc',
-        changedFiles: ['src/a.ts'],
-        laterMerges: [],
+        changedFiles: all('src/a.ts'),
+        laterMerges: all(),
       },
       io
     );
@@ -168,8 +171,8 @@ describe('classifyRevert', () => {
         targetPr: 1,
         trigger: 'signal',
         mergeSha: 'a',
-        changedFiles: ['DB/Migrations/x.Sql'],
-        laterMerges: [],
+        changedFiles: all('DB/Migrations/x.Sql'),
+        laterMerges: all(),
       },
       io
     );
@@ -184,11 +187,59 @@ describe('classifyRevert', () => {
         targetPr: 1,
         trigger: 'signal',
         mergeSha: 'a',
-        changedFiles: ['src/app.ts', 'README.md'],
-        laterMerges: [],
+        changedFiles: all('src/app.ts', 'README.md'),
+        laterMerges: all(),
       },
       io
     );
     expect(d.migrationWarnings).toEqual([]);
+  });
+
+  describe('an incomplete read', () => {
+    const cut = <T>(reason: string, ...items: T[]): BoundedList<T> => ({
+      complete: false,
+      items,
+      reason,
+    });
+
+    it('blocks when the later merges were not all read, with the reason', async () => {
+      const d = await classifyRevert(
+        { ...base, laterMerges: cut('stopped after 2000 pull requests') },
+        fakeIo(true)
+      );
+      expect(d).toMatchObject({ action: 'blocked', revertReady: false, cleanRevert: true });
+      expect(d.reasons).toEqual([
+        'could not read every later merge: stopped after 2000 pull requests',
+      ]);
+    });
+
+    it('blocks when the files of the target were not all read', async () => {
+      const d = await classifyRevert(
+        { ...base, changedFiles: cut('3000 of 3100 files', 'src/foo.ts') },
+        fakeIo(true)
+      );
+      expect(d.action).toBe('blocked');
+      expect(d.reasons).toEqual([
+        'could not read every changed file of the target PR: 3000 of 3100 files',
+      ]);
+    });
+
+    it('reports a dependent found in a partial list as well', async () => {
+      const d = await classifyRevert(
+        {
+          ...base,
+          laterMerges: cut('cut off', { pr: 101, changedFiles: ['src/foo.ts'] }),
+        },
+        fakeIo(true)
+      );
+      expect(d.action).toBe('blocked');
+      expect(d.dependentMerges).toEqual([101]);
+      expect(d.reasons).toHaveLength(2);
+    });
+
+    it('a conflicting revert still wins as skipped', async () => {
+      const d = await classifyRevert({ ...base, laterMerges: cut('cut off') }, fakeIo(false));
+      expect(d.action).toBe('skipped');
+    });
   });
 });

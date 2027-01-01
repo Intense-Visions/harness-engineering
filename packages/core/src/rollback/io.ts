@@ -3,12 +3,14 @@
  * unit-testable: git/gh are reached only through these methods, never via
  * `node:child_process`. The real Node/`gh` adapter binding lands in the CLI phase.
  */
+import type { BoundedList, LaterMerge } from './types';
+
 /** A merged PR's resolved revert inputs (merge commit + changed files). */
 export interface ResolvedTarget {
   /** Merge commit sha of the target PR, fed to the scratch-index revert. */
   mergeSha: string;
-  /** Files the target PR changed. Empty => classify returns `skipped` (finding #2). */
-  changedFiles: string[];
+  /** Files the target PR changed. No items => classify returns `skipped`. */
+  changedFiles: BoundedList<string>;
   /** Original PR title, used to compose the revert PR title. */
   title: string;
 }
@@ -22,5 +24,5 @@ export interface RollbackIO {
   /** Resolve a merged PR to its merge commit, changed files, and title. */
   resolveTarget(pr: number): Promise<ResolvedTarget>;
   /** PRs merged after the target, with their changed-file sets (dependency check). */
-  listLaterMerges(pr: number): Promise<import('./types').LaterMerge[]>;
+  listLaterMerges(pr: number): Promise<BoundedList<LaterMerge>>;
 }

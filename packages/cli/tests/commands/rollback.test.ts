@@ -12,7 +12,12 @@ import {
 import { CLIError } from '../../src/utils/errors';
 import { ROLLBACK_EVENTS_FILE } from '../../src/rollback/breadcrumb';
 import type { HarnessConfig } from '../../src/config/schema';
-import type { RollbackDecision } from '@harness-engineering/core';
+import type {
+  BoundedList,
+  LaterMerge,
+  ResolvedTarget,
+  RollbackDecision,
+} from '@harness-engineering/core';
 import type { SweepSignalRule } from '../../src/rollback/sweep';
 
 function fakeIo(
@@ -20,7 +25,9 @@ function fakeIo(
     clean: boolean;
     conflictPaths: string[];
     changedFiles: string[];
-    later: { pr: number; changedFiles: string[] }[];
+    later: LaterMerge[];
+    /** Set: the later merges were cut off, for this reason. */
+    laterCutOff: string;
     title: string;
   }> = {}
 ) {
@@ -29,12 +36,19 @@ function fakeIo(
       clean: over.clean ?? true,
       conflictPaths: over.conflictPaths ?? [],
     })),
-    resolveTarget: vi.fn(async () => ({
-      mergeSha: 'sha1',
-      changedFiles: over.changedFiles ?? ['src/a.ts'],
-      title: over.title ?? 'Add A',
-    })),
-    listLaterMerges: vi.fn(async () => over.later ?? []),
+    resolveTarget: vi.fn(
+      async (): Promise<ResolvedTarget> => ({
+        mergeSha: 'sha1',
+        changedFiles: { complete: true, items: over.changedFiles ?? ['src/a.ts'] },
+        title: over.title ?? 'Add A',
+      })
+    ),
+    listLaterMerges: vi.fn(async (): Promise<BoundedList<LaterMerge>> => {
+      const items = over.later ?? [];
+      return over.laterCutOff === undefined
+        ? { complete: true, items }
+        : { complete: false, items, reason: over.laterCutOff };
+    }),
   };
 }
 function fakeGh(existing: number[] = []) {
@@ -119,6 +133,19 @@ describe('runRollbackEvaluate', () => {
       const d = await runRollbackEvaluate({ pr: 42, trigger: 'signal' }, { io, gh, root });
       expect(d.action).toBe('blocked');
       expect(d.dependentMerges).toContain(50);
+      expect(gh.openPr).not.toHaveBeenCalled();
+    })
+  );
+
+  it(
+    'blocks when the later merges were cut off, and opens no PR',
+    withRoot(async (root) => {
+      const io = fakeIo({ laterCutOff: 'stopped at the cap' });
+      const gh = fakeGh([]);
+      const d = await runRollbackEvaluate({ pr: 42, trigger: 'signal' }, { io, gh, root });
+      expect(d.action).toBe('blocked');
+      expect(d.revertReady).toBe(false);
+      expect(d.reasons.join(' ')).toContain('stopped at the cap');
       expect(gh.openPr).not.toHaveBeenCalled();
     })
   );
