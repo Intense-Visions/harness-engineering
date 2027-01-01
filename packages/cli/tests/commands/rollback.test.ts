@@ -53,8 +53,11 @@ function fakeIo(
 }
 function fakeGh(existing: number[] = []) {
   return {
-    findOpenRevertPr: vi.fn(async () =>
-      existing.length ? { number: existing[0]!, url: 'https://gh/pr/99' } : null
+    findOpenRevertPr: vi.fn(
+      async (): Promise<BoundedList<{ number: number; url: string }>> => ({
+        complete: true,
+        items: existing.map((number) => ({ number, url: 'https://gh/pr/99' })),
+      })
     ),
     openPr: vi.fn(async () => 'https://gh/pr/100'),
   };
@@ -159,6 +162,7 @@ describe('runRollbackEvaluate', () => {
       expect(d.action).toBe('skipped');
       expect(gh.openPr).not.toHaveBeenCalled();
       expect(d.prUrl).toBe('https://gh/pr/99');
+      expect(d.reasons.at(-1)).toContain('already open');
     })
   );
 

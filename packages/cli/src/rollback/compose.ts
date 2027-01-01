@@ -1,18 +1,18 @@
-import type { RollbackDecision } from '@harness-engineering/core';
+import type { BoundedList, RollbackDecision } from '@harness-engineering/core';
 
 export const ROLLBACK_LABEL = 'harness:rollback';
 
 /** Injected gh seam for the composer (real impl shells `gh` in the command). */
 export interface ComposeGhSeam {
   /**
-   * The OPEN revert PR labeled ROLLBACK_LABEL for `targetPr` (number + url), or
-   * null when none exists. A single lookup drives the idempotency skip — the
-   * real seam runs `gh pr list` once instead of twice (Phase-2 review polish).
+   * The OPEN revert PRs labeled ROLLBACK_LABEL for `targetPr` (number + url), and
+   * whether every candidate was read. One lookup drives the idempotency skip. An
+   * incomplete one without a match cannot rule out a duplicate.
    */
   findOpenRevertPr(
     targetPr: number,
     label: string
-  ): Promise<{ number: number; url: string } | null>;
+  ): Promise<BoundedList<{ number: number; url: string }>>;
   /** Open the revert PR; returns its URL. */
   openPr(args: { title: string; body: string; label: string; targetPr: number }): Promise<string>;
 }
@@ -28,6 +28,8 @@ export interface ComposeOptions {
 export interface ComposeResult {
   action: RollbackDecision['action'];
   prUrl?: string;
+  /** Why a revert-ready decision opened no PR (absent when it did, or was not ready). */
+  reason?: string;
 }
 
 /** Full-context revert PR body (SC3): trigger, target, blast-radius, warnings, reasons. */
@@ -68,7 +70,8 @@ export function buildRevertBody(
 
 /**
  * Compose (or dry-run) the revert PR. Only revert-ready decisions compose; the
- * ROLLBACK_LABEL makes re-runs idempotent (skip if an open revert PR exists).
+ * ROLLBACK_LABEL makes re-runs idempotent (skip if an open revert PR exists, and
+ * refuse when the lookup was cut off before it could tell).
  */
 export async function composeRevertPr(
   decision: RollbackDecision,
@@ -85,9 +88,17 @@ export async function composeRevertPr(
     return { action: 'proposed' };
   }
 
-  const existing = await opts.gh.findOpenRevertPr(decision.targetPr, ROLLBACK_LABEL);
-  if (existing !== null) {
-    return { action: 'skipped', ...(existing.url ? { prUrl: existing.url } : {}) };
+  const open = await opts.gh.findOpenRevertPr(decision.targetPr, ROLLBACK_LABEL);
+  const existing = open.items[0];
+  if (existing !== undefined) {
+    return {
+      action: 'skipped',
+      ...(existing.url ? { prUrl: existing.url } : {}),
+      reason: `revert PR #${existing.number} is already open`,
+    };
+  }
+  if (!open.complete) {
+    return { action: 'blocked', reason: `a revert PR may already be open: ${open.reason}` };
   }
 
   const prUrl = await opts.gh.openPr({

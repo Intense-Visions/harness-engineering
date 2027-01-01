@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { composeRevertPr, buildRevertBody, ROLLBACK_LABEL } from '../../src/rollback/compose';
-import type { RollbackDecision } from '@harness-engineering/core';
+import type { BoundedList, RollbackDecision } from '@harness-engineering/core';
 
 const baseDecision: RollbackDecision = {
   targetPr: 42,
@@ -16,7 +16,12 @@ const baseDecision: RollbackDecision = {
 
 function fakeGh(existing: number[] = [], url = 'https://gh/pr/99') {
   return {
-    findOpenRevertPr: vi.fn(async () => (existing.length ? { number: existing[0]!, url } : null)),
+    findOpenRevertPr: vi.fn(
+      async (): Promise<BoundedList<{ number: number; url: string }>> => ({
+        complete: true,
+        items: existing.map((number) => ({ number, url })),
+      })
+    ),
     openPr: vi.fn(async () => url),
   };
 }
@@ -58,6 +63,25 @@ describe('composeRevertPr', () => {
     expect(gh.openPr).not.toHaveBeenCalled();
     expect(res.action).toBe('skipped');
     expect(res.prUrl).toBe('https://gh/pr/99');
+    expect(res.reason).toContain('already open');
+  });
+
+  it('opens nothing when the lookup was cut off without a match: it could be a duplicate', async () => {
+    const gh = fakeGh([]);
+    gh.findOpenRevertPr.mockResolvedValue({ complete: false, items: [], reason: 'limit reached' });
+    const res = await composeRevertPr(baseDecision, 'Add feature X', { gh });
+    expect(gh.openPr).not.toHaveBeenCalled();
+    expect(res.action).toBe('blocked');
+    expect(res.reason).toContain('limit reached');
+  });
+
+  it('skips on a match found in a lookup that was cut off', async () => {
+    const gh = fakeGh([]);
+    const items = [{ number: 99, url: 'https://gh/pr/99' }];
+    gh.findOpenRevertPr.mockResolvedValue({ complete: false, items, reason: 'limit reached' });
+    const res = await composeRevertPr(baseDecision, 'Add feature X', { gh });
+    expect(gh.openPr).not.toHaveBeenCalled();
+    expect(res).toMatchObject({ action: 'skipped', prUrl: 'https://gh/pr/99' });
   });
 
   it('dry-run prints the body and never opens a PR', async () => {
