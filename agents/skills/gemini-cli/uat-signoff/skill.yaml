@@ -1,5 +1,5 @@
 name: uat-signoff
-version: "0.1.0"
+version: '0.1.0'
 description: Human-judged acceptance sign-off skill — the terminal, human-authority stage of the change lifecycle under the `docs/changes/<slug>/` directory. Reads the change's proposal.md Success Criteria (plus plans and prior review/outcome-eval records) as the acceptance checklist, walks a human through user-acceptance testing one item at a time (ACCEPT / REJECT / CHANGES_REQUESTED), captures one overall decision plus the signer, writes `docs/changes/<slug>/signoff.md`, and records a single execution_outcome node via uat_signoff. The human is the authority — it never runs an LLM verdict, never derives ship authority, and never blocks. Advisory / record-only.
 stability: draft
 cognitive_mode: configuration-interviewer
@@ -55,8 +55,7 @@ state:
 depends_on:
   - outcome-eval
 related_skills:
-  - harness-outcome-eval
-  - harness-acceptance-eval
+  - acceptance-eval
   - harness-brainstorming
 keywords:
   - uat-signoff

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/orchestrator/tests/agent'
-sourceHash: 'e5e8d5e381700a9582b507a7dfcfe5d7c32f93fb9797d44549d3658011188c14'
+sourceHash: '25c36d63d85fe11c98b925e11606b784767be1eba514e6a2ec09c020f5f5bf90'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -17,6 +17,7 @@ members:
     'multi-backend-dispatch.test.ts',
     'multi-resolver-independence.test.ts',
     'orchestrator-backend-factory.test.ts',
+    'runner.retryable.test.ts',
     'runner.test.ts',
     'triage-skill-mapping.test.ts',
     'use-case-construction.test.ts',

@@ -206,7 +206,7 @@ All three must pass before proceeding.
 
 After verification passes, return to `harness-initialize-project`'s Phase 4 for:
 
-- `harness scan` (knowledge graph)
+- `harness graph scan` (knowledge graph)
 - Roadmap nudge
 - Final commit
 
@@ -335,7 +335,7 @@ npx eslint 'src/**/*.ts'  # Pass
 # Prove the guards fire: insert a sibling-domain import, eslint reports it, revert.
 
 # Hand back to harness-initialize-project:
-harness scan         # Builds .harness/graph/
+harness graph scan         # Builds .harness/graph/
 git commit -m "feat: initialize harness project at intermediate level for shared API test library"
 ```
 

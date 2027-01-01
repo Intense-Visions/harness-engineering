@@ -795,21 +795,21 @@ The intelligence pipeline supports three analysis provider backends. Each implem
 
 ### Anthropic Provider
 
-Uses the Anthropic Messages API with the `tool_use` pattern for structured output.
+Uses the Anthropic Messages API with structured outputs (`output_config.format`).
 
-| Option         | Default                    | Description                      |
-| -------------- | -------------------------- | -------------------------------- |
-| `apiKey`       | (required)                 | Anthropic API key                |
-| `defaultModel` | `claude-sonnet-4-20250514` | Default model for analysis calls |
+| Option         | Default             | Description                      |
+| -------------- | ------------------- | -------------------------------- |
+| `apiKey`       | (required)          | Anthropic API key                |
+| `defaultModel` | `claude-sonnet-5-6` | Default model for analysis calls |
 
-The provider sends a `structured_output` tool definition with a JSON schema derived from the caller's Zod schema. The `tool_choice` is forced to `structured_output`, ensuring the LLM always returns structured JSON. Default max tokens: 4096.
+The provider sends the caller's Zod schema as `output_config.format`, then validates the reply against the same schema. A reply that stops for any reason other than `end_turn` (a refusal, a cut-off, a schema failure) is an error. Default max tokens: 16000, which includes the model's thinking.
 
 ```yaml
 # Anthropic configuration
 agent:
   backend: anthropic
   apiKey: ${ANTHROPIC_API_KEY}
-  model: claude-sonnet-4-20250514
+  model: claude-sonnet-5-6
 
 intelligence:
   enabled: true

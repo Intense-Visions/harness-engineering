@@ -58,7 +58,6 @@ updates:
 ```bash
 # Check package health signals
 npm info <package> # Last publish date, maintainers, weekly downloads
-npx is-my-dep-secure <package> # Security audit
 
 # Manual checklist:
 # - Actively maintained? (commits within last 6 months)

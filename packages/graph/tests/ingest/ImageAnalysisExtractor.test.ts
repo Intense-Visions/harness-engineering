@@ -1,4 +1,8 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { z } from 'zod';
 import { GraphStore } from '../../src/store/GraphStore.js';
 import {
   ImageAnalysisExtractor,
@@ -39,14 +43,69 @@ const SAMPLE_RESULT: ImageAnalysisResult = {
 
 describe('ImageAnalysisExtractor', () => {
   let store: GraphStore;
+  let rootDir: string;
 
   beforeEach(() => {
     store = new GraphStore();
+    rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'image-analysis-'));
+    fs.mkdirSync(path.join(rootDir, 'src/assets'), { recursive: true });
+    for (const name of ['login.png', 'signup.png', 'dashboard.png', 'broken.png']) {
+      fs.writeFileSync(path.join(rootDir, 'src/assets', name), `bytes of ${name}`);
+    }
+  });
+
+  afterEach(() => {
+    fs.rmSync(rootDir, { recursive: true, force: true });
+  });
+
+  it('sends the image itself and a schema that accepts a full result', async () => {
+    const requests: AnalysisRequest[] = [];
+    const inner = createMockProvider(SAMPLE_RESULT);
+    const extractor = new ImageAnalysisExtractor({
+      analysisProvider: {
+        analyze: (request) => {
+          requests.push(request);
+          return inner.analyze(request);
+        },
+      },
+      rootDir,
+    });
+
+    await extractor.analyze(store, ['src/assets/login.png']);
+
+    expect(requests[0]!.images).toEqual([
+      { base64: Buffer.from('bytes of login.png').toString('base64'), mediaType: 'image/png' },
+    ]);
+    const schema = requests[0]!.responseSchema as z.ZodType;
+    expect(z.toJSONSchema(schema)).toMatchObject({ type: 'object' });
+    expect(schema.parse(SAMPLE_RESULT)).toEqual(SAMPLE_RESULT);
+  });
+
+  it('reports a missing, oversized or unsupported file without calling the provider', async () => {
+    fs.writeFileSync(path.join(rootDir, 'logo.svg'), '<svg/>');
+    const extractor = new ImageAnalysisExtractor({
+      analysisProvider: createFailingProvider('provider was called'),
+      rootDir,
+      maxFileSizeMB: 0.000001,
+    });
+
+    const { errors, nodesAdded } = await extractor.analyze(store, [
+      'missing.png',
+      'src/assets/login.png',
+      'logo.svg',
+    ]);
+
+    expect(nodesAdded).toBe(0);
+    expect(errors[0]).toContain('ENOENT');
+    expect(errors[1]).toContain('limit');
+    expect(errors[2]).toContain('unsupported image type');
+    expect(errors.join()).not.toContain('provider was called');
   });
 
   it('creates image_annotation node from analysis result', async () => {
     const extractor = new ImageAnalysisExtractor({
       analysisProvider: createMockProvider(SAMPLE_RESULT),
+      rootDir,
     });
 
     const result = await extractor.analyze(store, ['src/assets/login.png']);
@@ -74,6 +133,7 @@ describe('ImageAnalysisExtractor', () => {
   it('returns empty result when no images provided', async () => {
     const extractor = new ImageAnalysisExtractor({
       analysisProvider: createMockProvider(SAMPLE_RESULT),
+      rootDir,
     });
 
     const result = await extractor.analyze(store, []);
@@ -98,6 +158,7 @@ describe('ImageAnalysisExtractor', () => {
 
     const extractor = new ImageAnalysisExtractor({
       analysisProvider: createMockProvider(multiPatternResult),
+      rootDir,
     });
 
     const result = await extractor.analyze(store, ['src/assets/dashboard.png']);
@@ -131,6 +192,7 @@ describe('ImageAnalysisExtractor', () => {
 
     const extractor = new ImageAnalysisExtractor({
       analysisProvider: createMockProvider(SAMPLE_RESULT),
+      rootDir,
     });
 
     const result = await extractor.analyze(store, ['src/assets/login.png']);
@@ -149,6 +211,7 @@ describe('ImageAnalysisExtractor', () => {
   it('reports correct ingest counts', async () => {
     const extractor = new ImageAnalysisExtractor({
       analysisProvider: createMockProvider(SAMPLE_RESULT),
+      rootDir,
     });
 
     // SAMPLE_RESULT has 1 design pattern => 1 annotation + 1 concept = 2 nodes
@@ -165,6 +228,7 @@ describe('ImageAnalysisExtractor', () => {
   it('handles analysis provider errors gracefully', async () => {
     const extractor = new ImageAnalysisExtractor({
       analysisProvider: createFailingProvider('API rate limit exceeded'),
+      rootDir,
     });
 
     const result = await extractor.analyze(store, ['src/assets/broken.png']);
@@ -178,6 +242,7 @@ describe('ImageAnalysisExtractor', () => {
   it('processes multiple images independently', async () => {
     const extractor = new ImageAnalysisExtractor({
       analysisProvider: createMockProvider(SAMPLE_RESULT),
+      rootDir,
     });
 
     const result = await extractor.analyze(store, [

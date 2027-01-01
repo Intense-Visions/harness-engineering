@@ -204,7 +204,7 @@
 
 - **`harness skill run harness-compliance`** -- Primary CLI entry point. Runs all four phases.
 - **`harness validate`** -- Run after generating compliance artifacts to verify project structure.
-- **`harness check-deps`** -- Verify that compliance-related dependencies (audit logging libraries, encryption modules) are declared.
+- **`harness check-deps`** -- Run after changes to confirm they add no layer violations or circular imports. It does not check installed packages or `package.json`.
 - **`emit_interaction`** -- Used at framework selection (checkpoint:decision) when multiple frameworks apply and the team wants to prioritize, and at remediation plan review (checkpoint:human-verify).
 - **`Glob`** -- Discover compliance documentation, audit trail implementations, privacy policies, and data models.
 - **`Grep`** -- Search for PII field patterns, encryption configurations, consent collection, logging patterns, and sensitive data handling.
@@ -229,7 +229,7 @@ Phase 1: SCAN
   Frameworks detected:
     - SOC2: docs/compliance/soc2/ directory exists, audit logging in src/audit/
     - GDPR: EU customers present (detected from i18n locales and privacy policy)
-    - PCI-DSS: Not applicable (payments via Stripe, card data never touches servers)
+    - PCI-DSS: Reduced scope (SAQ A; payments via Stripe, card data never touches servers)
   Data stores: PostgreSQL (primary), Redis (cache/sessions), S3 (file uploads)
   Third-party processors: Stripe, SendGrid, Segment, Datadog
 

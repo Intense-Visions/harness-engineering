@@ -15,20 +15,20 @@
 
 A knowledge graph at `.harness/graph/` enables full analysis. If no graph exists,
 the skill uses static analysis fallbacks (see Graph Availability section).
-Run `harness scan` to enable graph-enhanced analysis.
+Run `harness graph scan` to enable graph-enhanced analysis.
 
 ### Graph Availability
 
 Before starting, check if `.harness/graph/graph.json` exists.
 
 **If graph exists:** Check staleness — compare `.harness/graph/metadata.json`
-scanTimestamp against `git log -1 --format=%ct` (latest commit timestamp).
-If graph is more than 10 commits behind (`git log --oneline <scanTimestamp>..HEAD | wc -l`),
-run `harness scan` to refresh before proceeding. (Staleness sensitivity: **Medium**)
+`lastScanTimestamp` against `git log -1 --format=%ct` (latest commit timestamp).
+If graph is more than 10 commits behind (`git rev-list --count --since="<lastScanTimestamp>" HEAD`),
+run `harness graph scan` to refresh before proceeding. (Staleness sensitivity: **Medium**)
 
 **If graph exists and is fresh (or refreshed):** Use graph tools as primary strategy.
 
-**If no graph exists:** Output "Running without graph (run `harness scan` to
+**If no graph exists:** Output "Running without graph (run `harness graph scan` to
 enable full analysis)" and use fallback strategies for all subsequent steps.
 
 ### Pipeline Context (when orchestrated)
@@ -143,14 +143,14 @@ Generate markdown sections following AGENTS.md conventions:
 After generating documentation, refresh the graph so new `documents` edges reflect the updated docs:
 
 ```
-harness scan [path]
+harness graph scan [path]
 ```
 
 This ensures subsequent graph queries (impact analysis, drift detection) include the newly generated documentation.
 
 ## Harness Integration
 
-- **`harness scan`** — Recommended before this skill for full graph-enhanced analysis. If graph is missing, skill uses directory structure fallbacks.
+- **`harness graph scan`** — Recommended before this skill for full graph-enhanced analysis. If graph is missing, skill uses directory structure fallbacks.
 - **`harness validate`** — Run after acting on findings to verify project health.
 - **Graph tools** — This skill uses `query_graph`, `get_relationships`, and `check_docs` MCP tools.
 
@@ -166,7 +166,7 @@ This ensures subsequent graph queries (impact analysis, drift detection) include
 
 | Rationalization                                                                         | Why It Is Wrong                                                                                                                                                   |
 | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "The graph is a few commits behind, but it is close enough for knowledge mapping"       | If the graph is more than 10 commits behind, run harness scan before proceeding. A stale graph produces a knowledge map with missing modules.                     |
+| "The graph is a few commits behind, but it is close enough for knowledge mapping"       | If the graph is more than 10 commits behind, run harness graph scan before proceeding. A stale graph produces a knowledge map with missing modules.               |
 | "No graph exists, so this skill cannot produce useful output"                           | The fallback strategy is explicit: use directory structure and file analysis. Fallback completeness is ~50%, significantly better than nothing.                   |
 | "The existing AGENTS.md is outdated, so I will overwrite it with the generated version" | Never overwrite without confirmation. Existing AGENTS.md may contain carefully authored context the graph cannot infer.                                           |
 | "The module descriptions I inferred from function names are accurate enough"            | Inferred descriptions are starting points. Phase 3 (AUDIT) exists to identify coverage gaps. Name-based inference misses purpose, constraints, and relationships. |
@@ -176,7 +176,7 @@ This ensures subsequent graph queries (impact analysis, drift detection) include
 ### Example: Generating AGENTS.md from Graph
 
 ```
-Input: No AGENTS.md exists, graph is current after harness scan
+Input: No AGENTS.md exists, graph is current after harness graph scan
 
 1. SURVEY   — query_graph for module hierarchy: 4 packages found
               search_similar for entry points: 4 identified

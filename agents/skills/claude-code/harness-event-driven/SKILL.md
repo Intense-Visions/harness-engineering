@@ -49,7 +49,7 @@
 
 2. **Design topic topology.** For Kafka: define topics, partition keys (usually aggregate ID for ordering), and consumer groups. For RabbitMQ: define exchanges (topic or fanout), queues, and routing keys. For SQS: define standard vs FIFO queues and dead-letter queues. For NATS: define subjects and queue groups.
 
-3. **Specify delivery guarantees.** For each event flow, declare the required guarantee: at-most-once (fire and forget), at-least-once (acknowledge after processing), or exactly-once (transactional outbox). WHERE at-least-once is specified, THEN the consumer must be idempotent. Document the idempotency strategy (deduplication table, natural idempotency, or idempotency key).
+3. **Specify delivery guarantees.** For each event flow, declare the required guarantee: at-most-once (fire and forget), at-least-once (acknowledge after processing), or effectively-once (transactional outbox plus idempotent consumers). WHERE at-least-once is specified, THEN the consumer must be idempotent. Document the idempotency strategy (deduplication table, natural idempotency, or idempotency key).
 
 4. **Design error handling.** For each consumer, specify: retry policy (count, backoff strategy), dead-letter queue configuration, poison message handling, and alerting threshold. WHERE a consumer fails after all retries, THEN the message must go to a dead-letter queue -- never silently dropped.
 
@@ -93,7 +93,7 @@
 ## Harness Integration
 
 - **`harness validate`** -- Run after generating event handlers to confirm project health
-- **`harness scan`** -- Refresh the knowledge graph after adding event flow files
+- **`harness graph scan`** -- Refresh the knowledge graph after adding event flow files
 - **`query_graph`** -- Trace which services produce and consume a specific event
 - **`get_impact`** -- Understand blast radius when modifying an event schema
 

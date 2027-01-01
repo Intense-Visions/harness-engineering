@@ -75,7 +75,7 @@
 ## Harness Integration
 
 - **`harness validate`** -- Run after modifying cache configuration to confirm project health
-- **`harness scan`** -- Refresh the knowledge graph after adding cache modules
+- **`harness graph scan`** -- Refresh the knowledge graph after adding cache modules
 - **`query_graph`** -- Trace which modules read from and write to a cached resource
 - **`get_impact`** -- Understand blast radius when modifying a shared cache key schema
 

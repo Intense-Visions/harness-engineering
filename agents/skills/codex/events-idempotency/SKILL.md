@@ -46,6 +46,11 @@ async function withIdempotency<T>(
   }
 
   try {
+    // Another holder may have finished between the first check and the lock
+    const finished = await redis.get(cacheKey);
+    if (finished) {
+      return { data: JSON.parse(finished) as T, fromCache: true };
+    }
     const result = await operation();
     await redis.set(cacheKey, JSON.stringify(result), 'EX', ttlSeconds);
     return { data: result, fromCache: false };
@@ -97,7 +102,14 @@ async function processEventIdempotent(
     return; // idempotent — safe to skip
   }
 
-  await process();
+  try {
+    await process();
+  } catch (error) {
+    // Let redelivery retry the event. If process() writes to the same database,
+    // prefer one transaction around the insert and process().
+    await db.query('DELETE FROM processed_events WHERE event_id = $1', [eventId]);
+    throw error;
+  }
 }
 
 // SQL schema

@@ -7,7 +7,7 @@
 - At the **acceptance / outcome** edge of a change, once work has shipped and a human (product owner, solution architect, or sponsor) needs to sign off on it against the agreed Success Criteria.
 - When you want a durable, auditable record of "did the human accept what we shipped?" tied back to the change's own `docs/changes/<slug>/proposal.md`.
 - When the acceptance decision is a **human judgment** — a person accepts, rejects, or asks for changes — not a machine verdict.
-- NOT for spec-vs-implementation judgment. `harness-acceptance-eval` (is the spec measurable?) and `harness-outcome-eval` (did the code satisfy the spec?) are LLM-judged, authority-derived, and merge/ship-blocking. UAT is **intent-vs-shipped-reality, human-judged, and advisory**.
+- NOT for spec-vs-implementation judgment. `acceptance-eval` (is the spec measurable?) and `outcome-eval` (did the code satisfy the spec?) are LLM-judged, authority-derived, and merge/ship-blocking. UAT is **intent-vs-shipped-reality, human-judged, and advisory**.
 - NOT for authoring or changing requirements — that is `harness-brainstorming` (spec) and `harness-planning` (plan). This skill reads the proposal's Success Criteria; it never rewrites them.
 - NOT a gate. This skill records a decision; it does not block a merge, a ship, or a pipeline step.
 
@@ -23,7 +23,7 @@
 
 1. **Resolve the change slug.** From the `slug` argument, or ask the human for the short name. This sets `docs/changes/<slug>/` — the same slug the rest of the lifecycle (spec, plan, code review, outcome-eval) already uses.
 2. **Read the acceptance basis.** Read `docs/changes/<slug>/proposal.md` and collect the acceptance-bearing items:
-   - From the `## Success Criteria` section, collect each criterion as an acceptance item (this is the same section `harness-outcome-eval` judges against). Reuse each criterion's id (e.g. `SC3`) verbatim; do not renumber.
+   - From the `## Success Criteria` section, collect each criterion as an acceptance item (this is the same section `outcome-eval` judges against). Reuse each criterion's id (e.g. `SC3`) verbatim; do not renumber.
    - As supporting context, skim `docs/changes/<slug>/plans/` and any prior review/outcome-eval records under the change directory so you can show the human what was planned and what the machine gate already found — but the checklist itself is the Success Criteria.
 3. **Soft-degrade when the basis is thin.** If `proposal.md` is absent, say so plainly and offer to run acceptance against a manually supplied checklist. If `proposal.md` exists but has no `## Success Criteria` section, fall back to `## User-Visible Behavior` then `## Overview`, and record which section you used. Do not fail — record what is missing and continue.
 4. **Assemble the checklist.** Produce one scannable list of acceptance items, each with a stable id (reuse the Success-Criterion id — e.g. `SC3` — verbatim; do not renumber). Present the full list to the human first so they can see the scope before ruling.

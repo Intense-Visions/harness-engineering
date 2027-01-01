@@ -56,7 +56,7 @@ Phases:
 
    Capture the answer; do not proceed without one.
 
-2. **Resolve the count.** Default to 10 if `--count` is unset. Clamp silently to `[5, 25]` (`<5` is too few to rank meaningfully; `>25` loses signal). Proceed with the clamped value.
+2. **Resolve the count.** Default to 10 if `--count` is unset. Clamp to `[5, 25]` and tell the user when the value changed (`<5` is too few to rank meaningfully; `>25` loses signal). Proceed with the clamped value.
 
 3. **Read `STRATEGY.md` (grounding).** Call `read_strategy({ path: process.cwd() })` on the harness MCP server — it returns `{ present, valid, doc?, error? }` and runs validation + parsing inside the server so the project does not need `@harness-engineering/core` installed.
 

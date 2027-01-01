@@ -34,7 +34,7 @@
    - Build a list: `{ name, version, isDev }`
 
 4. **Parse transitive depth** from lockfile:
-   - For `package-lock.json`: read `packages` keys to extract the dependency tree. Nesting depth of `node_modules/` segments in keys indicates transitive depth.
+   - For `package-lock.json`: read `packages` keys to extract the dependency tree. Paths do not show depth because npm hoists: walk each entry's `dependencies` map breadth-first from the root entry (`""`) and record the shortest distance.
    - For `pnpm-lock.yaml`: read `importers` section for direct dependencies (keyed by workspace path, e.g., `.` for root). Each importer lists `dependencies` and `devDependencies` with version specifiers. Read `packages` section for resolved versions — keys are package identifiers (e.g., `/@scope/pkg@1.2.3`) with `resolution` (tarball URL + integrity hash) and `dependencies` sub-map for transitives.
    - For `yarn.lock`: parse block-format entries. Each block header is `"pkg@version-range":` followed by indented fields: `version` (resolved), `resolved` (tarball URL), `integrity` (hash), and `dependencies` sub-block listing transitive deps as `"name" "version-range"` pairs.
    - Assign each package a depth (0 = direct, 1 = first-level transitive, etc.)
@@ -76,7 +76,7 @@ For each **direct dependency** (and any transitive with depth > 5), score on 6 f
 #### Factor 2: Maintenance Status
 
 - Source: npm `time` field (last publish date) + GitHub API commit activity
-- npm: `GET https://registry.npmjs.org/<pkg>` → `time.modified`
+- npm: `GET https://registry.npmjs.org/<pkg>` → `time[<dist-tags.latest>]`
 - GitHub: `GET https://api.github.com/repos/<owner>/<repo>/commits?per_page=1` → latest commit date
 - Score:
   - **High risk:** Last publish > 12 months ago AND no GitHub commits in 6 months
@@ -198,7 +198,7 @@ Combine factor scores into an overall risk level:
 When reporting findings, cite the source for each factor:
 
 - Maintainer data: `registry.npmjs.org/<pkg>` → `maintainers` field
-- Publish date: `registry.npmjs.org/<pkg>` → `time.modified`
+- Publish date: `registry.npmjs.org/<pkg>` → `time[<dist-tags.latest>]`
 - Downloads: `api.npmjs.org/downloads/point/last-week/<pkg>`
 - Install scripts: `node_modules/<pkg>/package.json` → `scripts`
 - CVEs: `npm audit --json` output

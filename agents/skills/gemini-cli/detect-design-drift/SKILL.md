@@ -8,7 +8,7 @@
 - After adding a new design token, to surface places in the codebase that still use the hardcoded equivalent
 - After registering a new primitive (e.g. Button) in DESIGN.md `## Component Registry`, to find existing raw-HTML usages that should adopt it
 - As part of `harness validate` so drift surfaces continuously, not only on demand
-- As one of three verifiers composed by `harness check-design` (alongside audit-component-anatomy and harness-design-craft)
+- As one of four verifiers composed by `harness check-design` (alongside audit-component-anatomy and harness-design-craft)
 - NOT for component-anatomy gaps (use audit-component-anatomy)
 - NOT for aesthetic critique (use harness-design-craft)
 - NOT for fixing drift — this skill detects only; the matching fixer (align-design-system) is a separate sub-project
@@ -152,7 +152,7 @@ DRIFT-T004 [warn] src/legacy.css:3 — Token "color.brand.500" is deprecated and
 
 ## Status
 
-**v1 — in implementation.** See:
+**v1 — shipped.** See:
 
 - Spec: `docs/changes/design-pipeline/detect-design-drift/proposal.md`
 - Roadmap entry: part of the `design-pipeline` initiative (detect half) in `docs/roadmap.md`

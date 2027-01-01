@@ -38,7 +38,7 @@ agent:
       type: claude
       command: claude
       capabilities:
-        { tier: strong, costPer1kTokens: 15, privacyClass: shared-cloud, contextWindow: 200000 }
+        { tier: strong, costPer1kTokens: 0.01, privacyClass: shared-cloud, contextWindow: 1000000 }
 
     # Direct-ollama coder for quick-fix/diagnostic (single-shot) routes. Curated
     # MCP tool allowlist — NOT the full ~99-tool flood, which makes a local model
@@ -192,7 +192,8 @@ harness skill run <skill-name> --autonomous --path .
 `harness skill run` prints the skill's full instructions to stdout; `--autonomous`
 means YOU decide every fork at full rigor and never pause for a human. Whenever a
 skill's output says to run `/harness:X`, run `harness skill run harness-X
---autonomous` instead.
+--autonomous` instead. If that prints `Skill not found`, run it again without the
+`harness-` prefix (`cleanup-dead-code`, for example, is not `harness-cleanup-dead-code`).
 
 ## Editing existing files: surgical edits only, never rewrite a whole file
 

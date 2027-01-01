@@ -37,6 +37,16 @@
 | Roadmap CRUD           | MCP | `manage_roadmap` (structured sync results)                                                   |
 | Code review dispatch   | MCP | `review_changes` (structured ReviewFinding objects)                                          |
 
+## How Many MCP Tools to Load
+
+`harness mcp` offers every tool by default. Claude Code loads tool definitions only when they are needed, so the default is fine there. Clients that load every definition up front pay for all of them on each turn: about 28,000 tokens for the full set, 11,000 for `standard` and 3,000 for `core`. For those clients, start the server with a smaller set:
+
+```json
+{ "mcpServers": { "harness": { "command": "harness", "args": ["mcp", "--tier", "standard"] } } }
+```
+
+`harness mcp context-report --tier standard` shows the cost of a tier in your project.
+
 ## Anti-Patterns
 
 1. **MCP for pass/fail checks.** If you only check whether the command succeeded or failed, use CLI. Example: `harness check-security` instead of `run_security_scan` MCP tool.

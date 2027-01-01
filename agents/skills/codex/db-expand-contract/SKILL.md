@@ -95,7 +95,12 @@ Scenario: a multi-service system needs to rename the `users.name` column to `use
 ALTER TABLE users ADD COLUMN display_name TEXT;
 CREATE OR REPLACE FUNCTION sync_user_name() RETURNS TRIGGER AS $$
 BEGIN
-  IF TG_OP = 'INSERT' OR TG_OP = 'UPDATE' THEN
+  IF TG_OP = 'UPDATE'
+     AND NEW.name IS DISTINCT FROM OLD.name
+     AND NEW.display_name IS NOT DISTINCT FROM OLD.display_name THEN
+    -- An old service wrote only name
+    NEW.display_name := NEW.name;
+  ELSE
     IF NEW.display_name IS NULL THEN
       NEW.display_name := NEW.name;
     ELSIF NEW.name IS NULL OR NEW.name != NEW.display_name THEN

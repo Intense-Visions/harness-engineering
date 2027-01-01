@@ -37,7 +37,7 @@
 
 3. **Apply versioning strategy.** WHERE a versioning strategy is already in use, THEN follow it. WHERE no strategy exists, THEN recommend URL-path versioning (`/v1/resources`) for REST, schema evolution with `@deprecated` for GraphQL, or package versioning for gRPC. Document the strategy for future endpoints.
 
-4. **Design error responses.** For REST: use RFC 7807 Problem Details unless the project already uses a different format. Include `type`, `title`, `status`, `detail`, and `instance`. For GraphQL: use the `errors` array with `extensions.code`. For gRPC: use standard status codes with detailed error metadata.
+4. **Design error responses.** For REST: use RFC 9457 Problem Details (which obsoletes RFC 7807) unless the project already uses a different format. Include `type`, `title`, `status`, `detail`, and `instance`. For GraphQL: use the `errors` array with `extensions.code`. For gRPC: use standard status codes with detailed error metadata.
 
 5. **Define pagination.** WHERE the endpoint returns a collection, THEN include pagination. Recommend cursor-based pagination for real-time data and offset-based for static datasets. Define the pagination envelope: `{ data: [], pagination: { cursor, hasMore } }` or equivalent.
 
@@ -70,7 +70,7 @@
 ## Harness Integration
 
 - **`harness validate`** -- Run after generating specs to confirm project health
-- **`harness scan`** -- Refresh the knowledge graph after adding new route files
+- **`harness graph scan`** -- Refresh the knowledge graph after adding new route files
 - **`query_graph`** -- Trace dependencies between routes, controllers, and services
 - **`get_impact`** -- Understand blast radius when modifying shared API schemas
 
@@ -132,7 +132,7 @@ paths:
                   meta:
                     type: object
                     properties:
-                      cursor: { type: string, nullable: true }
+                      cursor: { type: [string, 'null'] }
                       hasMore: { type: boolean }
     post:
       operationId: createPost

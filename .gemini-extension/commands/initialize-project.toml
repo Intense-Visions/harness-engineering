@@ -113,7 +113,7 @@ This mirrors the ask-once-record-the-answer pattern also used by the i18n and de
    - Config files like `playwright.config.*`, `cypress.config.*`, `wdio.conf.*`
    - No production runtime — build output consumed only by other test repos (shared library)
 
-   **If a test suite:** complete Phase 2 (scaffolding) here, then dispatch to `initialize-test-suite-project` for Phase 3 configuration and Phase 4 verification, then return here for Phase 4 step 4+ (knowledge graph, roadmap question, final commit). The test-suite skill owns archetype selection, layer variants, tags, reporters, and the custom report.
+   **If a test suite:** complete Phase 2 (scaffolding) here, then dispatch to `initialize-test-suite-project` for Phase 3 configuration and Phase 4 verification, then return here for Phase 5 onward (instrumentation, then the Phase 6 roadmap question and final commit). The test-suite skill owns archetype selection, layer variants, tags, reporters, and the custom report.
 
    **If a product/service:** continue with the rest of this skill as written.
 
@@ -125,10 +125,10 @@ This mirrors the ask-once-record-the-answer pattern also used by the i18n and de
    - With framework: `harness init --framework <framework>` (uses `load-bearing-minimum` unless a `--level` is given; add `--level basic` for the lightest touch)
    - Non-JS language: `harness init --language <python|go|rust|java>`
    - Non-JS with framework: `harness init --framework <fastapi|django|gin|axum|spring-boot>`
-   - Existing project (auto-detect): `harness init` (no flags -- auto-detection runs)
-   - Migration to intermediate: `harness init --level intermediate --migrate`
-   - Migration to load-bearing-minimum: `harness init --level load-bearing-minimum --migrate`
-   - Migration to advanced: `harness init --level advanced --migrate`
+   - Existing project: `harness init` with no flags. If it detects a framework it only reports it and writes no files; after the human confirms, run `harness init --framework <detected>` to scaffold
+   - Migration to intermediate: `harness init --level intermediate`
+   - Migration to load-bearing-minimum: `harness init --level load-bearing-minimum`
+   - Migration to advanced: `harness init --level advanced`
 
    **Supported frameworks:** nextjs, react-vite, vue, express, nestjs, fastapi, django, gin, axum, spring-boot
    **Supported languages:** typescript, python, go, rust, java
@@ -152,7 +152,7 @@ This mirrors the ask-once-record-the-answer pattern also used by the i18n and de
    exists — so the relocation never fabricates `.harness/` early and never misclassifies a new project as a
    migration in `Phase 1: ASSESS`.
 
-1. **Configure personas.** Run `harness persona generate` to create persona definitions based on the project's stack and team structure. Personas define how agents should behave in this project — coding style, communication preferences, constraint strictness.
+1. **Configure personas.** Run `harness persona list` to see the available personas, then `harness persona generate <name>` for each one the team wants; it writes that persona's CI, AGENTS.md, and runtime artifacts. Personas define how agents should behave in this project — coding style, communication preferences, constraint strictness.
 
 2. **Customize AGENTS.md.** The generated template needs project-specific content:
    - Project description and purpose
@@ -216,7 +216,7 @@ This phase closes the parity gap that the marketplace plugin install does not co
 1. **Build the initial knowledge graph.** Required for graph-based MCP tools (`get_impact`, `find_context_for`, `compute_blast_radius`, `detect_anomalies`):
 
    ```bash
-   harness scan
+   harness graph scan
    ```
 
    Populates `.harness/graph/` with dependency and relationship data. Skip only if the project explicitly disables graph use in `harness.config.json`.
@@ -235,7 +235,7 @@ This phase closes the parity gap that the marketplace plugin install does not co
    harness check-perf
    ```
 
-   First invocation captures the baseline; subsequent runs compare against it. Updates can be applied via the `update_perf_baselines` MCP tool when the human confirms a regression is intentional.
+   `check-perf` stores no baseline. If the project has `.bench.ts` files, capture one with `harness perf bench` and `harness perf baselines update`. Later updates can be applied via the `update_perf_baselines` MCP tool when the human confirms a regression is intentional.
 
 4. **Configure telemetry identity** (optional but recommended for teams). Anonymous telemetry is default-enabled by the standard hook profile; identity tagging adds project/team/alias to events for filtering. Ask the human:
    - "Tag telemetry events with project + team identity? (recommended for shared installs, optional for personal use)"
@@ -257,7 +257,7 @@ This phase closes the parity gap that the marketplace plugin install does not co
 
    If migrations are needed, ask the human before running `harness migrate` (without `--dry-run`). Skip silently when the dry-run reports nothing.
 
-6. **Wire Tier-0 MCP integrations.** Tier-0 is zero-config (no API keys): `context7` (live library docs), `sequential-thinking` (structured reasoning), `playwright` (browser automation). On npm + `harness setup` they're auto-wired during step 4 of setup; on plugin-only installs they are NOT, since the plugin can't mutate the user's project `.mcp.json`.
+6. **Wire Tier-0 MCP integrations.** Tier-0 is zero-config (no API keys): `context7` (live library docs), `playwright` (browser automation). On npm + `harness setup` they're auto-wired during step 4 of setup; on plugin-only installs they are NOT, since the plugin can't mutate the user's project `.mcp.json`.
 
    List current state, then offer to wire:
 
@@ -265,11 +265,10 @@ This phase closes the parity gap that the marketplace plugin install does not co
    harness integrations list
    # then for each missing Tier-0 integration:
    harness integrations add context7
-   harness integrations add sequential-thinking
    harness integrations add playwright
    ```
 
-   For Tier-1 integrations (Linear, Slack, Perplexity, etc.), surface availability with `harness integrations list` and let the human decide — they require API keys and are out of scope for an automated bootstrap.
+   For Tier-1 integrations (GitHub, Exa), surface availability with `harness integrations list` and let the human decide — they require API keys and are out of scope for an automated bootstrap.
 
 ### Phase 6: FINALIZE — Roadmap and Commit
 
@@ -300,13 +299,13 @@ This phase closes the parity gap that the marketplace plugin install does not co
 ## Harness Integration
 
 - **`harness init --level <level> [--framework <framework>] [--language <language>]`** — Scaffold a new project. `--framework` infers language automatically. `--language` without `--framework` gives a bare language scaffold. Running without flags on an existing project directory triggers auto-detection.
-- **`harness init --level <level> --migrate`** — Migrate an existing project to the next adoption level, preserving existing configuration.
-- **`harness persona generate`** — Generate persona definitions based on project stack and team structure.
+- **`harness init --level <level>`** — Migrate an existing project to the next adoption level, preserving existing configuration.
+- **`harness persona generate <name>`** — Generate artifacts from one existing persona.
 - **`harness validate`** — Verify the full project configuration is valid and complete.
 - **`harness check-deps`** — Verify dependency constraints match the actual codebase (intermediate and above).
-- **`harness scan`** — Phase 5 step 1. Builds the initial knowledge graph at `.harness/graph/`.
+- **`harness graph scan`** — Phase 5 step 1. Builds the initial knowledge graph at `.harness/graph/`.
 - **`harness check-arch --update-baseline`** — Phase 5 step 2. Captures the architecture baseline at `.harness/arch/baselines.json` so future runs can detect regressions.
-- **`harness check-perf`** — Phase 5 step 3. Runs structural complexity, coupling, and size budget checks; first invocation captures the baseline.
+- **`harness check-perf`** — Phase 5 step 3. Runs structural complexity, coupling, and size budget checks. It stores no baseline.
 - **`harness telemetry identify --project <name> --team <name>`** — Phase 5 step 4. Tags telemetry events with identity for filtering. Writes `.harness/telemetry.json`.
 - **`harness migrate --dry-run` / `harness migrate`** — Phase 5 step 5. Surfaces and optionally fixes legacy layouts (`docs/plans/`, `.harness/architecture/`).
 - **`harness integrations list` / `harness integrations add <name>`** — Phase 5 step 6. Lists Tier-0 (zero-config) and Tier-1 (API-key) MCP integrations and adds them to project `.mcp.json`.
@@ -331,7 +330,7 @@ This phase closes the parity gap that the marketplace plugin install does not co
 - i18n configuration is set if the human chose to enable it during init
 - For non-test-suite projects, the design-system question was asked and `harness.config.json` reflects the answer: `design.enabled: true` (with `design.platforms` populated) for yes, `design.enabled: false` for no, or absent for not sure.
 - The strategy question (Phase 0: GROUND) was asked unless `STRATEGY.md` already existed and was valid (in which case the prompt was skipped silently with a one-line detection note). The answer was recorded according to the documented semantics: Yes → `STRATEGY.md` exists, doc-validated via `validate_strategy` against `StrategyDocSchema` (no project-level `harness validate` is run in Phase 0); No → `.harness/state.json` contains `init.strategy.declined: true`; Not sure → no `STRATEGY.md` and no `init.strategy.declined` flag.
-- **Phase 5 (INSTRUMENT) outputs:** `.harness/graph/` is populated; `.harness/arch/baselines.json` exists; `harness check-perf` ran without errors (intermediate and above); `.harness/telemetry.json` exists if the human opted into identity tagging; legacy layout warnings were surfaced via `harness migrate --dry-run` and either resolved or explicitly deferred; Tier-0 MCP integrations (context7, sequential-thinking, playwright) are present in the project's `.mcp.json` (or the human declined and that decision is recorded).
+- **Phase 5 (INSTRUMENT) outputs:** `.harness/graph/` is populated; `.harness/arch/baselines.json` exists; `harness check-perf` ran without errors (intermediate and above); `.harness/telemetry.json` exists if the human opted into identity tagging; legacy layout warnings were surfaced via `harness migrate --dry-run` and either resolved or explicitly deferred; Tier-0 MCP integrations (context7, playwright) are present in the project's `.mcp.json` (or the human declined and that decision is recorded).
 - The roadmap question was asked. If the user answered yes, `docs/roadmap.md` exists and was created via `harness-roadmap` (or the documented `/harness:roadmap --create` fallback).
 - When `design.enabled === true` AND the user answered yes to the roadmap question, `docs/roadmap.md` contains a `planned` entry titled "Set up design system" under milestone `Intake` with a summary describing the deferred work. The entry is absent in all other answer combinations.
 - For test suites: `initialize-test-suite-project` ran to completion and its Success Criteria are also met
@@ -341,7 +340,7 @@ This phase closes the parity gap that the marketplace plugin install does not co
 
 | Rationalization                                                              | Why It Is Wrong                                                                                                                                                                                                                                                                                                                                                   |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "The generated AGENTS.md template looks fine -- no need to customize it"     | Phase 3 says do not blindly accept generated content. Without project-specific descriptions, agents receive generic instructions.                                                                                                                                                                                                                                 |
+| "The generated AGENTS.md template looks fine -- no need to customize it"     | Phase 2 says do not blindly accept generated content. Without project-specific descriptions, agents receive generic instructions.                                                                                                                                                                                                                                 |
 | "We should start at the advanced level since we want full coverage"          | The skill recommends `load-bearing-minimum` for new projects — enough to hold when the senior reviewer is away, without the full advanced surface area. Each level builds on the previous; jumping straight to advanced creates misconfigured rules.                                                                                                              |
 | "I will skip the i18n question to keep setup fast"                           | Phase 3 requires asking about i18n and recording the decision. Skipping creates ambiguity about whether the omission was intentional.                                                                                                                                                                                                                             |
 | "I will skip the design-system question to keep setup fast"                  | Phase 3 step 5b requires asking about design and recording the answer in `design.enabled`. Skipping creates ambiguity about whether the omission was intentional and bypasses the linkage between init and the deferred `harness-design-system` invocation on `on_new_feature`.                                                                                   |
@@ -446,7 +445,7 @@ Step 6 (test-suite dispatch): skipped (not a test suite).
 ```
 Step 1: harness validate — pass.
 Step 3: harness check-deps — pass (basic level, no constraints yet).
-Build initial knowledge graph: harness scan — graph populated.
+Build initial knowledge graph: harness graph scan — graph populated.
 
 Step 4 (roadmap): "Set up a project roadmap now?"
   Human: "Yes."
@@ -483,7 +482,7 @@ Human confirms: "Yes, we're ready for layers."
 **SCAFFOLD:**
 
 ```bash
-harness init --level intermediate --migrate
+harness init --level intermediate
 # Preserves existing harness.config.json and AGENTS.md
 # Adds: layer definitions template, dependency constraints template
 ```
@@ -578,7 +577,6 @@ npx @harness-engineering/cli migrate --dry-run
 # 6. Tier-0 MCP integrations
 npx @harness-engineering/cli integrations list
 npx @harness-engineering/cli integrations add context7
-npx @harness-engineering/cli integrations add sequential-thinking
 npx @harness-engineering/cli integrations add playwright
 ```
 

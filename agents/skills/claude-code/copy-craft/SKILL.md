@@ -9,7 +9,7 @@
 - Periodically (per-release) to catch accumulated noise in log lines + comment rot
 - As the user-facing-copy critic alongside design-craft (which owns UI copy)
 - NOT for UI copy in components (use design-craft)
-- NOT for prose documentation in `docs/` (use docs-craft when it ships)
+- NOT for prose documentation in `docs/` (use docs-craft)
 - NOT for autofix / rewriting (this is judgment-only; v2 may ship `align-copy`)
 - NOT for JSDoc / TSDoc structured API docs (docs-craft territory)
 - NOT for non-TS/JS languages in v1 (v1.x)
@@ -87,7 +87,7 @@ Emit `CopyCraftOutput`:
 ## Harness Integration
 
 - **`harness copy-craft`** — CLI entry. `--files` / `--surfaces` / `--max-files` / `--max-items-per-file` / `--commits-since` / `--pr-limit` / `--json` / `--verbose`.
-- **`mcp__harness__copy_craft`** — MCP tool. Same input/output. Consumed by agents.
+- **`mcp__harness__copy_craft`** — MCP tool. By default (in-session) it returns prompts and a `runId`, not findings: answer each prompt, then call `mcp__harness__copy_craft_finalize({ path, runId, responses: [{ promptId, raw }] })` to get the findings. If `status` is `budget-exceeded`, narrow the scope. Consumed by agents.
 - **Cross-cutting API:** `critiqueCopyInFile(file, opts)` exported. Source-side surfaces only; git surfaces are project-scoped.
 - **Shared craft infrastructure:** imports `LlmProvider` + 3-axis types + `derivePriority` from `packages/cli/src/shared/craft/` (extracted by spec-craft).
 
@@ -203,7 +203,7 @@ Skipped surfaces:
 
 ## Status
 
-**v1 — in implementation.** See:
+**v1 — shipped.** See:
 
 - Spec: `docs/changes/craft-pipeline/copy-craft/proposal.md`
 - Roadmap entry: part of the `craft-pipeline` initiative

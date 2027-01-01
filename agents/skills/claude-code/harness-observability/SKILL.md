@@ -189,7 +189,7 @@
 
 - **`harness skill run harness-observability`** -- Primary invocation for observability audit.
 - **`harness validate`** -- Run after instrumentation changes to verify project health.
-- **`harness check-deps`** -- Verify observability library dependencies are installed.
+- **`harness check-deps`** -- Run after changes to confirm they add no layer violations or circular imports. It does not check installed packages or `package.json`.
 - **`emit_interaction`** -- Present audit results and SLO design recommendations.
 
 ## Success Criteria

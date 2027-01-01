@@ -278,7 +278,7 @@ The five-phase spine, the concurrency governor, the artifact + all-OS-CI verific
 ### Example: A mixed-tier security backlog batch
 
 ```
-$ harness skill run security-fleet --concurrency 2
+/harness:security-fleet --concurrency 2
 
 Phase 1: SELECT
   Enumerated both halves:

@@ -21,7 +21,7 @@ Validate architectural layer boundaries, detect violations, and auto-fix import 
 - Before approving any pull request or merge
 - After writing new imports or module references
 - When adding a new module or package to the project
-- When `on_pre_commit` or `on_architecture_check` triggers fire
+- When `on_pr` or `on_commit` triggers fire
 - After refactoring that moves code between layers or modules
 - NOT when editing documentation, configuration, or non-code files
 - NOT when the violation is intentional and requires a constraint update (escalate instead)
@@ -103,7 +103,7 @@ Some architecture violations can be auto-fixed. Apply these before surfacing rem
 
 **Forbidden import replacement (with configured alternative):**
 
-1. Check `harness.config.json` for `forbiddenImports` entries that include an `alternative` field.
+1. Read the matching `forbiddenImports` entry's `message` in `harness.config.json`; when it names the approved replacement, propose that import for approval.
 2. For each violation where an alternative exists, replace the import path with the alternative.
 3. Verify with typecheck + test. This is "probably safe" -- present as a diff for approval in interactive mode, apply silently in CI mode.
 
@@ -145,7 +145,7 @@ For each violation, provide a specific fix:
 - **Upward dependency:** Introduce an interface or abstraction in the lower layer. The higher layer implements it; the lower layer depends only on the abstraction. Alternatively, use dependency injection.
 - **Skip-layer dependency:** Route the call through the intermediate layer. Add a method to the Service layer that delegates to the Repository, then have the UI call the Service.
 - **Circular dependency:** Break the cycle by extracting shared types into a common module that both can depend on, or restructure so the dependency flows in one direction only.
-- **Forbidden import:** Check `harness.config.json` for an `alternative` field. If present, this should have been auto-fixed in Phase 3.5. If not present, replace the forbidden import with the approved alternative or restructure the code.
+- **Forbidden import:** Check the rule's `message` in `harness.config.json` for the approved replacement. If it names none, replace the forbidden import with the approved alternative or restructure the code.
 - **Design constraint violation:** Replace hardcoded values with token references from `design-system/tokens.json`. For anti-pattern violations, consult `design-system/DESIGN.md` for the project's aesthetic intent and approved alternatives. For contrast failures, use `harness-accessibility` to find compliant color pairs.
 
 ## Common Violation Patterns

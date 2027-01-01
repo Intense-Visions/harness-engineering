@@ -117,6 +117,11 @@ export class AgentRunner {
         if (lastResult.success) {
           break;
         }
+
+        // The backend says another turn cannot help, so do not pay for one.
+        if (lastResult.retryable === false) {
+          return lastResult;
+        }
       }
     } finally {
       await this.backend.stopSession(session);

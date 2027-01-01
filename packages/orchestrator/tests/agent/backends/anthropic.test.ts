@@ -22,6 +22,8 @@ vi.mock('@anthropic-ai/sdk', () => {
       };
     },
     finalMessage: async () => ({
+      stop_reason: 'end_turn',
+      content: [{ type: 'text', text: 'Hello world' }],
       usage: {
         input_tokens: 50,
         output_tokens: 10,
@@ -52,7 +54,7 @@ describe('AnthropicBackend', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    backend = new AnthropicBackend({ model: 'claude-sonnet-4-20250514', apiKey: 'test-key' });
+    backend = new AnthropicBackend({ model: 'claude-sonnet-5-6', apiKey: 'test-key' });
   });
 
   describe('startSession', () => {
@@ -230,6 +232,86 @@ describe('AnthropicBackend', () => {
 
       expect(next.value.success).toBe(false);
       expect(next.value.error).toContain('Rate limited');
+    });
+  });
+
+  describe('replies that did not finish, and later turns', () => {
+    type Final = { stop_reason: string; content: Array<Record<string, unknown>> };
+
+    /** Run one turn per scripted reply on one session; return results and sent messages. */
+    async function converse(finals: Final[]) {
+      const sdk = (await import('@anthropic-ai/sdk')) as unknown as Record<
+        string,
+        ReturnType<typeof vi.fn>
+      >;
+      const stream = sdk['__mockMessagesStream'];
+      for (const final of finals) {
+        stream.mockImplementationOnce(() => ({
+          [Symbol.asyncIterator]: async function* () {},
+          finalMessage: async () => ({ ...final, usage: { input_tokens: 5, output_tokens: 3 } }),
+        }));
+      }
+      const started = await backend.startSession({
+        workspacePath: '/tmp/workspace',
+        permissionMode: 'full',
+      });
+      if (!started.ok) throw new Error('session did not start');
+      const results = [];
+      for (let i = 0; i < finals.length; i++) {
+        const gen = backend.runTurn(started.value, {
+          sessionId: started.value.sessionId,
+          prompt: `prompt ${i + 1}`,
+          isContinuation: i > 0,
+        });
+        let next = await gen.next();
+        while (!next.done) next = await gen.next();
+        results.push(next.value);
+      }
+      return { results, sent: stream.mock.calls.map((call) => call[0].messages) };
+    }
+
+    it('reports a refusal as a failure that another turn cannot fix, with its usage', async () => {
+      const { results } = await converse([{ stop_reason: 'refusal', content: [] }]);
+      expect(results[0]).toMatchObject({
+        success: false,
+        retryable: false,
+        usage: { inputTokens: 5, outputTokens: 3 },
+      });
+      expect(results[0].error).toContain('refusal');
+    });
+
+    it('reports a cut-off reply as unfinished but worth another turn', async () => {
+      const { results } = await converse([
+        { stop_reason: 'max_tokens', content: [{ type: 'text', text: 'half' }] },
+      ]);
+      expect(results[0]).toMatchObject({ success: false, retryable: true });
+    });
+
+    it('sends the earlier turns with each later one', async () => {
+      const half = [{ type: 'text', text: 'half' }];
+      const { results, sent } = await converse([
+        { stop_reason: 'max_tokens', content: half },
+        { stop_reason: 'end_turn', content: [{ type: 'text', text: 'done' }] },
+      ]);
+      expect(sent[0]).toEqual([{ role: 'user', content: 'prompt 1' }]);
+      expect(sent[1]).toEqual([
+        { role: 'user', content: 'prompt 1' },
+        { role: 'assistant', content: half },
+        { role: 'user', content: 'prompt 2' },
+      ]);
+      expect(results[1].success).toBe(true);
+    });
+
+    it('replays signed thinking unchanged and drops a block cut off before its signature', async () => {
+      const signed = { type: 'thinking', thinking: '', signature: 'sig' };
+      const { sent } = await converse([
+        {
+          stop_reason: 'max_tokens',
+          content: [signed, { type: 'thinking', thinking: 'par', signature: '' }],
+        },
+        { stop_reason: 'end_turn', content: [] },
+      ]);
+      expect(sent[1][1]).toEqual({ role: 'assistant', content: [signed] });
     });
   });
 

@@ -27,19 +27,15 @@ All hooks follow a **fail-open** design: if a hook encounters a parse error, mis
 
 **Event:** `PreToolUse:*` | **Profile:** strict | **Can block:** Yes
 
-The first line of prompt injection defense. This hook does two things:
+The first line of prompt injection defense. If the current session is tainted (a previous injection was detected), it blocks destructive operations: `git push`, `git commit`, `rm -rf`, and file writes outside the workspace. This prevents a compromised session from causing damage.
 
-1. **Taint enforcement.** If the current session is tainted (a previous injection was detected), it blocks destructive operations: `git push`, `git commit`, `rm -rf`, and file writes outside the workspace. This prevents a compromised session from causing damage.
-
-2. **Input scanning.** Scans tool inputs for injection patterns before execution. Detects zero-width Unicode characters, RTL/LTR overrides, role reassignment attempts ("you are now a..."), instruction overrides ("ignore previous instructions"), permission escalation ("enable all tools"), and suspicious base64 payloads. When a pattern is detected, it writes a taint file to `.harness/session-taint-<id>.json` with a 30-minute expiry.
-
-Uses `@harness-engineering/core` injection patterns when available, with inline pattern matching as a degraded-mode fallback.
+It does not scan tool inputs. Those are the agent's own intent, not untrusted content, and scanning them flagged ordinary commands.
 
 ### sentinel-post.js
 
 **Event:** `PostToolUse:*` | **Profile:** strict | **Can block:** No
 
-The second line of prompt injection defense. Scans tool **outputs** for the same injection patterns as sentinel-pre (zero-width characters, role reassignment, instruction overrides, etc.). If a tool returns content containing injection patterns, the session is tainted. Since `PostToolUse` hooks cannot block, the taint takes effect on the next tool call when sentinel-pre checks the taint state.
+The second line of prompt injection defense. Scans tool **outputs** for injection patterns: zero-width Unicode characters, RTL/LTR overrides, role reassignment ("you are now a..."), instruction overrides ("ignore previous instructions"), permission escalation ("enable all tools") and suspicious base64 payloads. If a tool returns content containing injection patterns, the session is tainted. Since `PostToolUse` hooks cannot block, the taint takes effect on the next tool call when sentinel-pre checks the taint state.
 
 Together, sentinel-pre and sentinel-post form a detection-taint-blocking loop (see [Taint Tracking](#taint-tracking) below).
 
@@ -329,12 +325,9 @@ The sentinel hooks implement a **detection-taint-blocking** loop that contains p
 ```
                                  sentinel-pre
                                 ┌─────────────────────────┐
-  Tool call ──────────────────> │ 1. Check taint state    │
+  Tool call ──────────────────> │ Check taint state       │
                                 │    - tainted? block      │
                                 │      destructive ops     │
-                                │ 2. Scan tool inputs     │
-                                │    - pattern found?      │
-                                │      write taint file    │
                                 └─────────────────────────┘
                                           │
                                           v
@@ -358,7 +351,7 @@ The sentinel hooks implement a **detection-taint-blocking** loop that contains p
 
 ### How it works
 
-1. **Detection.** sentinel-post scans tool output (e.g., file contents, command results) for injection patterns. sentinel-pre scans tool inputs for injections the agent may have been tricked into writing.
+1. **Detection.** sentinel-post scans tool output (e.g., file contents, command results) for injection patterns.
 
 2. **Taint.** When a pattern is detected, the hook writes a taint file at `.harness/session-taint-<session-id>.json`. The taint records the reason, severity, matched patterns, and sets a 30-minute expiry.
 

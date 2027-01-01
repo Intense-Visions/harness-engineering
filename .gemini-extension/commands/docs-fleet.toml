@@ -87,7 +87,7 @@ Phase 1: SELECT --> Phase 2: CONFIRM --> Phase 3: DISPATCH
 
 1. **Enumerate the documentation-drift/coverage backlog by composing the existing detectors — reimplement none of them.** Run and fold together:
    - `detect-doc-drift` — drift between code and docs (renamed symbols, deleted-code references, changed-behaviour descriptions, moved code).
-   - `harness check-docs` — the mechanical documentation floor: coverage (undocumented modules/exports), broken doc links, stale sections.
+   - `harness check-docs` — the mechanical documentation floor: coverage (undocumented source files) and broken knowledge-map links; staleness comes from `detect-doc-drift`.
    - `harness-docs-pipeline` in report-only mode (no `--fix`) — its DETECT + AUDIT phases produce the combined drift + gap finding set the fleet folds into areas.
    - a git-churn pass over `docs/` and the source it documents (`git log --format=format: --name-only --since=...`) to surface areas whose code moved recently but whose docs did not.
 
@@ -249,7 +249,7 @@ Phase 1: SELECT --> Phase 2: CONFIRM --> Phase 3: DISPATCH
 ### Example: A five-area documentation-drift sweep
 
 ```
-$ harness skill run docs-fleet --concurrency 2
+/harness:docs-fleet --concurrency 2
 
 Phase 1: SELECT
   Composed detectors:

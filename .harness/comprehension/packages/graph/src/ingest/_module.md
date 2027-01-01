@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/graph/src/ingest'
-sourceHash: '5d5e85fd71f7c7360d1869961bc7811003985f9ff24819ee636b26f0a35f1713'
+sourceHash: '55299daa2de8d74048ed95101e1b8d78aa3de0b5757e2108242115e8e1fb078b'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent

@@ -355,7 +355,7 @@ i18n review status:
 
 [ERROR] PR touches user-facing code and i18n review is required.
 Run `harness-i18n` on the changed files before merging.
-Recommended: harness skill run harness-i18n --scope file --path src/components/Settings.tsx src/components/SettingsForm.tsx
+Recommended: run the harness-i18n skill on src/components/Settings.tsx and src/components/SettingsForm.tsx
 ```
 
 **Phase 3: VALIDATE**

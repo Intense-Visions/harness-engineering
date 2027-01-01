@@ -108,7 +108,7 @@ For EACH step in the plan:
 If a knowledge graph exists at `.harness/graph/`, refresh it after code changes to keep graph queries accurate:
 
 ```
-harness scan [path]
+harness graph scan [path]
 ```
 
 Skipping this step means subsequent graph queries (impact analysis, dependency health, test advisor) may return stale results.

@@ -190,7 +190,7 @@
 - **`Grep`** -- Used to find `ref()` calls, `source()` references, operator chains, and test definitions.
 - **`Read`** -- Used to read pipeline definitions, SQL models, configuration files, and test results.
 - **`Write`** -- Used to generate documentation stubs, schema.yml entries, and quality reports.
-- **`Bash`** -- Used to run `dbt ls`, `dbt test --dry-run`, or parse DAG structures.
+- **`Bash`** -- Used to run `dbt ls`, `dbt compile`, or parse DAG structures.
 - **`emit_interaction`** -- Used to present the quality report and confirm remediation priorities.
 
 ## Success Criteria

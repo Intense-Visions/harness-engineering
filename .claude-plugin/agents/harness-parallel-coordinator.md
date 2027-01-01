@@ -64,8 +64,8 @@ Before dispatching anything in parallel, predict conflicts using `predict_confli
 
    The tool checks direct file overlap AND transitive dependency overlap (via the knowledge graph when available). It returns:
    - **`pairs`**: Pairwise independence results with overlap details
-   - **`groups`**: Safe parallel dispatch groups (connected components of the conflict graph)
-   - **`verdict`**: Human-readable summary (e.g., "3 of 4 tasks can run in parallel in 2 groups")
+   - **`groups`**: Connected components of the conflict graph. Tasks in the same group conflict with each other; separate groups are independent
+   - **`verdict`**: Human-readable summary (e.g., "All 3 tasks are independent — can all run in parallel.")
    - **`analysisLevel`**: `"graph-expanded"` (full analysis) or `"file-only"` (graph unavailable)
 
    **Preferred: Use `predict_conflicts`** for severity-aware analysis with automatic regrouping:
@@ -89,7 +89,7 @@ Before dispatching anything in parallel, predict conflicts using `predict_confli
 
    If `predict_conflicts` is unavailable, fall back to `check_task_independence`.
 
-3. **Act on the result.** Use the returned `groups` for dispatch. Flag any medium-severity conflicts to the coordinator. If high-severity conflicts forced regrouping (`summary.regrouped === true`), log which tasks were serialized and why. If all tasks are in one group, dispatch them all in parallel. If tasks are split across groups, dispatch each group as a separate parallel wave.
+3. **Act on the result.** Use the returned `groups` for dispatch. Flag any medium-severity conflicts to the coordinator. If high-severity conflicts forced regrouping (`summary.regrouped === true`), log which tasks were serialized and why. Tasks inside one group conflict: run them serially, in one agent. Different groups are independent: dispatch the groups in parallel. If all tasks are in one group, run them serially; if every task has its own group, dispatch them all in parallel.
 
 4. **When in doubt, run serially.** The cost of a false parallel dispatch (merge conflicts, subtle bugs, wasted work) far exceeds the cost of running serially.
 
@@ -139,7 +139,7 @@ For each independent task, write a focused agent brief:
 
 ### Step 3: Dispatch Concurrently
 
-1. **Launch agents in parallel.** Use subagent dispatch (TaskCreate or platform-specific parallel execution).
+1. **Launch agents in parallel.** Use subagent dispatch (the Agent tool in Claude Code, or platform-specific parallel execution).
 
 2. **Do not intervene while agents are running** unless one reports a blocker. Let them complete independently.
 
@@ -242,8 +242,8 @@ Result:
 ```json
 {
   "analysisLevel": "graph-expanded",
-  "groups": [["task-4-user", "task-5-product", "task-6-notification"]],
-  "verdict": "3 of 3 tasks can run in parallel in 1 group"
+  "groups": [["task-4-user"], ["task-5-product"], ["task-6-notification"]],
+  "verdict": "All 3 tasks are independent — can all run in parallel."
 }
 ```
 

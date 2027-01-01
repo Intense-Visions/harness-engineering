@@ -321,6 +321,8 @@ emit_interaction({
     suggestedNext: "verification",
     reason: "All plan tasks executed and verified",
     artifacts: ["<created/modified files>"],
+    requiresConfirmation: false,
+    summary: "<tasks completed summary>",
     qualityGate: {
       checks: [
         { name: "all-tasks-complete", passed: true, detail: "<N>/<N> tasks" },
@@ -345,7 +347,7 @@ All session-scoped files use `{sessionDir}/` when session is known, otherwise `.
    { "lastSession": { "lastSkill": "harness-execution", "pendingTasks": ["Task 4", "Task 5"] } }
    ```
 
-**Graph Refresh:** If `.harness/graph/` exists, run `harness scan [path]` after code changes. Skipping causes stale graph query results.
+**Graph Refresh:** If `.harness/graph/` exists, run `harness graph scan [path]` after code changes. Skipping causes stale graph query results.
 
 1b. **Knowledge reconciliation.** After code changes committed and graph refreshed, run the knowledge pipeline in extract-only mode to stage any new business signals discovered in the code (validation rules, API contracts, test descriptions) for future materialization. This keeps the knowledge graph current with what was actually implemented. Skip if no `docs/knowledge/` directory exists.
 
@@ -370,11 +372,12 @@ All session-scoped files use `{sessionDir}/` when session is known, otherwise `.
    ```json
    {
      "fromSkill": "harness-execution",
+     "phase": "execute",
      "timestamp": "YYYY-MM-DDTHH:MM:SSZ",
      "summary": "Completed Tasks 1-3. Task 4 blocked on missing API endpoint.",
-     "pendingTasks": ["Task 4", "Task 5"],
-     "blockers": ["Task 4: /api/notifications endpoint not implemented"],
-     "learnings": ["Date comparison needs UTC normalization"]
+     "completed": ["Task 1", "Task 2", "Task 3"],
+     "pending": ["Task 4", "Task 5"],
+     "blockers": ["Task 4: /api/notifications endpoint not implemented"]
    }
    ```
 
@@ -389,7 +392,7 @@ All session-scoped files use `{sessionDir}/` when session is known, otherwise `.
 9. **Auto-transition to verification.** When ALL tasks complete (not mid-plan), call:
 
    ```json
-   emit_interaction({ type: "transition", transition: { completedPhase: "execution", suggestedNext: "verification", requiresConfirmation: false, summary: "<tasks completed summary>", qualityGate: { checks: [{ name: "all-tasks-complete", passed: true }, { name: "harness-validate", passed: true }, { name: "tests-pass", passed: true }, { name: "no-blockers", passed: true }], allPassed: true } } })
+   emit_interaction({ path: "<project-root>", type: "transition", transition: { completedPhase: "execution", suggestedNext: "verification", reason: "All plan tasks executed and verified", artifacts: ["<created/modified files>"], requiresConfirmation: false, summary: "<tasks completed summary>", qualityGate: { checks: [{ name: "all-tasks-complete", passed: true }, { name: "harness-validate", passed: true }, { name: "tests-pass", passed: true }, { name: "no-blockers", passed: true }], allPassed: true } } })
    ```
 
    Immediately invoke harness-verification without waiting for user input.

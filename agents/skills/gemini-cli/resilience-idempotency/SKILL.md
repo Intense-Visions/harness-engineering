@@ -76,6 +76,11 @@ export function idempotencyMiddleware(store: IdempotencyStore) {
     // Intercept the response to store it
     const originalJson = res.json.bind(res);
     res.json = (body: unknown) => {
+      if (res.statusCode >= 400) {
+        // Do not cache errors; release the lock so the client can retry
+        void store.unlock(key);
+        return originalJson(body);
+      }
       store.store(key, {
         statusCode: res.statusCode,
         body,

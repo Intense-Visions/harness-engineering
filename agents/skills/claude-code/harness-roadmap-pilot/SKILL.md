@@ -269,7 +269,7 @@ Transitioning to harness:autopilot (spec exists)...
 
 - **No transition without human confirmation.** The CONFIRM phase must complete with explicit approval before transitioning.
 - **No assignment at selection.** This skill never writes the `assignee` field — that field means _who is executing_ and is claimed at execution start by harness-execution. Writing it here would make the orchestrator silently skip the item.
-- **No scoring without a parsed roadmap.** If `docs/roadmap.md` does not exist or fails to parse, stop with an error.
+- **No scoring without a parsed roadmap.** In file-backed mode, stop with an error if `docs/roadmap.md` does not exist or fails to parse. In file-less mode, stop if the tracker call fails.
 
 ## Escalation
 
