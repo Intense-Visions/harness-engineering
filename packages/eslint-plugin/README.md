@@ -63,11 +63,11 @@ Create `harness.config.json` in your project root:
 
 ### Architecture Rules
 
-| Rule                   | Description                     | Default |
-| ---------------------- | ------------------------------- | ------- |
-| `no-layer-violation`   | Enforce layer boundary imports  | error   |
-| `no-circular-deps`     | Detect circular dependencies    | error   |
-| `no-forbidden-imports` | Block forbidden import patterns | error   |
+| Rule                   | Description                                                | Default |
+| ---------------------- | ---------------------------------------------------------- | ------- |
+| `no-layer-violation`   | Enforce layer boundary imports                             | error   |
+| `no-circular-deps`     | Detect import cycles within and between workspace packages | error   |
+| `no-forbidden-imports` | Block forbidden import patterns                            | error   |
 
 `no-layer-violation` checks relative imports by default. Pass `{ resolveWorkspacePackages: true }` to also resolve workspace-package specifiers (`@scope/pkg`, `@scope/pkg/sub`) to the package source and enforce layer boundaries across packages:
 
@@ -80,6 +80,8 @@ Create `harness.config.json` in your project root:
 | Rule                      | Description                              | Default |
 | ------------------------- | ---------------------------------------- | ------- |
 | `require-boundary-schema` | Require Zod validation at API boundaries | warn    |
+
+Patterns in `boundaries.requireSchema` may start at the project root (`packages/app/src/api/**`) or at `src/` (`src/api/**`).
 
 ### Documentation Rules
 
