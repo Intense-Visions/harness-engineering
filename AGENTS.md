@@ -119,6 +119,7 @@ harness-engineering/
 │   └── multi-tenant-api/     # Advanced adoption level
 ├── docs/                     # Complete documentation suite (VitePress site; config at docs/.vitepress/config.mts)
 │   ├── standard/            # Harness Engineering principles and standard
+│   ├── case-studies/        # Evidence from real-world builds (interactive report in docs/public/case-studies/)
 │   ├── guides/              # How-to guides and tutorials
 │   ├── reference/           # Configuration and API reference
 │   ├── api/                 # Handcrafted API documentation for all packages
@@ -1006,6 +1007,9 @@ This creates a permanent record that AI agents can access and understand.
   - `getting-started.md` - Quick start guide for new projects
   - `best-practices.md` - Recommended patterns and practices
   - Additional guides for specific topics
+
+- **[docs/case-studies/](./docs/case-studies/)** - Evidence from real-world builds
+  - `built-twice.md` - Conventional vs. AI-agent build of the same product
 
 - **[docs/reference/](./docs/reference/)** - Technical reference documentation
   - Configuration reference

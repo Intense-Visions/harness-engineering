@@ -34,6 +34,22 @@ Instead of relying on prompts and conventions, harness encodes your architectura
 
 **For individual developers:** Stop babysitting your AI agent. Give it guardrails and let it execute. Spend your time on design decisions, not cleanup.
 
+## Case Study: Built Twice
+
+A consumer engagement platform in a regulated industry was built in 2024 by a conventional engineering team (9.8 months to launch), then rebuilt in 2026 inside a harness-engineered repository with AI agents writing nearly all of the code (8.4 months to launch). The rebuild was carried out by an enterprise engineering team using Harness Engineering—not by Intense Visions as a client project; Harness Engineering creator Chad Warner participated on the AI-build team and contributed 52% of its weighted engineering work.
+
+| Metric                       | Conventional |   AI build | Change            |
+| ---------------------------- | -----------: | ---------: | ----------------- |
+| Engineer-months              |          209 |         74 | **2.8× fewer**    |
+| Product code                 |   323k lines | 555k lines | **1.7× more**     |
+| Test code                    |    43k lines | 660k lines | **15× more**      |
+| Commits counted AI-written\* |           0% |        95% | 99% in last 3 mo. |
+| Secrets committed (triaged)  |          ≈32 |          0 | **None leaked**   |
+
+\* Commits with an AI marker, plus every commit by the lead engineer, who worked only through agents.
+
+Read the full anonymized git-history comparison in [`docs/case-studies/built-twice.md`](./docs/case-studies/built-twice.md) or view the interactive version at [intensevisions.com/case-studies/built-twice](https://intensevisions.com/case-studies/built-twice).
+
 ## Key Features
 
 - **Cross-Platform Support** — Fully tested on Windows, macOS, and Linux with mechanical enforcement preventing platform-specific regressions
@@ -407,6 +423,7 @@ Learn by doing. Each example builds on the previous:
 - [Day-to-Day Workflow](./docs/guides/day-to-day-workflow.md) — Full lifecycle tutorial using slash commands
 - [Best Practices](./docs/guides/best-practices.md) — Patterns for effective harness usage
 - [Agent Worktree Patterns](./docs/guides/agent-worktree-patterns.md) — Running multiple agents in parallel
+- [Case Study: Built Twice](./docs/case-studies/built-twice.md) — Anonymized git-history comparison of conventional vs. harness-engineered AI builds
 
 **Core Concepts**
 

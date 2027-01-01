@@ -1,0 +1,850 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Built Twice: the same product, with and without AI agents</title>
+<meta name="description" content="An anonymized case study comparing two builds of the same consumer engagement product: one by a conventional engineering team, one written almost entirely by AI agents inside a harness-engineered repository.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,300..1000&family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: dark opening band with the thesis and headline numbers, then a white reading column: ledger, evidence charts, harness, scope, method. */
+:root{
+  --bg:#F5F5F4; --surface:#FFFFFF; --ink:#1C1917; --ink-2:#3F3A36; --muted:#6B6560; --line:#E2DFDC; --line-2:#EEECEA;
+  --band:#1C1917; --band-2:#2A2520; --band-ink:#FFFFFF; --band-muted:#B8B2AC; --band-line:rgba(255,255,255,.14);
+  --b:#0F766E; --b-ink:#0B5F58; --b-soft:#D5F0EC; --b-band:#5EEAD4;
+  --a:#C2410C; --a-ink:#A3360A; --a-soft:#FCE7DA; --a-band:#FDBA74;
+  --f-display:"Roboto Flex","Roboto",system-ui,sans-serif;
+  --f-body:"Roboto",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"Roboto Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --s-xs:.75rem; --s-sm:.875rem; --s-md:1rem; --s-lg:1.25rem; --s-xl:clamp(1.5rem,3vw,2rem);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0F0D0C; --surface:#1A1716; --ink:#F0EEEC; --ink-2:#D2CCC6; --muted:#9C958F; --line:#332E2B; --line-2:#26221F;
+  --band:#141110; --band-2:#221D1A;
+  --b:#2BA597; --b-ink:#5EEAD4; --b-soft:#123A36;
+  --a:#E2652F; --a-ink:#FDBA74; --a-soft:#3D2014; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F0D0C; --surface:#1A1716; --ink:#F0EEEC; --ink-2:#D2CCC6; --muted:#9C958F; --line:#332E2B; --line-2:#26221F;
+  --band:#141110; --band-2:#221D1A;
+  --b:#2BA597; --b-ink:#5EEAD4; --b-soft:#123A36;
+  --a:#E2652F; --a-ink:#FDBA74; --a-soft:#3D2014; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:var(--s-md);line-height:1.6;-webkit-font-smoothing:antialiased}
+.gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.col{max-width:1080px;margin:0 auto}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0}
+p{margin:0;max-width:66ch}
+.eyebrow{font-family:var(--f-mono);font-size:var(--s-xs);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.num{font-variant-numeric:tabular-nums}
+.oi{color:var(--a-ink)} .ei{color:var(--b-ink)}
+.key{display:inline-flex;align-items:center;gap:.45em;font-weight:500;white-space:nowrap;color:var(--ink)}
+.key::before{content:"";width:.7em;height:.7em;border-radius:2px;background:var(--c)}
+.key.o{--c:var(--a)} .key.e{--c:var(--b)}
+
+.band{background:radial-gradient(120% 140% at 100% 0%,var(--band-2) 0%,var(--band) 60%);color:var(--band-ink)}
+.band .col{padding-block:clamp(2.5rem,7vw,5rem) clamp(2rem,5vw,3rem);display:flex;flex-direction:column;gap:1.75rem}
+.band .eyebrow{color:var(--band-muted);display:flex;flex-wrap:wrap;gap:.25rem 1rem}
+.band .eyebrow b{color:var(--b-band);font-weight:500}
+.band h1{font-size:clamp(2.2rem,4.6vw,3.6rem);font-weight:700;font-variation-settings:"wdth" 92,"opsz" 72;line-height:1.04;letter-spacing:-.02em}
+.band h1 span{color:var(--b-band);display:block}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(2rem,5vw,4rem);align-items:end}
+@media (max-width:900px){.hero-grid{grid-template-columns:minmax(0,1fr)}}
+.hero-text{display:flex;flex-direction:column;gap:1.5rem;min-width:0}
+.waffle{display:flex;flex-direction:column;gap:1.1rem;padding:1.25rem;border:1px solid var(--band-line);border-radius:8px;background:rgba(255,255,255,.03)}
+.waffle h2{font-family:var(--f-mono);font-size:var(--s-xs);font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--band-muted)}
+.wrow{display:flex;flex-direction:column;gap:.5rem}
+.wrow .wl{display:flex;justify-content:space-between;align-items:baseline;font-size:var(--s-sm);font-weight:500}
+.wrow .wl b{font-family:var(--f-display);font-variation-settings:"wdth" 90,"opsz" 48;font-size:1.5rem;font-weight:700}
+.cells{display:grid;grid-template-columns:repeat(21,minmax(0,1fr));gap:3px}
+.cells i{aspect-ratio:1;border-radius:2px;background:var(--wc)}
+.cells i.est{background:transparent;box-shadow:inset 0 0 0 1.5px var(--wc)}
+.cells.o{--wc:var(--a-band)} .cells.e{--wc:var(--b-band)}
+.waffle small{font-size:var(--s-xs);color:var(--band-muted);font-family:var(--f-mono)}
+.band .lede{font-size:clamp(1.05rem,1.8vw,1.25rem);color:#E7E3DF;line-height:1.55;max-width:60ch}
+.runs{display:flex;flex-wrap:wrap;gap:.5rem 2rem;font-family:var(--f-mono);font-size:var(--s-sm);color:var(--band-muted)}
+.runs .key{color:var(--band-ink)} .runs .key.o{--c:var(--a-band)} .runs .key.e{--c:var(--b-band)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--band-line);margin-top:.5rem}
+.stat{padding:1.5rem 1.25rem 0 0;display:flex;flex-direction:column;gap:.4rem;min-width:0}
+.stat+.stat{padding-left:1.25rem;border-left:1px solid var(--band-line)}
+.stat .big{font-family:var(--f-display);font-weight:650;font-variation-settings:"wdth" 88,"opsz" 72;font-size:clamp(2.4rem,5.5vw,3.75rem);line-height:1;color:var(--b-band);letter-spacing:-.01em}
+.stat .lbl{font-weight:500;font-size:var(--s-sm)}
+.stat .sub{font-size:var(--s-xs);color:var(--band-muted);font-family:var(--f-mono)}
+@media (max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat:nth-child(3){border-left:0;padding-left:0}.stat:nth-child(n+3){margin-top:1.25rem;border-top:1px solid var(--band-line)}}
+
+main .col{padding-block:clamp(3rem,7vw,5rem) 3rem;display:flex;flex-direction:column;gap:clamp(3.5rem,8vw,5.5rem)}
+section{display:flex;flex-direction:column;gap:1.5rem}
+.sec-head{display:flex;flex-direction:column;gap:.6rem}
+.sec-head .eyebrow{color:var(--b-ink)}
+.sec-head h2{font-size:var(--s-xl);font-weight:700;font-variation-settings:"wdth" 92,"opsz" 48;line-height:1.15}
+.sec-head p{color:var(--ink-2)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px}
+.ledger-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:640px}
+th,td{text-align:left;padding:.8rem 1.1rem;border-bottom:1px solid var(--line-2);vertical-align:baseline}
+thead th{font-family:var(--f-mono);font-size:var(--s-xs);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:500;border-bottom:1px solid var(--line)}
+thead th .key{font-family:var(--f-body);letter-spacing:0;text-transform:none;font-size:var(--s-sm)}
+tbody tr:last-child td{border-bottom:0}
+td.v{font-variant-numeric:tabular-nums;font-family:var(--f-mono);font-size:.95rem;white-space:nowrap;color:var(--ink-2)}
+td.v.e{color:var(--ink);font-weight:500}
+td.m{font-weight:500}
+td.m small{display:block;font-weight:400;color:var(--muted);font-size:var(--s-xs);margin-top:.15rem}
+td.r{white-space:nowrap}
+.pill{display:inline-block;font-family:var(--f-mono);font-size:var(--s-xs);padding:.2rem .6rem;border-radius:99px;background:var(--line-2);color:var(--ink-2)}
+.pill.loss{background:var(--a-soft);color:var(--a-ink);font-weight:500}
+.pill.win{background:var(--b-soft);color:var(--b-ink);font-weight:500}
+tr.group td{font-family:var(--f-mono);font-size:var(--s-xs);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:var(--bg);padding-block:.5rem}
+@media (max-width:640px){
+  table{min-width:0} thead{display:none}
+  tbody tr:not(.group){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.3rem .75rem;padding:.85rem 1rem;border-bottom:1px solid var(--line-2);align-items:baseline}
+  tbody tr:not(.group) td{padding:0;border:0;background:none}
+  td.m{grid-column:1/-1}
+  td.v::before,.checks td:not(.m)::before{display:block;font-family:var(--f-body);font-size:var(--s-xs);color:var(--muted);font-weight:400;margin-bottom:.1rem}
+  td:nth-child(2)::before{content:"Conventional"} td:nth-child(3)::before{content:"AI build"}
+  td.r{align-self:end;justify-self:end;white-space:normal;text-align:right}
+  tr.group td{display:block;padding:.5rem 1rem}
+}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.25rem}
+@media (max-width:820px){.charts{grid-template-columns:minmax(0,1fr)}}
+figure{margin:0;padding:1.25rem 1.25rem 1rem;display:flex;flex-direction:column;gap:.75rem;min-width:0;position:relative}
+figure h3{font-size:var(--s-lg);font-weight:600;font-variation-settings:"wdth" 95;line-height:1.25}
+figcaption{font-size:var(--s-sm);color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:.4rem 1.1rem;font-size:var(--s-sm)}
+.legend .aux{display:inline-flex;align-items:center;gap:.45em;color:var(--muted)}
+.legend .dash::before{content:"";width:1.2em;border-top:2px dashed var(--b)}
+.plot{width:100%;min-width:0}
+svg.chart{width:100%;display:block;overflow:visible}
+svg .grid{stroke:var(--line-2);stroke-width:1}
+svg .axis{stroke:var(--line);stroke-width:1}
+svg text{font-family:var(--f-mono);font-size:11px;fill:var(--muted)}
+svg text.lab{font-family:var(--f-body);font-size:12.5px;font-weight:500;fill:var(--ink)}
+svg text.val{font-family:var(--f-mono);font-size:12px;fill:var(--ink-2)}
+svg .s-o,svg .s-e{fill:none;stroke-width:2.25;stroke-linejoin:round;stroke-linecap:round}
+svg .s-o{stroke:var(--a)} svg .s-e{stroke:var(--b)}
+svg .proj{stroke-dasharray:4 4}
+svg .a-e{fill:var(--b);opacity:.09}
+svg .d-o{fill:var(--a);stroke:var(--surface);stroke-width:2}
+svg .d-e{fill:var(--b);stroke:var(--surface);stroke-width:2}
+svg .xh{stroke:var(--muted);stroke-width:1;opacity:0}
+svg .hit{fill:transparent;cursor:crosshair}
+svg .b-o{fill:var(--a)} svg .b-e{fill:var(--b)}
+svg .hatch-o line{stroke:var(--a);stroke-width:2} svg .hatch-e line{stroke:var(--b);stroke-width:2}
+svg .hatch-bg-o{fill:var(--a-soft)} svg .hatch-bg-e{fill:var(--b-soft)}
+svg .conn{stroke:var(--line);stroke-width:3;stroke-linecap:round}
+svg .vline{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}
+svg .band-r{fill:var(--line-2);opacity:.6}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--surface);font-size:var(--s-xs);font-family:var(--f-mono);line-height:1.55;padding:.5rem .7rem;border-radius:6px;white-space:nowrap;opacity:0;transition:opacity .12s;z-index:2}
+.tip b{font-family:var(--f-body);font-weight:500}
+.tip .sw{display:inline-block;width:.6em;height:.6em;border-radius:2px;margin-right:.4em}
+.wide{grid-column:1/-1}
+.people{display:flex;flex-direction:column;gap:1.75rem;padding:1.5rem 1.25rem}
+.prow{display:grid;grid-template-columns:10rem minmax(0,1fr);gap:1rem;align-items:start}
+@media (max-width:620px){.prow{grid-template-columns:minmax(0,1fr)}}
+.prow .who{display:flex;flex-direction:column;gap:.25rem}
+.prow .who .n{font-family:var(--f-display);font-weight:700;font-variation-settings:"wdth" 85,"opsz" 144;font-size:2.5rem;line-height:1}
+.prow .who small{color:var(--muted);font-size:var(--s-sm)}
+.dots{display:flex;flex-wrap:wrap;gap:7px;padding-top:.5rem;max-width:540px}
+.dot{width:18px;height:18px;border-radius:50%;border:2px solid var(--c);opacity:.45}
+.dot.core{background:var(--c);opacity:1}
+.dots.o{--c:var(--a)} .dots.e{--c:var(--b)}
+.dotkey{display:flex;flex-wrap:wrap;gap:.4rem 1.25rem;font-size:var(--s-sm);color:var(--muted);border-top:1px solid var(--line-2);padding-top:1rem}
+.dotkey span{display:inline-flex;align-items:center;gap:.45em}
+.dotkey i{width:12px;height:12px;border-radius:50%;border:2px solid var(--muted);display:inline-block}
+.dotkey i.f{background:var(--muted)}
+.note{color:var(--ink-2)} .note.small{font-size:var(--s-xs);color:var(--muted);max-width:none}
+.scope{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.25rem}
+@media (max-width:720px){.scope{grid-template-columns:minmax(0,1fr)}}
+.scard{padding:1.25rem;display:flex;flex-direction:column;gap:1rem;min-width:0}
+.scard h3{font-size:var(--s-lg);font-weight:600;display:flex;align-items:center;gap:.5rem}
+.scard h3::before{content:"";width:.75rem;height:.75rem;border-radius:2px;background:var(--c)}
+.scard.o{--c:var(--a)} .scard.e{--c:var(--b)}
+.tags{display:flex;flex-wrap:wrap;gap:.4rem}
+.tag{font-family:var(--f-mono);font-size:var(--s-xs);padding:.25rem .55rem;border-radius:4px;background:var(--line-2);color:var(--ink-2)}
+.tag.x{background:var(--b-soft);color:var(--b-ink)}
+.scard ul{margin:0;padding-left:1.1rem;color:var(--ink-2);font-size:var(--s-sm);display:flex;flex-direction:column;gap:.3rem}
+.scard .foot{font-size:var(--s-xs);color:var(--muted);margin-top:auto}
+.method{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2rem 2.5rem}
+@media (max-width:720px){.method{grid-template-columns:minmax(0,1fr)}}
+.method h3{font-size:var(--s-md);font-family:var(--f-body);font-weight:500;margin-bottom:.6rem}
+.method li{font-size:var(--s-sm);color:var(--ink-2)}
+.method ul{margin:0;padding-left:1.1rem;display:flex;flex-direction:column;gap:.5rem}
+code{font-family:var(--f-mono);font-size:.86em;background:var(--line-2);padding:.08em .35em;border-radius:4px;overflow-wrap:anywhere}
+footer{border-top:1px solid var(--line);padding-top:1.25rem;font-size:var(--s-xs);color:var(--muted);font-family:var(--f-mono);display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem 2rem}
+.gaps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:1rem}
+.gap{padding:1.1rem;display:flex;flex-direction:column;gap:.4rem;min-width:0}
+.gap b{font-weight:500}
+.gap p{font-size:var(--s-sm);color:var(--ink-2)}
+.cmds{display:flex;flex-direction:column;gap:.75rem}
+.cmd{display:flex;flex-direction:column;gap:.4rem;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:.75rem 1rem}
+.cmd-l{font-size:var(--s-xs);color:var(--muted);font-family:var(--f-mono)}
+.cmd pre{margin:0;overflow-x:auto}
+.cmd pre code{background:none;padding:0;font-size:.82rem;color:var(--ink);white-space:pre;overflow-wrap:normal}
+.jump{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:saturate(1.4) blur(8px);-webkit-backdrop-filter:saturate(1.4) blur(8px);border-bottom:1px solid var(--line)}
+.jump ul{list-style:none;margin:0;padding:.55rem 0;display:flex;gap:.35rem;overflow-x:auto;scrollbar-width:none}
+.jump ul::-webkit-scrollbar{display:none}
+.jump a{display:block;white-space:nowrap;font-size:var(--s-sm);font-weight:500;color:var(--muted);text-decoration:none;padding:.35rem .75rem;border-radius:99px}
+.jump a:hover{color:var(--ink);background:var(--line-2)}
+.jump a[aria-current="true"]{color:var(--b-ink);background:var(--b-soft)}
+section[id]{scroll-margin-top:calc(env(safe-area-inset-top,0px) + 4.25rem)}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.tip{transition:none}}
+.takeaways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.tk{padding:1.4rem 1.4rem 1.25rem;display:flex;flex-direction:column;gap:.55rem;min-width:0}
+.tk+.tk{border-left:1px solid var(--line-2)}
+.tk b{font-family:var(--f-display);font-variation-settings:"wdth" 95,"opsz" 36;font-weight:650;font-size:1.15rem;line-height:1.25}
+.tk p{font-size:var(--s-sm);color:var(--ink-2)}
+.tk a{margin-top:auto;font-size:var(--s-sm);font-weight:500;text-decoration:none}
+.tk a::after{content:" →"}
+@media (max-width:820px){.takeaways{grid-template-columns:minmax(0,1fr)}.tk+.tk{border-left:0;border-top:1px solid var(--line-2)}}
+.unsettled{font-size:var(--s-sm);color:var(--ink-2)}
+.unsettled b{font-weight:500;color:var(--ink)}
+a{color:var(--b-ink);text-underline-offset:2px}
+.docw{display:flex;flex-direction:column;gap:.9rem;border-top:1px solid var(--line-2);padding-top:1rem;margin-top:.25rem}
+.docw h4{margin:0;font-family:var(--f-display);font-weight:600;font-size:1.05rem}
+.docw h4 span{font-family:var(--f-mono);font-size:var(--s-xs);font-weight:400;color:var(--muted);margin-left:.5rem}
+.dwrow{display:grid;grid-template-columns:12rem minmax(0,1fr);gap:1rem;align-items:start}
+@media (max-width:620px){.dwrow{grid-template-columns:minmax(0,1fr);gap:.4rem}}
+.dwl{display:flex;flex-direction:column;gap:.1rem;font-size:var(--s-sm)}
+.dwl span{font-family:var(--f-mono);font-size:var(--s-xs);color:var(--muted)}
+.dws{display:grid;grid-template-columns:repeat(auto-fill,10px);gap:3px}
+.dws i{width:10px;height:10px;border-radius:2px;display:block}
+.dws.o i.k1{background:var(--a)} .dws.o i.k2{background:color-mix(in srgb,var(--a) 45%,var(--surface))} .dws.o i.k3{box-shadow:inset 0 0 0 1.5px var(--a)}
+.dws.e i.k1{background:var(--b)} .dws.e i.k2{background:color-mix(in srgb,var(--b) 45%,var(--surface))} .dws.e i.k3{box-shadow:inset 0 0 0 1.5px var(--b)}
+.dwkey{display:flex;flex-wrap:wrap;gap:.4rem 1.25rem;font-size:var(--s-xs);color:var(--muted)}
+.dwkey span{display:inline-flex;align-items:center;gap:.45em}
+.dwkey i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.dwkey i.k1{background:var(--muted)} .dwkey i.k2{background:color-mix(in srgb,var(--muted) 45%,var(--surface))} .dwkey i.k3{box-shadow:inset 0 0 0 1.5px var(--muted)}
+.secgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.25rem}
+@media (max-width:720px){.secgrid{grid-template-columns:minmax(0,1fr)}}
+.secstat{padding:1.25rem;display:flex;flex-direction:column;gap:.8rem;min-width:0}
+.secstat .vs{display:flex;gap:2rem;flex-wrap:wrap}
+.secstat .vs div{display:flex;flex-direction:column;gap:.15rem}
+.secstat .vs b{font-family:var(--f-display);font-variation-settings:"wdth" 88,"opsz" 72;font-weight:650;font-size:2.6rem;line-height:1}
+.secstat .vs b.muted-n{color:var(--muted)}
+.secstat .vs span{font-size:var(--s-xs);color:var(--muted)}
+.secstat p{font-size:var(--s-sm);color:var(--ink-2)}
+table.checks td{font-size:var(--s-sm);color:var(--ink-2)}
+.yes,.no{display:inline-block;font:500 var(--s-xs) var(--f-mono);padding:.1rem .45rem;border-radius:4px;margin-right:.35rem}
+.yes{background:var(--b-soft);color:var(--b-ink)} .no{background:var(--line-2);color:var(--muted)}
+.harness{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+@media (max-width:820px){.harness{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.harness{grid-template-columns:minmax(0,1fr)}}
+.harness .gap b{font-family:var(--f-display);font-weight:600;font-size:1.05rem}
+.anon{padding:1.25rem;display:flex;flex-direction:column;gap:.6rem}
+.anon ul{margin:0;padding-left:1.1rem;font-size:var(--s-sm);color:var(--ink-2);display:flex;flex-direction:column;gap:.3rem}
+@media print{.jump,.tip{display:none!important} body{background:#fff} figure,.card,tr{break-inside:avoid}}
+@media print{
+  @page{size:Letter;margin:.45in .45in}
+  html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact;background:#fff;font-size:13px}
+  body::before,.jump,.weights,.ctl,.more,.cmds .copy,.tip{display:none!important}
+  .gut{padding-left:0;padding-right:0}
+  .band{border-radius:8px}
+  .band .col{padding:1.25rem 1.4rem;gap:1rem}
+  .band h1{font-size:2rem}
+  .hero-grid{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)!important;gap:1.5rem;align-items:start}
+  .cells{gap:2px} .waffle{padding:.8rem;gap:.6rem}
+  .stats{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  .stat{padding:.9rem .8rem 0 0!important;border-top:0!important} .stat+.stat{padding-left:.8rem!important;border-left:1px solid var(--band-line)!important}
+  .stat .big{font-size:2rem}
+  main .col{gap:1.6rem;padding-block:1.2rem 0}
+  section{gap:.8rem}
+  .sec-head{break-inside:avoid;page-break-inside:avoid;break-after:avoid;page-break-after:avoid}
+  figure,.secstat,.scard,.gap,.cmd,.crow,.docw,.prow,tr,.takeaways .tk,.people,.dwrow{break-inside:avoid;page-break-inside:avoid}
+  .charts{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .charts .wide{grid-column:1/-1}
+  svg.chart{width:100%!important;height:auto!important}
+  .ledger-wrap{overflow:visible}
+  table{min-width:0!important}
+  a{color:inherit;text-decoration:none}
+  .takeaways{grid-template-columns:repeat(3,minmax(0,1fr))!important} .tk+.tk{border-left:1px solid var(--line-2)!important;border-top:0!important}
+  .crow{grid-template-columns:1.6rem 2rem minmax(0,1.5fr) minmax(0,1.25fr) 7rem!important;gap:.3rem .7rem;padding:.55rem .8rem}
+  .rank{display:block!important} .split,.spark-cell{grid-column:auto!important}
+  .cmd pre{overflow:visible} .cmd pre code{white-space:pre-wrap;word-break:break-all}
+  .people,.secgrid{break-inside:avoid}
+  main .col{gap:1.1rem!important} section{gap:.55rem!important}
+  .sec-head{gap:.3rem} .sec-head h2{font-size:1.35rem} .sec-head p{font-size:.9rem;line-height:1.45}
+  figure{padding:.7rem .85rem .55rem!important;gap:.35rem!important} figure h3{font-size:1rem} figcaption{font-size:.72rem;line-height:1.4}
+  .charts{gap:.7rem!important}
+  th,td{padding:.15rem .75rem!important} td.m{font-size:.82rem} .tk a,.unsettled a{display:none!important} td.m small{margin-top:0}
+  tr.group td{padding-block:.28rem!important}
+  .secstat{padding:.8rem!important;gap:.45rem!important} .secstat .vs b{font-size:1.9rem} .secstat p{font-size:.8rem}
+  table.checks td{font-size:.8rem}
+  .note.small,.note{font-size:.72rem!important}
+  .docw{gap:.5rem!important;padding-top:.6rem!important} .dws{grid-template-columns:repeat(auto-fill,8px)!important;gap:2px!important} .dws i{width:8px!important;height:8px!important}
+  .crow{padding:.32rem .7rem!important;gap:.1rem .7rem!important} .who2{gap:0!important} .who2 .st{line-height:1.3;font-size:.68rem} .who2 .nm{font-size:.85rem}
+  .score b{font-size:1rem!important} .score{margin-bottom:0!important} .slab{font-size:.66rem!important} .spark{height:20px!important}
+  .av{width:1.8rem!important;height:1.8rem!important;font-size:.68rem!important}
+  .people{padding:.8rem 1rem!important;gap:.8rem!important} .dot{width:13px;height:13px} .prow .who .n{font-size:1.8rem}
+  .gaps{gap:.6rem} .gap{padding:.7rem!important} .scard{padding:.9rem!important;gap:.6rem!important}
+  .method{gap:1rem 1.6rem!important} .method li{font-size:.8rem}
+  .takeaways .tk{padding:.9rem 1rem!important}
+  .note,.note.small,footer{break-inside:avoid;page-break-inside:avoid}
+  .gap{gap:.25rem!important} .gap p{font-size:.76rem!important;line-height:1.4}
+  .cmds{gap:.35rem!important} .cmd{padding:.35rem .7rem!important;gap:.15rem .5rem!important} .cmd-l{font-size:.62rem!important} .cmd pre code{font-size:.68rem!important;line-height:1.35}
+  table.shas td{font-size:.78rem} table.shas code{font-size:.72rem}
+  footer{padding-top:.35rem!important;margin-top:-.6rem;font-size:.6rem!important;gap:.15rem 2rem!important;break-before:avoid;page-break-before:avoid}
+  section#verify{gap:.4rem!important} section#verify .note{max-width:none} section#gaps{gap:.45rem!important} .method h3{margin-bottom:.3rem}
+}
+
+:focus-visible{outline:2px solid var(--b);outline-offset:2px}
+</style>
+</head>
+<body>
+
+<header class="band gut">
+  <div class="col">
+    <div class="eyebrow"><b>Case study</b><span>Engineering impact of AI agents · git-history comparison · December 2026</span></div>
+    <div class="hero-grid">
+      <div class="hero-text">
+        <h1>The same product, built twice. <span>The second time, AI agents wrote the code.</span></h1>
+        <p class="lede">A consumer engagement platform in a regulated industry was built in 2024 by a conventional engineering team. In 2026 the same company rebuilt the same product inside a harness-engineered repository, with AI agents writing nearly all of the code. Every figure here comes from the two builds' commit history and the code as it stood at each launch.</p>
+        <div class="runs">
+          <span><span class="key o">Conventional build</span>&ensp;2024 · 9.8 months to launch</span>
+          <span><span class="key e">AI build</span>&ensp;2026 · 8.4 months to launch</span>
+        </div>
+      </div>
+      <div class="waffle" role="img" aria-label="Engineering person-months: conventional build 209, AI build 74.">
+        <h2>What each build cost in engineer-months</h2>
+        <div class="wrow"><div class="wl"><span>Conventional</span><b class="num">209</b></div><div class="cells o" id="w-o"></div></div>
+        <div class="wrow"><div class="wl"><span>AI build</span><b class="num">74</b></div><div class="cells e" id="w-e"></div></div>
+        <small>One square per person-month.</small>
+      </div>
+    </div>
+    <div class="stats" aria-label="Headline numbers">
+      <div class="stat"><div class="big num">2.8×</div><div class="lbl">fewer engineer-months</div><div class="sub num">209 → 74</div></div>
+      <div class="stat"><div class="big num">1.7×</div><div class="lbl">more product code</div><div class="sub num">323k → 555k lines</div></div>
+      <div class="stat"><div class="big num">15×</div><div class="lbl">more test code</div><div class="sub num">43k → 660k lines</div></div>
+      <div class="stat"><div class="big num">95%</div><div class="lbl">of commits counted as AI-written</div><div class="sub num">0% → 95%; 99% in the last 3 months</div></div>
+    </div>
+  </div>
+</header>
+<nav class="jump gut" aria-label="Sections"><div class="col"><ul><li><a href="#summary">Summary</a></li><li><a href="#ledger">Ledger</a></li><li><a href="#harness">Harness</a></li><li><a href="#security">Security</a></li><li><a href="#team">Team size</a></li><li><a href="#speed">Speed</a></li><li><a href="#flow">Pull requests</a></li><li><a href="#after-launch">After launch</a></li><li><a href="#people">People</a></li><li><a href="#scope">Scope</a></li><li><a href="#method">Method</a></li><li><a href="#gaps">Gaps</a></li><li><a href="#reproduce">Reproduce</a></li></ul></div></nav>
+
+<noscript><p class="gut">The charts on this page need JavaScript. The tables and text do not.</p></noscript>
+<main class="gut">
+<div class="col">
+
+  <section id="summary">
+    <div class="sec-head">
+      <div class="eyebrow">In short</div>
+      <h2>Three things the history shows</h2>
+    </div>
+    <div class="card takeaways">
+      <div class="tk"><b>The same product for a third of the effort</b><p>The AI build took 74 engineer-months against the conventional build's 209, with 14 people committing code instead of 53. Both builds took about nine months.</p><a href="#team">Team size</a></div>
+      <div class="tk"><b>More software, and far more of it tested</b><p>At launch the AI build has 1.7× the product code and 15× the test code. Each person merged more than three times as many pull requests a month.</p><a href="#ledger">The ledger</a></div>
+      <div class="tk"><b>AI wrote the code</b><p>95% of the AI build's commits count as AI-written, and 99% in its last three months: they carry an AI marker, or the lead engineer, who worked only through agents, wrote them. None of the conventional build's commits are.</p><a href="#method">How AI is counted</a></div>
+    </div>
+    <p class="unsettled"><b>Where the conventional build did better:</b> 72% of its pull requests had a person's review, against 48% for the AI build. Counting the AI build's automatic AI review, which started in its third month and covered about 95% of PRs from its fourth, 93% of its PRs were reviewed by a person or AI. <b>Not settled yet:</b> cost in dollars and AI spend, client implementation effort, security audits, and quality after launch. <a href="#gaps">See the gaps</a>.</p>
+    <p class="unsettled"><b>Role &amp; attribution:</b> This product was not built by Intense Visions as a client project—it was built by an enterprise engineering team using the open-source Harness Engineering toolkit. Intense Visions founder and Harness Engineering creator Chad Warner participated on the AI-build team and contributed 52% of its weighted engineering work (63% of code still in use at launch, 57% of pull requests authored, 27% of pull request reviews, and 47% of commits, weighted 40/25/20/15 across those four measures).</p>
+  </section>
+
+  <section id="ledger">
+    <div class="sec-head">
+      <div class="eyebrow">The ledger</div>
+      <h2>Side by side, from the commit history</h2>
+      <p>Each build runs from its first commit to its launch date. A person-month is one person committing code in a given month. Code is counted in non-blank, hand-written lines, without vendored, generated or build files.</p>
+    </div>
+    <div class="card ledger-wrap">
+      <table>
+        <thead><tr><th>Measure</th><th><span class="key o">Conventional</span></th><th><span class="key e">AI build</span></th><th>Change</th></tr></thead>
+        <tbody>
+          <tr class="group"><td colspan="4">Time and team</td></tr>
+          <tr><td class="m">Time from first commit to launch</td><td class="v">9.8 months</td><td class="v e">8.4 months</td><td class="r"><span class="pill">about the same</span></td></tr>
+          <tr><td class="m">People who committed code</td><td class="v">53</td><td class="v e">14</td><td class="r"><span class="pill win">3.8× fewer</span></td></tr>
+          <tr><td class="m">People who made 80% of the commits</td><td class="v">16</td><td class="v e">4</td><td class="r"><span class="pill win">4× fewer</span></td></tr>
+          <tr><td class="m">Most people committing in one month</td><td class="v">38</td><td class="v e">12</td><td class="r"><span class="pill win">3.2× fewer</span></td></tr>
+          <tr><td class="m">Engineering person-months</td><td class="v">209</td><td class="v e">74</td><td class="r"><span class="pill win">2.8× fewer</span></td></tr>
+          <tr class="group"><td colspan="4">What shipped</td></tr>
+          <tr><td class="m">Product code at launch</td><td class="v">322,562</td><td class="v e">555,282</td><td class="r"><span class="pill win">1.7× more</span></td></tr>
+          <tr><td class="m">Test code at launch</td><td class="v">43,114</td><td class="v e">660,428</td><td class="r"><span class="pill win">15× more</span></td></tr>
+          <tr><td class="m">Documentation at launch<small>Words in repository Markdown plus wiki pages</small></td><td class="v">≈53k words</td><td class="v e">≈6.0M words</td><td class="r"><span class="pill win">≈110× more</span></td></tr>
+          <tr><td class="m">Lines of test per line of product code</td><td class="v">0.13</td><td class="v e">1.19</td><td class="r"><span class="pill win">9× more</span></td></tr>
+          <tr class="group"><td colspan="4">Output per person-month</td></tr>
+          <tr><td class="m">Product code</td><td class="v">≈1,550</td><td class="v e">≈7,500</td><td class="r"><span class="pill win">≈4.9×</span></td></tr>
+          <tr><td class="m">Product and test code</td><td class="v">≈1,750</td><td class="v e">≈16,400</td><td class="r"><span class="pill win">≈9.4×</span></td></tr>
+          <tr class="group"><td colspan="4">How work flowed</td></tr>
+          <tr><td class="m">Merged pull requests<small>Release-promotion PRs excluded</small></td><td class="v">3,579</td><td class="v e">4,193</td><td class="r"><span class="pill">in less time</span></td></tr>
+          <tr><td class="m">Merged PRs per week</td><td class="v">≈83</td><td class="v e">≈117</td><td class="r"><span class="pill win">1.4× more</span></td></tr>
+          <tr><td class="m">Merged PRs per person-month</td><td class="v">≈17</td><td class="v e">≈57</td><td class="r"><span class="pill win">3.3× more</span></td></tr>
+          <tr><td class="m">Merged PRs reviewed by a person<small>Review by someone other than the author</small></td><td class="v">72%</td><td class="v e">48%</td><td class="r"><span class="pill loss">Conventional higher</span></td></tr>
+          <tr><td class="m">Merged PRs reviewed by AI<small>An AI reviewer reads the full diff in CI and can block the merge; from month 3</small></td><td class="v">0%</td><td class="v e">89%</td><td class="r"><span class="pill">≈95% from month 4</span></td></tr>
+          <tr><td class="m">Merged PRs reviewed by a person or AI</td><td class="v">72%</td><td class="v e">93%</td><td class="r"><span class="pill win">AI build higher</span></td></tr>
+          <tr><td class="m">Median time from opening a PR to merging it</td><td class="v">1.0 h</td><td class="v e">1.5 h</td><td class="r"><span class="pill">both under 2 h</span></td></tr>
+          <tr><td class="m">Commits that were reverts<small>Commits whose message starts with "Revert"</small></td><td class="v">0.55%</td><td class="v e">0.13%</td><td class="r"><span class="pill win">4× fewer</span></td></tr>
+          <tr class="group"><td colspan="4">Security</td></tr>
+          <tr><td class="m">Secrets committed during the build<small>Likely real, after triage</small></td><td class="v">≈32</td><td class="v e">0</td><td class="r"><span class="pill win">none leaked</span></td></tr>
+          <tr><td class="m">Runtime packages with high or critical advisories at launch<small>Team-controlled dependencies only</small></td><td class="v">10</td><td class="v e">5</td><td class="r"><span class="pill win">2× fewer</span></td></tr>
+          <tr><td class="m">Commits counted as AI-written<small>AI co-author or agent-session trailer, plus every commit by the lead engineer, who worked only through agents</small></td><td class="v">0%</td><td class="v e">95%</td><td class="r"><span class="pill">14,325 of 14,999</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="harness">
+    <div class="sec-head">
+      <div class="eyebrow">The harness behind the second build</div>
+      <h2>The agents worked inside rules the repository enforced</h2>
+      <p>The AI build's repository was set up for agents. Instructions, workflows and checks lived in the repository, so each agent session started from the same map and ran into the same checks.</p>
+    </div>
+    <div class="harness">
+      <div class="card gap"><b>A spec and plan per change</b><p>Each change carried its own spec and plan in the repository. These make up about 3.7M of the AI build's 6.0M words of documentation, and they are why that number is so large.</p></div>
+      <div class="card gap"><b>An AI review gate in CI</b><p>Added in month 3, an AI reviewer read each pull request's full diff and could block the merge. From month 4 it covered about 95% of PRs. It made up most of the gap in human review: 93% of PRs were reviewed by a person or AI.</p></div>
+      <div class="card gap"><b>Guardrails as lint rules</b><p>Six repository lint rules block regulated personal data from reaching logs, storage, telemetry, content schemas and raw queries. Agents hit them in their own lint runs and again in CI, so violations show up before review.</p></div>
+      <div class="card gap"><b>Tests written alongside features</b><p>Tests grew with the product from the first month, reaching 1.19 lines of test per line of product code, against 0.13 for the conventional build.</p></div>
+      <div class="card gap"><b>Security checks built in</b><p>Secret scanning before each commit and in CI, dependency audits, automatic dependency updates and static analysis. No real secret was committed during the build.</p></div>
+      <div class="card gap"><b>Skills for repeated work</b><p>Common workflows, such as starting an issue, building a backend service, porting a UI screen or QA sign-off, were packaged as agent skills, so each run followed the same steps.</p></div>
+    </div>
+  </section>
+
+  <section id="security">
+    <div class="sec-head">
+      <div class="eyebrow">Security</div>
+      <h2>No leaked secrets, more security gates, fewer vulnerable packages</h2>
+      <p>Three measures that compare fairly across a 2024 build and a 2026 build: secrets committed to the code, known vulnerabilities in the dependencies each product shipped with, and the security checks built into each repository at launch.</p>
+    </div>
+    <div class="secgrid">
+      <div class="card secstat"><div class="eyebrow">Secrets committed during the build</div>
+        <div class="vs"><div><b class="oi num">≈32</b><span>Conventional</span></div><div><b class="ei num">0</b><span>AI build</span></div></div>
+        <p>After triage. The conventional build's include 8 high-risk credentials, such as private keys and access tokens. Every finding in the AI build was a test fixture, a documentation example or a public client ID.</p></div>
+      <div class="card secstat"><div class="eyebrow">Runtime packages with high or critical advisories at launch</div>
+        <div class="vs"><div><b class="oi num">10</b><span>Conventional</span></div><div><b class="ei num">5</b><span>AI build, team-controlled</span></div><div><b class="num muted-n">+3</b><span>AI build, platform template</span></div></div>
+        <p>Only advisories published before each launch count, so the conventional build isn't judged on flaws found later. The AI build's own 5 packages carry 39 advisories, most published in its last two weeks, all still open four days before launch. The other 3 come from an admin-console template supplied by the company's platform team, which the product team doesn't control.</p></div>
+    </div>
+    <div class="card ledger-wrap">
+      <table class="checks">
+        <thead><tr><th>Security check in the repository at launch</th><th><span class="key o">Conventional</span></th><th><span class="key e">AI build</span></th></tr></thead>
+        <tbody>
+          <tr><td class="m">Secret scanning in CI</td><td><span class="yes">Yes</span> 1 workflow per repo</td><td><span class="yes">Yes</span> 8 workflows</td></tr>
+          <tr><td class="m">Secret scanning before each commit</td><td><span class="yes">Yes</span></td><td><span class="yes">Yes</span></td></tr>
+          <tr><td class="m">Dependency vulnerability audit in CI</td><td><span class="yes">Yes</span> basic</td><td><span class="yes">Yes</span> 3 workflows</td></tr>
+          <tr><td class="m">Automatic dependency updates</td><td><span class="no">No</span></td><td><span class="yes">Yes</span></td></tr>
+          <tr><td class="m">Static code analysis in CI</td><td><span class="no">No</span></td><td><span class="yes">Yes</span> 5 workflows</td></tr>
+          <tr><td class="m">Sensitive-data guardrails<small>Lint rules blocking regulated personal data in logs, storage, telemetry, content schemas and queries</small></td><td><span class="no">No</span></td><td><span class="yes">Yes</span> 6 rules, 2 workflows</td></tr>
+          <tr><td class="m">Security policy (<code>SECURITY.md</code>)</td><td><span class="no">No</span></td><td><span class="yes">Yes</span></td></tr>
+          <tr><td class="m">AI code review on every pull request<small>Can block the merge</small></td><td><span class="no">No</span></td><td><span class="yes">Yes</span> from month 3</td></tr>
+          <tr><td class="m">Required code owners</td><td><span class="yes">Yes</span></td><td><span class="yes">Yes</span></td></tr>
+          <tr><td class="m">Threat model</td><td><span class="no">No</span></td><td><span class="no">No</span></td></tr>
+          <tr><td class="m">Software bill of materials</td><td><span class="no">No</span></td><td><span class="no">No</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note small">Secrets: gitleaks over each build's full history and each launch snapshot, de-duplicated by secret, then triaged by file. Test fixtures, examples, templates, content IDs and public client IDs are excluded. Validity wasn't tested. Dependencies: osv-scanner against an offline copy of the OSV database, on every lockfile at each launch commit. A package counts as runtime if a shipped app's production dependencies reach it. Not covered: pen-test and audit findings, and security incidents after launch.</p>
+  </section>
+
+  <section id="team">
+    <div class="sec-head">
+      <div class="eyebrow">How the teams grew</div>
+      <h2>The conventional build scaled up its team. The AI build didn't need to.</h2>
+      <p>Both charts line the builds up by month since the first commit. The conventional build more than doubled its committer count between months 6 and 9, just before launch. The AI build levelled off at about a dozen people.</p>
+    </div>
+    <div class="charts">
+      <figure class="card">
+        <h3>People committing code each month</h3>
+        <div class="legend"><span class="key o">Conventional, 2024</span><span class="key e">AI build, 2026</span></div>
+        <div class="plot" id="c-heads" role="img" aria-label="Monthly committers: the conventional build rises from 4 to a peak of 38 in month 9; the AI build rises from 2 to 12 by month 9."></div>
+        <figcaption>Month 1 is each build's first month. The AI build's month 9 ends four days before launch.</figcaption>
+      </figure>
+      <figure class="card">
+        <h3>Engineering person-months, running total</h3>
+        <div class="legend"><span class="key o">Conventional</span><span class="key e">AI build</span></div>
+        <div class="plot" id="c-pm" role="img" aria-label="Cumulative person-months: the conventional build reaches 209 at launch; the AI build reaches 74 when its engineering finished, four days before launch."></div>
+        <figcaption>The AI build's engineering finished four days before its launch.</figcaption>
+      </figure>
+      <figure class="card wide">
+        <h3>The codebase at launch</h3>
+        <div class="legend"><span class="key o">Conventional</span><span class="key e">AI build</span><span class="aux"><svg width="18" height="12" aria-hidden="true"><rect width="18" height="12" rx="2" fill="var(--line-2)"/><line x1="0" y1="12" x2="12" y2="0" stroke="var(--muted)" stroke-width="2"/><line x1="6" y1="12" x2="18" y2="0" stroke="var(--muted)" stroke-width="2"/></svg>Hatched: test code</span></div>
+        <div class="plot" id="c-code" role="img" aria-label="Conventional: 322,562 lines of product code and 43,114 of tests. AI build: 555,282 lines of product code and 660,428 of tests."></div>
+        <figcaption>Thousands of non-blank lines written during each build. Code imported at the start is left out: a 94k-line existing app that the conventional build's admin console began from, and the AI build's 8k-line console template. The AI build's 249k lines of developer tooling are also left out.</figcaption>
+        <div class="docw">
+          <h4>Documentation at launch <span>one square = 10,000 words</span></h4>
+          <div class="dwrow"><div class="dwl"><b class="oi">Conventional</b><span>≈53k words · 5 squares</span></div><div class="dws" id="dw-o" role="img" aria-label="Conventional documentation: 5 squares of 10,000 words; 1 from repository Markdown, 4 from wiki pages."></div></div>
+          <div class="dwrow"><div class="dwl"><b class="ei">AI build</b><span>≈6.0M words · 598 squares</span></div><div class="dws" id="dw-e" role="img" aria-label="AI build documentation: 598 squares of 10,000 words; 370 from per-change specs and plans, 225 from other repository docs, 3 from wiki pages."></div></div>
+          <div class="dwkey"><span><i class="k1"></i>Specs and plans per change</span><span><i class="k2"></i>Other repository docs: architecture, design, product, runbooks, agent instructions</span><span><i class="k3"></i>Wiki pages</span></div>
+          <p class="note small">Measured in words, not lines, because a wiki paragraph is one long line. The conventional build's wiki count is approximate.</p>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section id="speed">
+    <div class="sec-head">
+      <div class="eyebrow">How fast it came together</div>
+      <h2>Every shared feature area was started within five weeks</h2>
+      <p>Each row is a feature area both products have at launch, numbered rather than named. The dots mark the first file created for that feature, counted in days from each build's first commit. A first file is a start, not a finished feature.</p>
+    </div>
+    <div class="charts">
+      <figure class="card wide">
+        <h3>Days from first commit to the first file for each feature</h3>
+        <div class="legend"><span class="key o">Conventional</span><span class="key e">AI build</span></div>
+        <div class="plot" id="c-feat" role="img" aria-label="The AI build started all 11 shared features within 34 days; the conventional build took 211 days."></div>
+        <figcaption>Found with <code>git log --diff-filter=A</code> on feature-named paths in each codebase. The AI build had the benefit of a known spec. The conventional build was discovering the product as it built it.</figcaption>
+      </figure>
+      <figure class="card">
+        <h3>Product code by build month</h3>
+        <div class="legend"><span class="key o">Conventional</span><span class="key e">AI build</span></div>
+        <div class="plot" id="c-gp" role="img" aria-label="Product code at the end of each build month. Conventional reaches 323k at month 10; the AI build reaches 555k at month 9."></div>
+        <figcaption>Thousands of lines at the end of each month, from the code as committed on that date.</figcaption>
+      </figure>
+      <figure class="card">
+        <h3>Test code by build month</h3>
+        <div class="legend"><span class="key o">Conventional</span><span class="key e">AI build</span></div>
+        <div class="plot" id="c-gt" role="img" aria-label="Test code at the end of each build month. Conventional reaches 43k; the AI build reaches 660k."></div>
+        <figcaption>Same scale as product code. The AI build wrote tests alongside features from the first month.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="flow">
+    <div class="sec-head">
+      <div class="eyebrow">How work flowed</div>
+      <h2>More pull requests per week, from a third of the people</h2>
+      <p>The AI build merged about 117 pull requests a week against 83, with a team a third the size. That is more than three times the merged PRs per person-month. Its PRs were also larger: a median of 172 changed lines against 51. The conventional team reviewed more of what it merged by hand: 72% of PRs against 48%. But the AI build added an AI review gate in month 3, and it covered about 95% of PRs from month 4, so 93% of its PRs were reviewed by a person or AI, and about 97% from month 4.</p>
+    </div>
+    <div class="charts">
+      <figure class="card wide">
+        <h3>Pull requests merged each week</h3>
+        <div class="legend"><span class="key o">Conventional</span><span class="key e">AI build</span></div>
+        <div class="plot" id="c-prs" role="img" aria-label="Weekly merged pull requests. Conventional averages 83 a week, peaking at 331 in week 36. The AI build averages 117 a week, peaking at 288 in week 23 and ending at 204."></div>
+        <figcaption>Week 1 starts at each build's first commit. The conventional build's spike in week 36 is the push before its launch.</figcaption>
+      </figure>
+      <figure class="card wide">
+        <h3>Share of merged pull requests reviewed</h3>
+        <div class="legend"><span class="key o">Conventional, by a person</span><span class="key e">AI build, by a person</span><span class="aux"><svg width="18" height="12" aria-hidden="true"><rect width="18" height="12" rx="2" fill="var(--b-soft)"/><line x1="0" y1="12" x2="12" y2="0" stroke="var(--b)" stroke-width="2"/><line x1="6" y1="12" x2="18" y2="0" stroke="var(--b)" stroke-width="2"/></svg>AI build, by AI only</span></div>
+        <div class="plot" id="c-rev" role="img" aria-label="Share of merged PRs reviewed, by build month. Conventional, all by people, stays between 61% and 83% after its first month. The AI build by a person rises from 16% to 71%; counting AI review, it is 95% to 100% from month 4."></div>
+        <figcaption>By build month, from reviews by someone other than the author; automated reviewers and release-promotion PRs are excluded. The conventional build's reviews were spread across 34 people; three people did nearly all of the AI build's human reviews. The hatched part is the AI review gate: it counts when the check finished on the PR's final commit. Reviews done outside the code host, such as pairing, aren't captured.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="after-launch">
+    <div class="sec-head">
+      <div class="eyebrow">The cost after launch</div>
+      <h2>The conventional team didn't go away after launch</h2>
+      <p>About 17 people a month kept committing to the conventional build through the following year: another 209 person-months, as much as the whole build. Some of that was new features, not only maintenance. Activity fell off as the AI build started. AI barely shows up in the conventional codebase before then, and by the end most of its little remaining work was AI-written.</p>
+    </div>
+    <div class="charts">
+      <figure class="card wide">
+        <h3>People committing each month, across both builds</h3>
+        <div class="legend"><span class="key o">Conventional</span><span class="key e">AI build</span></div>
+        <div class="plot" id="c-life" role="img" aria-label="Conventional committers: build peaks at 38, then about 17 a month for the following year, falling to 6. The AI build grows from 2 in its first month to 12."></div>
+        <figcaption>Months counted from the start of the conventional build. The last month is partial.</figcaption>
+      </figure>
+      <figure class="card wide">
+        <h3>Share of commits written with AI, 2026</h3>
+        <div class="legend"><span class="key o">Conventional (maintenance)</span><span class="key e">AI build</span></div>
+        <div class="plot" id="c-ai" role="img" aria-label="AI build share stays between 85% and 100% each month, and is 99% or more from October. Conventional maintenance rises from 0% early in 2026 to 83% in December, on small volumes."></div>
+        <figcaption>Both lines count commits with an AI co-author trailer or an agent-session link, plus every commit by the lead engineer. The summer dip in the AI build is most of its 674 commits with no marker; most read like agent output but can't be confirmed from git. The conventional codebase has under 100 commits a month from July, so its line moves in big steps.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="people">
+    <div class="sec-head">
+      <div class="eyebrow">Who wrote the code</div>
+      <h2>Sixteen people carried the conventional build. Four carry the AI build.</h2>
+      <p>Each dot is one person who committed code during the build. Filled dots are the smallest group that together made 80% of the commits.</p>
+    </div>
+    <div class="card people">
+      <div class="prow"><div class="who"><span class="n oi num">53</span><small>Conventional committers</small></div><div class="dots o" id="d-o" role="img" aria-label="53 conventional committers, 16 of whom made 80% of commits"></div></div>
+      <div class="prow"><div class="who"><span class="n ei num">14</span><small>AI-build committers</small></div><div class="dots e" id="d-e" role="img" aria-label="14 AI-build committers, 4 of whom made 80% of commits"></div></div>
+      <div class="dotkey"><span><i class="f"></i>Together made 80% of commits</span><span><i></i>Everyone else who committed</span></div>
+    </div>
+    <p class="note">Ten people committed to both products, but only one of them worked on the conventional build itself; the rest joined after its launch. The two builds were done by different teams, so the comparison doesn't control for who was on them.</p>
+  </section>
+
+  <section id="scope">
+    <div class="sec-head">
+      <div class="eyebrow">Is it really the same product?</div>
+      <h2>Same core product, with more built into the AI build</h2>
+      <p>Both builds cover the same core user journey. All but one of the conventional build's features exist in the AI build, which also adds surfaces the conventional build never had.</p>
+    </div>
+    <div class="card ledger-wrap">
+      <table class="checks">
+        <thead><tr><th>At launch</th><th><span class="key o">Conventional</span></th><th><span class="key e">AI build</span></th></tr></thead>
+        <tbody>
+          <tr><td class="m">Core user features</td><td>Full set</td><td>Full set except one, partly built</td></tr>
+          <tr><td class="m">Mobile app</td><td><span class="yes">Yes</span></td><td><span class="yes">Yes</span></td></tr>
+          <tr><td class="m">Web app</td><td>Export of the mobile app</td><td>Separate, purpose-built</td></tr>
+          <tr><td class="m">Admin consoles</td><td>1</td><td>2</td></tr>
+          <tr><td class="m">Sign-in</td><td>Provided by the client</td><td>Its own, for every surface</td></tr>
+          <tr><td class="m">Clients served</td><td>One</td><td>Many, with self-serve provisioning</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="method">
+    <div class="sec-head">
+      <div class="eyebrow">Method and limits</div>
+      <h2>How this was measured</h2>
+    </div>
+    <div class="method">
+      <div>
+        <h3>Sources</h3>
+        <ul>
+          <li><b class="oi">Conventional build:</b> four repositories (mobile and web front end, integration API, CMS, admin console), commits before its launch only.</li>
+          <li><b class="ei">AI build:</b> one monorepo, from its initial commit to four days before launch.</li>
+          <li>Bot accounts are excluded. Each person's different names and emails are merged into one identity.</li>
+          <li>Rebases and cherry-picks left copies of conventional-build commits under new hashes: its front-end repository has about 11,800 hashes for 4,068 distinct commits. Copies are counted once. Headcount, person-months and code size don't depend on commit counts.</li>
+          <li>A commit counts as AI-written if its message has an AI co-author trailer or an agent-session link, or if the lead engineer wrote it, since all their work went through agents. 674 AI-build commits (4.5%) carry neither and are counted as not AI-written.</li>
+          <li>Pull requests are counted once per PR number, with release promotions between branches left out.</li>
+          <li>Code size is taken at each launch snapshot, not from lines added. The conventional build committed vendored dependencies and build output, which would add about 80M lines to a lines-added count.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>What this doesn't show</h3>
+        <ul>
+          <li>Team size counts the people who committed code, including an external team brought in to help the conventional build. Roles that don't commit code, such as product management and design, aren't counted for either build.</li>
+          <li>Line counts are a rough measure of output, and AI-written code tends to be longer. Person-months and test coverage are the sturdier signals.</li>
+          <li>The conventional build's wiki count uses each page's current version, so later edits are included. Treat it as approximate.</li>
+          <li>Reverts are the only rework measure used, because git itself writes "Revert" in both histories. Commits mentioning "fix" are 17% and 33%, but that isn't comparable: the AI build uses conventional-commit prefixes, so every correction, including test hardening, is labelled <code>fix:</code>.</li>
+          <li>Code imported at the start of a build doesn't count as built.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="gaps">
+    <div class="sec-head">
+      <div class="eyebrow">What would make this airtight</div>
+      <h2>Six gaps the git history can't close</h2>
+      <p>The repositories show engineering effort and output. These would complete the picture, and each has a known source.</p>
+    </div>
+    <div class="gaps">
+      <div class="card gap"><b>Cost in dollars</b><p>Person-months multiplied by each team's loaded cost.</p></div>
+      <div class="card gap"><b>AI spend</b><p>Model and tool costs for the AI build, so the comparison nets out what AI cost.</p></div>
+      <div class="card gap"><b>Implementation effort</b><p>Configuring each client. The AI build's provisioning pipeline existed before launch; the conventional build's configuration tool arrived eight months after its launch.</p></div>
+      <div class="card gap"><b>Quality after launch</b><p>Defects and incidents per month from the issue tracker, once the AI build has been live for a comparable period.</p></div>
+      <div class="card gap"><b>Security audits</b><p>Pen-test and compliance-audit findings and post-launch incidents for both products.</p></div>
+      <div class="card gap"><b>Second-build advantage</b><p>The AI build started with a known product. Feature timing is the measure most affected; person-months and test coverage are the least.</p></div>
+    </div>
+  </section>
+
+  <section id="reproduce">
+    <div class="sec-head">
+      <div class="eyebrow">Reproduce it on your own repositories</div>
+      <h2>The core numbers come from git</h2>
+      <p>The original analysis pinned each figure to a specific commit in each repository. These are the core commands, with placeholder repository names and dates.</p>
+    </div>
+    <div class="cmds">
+      <div class="cmd"><span class="cmd-l">Build-phase commits in one repository, de-duplicated across rebases</span><pre><code>git -C legacy-app log --all --no-merges --since=&lt;build-start&gt; --until=&lt;launch&gt; --format='%ae|%aI|%s' | sort -u | wc -l</code></pre></div>
+      <div class="cmd"><span class="cmd-l">Commits marked as written with an AI agent (the 95% also counts the lead engineer's unmarked commits)</span><pre><code>git -C rebuild log --all --no-merges --since=&lt;build-start&gt; --until=&lt;launch&gt; -i -E --grep='co-authored-by:.*claude' --grep='claude-session:' --format=%H | wc -l</code></pre></div>
+      <div class="cmd"><span class="cmd-l">First file for a feature area</span><pre><code>git -C rebuild log --all --diff-filter=A --format=%ad --date=short -- ':(icase,glob)apps/**/*&lt;feature&gt;*' ':(icase,glob)apps/**/*&lt;feature&gt;*/**' | sort | head -1</code></pre></div>
+    </div>
+    <p class="note small">Two parts involve judgment: merging each person's identities, and the file rules that separate product, test and generated code.</p>
+  </section>
+
+  <section id="anonymized">
+    <div class="sec-head">
+      <div class="eyebrow">About this case study</div>
+      <h2>What was anonymized</h2>
+    </div>
+    <div class="card anon">
+      <ul>
+        <li>Company, product, client and repository names are removed. The builds are called "conventional" and "AI build".</li>
+        <li>Other contributors are not named, and the per-person contributor ranking from the original analysis is left out. Chad Warner's own 52% contribution share is noted solely to disclose his direct participation.</li>
+        <li>Feature names, screen and file counts and the technology stack are generalized.</li>
+        <li>Exact dates are reduced to months; commit hashes, issue-tracker keys and platform-specific product names are removed.</li>
+        <li>Security findings are given as counts only, without where they were found.</li>
+        <li>Every number is unchanged from the original analysis.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer><span>Source: git history of five repositories across two builds</span><span>Data as of December 2026</span></footer>
+</div>
+</main>
+
+<script>
+(function(){
+  const NS="http://www.w3.org/2000/svg";
+  const A_NAME="Conventional",B_NAME="AI build";
+  const el=(t,a={},p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+  const txt=(p,s,a)=>{const t=el('text',a,p);t.textContent=s;return t};
+  const convData={heads:[4,16,18,18,17,17,25,23,38,32],pm:[4,20,38,56,73,90,115,138,176,209]};
+  const aiData={heads:[2,5,6,5,10,12,11,11,12],pm:[2,7,13,18,28,40,51,62,74]};
+  const SW=k=>`<span class="sw" style="background:var(--${k==='o'?'a':'b'})"></span>`;
+
+  function tipFor(fig){let t=fig.querySelector('.tip');if(!t){t=document.createElement('div');t.className='tip';fig.appendChild(t)}return t}
+  function placeTip(tip,fig,host,px,py){const h=host.getBoundingClientRect(),f=fig.getBoundingClientRect();
+    let L=h.left-f.left+px+14,T=h.top-f.top+py-12;const w=tip.offsetWidth;if(L+w>f.width-8)L=h.left-f.left+px-w-14;tip.style.left=Math.max(8,L)+'px';tip.style.top=T+'px'}
+
+  function lineChart(id,key,yMax,yStep,opts){
+    const host=document.getElementById(id),fig=host.closest('figure');host.innerHTML='';
+    const W=Math.max(280,host.clientWidth),H=Math.round(Math.min(300,Math.max(220,W*.6)));
+    const svg=el('svg',{class:'chart',width:W,height:H,viewBox:`0 0 ${W} ${H}`},host);
+    const m={l:34,r:W<420?74:88,t:18,b:28},iw=W-m.l-m.r,ih=H-m.t-m.b;
+    const x=i=>m.l+(i/9)*iw, y=v=>m.t+ih-(v/yMax)*ih;
+    for(let v=0;v<=yMax;v+=yStep){el('line',{x1:m.l,x2:m.l+iw,y1:y(v),y2:y(v),class:v?'grid':'axis'},svg);txt(svg,v,{x:m.l-8,y:y(v)+4,'text-anchor':'end'})}
+    for(let i=0;i<10;i++)txt(svg,i+1,{x:x(i),y:H-8,'text-anchor':'middle'});
+    const path=a=>a.map((v,i)=>(i?'L':'M')+x(i)+','+y(v)).join('');
+    if(opts.area){const a=aiData[key];el('path',{d:path(a)+`L${x(a.length-1)},${y(0)}L${x(0)},${y(0)}Z`,class:'a-e'},svg)}
+    el('path',{d:path(convData[key]),class:'s-o'},svg);
+    el('path',{d:path(aiData[key]),class:'s-e'},svg);
+    const lo=convData[key].length-1,le=aiData[key].length-1;
+    let ex=x(le),ey=y(aiData[key][le]),eLab=aiData[key][le];
+    if(opts.proj){const xl=x(8)+0.13*(iw/9);el('path',{d:`M${x(8)},${y(74)}L${xl},${y(76)}`,class:'s-e proj'},svg);ex=xl;ey=y(76);eLab='≈76'}
+    el('circle',{cx:x(lo),cy:y(convData[key][lo]),r:4.5,class:'d-o'},svg);
+    el('circle',{cx:ex,cy:ey,r:4.5,class:'d-e'},svg);
+    const lab=(lx,ly,name,val)=>{txt(svg,name,{x:lx+9,y:ly-2,class:'lab'});txt(svg,val,{x:lx+9,y:ly+13,class:'val'})};
+    lab(x(lo),y(convData[key][lo]),A_NAME,convData[key][lo]);
+    lab(ex,ey,B_NAME,eLab);
+    if(opts.peak){el('circle',{cx:x(8),cy:y(38),r:4.5,class:'d-o'},svg);txt(svg,'peak 38',{x:x(8),y:y(38)-11,'text-anchor':'middle',class:'val'})}
+    const xh=el('line',{y1:m.t,y2:m.t+ih,class:'xh'},svg);
+    const ho=el('circle',{r:5,class:'d-o',opacity:0},svg),he=el('circle',{r:5,class:'d-e',opacity:0},svg);
+    const hit=el('rect',{x:m.l-10,y:0,width:iw+20,height:m.t+ih,class:'hit'},svg);const tip=tipFor(fig);
+    const show=ev=>{const r=svg.getBoundingClientRect(),cx=(ev.touches?ev.touches[0].clientX:ev.clientX)-r.left;
+      const i=Math.max(0,Math.min(9,Math.round((cx-m.l)/iw*9)));xh.setAttribute('x1',x(i));xh.setAttribute('x2',x(i));xh.style.opacity=.5;
+      const ov=convData[key][i],ev2=aiData[key][i];ho.setAttribute('cx',x(i));ho.setAttribute('cy',y(ov));ho.setAttribute('opacity',1);
+      if(ev2!=null){he.setAttribute('cx',x(i));he.setAttribute('cy',y(ev2));he.setAttribute('opacity',1)}else he.setAttribute('opacity',0);
+      tip.innerHTML=`<b>Month ${i+1}</b><br>${SW('o')}${A_NAME} · ${ov}<br>${SW('e')}${B_NAME} · ${ev2!=null?ev2+(i===8?' (partial month)':''):'launched by now'}`;
+      tip.style.opacity=1;placeTip(tip,fig,host,x(i),Math.min(y(ov),ev2!=null?y(ev2):y(ov)))};
+    const hide=()=>{xh.style.opacity=0;ho.setAttribute('opacity',0);he.setAttribute('opacity',0);tip.style.opacity=0};
+    hit.addEventListener('mousemove',show);hit.addEventListener('touchstart',show,{passive:true});hit.addEventListener('mouseleave',hide);
+  }
+
+  function codeChart(){
+    const host=document.getElementById('c-code'),fig=host.closest('figure');host.innerHTML='';
+    const W=Math.max(280,host.clientWidth),narrow=W<560;
+    const bh=narrow?34:44,gap=narrow?46:22,top=narrow?22:8;
+    const rows=[{n:A_NAME,k:'o',p:322.562,t:43.114},{n:B_NAME,k:'e',p:555.282,t:660.428}];
+    const m={l:narrow?0:104,r:narrow?8:170,t:top,b:28},H=m.t+rows.length*bh+(rows.length-1)*gap+m.b+(narrow?24:0);
+    const svg=el('svg',{class:'chart',width:W,height:H,viewBox:`0 0 ${W} ${H}`},host);
+    const iw=W-m.l-m.r,max=1300,x=v=>m.l+v/max*iw;
+    const defs=el('defs',{},svg);
+    ['o','e'].forEach(k=>{const p=el('pattern',{id:'hatch-'+k,width:7,height:7,patternUnits:'userSpaceOnUse',patternTransform:'rotate(45)',class:'hatch-'+k},defs);
+      el('rect',{width:7,height:7,class:'hatch-bg-'+k},p);el('line',{x1:0,y1:0,x2:0,y2:7},p)});
+    const axisY=H-m.b;
+    for(let v=0;v<=1000;v+=narrow?500:200){el('line',{x1:x(v),x2:x(v),y1:m.t-(narrow?18:0),y2:axisY,class:v?'grid':'axis'},svg);txt(svg,v?v+'k':'0',{x:x(v),y:H-8,'text-anchor':v?'middle':'start'})}
+    const tip=tipFor(fig);
+    rows.forEach((r,ix)=>{
+      const yy=m.t+ix*(bh+gap);
+      if(narrow)txt(svg,r.n,{x:0,y:yy-7,class:'lab'});else txt(svg,r.n,{x:m.l-12,y:yy+bh/2+4,'text-anchor':'end',class:'lab'});
+      const pw=x(r.p)-x(0),tw=x(r.p+r.t)-x(r.p);
+      const a=el('rect',{x:x(0),y:yy,width:pw-1,height:bh,rx:3,class:'b-'+r.k},svg);
+      const b=el('rect',{x:x(r.p)+1,y:yy,width:Math.max(tw-1,2),height:bh,rx:3,fill:`url(#hatch-${r.k})`},svg);
+      const label=`${Math.round(r.p)}k + ${Math.round(r.t)}k tests`;
+      if(narrow)txt(svg,label,{x:W-m.r,y:yy-7,'text-anchor':'end',class:'val'});else txt(svg,label,{x:x(r.p+r.t)+10,y:yy+bh/2+4,class:'val'});
+      [[a,'Product code',r.p],[b,'Test code',r.t]].forEach(([node,lab,val])=>{
+        const h=ev=>{tip.innerHTML=`<b>${r.n}</b><br>${lab}: ${Math.round(val*1000).toLocaleString('en-US')} lines`;tip.style.opacity=1;
+          const R=svg.getBoundingClientRect();placeTip(tip,fig,host,(ev.clientX||R.left)-R.left,yy)};
+        node.addEventListener('mousemove',h);node.addEventListener('mouseleave',()=>tip.style.opacity=0)});
+    });
+  }
+
+  function multiLine(id,cfg){
+    const host=document.getElementById(id),fig=host.closest('figure');host.innerHTML='';
+    const W=Math.max(280,host.clientWidth),H=cfg.h||Math.round(Math.min(300,Math.max(220,W*.55)));
+    const svg=el('svg',{class:'chart',width:W,height:H,viewBox:`0 0 ${W} ${H}`},host);
+    const n=cfg.labels.length,m={l:cfg.ml||40,r:W<420?74:92,t:22,b:28},iw=W-m.l-m.r,ih=H-m.t-m.b;
+    const x=i=>m.l+(i/(n-1))*iw,y=v=>m.t+ih-(v/cfg.yMax)*ih;
+    (cfg.shade||[]).forEach(s=>{el('rect',{x:x(s.from),y:m.t,width:x(s.to)-x(s.from),height:ih,class:'band-r'},svg);if(s.t)txt(svg,s.t,{x:x(s.from)+8,y:m.t+16})});
+    for(let v=0;v<=cfg.yMax;v+=cfg.yStep){el('line',{x1:m.l,x2:m.l+iw,y1:y(v),y2:y(v),class:v?'grid':'axis'},svg);txt(svg,cfg.yFmt?cfg.yFmt(v):v,{x:m.l-8,y:y(v)+4,'text-anchor':'end'})}
+    const every=Math.max(1,Math.ceil(n/(W<500?5:cfg.tickMax||10)));
+    cfg.labels.forEach((l,i)=>{if(cfg.tickAt?cfg.tickAt(i):(i%every===0||i===n-1))txt(svg,l,{x:x(i),y:H-8,'text-anchor':'middle'})});
+    (cfg.vlines||[]).forEach(v=>{el('line',{x1:x(v.i),x2:x(v.i),y1:m.t-6,y2:m.t+ih,class:'vline'},svg);txt(svg,v.t,{x:x(v.i)+5,y:m.t-8,class:'val'})});
+    cfg.series.forEach(s=>{
+      let d='',pen=false;s.vals.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+x(i)+','+y(v);pen=true});
+      el('path',{d,class:'s-'+s.k},svg);
+      let li=s.vals.length-1;while(s.vals[li]==null)li--;
+      el('circle',{cx:x(li),cy:y(s.vals[li]),r:4.5,class:'d-'+s.k},svg);
+      const dy=s.dy||0;txt(svg,s.name,{x:x(li)+9,y:y(s.vals[li])-2+dy,class:'lab'});txt(svg,(cfg.vFmt||String)(s.vals[li]),{x:x(li)+9,y:y(s.vals[li])+13+dy,class:'val'});
+    });
+    const xh=el('line',{y1:m.t,y2:m.t+ih,class:'xh'},svg);
+    const dots=cfg.series.map(s=>el('circle',{r:5,class:'d-'+s.k,opacity:0},svg));
+    const hit=el('rect',{x:m.l-10,y:0,width:iw+20,height:m.t+ih,class:'hit'},svg);const tip=tipFor(fig);
+    const show=ev=>{const r=svg.getBoundingClientRect(),cx=(ev.touches?ev.touches[0].clientX:ev.clientX)-r.left;
+      const i=Math.max(0,Math.min(n-1,Math.round((cx-m.l)/iw*(n-1))));xh.setAttribute('x1',x(i));xh.setAttribute('x2',x(i));xh.style.opacity=.5;
+      let ty=m.t+ih;const lines=cfg.series.map((s,j)=>{const v=s.vals[i];if(v==null){dots[j].setAttribute('opacity',0);return null}
+        dots[j].setAttribute('cx',x(i));dots[j].setAttribute('cy',y(v));dots[j].setAttribute('opacity',1);ty=Math.min(ty,y(v));
+        return `${SW(s.k)}${s.name} · ${(cfg.tFmt||cfg.vFmt||String)(v)}`}).filter(Boolean);
+      tip.innerHTML=`<b>${(cfg.tipHead||(i=>cfg.labels[i]))(i)}</b><br>${lines.join('<br>')||'no data'}`;tip.style.opacity=1;placeTip(tip,fig,host,x(i),ty)};
+    const hide=()=>{xh.style.opacity=0;dots.forEach(d=>d.setAttribute('opacity',0));tip.style.opacity=0};
+    hit.addEventListener('mousemove',show);hit.addEventListener('touchstart',show,{passive:true});hit.addEventListener('mouseleave',hide);
+  }
+
+  const FEAT=[["Feature area 1",4,5],["Feature area 2",27,5],["Feature area 3",36,5],["Feature area 4",193,5],["Feature area 5",211,21],["Feature area 6",83,22],["Feature area 7",112,22],["Feature area 8",133,25],["Feature area 9",117,26],["Feature area 10",113,26],["Feature area 11",83,34]];
+  function featChart(){
+    const host=document.getElementById('c-feat'),fig=host.closest('figure');host.innerHTML='';
+    const W=Math.max(280,host.clientWidth),narrow=W<560,rh=narrow?30:26;
+    const m={l:narrow?118:150,r:24,t:8,b:30},H=m.t+FEAT.length*rh+m.b,iw=W-m.l-m.r,max=220,x=v=>m.l+v/max*iw;
+    const svg=el('svg',{class:'chart',width:W,height:H,viewBox:`0 0 ${W} ${H}`},host);
+    for(let v=0;v<=200;v+=narrow?100:25){el('line',{x1:x(v),x2:x(v),y1:m.t,y2:H-m.b,class:v?'grid':'axis'},svg);txt(svg,v===0?'day 0':v,{x:x(v),y:H-10,'text-anchor':v?'middle':'start'})}
+    const tip=tipFor(fig);
+    FEAT.forEach(([n,o,e],i)=>{const yy=m.t+i*rh+rh/2;
+      txt(svg,n,{x:m.l-12,y:yy+4,'text-anchor':'end',class:'lab'});
+      el('line',{x1:x(e),x2:x(o),y1:yy,y2:yy,class:'conn'},svg);
+      el('circle',{cx:x(o),cy:yy,r:6,class:'d-o'},svg);el('circle',{cx:x(e),cy:yy,r:6,class:'d-e'},svg);
+      const hit=el('rect',{x:0,y:yy-rh/2,width:W,height:rh,class:'hit'},svg);
+      hit.addEventListener('mousemove',ev=>{tip.innerHTML=`<b>${n}</b><br>${SW('o')}${A_NAME} · day ${o}<br>${SW('e')}${B_NAME} · day ${e}`;tip.style.opacity=1;
+        const R=svg.getBoundingClientRect();placeTip(tip,fig,host,ev.clientX-R.left,yy)});
+      hit.addEventListener('mouseleave',()=>tip.style.opacity=0)});
+  }
+
+  const GP={o:[3.9,16.0,70.0,92.4,139.2,190.1,222.3,263.6,307.2,322.6],e:[17.3,125.1,188.6,257.6,274.1,322.1,421.6,462.2,555.3]};
+  const GT={o:[0.1,2.7,10.2,15.7,14.1,16.6,20.5,25.3,41.9,43.1],e:[10.0,53.9,97.0,175.2,242.7,323.0,432.6,533.2,660.4]};
+  const LIFE_O=[4,16,18,18,17,17,25,23,38,32,30,26,20,13,15,16,15,12,15,16,14,17,16,15,11,14,10,12,11,7,7,6,8,6];
+  const LIFE_E=Array(25).fill(null).concat([2,5,6,5,10,12,11,11,12]);
+  const MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const LIFE_L=LIFE_O.map((_,i)=>String(i+1));
+  const AI_O=[0,1,1,8,26,12,24,46,72,61,66,83],AI_E=[null,null,null,100,95,87,85,89,94,100,100,99];
+  const months=Array.from({length:10},(_,i)=>String(i+1));
+  const kfmt=v=>Math.round(v)+'k';
+  const PR_O=[0,4,4,6,13,26,72,29,59,27,52,44,73,41,58,45,77,32,108,72,89,59,108,37,109,43,69,88,93,64,60,116,120,156,142,331,202,229,114,140,135,101,100];
+  const PR_E=[7,5,16,31,26,34,14,1,37,142,95,107,96,77,112,167,122,99,82,112,113,108,288,44,83,235,184,187,134,178,150,203,200,240,255,204].concat(Array(7).fill(null));
+  const REV_O=[[11,0],[142,61],[214,75],[219,71],[351,67],[349,74],[308,68],[506,74],[918,69],[561,83]];
+  const REV_E=[[9,0,0],[86,16,17],[180,39,49],[415,28,97],[560,44,100],[641,41,95],[618,42,100],[726,48,96],[958,71,96]];
+
+  function revChart(){
+    const host=document.getElementById('c-rev'),fig=host.closest('figure');host.innerHTML='';
+    const W=Math.max(280,host.clientWidth),H=240,m={l:40,r:8,t:12,b:30},iw=W-m.l-m.r,ih=H-m.t-m.b;
+    const svg=el('svg',{class:'chart',width:W,height:H,viewBox:`0 0 ${W} ${H}`},host);
+    const y=v=>m.t+ih-v/100*ih,n=10,slot=iw/n,bw=Math.min(22,slot*.36);
+    for(let v=0;v<=100;v+=25){el('line',{x1:m.l,x2:m.l+iw,y1:y(v),y2:y(v),class:v?'grid':'axis'},svg);txt(svg,v+'%',{x:m.l-8,y:y(v)+4,'text-anchor':'end'})}
+    const df=el('defs',{},svg),pt=el('pattern',{id:'hatch-rv',width:6,height:6,patternUnits:'userSpaceOnUse',patternTransform:'rotate(45)',class:'hatch-e'},df);el('rect',{width:6,height:6,class:'hatch-bg-e'},pt);el('line',{x1:0,y1:0,x2:0,y2:6},pt);
+    const tip=tipFor(fig);
+    for(let i=0;i<n;i++){const cx=m.l+i*slot+slot/2;txt(svg,i+1,{x:cx,y:H-10,'text-anchor':'middle'});
+      [[REV_O[i],'o',-1],[REV_E[i],'e',1]].forEach(([d,k,side])=>{if(!d)return;const x0=cx+(side<0?-bw-1:1);
+        el('rect',{x:x0,y:y(d[1]),width:bw,height:Math.max(y(0)-y(d[1]),1),rx:2,class:'b-'+k},svg);
+        if(d[2]>d[1])el('rect',{x:x0,y:y(d[2]),width:bw,height:Math.max(y(d[1])-y(d[2])-1,1),rx:2,fill:'url(#hatch-rv)'},svg)});
+      const hit=el('rect',{x:m.l+i*slot,y:m.t,width:slot,height:ih,class:'hit'},svg);
+      hit.addEventListener('mousemove',ev=>{const o=REV_O[i],e=REV_E[i];tip.innerHTML=`<b>Build month ${i+1}</b><br>${SW('o')}${A_NAME} · ${o[1]}% of ${o[0]} PRs`+(e?`<br>${SW('e')}${B_NAME} · person ${e[1]}% · person or AI ${e[2]}% of ${e[0]} PRs`:`<br>${B_NAME} · launched by now`);tip.style.opacity=1;
+        const R2=svg.getBoundingClientRect();placeTip(tip,fig,host,ev.clientX-R2.left,y(100))});
+      hit.addEventListener('mouseleave',()=>tip.style.opacity=0)}
+  }
+
+  const draw=()=>{revChart();lineChart('c-heads','heads',40,10,{peak:true});lineChart('c-pm','pm',220,50,{area:true});codeChart();featChart();
+    const gcfg=(id,d)=>multiLine(id,{labels:months,yMax:700,yStep:100,yFmt:v=>v?v+'k':'0',vFmt:kfmt,tFmt:v=>Math.round(v*1000).toLocaleString('en-US')+' lines',tipHead:i=>'End of month '+(i+1),
+      series:[{name:A_NAME,k:'o',vals:d.o,dy:id==='c-gt'?-6:0},{name:B_NAME,k:'e',vals:d.e}]});
+    gcfg('c-gp',GP);gcfg('c-gt',GT);
+    multiLine('c-prs',{labels:PR_O.map((_,i)=>String(i+1)),yMax:350,yStep:50,h:280,tickAt:i=>i===0||(i+1)%5===0,tipHead:i=>'Week '+(i+1),vFmt:v=>v,tFmt:v=>v+' PRs',
+      series:[{name:A_NAME,k:'o',vals:PR_O},{name:B_NAME,k:'e',vals:PR_E,dy:-16}]});
+    multiLine('c-life',{labels:LIFE_L,yMax:40,yStep:10,h:300,tickMax:12,tickAt:i=>i===0||(i+1)%6===0,tipHead:i=>'Month '+(i+1),
+      shade:[{from:0,to:10,t:'Conventional build'}],vlines:[{i:10,t:'Conventional launch'},{i:25,t:'AI build starts'}],
+      series:[{name:A_NAME,k:'o',vals:LIFE_O,dy:-4},{name:B_NAME,k:'e',vals:LIFE_E}]});
+    multiLine('c-ai',{labels:MN.map(m=>m+" '26"),yMax:100,yStep:25,h:260,yFmt:v=>v+'%',vFmt:v=>v+'%',
+      series:[{name:A_NAME,k:'o',vals:AI_O,dy:10},{name:B_NAME,k:'e',vals:AI_E,dy:-8}]});
+  };
+
+  (function(){const fill=(id,cls,parts)=>{const c=document.getElementById(id);c.classList.add(cls);parts.forEach(([k,n])=>{for(let i=0;i<n;i++){const d=document.createElement('i');d.className=k;c.appendChild(d)}})};
+    fill('dw-o','o',[['k2',1],['k3',4]]);fill('dw-e','e',[['k1',370],['k2',225],['k3',3]]);})();
+  (function(){const links=[...document.querySelectorAll('.jump a')],map=new Map(links.map(a=>[a.getAttribute('href').slice(1),a]));
+    const bar=document.querySelector('.jump ul');let cur=null;
+    const set=id=>{if(id===cur)return;cur=id;links.forEach(a=>a.removeAttribute('aria-current'));const a=map.get(id);if(a){a.setAttribute('aria-current','true');bar.scrollTo({left:a.offsetLeft-bar.clientWidth/2+a.clientWidth/2,behavior:'auto'})}};
+    const io=new IntersectionObserver(es=>{const vis=es.filter(e=>e.isIntersecting).sort((a,b)=>a.boundingClientRect.top-b.boundingClientRect.top);if(vis[0])set(vis[0].target.id)},{rootMargin:'-80px 0px -60% 0px'});
+    map.forEach((_,id)=>{const sec=document.getElementById(id);if(sec)io.observe(sec)});
+  })();
+  const dots=(id,n,core)=>{const c=document.getElementById(id);for(let i=0;i<n;i++){const d=document.createElement('span');d.className='dot'+(i<core?' core':'');c.appendChild(d)}};
+  dots('d-o',53,16);dots('d-e',14,4);
+  const waffle=(id,n,est)=>{const c=document.getElementById(id);for(let i=0;i<n;i++){const d=document.createElement('i');if(i>=n-est)d.className='est';c.appendChild(d)}};
+  waffle('w-o',209,0);waffle('w-e',74,0);
+  draw();
+  let raf;const ro=new ResizeObserver(()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(draw)});
+  ['c-heads','c-pm','c-code','c-feat','c-gp','c-gt','c-life','c-ai','c-prs','c-rev'].forEach(id=>ro.observe(document.getElementById(id).parentElement));
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(draw);
+})();
+</script>
+</body>
+</html>
