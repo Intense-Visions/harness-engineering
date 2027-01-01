@@ -12,4 +12,4 @@ This happened because the quote that closes the pattern looked like the quote th
 
 Both detectors also keep looking past a value that is only a variable reference, so a literal assigned later on the same line is now reported.
 
-The review security floor no longer reports a quoted prefix plus one plain word of up to 20 letters, such as `'key-unavailable'` or `'API_UNAVAILABLE'`: that is an identifier, not a key. Values with mixed case or digits, and every `sk-` or `pk-` value, are still flagged.
+The review security floor no longer reports a quoted prefix plus one plain word of up to 20 letters, such as `'key-unavailable'` or `'API_UNAVAILABLE'`: that is nearly always an identifier. The cost is that a secret made of one plain word behind such a prefix is no longer reported by this check. Values with mixed case or digits, and every `sk-` or `pk-` value, are still flagged.

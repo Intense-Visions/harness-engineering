@@ -21,10 +21,9 @@ export const SECURITY_DESCRIPTOR: ReviewAgentDescriptor = {
 const EVAL_PATTERN = /\beval\s*\(|new\s+Function\s*\(/;
 
 /**
- * Patterns that indicate hardcoded secrets. Group 1 captures the candidate
- * secret VALUE so `detectHardcodedSecrets` can tell a literal from a
- * variable/expression reference (`$VAR`, `${{ secrets.X }}`) — see
- * `isReferenceOnlySecretValue`.
+ * Patterns that indicate hardcoded secrets: an assignment, then a prefixed key.
+ * A group captures the candidate VALUE so `embedsSecret` can tell a literal from
+ * a reference (`$VAR`, `${{ secrets.X }}`) or a plain word.
  */
 const SECRET_PATTERNS = [
   /(?:api[_-]?key|secret|password|token|private[_-]?key)\s*=\s*(?:"((?:\\.|[^"\\]){8,})|'((?:\\.|[^'\\]){8,}))/gi,

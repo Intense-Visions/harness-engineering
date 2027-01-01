@@ -3,6 +3,7 @@ import {
   isReferenceOnlySecretValue,
   extractQuotedSecretValue,
   QuoteTracker,
+  hasLiteralSecret,
   isHarmlessGrepPattern,
 } from '../../src/security/secret-reference';
 
@@ -45,12 +46,15 @@ describe('isHarmlessGrepPattern (capwell#3311)', () => {
     `grep '^API_KEY='|cut -d= -f2`,
     `grep '^API_KEY='; echo`,
     `grep '^API_KEY='&& echo`,
-    `grep '^API_KEY='>out`,
+    `grep '^API_KEY='>.env.bak`,
     `grep '^expo.app-API_KEY=' "apps/mobile/.env.production"`,
     `grep '^API_KEY=' "$ENV_FILE" \${DIR}/.env 2>/dev/null || exit 1`,
     `grep -m1 --only-matching '^API_KEY=' .env | tail -n 1 | tr -d '"'`,
     `if ! grep -q '^API_KEY=' .env; then exit 1; fi`,
     `grep '^API_KEY=' .env || echo ""`,
+    `grep -q '^API_KEY=' .env || echo "API_KEY=$API_KEY" >> .env`,
+    `grep '^API_KEY=' config.yml 2>/dev/null | cut -d : -f 2,3`,
+    `if [ -z "$X" ]; then grep '^API_KEY=' "$DIR/.env"; fi`,
     `if [ -f .env ]; then export KEY=$(grep '^API_KEY=' .env); fi`,
     `KEY=$(grep '^API_KEY=' .env 2>&1) && OTHER=$(egrep '^OTHER_KEY=' .env | cut -d= -f2-)`,
     `grep '^API_KEY=' .env | awk -F= '{print $2}'`,
@@ -86,6 +90,15 @@ describe('isHarmlessGrepPattern (capwell#3311)', () => {
     ['a second grep for a value', `grep '^API_KEY=' .env; grep 'API_KEY=hunter2x' .env`],
     ['an unquoted grep for a value', `grep '^API_KEY=' .env; grep API_KEY=hunter2x .env`],
     ['a comparison with a literal', `grep '^API_KEY=' .env; [ $KEY = hunter2x ]`],
+    ['a piped grep for a value', `grep '^API_KEY=' .env | cut -d= -f2 | grep -q hunter2x`],
+    ['an anchored unquoted grep', `grep '^API_KEY=' .env; grep -q ^API_KEY=hunter2x .env`],
+    ['a value joined to an option', `grep '^API_KEY=' .env; grep -eAPI_KEY=hunter2x .env`],
+    ['an awk variable', `grep '^API_KEY=' .env | awk -vk=hunter2x '{print $1}'`],
+    ['a string left open', `grep '^API_KEY=' .env; cat 'hunter2x`],
+    ['text joined to a positional', `grep '^API_KEY=' .env || echo "$1hunter2x"`],
+    ['a very long command', `grep '^API_KEY=' .env; echo ${'$AB '.repeat(80)}hunter2x`],
+    ['a command after backticks', "K=`grep '^API_KEY=' .env` mysql -phunter2x"],
+    ['a command in a comment', `grep '^API_KEY=' .env # cat .env`],
     ['text joined to the pattern', `grep '^API_KEY='hunter2x .env`],
     ['a comment', `grep '^API_KEY=' .env # hunter2`],
     ['an argument after a substitution', `run -e K=$(grep '^API_KEY=' .env) -e T=hunter2x app`],
@@ -172,5 +185,26 @@ describe('extractQuotedSecretValue', () => {
     const value = extractQuotedSecretValue('TOKEN="abc\\"def-sk-live-9999"');
     expect(value).toBe('abc\\"def-sk-live-9999');
     expect(isReferenceOnlySecretValue(value as string)).toBe(false);
+  });
+});
+
+describe('hasLiteralSecret', () => {
+  const assignment = /(?:api_key|token)\s*=\s*(['"])[^'"]{8,}\1/i;
+
+  it('reads positions from the whole line after a skipped match', () => {
+    const line = `CI_TOKEN="$OTHER_TOKEN"; K=$(grep '^API_KEY=' .env | cut -d= -f2)`;
+    expect(hasLiteralSecret(assignment, line)).toBe(false);
+    expect(hasLiteralSecret(assignment, `${line}; TOKEN="hunter2hunter2"`)).toBe(true);
+  });
+
+  it.each([
+    ['grep patterns', `grep '^API_KEY=' .env; `],
+    ['references', `API_KEY="$ABCDEFGHIJ"; `],
+    ['dotenv names', `grep '^API_KEY=' .env "${'.env'.repeat(50_000)}" `],
+  ])('stays fast on one long line of %s', (_label, part) => {
+    const line = part.repeat(Math.ceil(200_000 / part.length));
+    const start = performance.now();
+    hasLiteralSecret(assignment, line);
+    expect(performance.now() - start).toBeLessThan(2_000);
   });
 });

@@ -108,7 +108,7 @@ export function extractQuotedSecretValue(matchText: string): string | null {
 }
 
 /** A `$VAR` / `${VAR}` / `${{ … }}` reference. `${VAR:-default}` is not one: it can hold a literal. */
-const PLAIN_REFERENCE = /\$\{\{[^{}]*\}\}|\$\{\w+\}|\$\w+/g;
+const PLAIN_REFERENCE = /\$\{\{[^{}]*\}\}|\$\{\w+\}|\$(?:[a-z_]\w*|\d)/gi;
 
 /** An escaped character, or a quoted string (group 1: a double-quoted body). */
 const ESCAPE_OR_STRING = /\\.|"((?:\\.|[^"\\])*)"|'[^']*'/g;
@@ -126,23 +126,38 @@ const MAX_COMMAND = 300;
 const COMMAND_PREFIX =
   /^(?:(?:\*|\/\/|#|-)\s+)?(?:run:\s+)?(?:(?:!|if|elif|while|until|then|do|else)(?:\s+|$))*/;
 
-/** Commands that only read or stop. Quoted text in their arguments is not allowed (see `maskLine`). */
+/** Commands that only read, print or stop. Their arguments must be harmless too. */
 const READ_ONLY_COMMAND =
-  /^(?:(?:[ef]?grep|cut|head|tail|tr|sort|uniq|wc|cat|awk)(?:\s[^"]*)?|true|false|:|fi|done|continue|break|(?:exit|return)(?:\s+(?:\d{1,3}|\$+))?|\[\[?\s+(?:!\s+)?-[a-z]\s+[\w./$-]+\s+\]\]?)$/;
-
-/** An unquoted `NAME=value` argument: `grep API_KEY=<secret> .env`. */
-const ASSIGNMENT_ARGUMENT = /\s[a-z_]\w*=[^\s$]/i;
-
-/** An assignment or `echo` of references only, once `maskLine` has run: `X=$$$`. */
-const REFERENCES_ONLY =
-  /^(?:(?:(?:export|local|readonly)\s+)?[a-z_]\w*=|echo\b|printf\b)?[$\s>]*$/i;
+  /^(?:[ef]?grep|cut|head|tail|tr|sort|uniq|wc|cat|awk|echo|printf|true|false|:|fi|done|continue|break|exit|return|\[\[?)$/;
 
 /**
- * Quoted text that holds no value: empty, one character (`'='`), `^NAME=`, an awk
- * `{print $2}`, or a lowercase path to a dotenv file.
+ * An argument that holds no value, once `maskLine` has run. This lists what is
+ * harmless, because a secret can be any text: masked references (`$`) and escapes
+ * (`_`), a short number or range, an option (`-f2-`, `-d=`, `--max-count=1`), a redirect,
+ * or a `[ … ]` operator. Files are `isFilePath`.
  */
-const EMPTY_STRING_BODY =
-  /^(?:\\?.|\^[\w.-]*[=:]|\{\s*print \$\d+;?\s*\}|[a-z./_-]*\.env(?:\.[a-z]+)*)?$/;
+const HARMLESS_ARGUMENT =
+  /^(?:\$+|__|[:,]|\d{1,3}(?:[,-]\d{0,3})?|-[a-z]{1,3}[=:,]?[\d,-]{0,8}|--[a-z-]{1,30}(?:=\d{1,3})?|\d?>&\d|\d?>>?|&>|<|!?==?|!|\]\]?)$/i;
+
+/** A lowercase path to a dotenv or config file, or `/dev/null`, perhaps after a redirect. */
+const FILE_PATH =
+  /^(?:\$*(?:\d?>>?|&>|<))?(?:\/dev\/null|[$a-z./_-]*\.(?:env(?:\.[a-z]+)*|ya?ml|json|toml|ini|conf|properties|txt))$/;
+
+/** `FILE_PATH` can backtrack, so longer text is not tried. */
+const MAX_PATH = 100;
+
+function isFilePath(text: string): boolean {
+  return text.length <= MAX_PATH && FILE_PATH.test(text);
+}
+
+/** An assignment of references only, once `maskLine` has run: `X=$$$`. */
+const REFERENCE_ASSIGNMENT = /^(?:(?:export|local|readonly)\s+)?[a-z_]\w*=\$*$/i;
+
+/** Quoted text that holds no value: empty, one character (`'='`), `^NAME=`, or an awk `{print $2}`. */
+const EMPTY_STRING_BODY = /^(?:\\?.|\^[\w.-]*[=:]|\{\s*print \$\d+;?\s*\})?$/;
+
+/** What may stand beside the references in a double-quoted string: `"API_KEY=$API_KEY"`. */
+const REFERENCE_LABEL = /^\s*(?:[A-Z][A-Z_]*=)?\s*$/;
 
 /**
  * Replaces, at equal length, each reference (and each quoted string that holds
@@ -157,7 +172,11 @@ function maskLine(text: string): string {
       const holdsNoValue =
         EMPTY_STRING_BODY.test(s.slice(1, -1)) ||
         // Single quotes do not expand, so `'Tr$ecret'` is a literal.
-        doubleQuoted?.replace(PLAIN_REFERENCE, '').trim() === '';
+        isFilePath(
+          doubleQuoted?.replace(PLAIN_REFERENCE, '$') ?? s.slice(1, -1).replace('$', '\\')
+        ) ||
+        (doubleQuoted !== undefined &&
+          REFERENCE_LABEL.test(doubleQuoted.replace(PLAIN_REFERENCE, '')));
       return fill(s, holdsNoValue ? '$' : '"');
     })
     .replace(PLAIN_REFERENCE, (s) => fill(s, '$'));
@@ -169,8 +188,12 @@ function isHarmlessCommand(separator: string, rest: string): boolean {
   // After `)` come the remaining arguments of the outer command, not a command.
   if (separator === ')') return /^[$\s]*$/.test(rest);
   const command = rest.trim().replace(COMMAND_PREFIX, '');
-  if (REFERENCES_ONLY.test(command)) return true;
-  return READ_ONLY_COMMAND.test(command) && !ASSIGNMENT_ARGUMENT.test(command);
+  if (command === '' || REFERENCE_ASSIGNMENT.test(command)) return true;
+  const [name = '', ...args] = command.split(/\s+/);
+  return (
+    (READ_ONLY_COMMAND.test(name) || /^\$+$/.test(name)) &&
+    args.every((arg) => HARMLESS_ARGUMENT.test(arg) || isFilePath(arg))
+  );
 }
 
 /** A string still open at some index: its quote character and where it opened. */
@@ -292,11 +315,15 @@ export function hasLiteralSecret(
   valueOf: (match: RegExpExecArray) => string | null = (m) => extractQuotedSecretValue(m[0])
 ): boolean {
   const tracker = new QuoteTracker(text);
+  let search = pattern;
   for (let from = 0; from < text.length; ) {
-    pattern.lastIndex = 0;
-    const m = pattern.exec(text.slice(from));
+    search.lastIndex = from;
+    const m = search.exec(text);
     if (!m) return false;
-    const at = from + m.index;
+    // Only a global pattern resumes at `lastIndex`. Slicing the text instead
+    // would be quadratic, and would move `^` and `\b`.
+    if (!search.global) search = new RegExp(pattern.source, `${pattern.flags}g`);
+    const at = m.index;
     const opener = VALUE_OPENER.exec(m[0]);
     const quoteIndex = opener ? at + opener.index + opener[0].length - 1 : -1;
     if (quoteIndex >= 0 && isHarmlessGrepPattern(tracker, at, quoteIndex)) {
