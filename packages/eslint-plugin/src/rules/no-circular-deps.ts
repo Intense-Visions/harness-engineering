@@ -1,107 +1,26 @@
 // src/rules/no-circular-deps.ts
 import { ESLintUtils, type TSESTree } from '@typescript-eslint/utils';
 import * as path from 'path';
+import { findImportCycle, resolveImport, toPosix } from '../utils/import-graph';
 
 const createRule = ESLintUtils.RuleCreator(
   (name) => `https://github.com/harness-engineering/eslint-plugin/blob/main/docs/rules/${name}.md`
 );
 
-// Module-level import graph (persists per lint run)
-const importGraph = new Map<string, Set<string>>();
-
-/**
- * Clear the import graph (for testing)
- */
-export function clearImportGraph(): void {
-  importGraph.clear();
-}
-
-/**
- * Add an edge to the import graph (exported for testing)
- */
-export function addEdge(from: string, to: string): void {
-  if (!importGraph.has(from)) {
-    importGraph.set(from, new Set());
-  }
-  importGraph.get(from)!.add(to);
-}
-
-/**
- * Check if adding edge from -> to creates a cycle
- * Returns the cycle path if found, null otherwise
- * Exported for testing
- */
-export function detectCycle(from: string, to: string): string[] | null {
-  // DFS from 'to' back to 'from'
-  const visited = new Set<string>();
-  const cyclePath: string[] = [to];
-
-  function dfs(current: string): boolean {
-    if (current === from) {
-      return true; // Found cycle
-    }
-    if (visited.has(current)) {
-      return false;
-    }
-    visited.add(current);
-
-    const deps = importGraph.get(current);
-    if (deps) {
-      for (const dep of deps) {
-        cyclePath.push(dep);
-        if (dfs(dep)) {
-          return true;
-        }
-        cyclePath.pop();
-      }
-    }
-    return false;
-  }
-
-  if (dfs(to)) {
-    return [from, ...cyclePath];
-  }
-  return null;
-}
-
-/**
- * Normalize file path to project-relative
- */
-function normalizePath(filePath: string): string {
-  // Normalize separators to forward slash for cross-platform consistency
-  const normalized = filePath.replace(/\\/g, '/');
-  // Extract path from /project/src/... or similar
-  const srcIndex = normalized.indexOf('/src/'); // eslint-disable-line @harness-engineering/no-hardcoded-path-separator -- platform-safe
-  if (srcIndex !== -1) {
-    return normalized.slice(srcIndex + 1);
-  }
-  return path.basename(filePath);
-}
-
 type MessageIds = 'circularDep';
-type RuleContext = Parameters<ReturnType<typeof createRule<[], MessageIds>>['create']>[0];
 
-function checkImportDeclaration(
-  node: TSESTree.ImportDeclaration,
-  context: RuleContext,
-  currentFile: string
-): void {
-  const importPath = node.source.value;
-  if (!importPath.startsWith('.')) {
-    return;
-  }
-  const importingDir = path.dirname(context.filename);
-  const resolvedPath = path.resolve(importingDir, importPath);
-  const normalizedImport = normalizePath(resolvedPath);
-  const cycle = detectCycle(currentFile, normalizedImport);
-  if (cycle) {
-    context.report({
-      node,
-      messageId: 'circularDep',
-      data: { cycle: cycle.map((f) => path.basename(f)).join(' → ') },
-    });
-  }
-  addEdge(currentFile, normalizedImport);
+/** `import { type A, type B } from './x'` is erased, like `import type`. */
+function isErasedImport(node: TSESTree.ImportDeclaration): boolean {
+  if (node.importKind === 'type') return true;
+  return (
+    node.specifiers.length > 0 &&
+    node.specifiers.every((s) => s.type === 'ImportSpecifier' && s.importKind === 'type')
+  );
+}
+
+function isErasedExport(node: TSESTree.ExportNamedDeclaration): boolean {
+  if (node.exportKind === 'type') return true;
+  return node.specifiers.length > 0 && node.specifiers.every((s) => s.exportKind === 'type');
 }
 
 export default createRule<[], MessageIds>({
@@ -118,10 +37,32 @@ export default createRule<[], MessageIds>({
   },
   defaultOptions: [],
   create(context) {
-    const currentFile = normalizePath(context.filename);
+    if (!path.isAbsolute(context.filename)) return {}; // text linted without a file name
+    const currentFile = toPosix(context.filename);
+
+    function check(node: TSESTree.Node, source: TSESTree.Node | null): void {
+      if (source?.type !== 'Literal' || typeof source.value !== 'string') return;
+      const target = resolveImport(source.value, context.filename);
+      const cycle = target && findImportCycle(currentFile, target);
+      if (!cycle) return;
+      const names = cycle.map((file) => path.relative(context.cwd, file).replaceAll('\\', '/'));
+      context.report({ node, messageId: 'circularDep', data: { cycle: names.join(' → ') } });
+    }
+
     return {
-      ImportDeclaration(node: TSESTree.ImportDeclaration) {
-        checkImportDeclaration(node, context, currentFile);
+      ImportDeclaration(node) {
+        if (!isErasedImport(node)) check(node, node.source);
+      },
+      ExportNamedDeclaration(node) {
+        if (!isErasedExport(node)) check(node, node.source);
+      },
+      ExportAllDeclaration(node) {
+        if (node.exportKind !== 'type') check(node, node.source);
+      },
+      TSImportEqualsDeclaration(node) {
+        const reference = node.moduleReference;
+        if (node.importKind === 'type' || reference.type !== 'TSExternalModuleReference') return;
+        check(node, reference.expression);
       },
     };
   },

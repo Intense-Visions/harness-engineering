@@ -1,0 +1,140 @@
+// tests/integration/no-circular-deps.test.ts
+//
+// The rule against real files, through the real engine. Nothing here touches
+// the rule's internal state: a test that seeds the graph passes on a rule that
+// cannot build one.
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  createEngine,
+  createWorkspace,
+  messagesByFile,
+  removeWorkspace,
+  type Files,
+} from '../helpers/lint-workspace';
+
+const WORKSPACE: Files = {
+  'pnpm-workspace.yaml': "packages:\n  - 'packages/*'\n",
+  'packages/a/package.json': JSON.stringify({ name: '@fixture/a', main: './dist/index.js' }),
+  'packages/b/package.json': JSON.stringify({ name: '@fixture/b', main: './dist/index.js' }),
+};
+
+let root: string;
+
+async function lint(files: Files): Promise<Record<string, string[]>> {
+  root = createWorkspace({ ...WORKSPACE, ...files });
+  const engine = createEngine(root, { '@harness-engineering/no-circular-deps': 'error' });
+  return messagesByFile(root, await engine.lintFiles(['.']));
+}
+
+const cycle = (...files: string[]): string => `Circular dependency detected: ${files.join(' → ')}`;
+
+afterEach(() => {
+  removeWorkspace(root);
+});
+
+describe('no-circular-deps through the ESLint engine', () => {
+  it('reports a cycle between workspace packages in both files', async () => {
+    const a = 'packages/a/src/index.ts';
+    const b = 'packages/b/src/index.ts';
+    const messages = await lint({
+      [a]: "import { b } from '@fixture/b';\nexport const a = () => b;\n",
+      [b]: "import { a } from '@fixture/a';\nexport const b = () => a;\n",
+    });
+    expect(messages).toEqual({ [a]: [cycle(a, b, a)], [b]: [cycle(b, a, b)] });
+  });
+
+  it.each([
+    ['extensionless', './y', './x', 'y.ts'],
+    ['.js', './y.js', './x.js', 'y.ts'],
+    ['.ts', './y.ts', './x.ts', 'y.ts'],
+    ['directory index', './y', '../x', 'y/index.ts'],
+    ['trailing slash', './y/', '../x', 'y/index.ts'],
+  ])('reports a cycle through %s specifiers', async (_name, toY, toX, yFile) => {
+    const x = 'packages/a/src/x.ts';
+    const y = `packages/a/src/${yFile}`;
+    const messages = await lint({
+      [x]: `import { y } from '${toY}';\nexport const x = () => y;\n`,
+      [y]: `import { x } from '${toX}';\nexport const y = () => x;\n`,
+    });
+    expect(messages).toEqual({ [x]: [cycle(x, y, x)], [y]: [cycle(y, x, y)] });
+  });
+
+  it.each([
+    ['export *', "export * from './y';\n"],
+    ['export * as', "export * as y from './y';\n"],
+    ['export { }', "export { y } from './y';\n"],
+    ['side-effect import', "import './y';\n"],
+    ['import = require', "import y = require('./y');\nexport { y };\n"],
+    ['a list with one value', "import { type T, y } from './y';\nexport const z: T = y;\n"],
+  ])('reports a cycle closed by %s', async (_name, statement) => {
+    const x = 'packages/a/src/x.ts';
+    const y = 'packages/a/src/y.ts';
+    const messages = await lint({
+      [x]: statement,
+      [y]: "import * as x from './x';\nexport type T = number;\nexport const y = Object.keys(x).length;\n",
+    });
+    expect(messages).toEqual({ [x]: [cycle(x, y, x)], [y]: [cycle(y, x, y)] });
+  });
+
+  it('reports the shortest cycle and nothing on an import that leads out of it', async () => {
+    const file = (name: string) => `packages/a/src/${name}.ts`;
+    const messages = await lint({
+      [file('a')]: "import './b';\nimport './leaf';\n",
+      [file('b')]: "import './c';\n",
+      [file('c')]: "import './d';\nimport './a';\n",
+      [file('d')]: "import './a';\n",
+      [file('leaf')]: 'export {};\n',
+      [file('outside')]: "import './a';\n",
+    });
+    expect(messages).toEqual({
+      [file('a')]: [cycle(file('a'), file('b'), file('c'), file('a'))],
+      [file('b')]: [cycle(file('b'), file('c'), file('a'), file('b'))],
+      [file('c')]: [
+        cycle(file('c'), file('d'), file('a'), file('b'), file('c')),
+        cycle(file('c'), file('a'), file('b'), file('c')),
+      ],
+      [file('d')]: [cycle(file('d'), file('a'), file('b'), file('c'), file('d'))],
+      [file('leaf')]: [],
+      [file('outside')]: [],
+    });
+  });
+
+  it('reports a file that imports itself', async () => {
+    const x = 'packages/a/src/x.ts';
+    expect(await lint({ [x]: "import './x';\n" })).toEqual({ [x]: [cycle(x, x)] });
+  });
+
+  it('keeps files at the same path in two packages apart', async () => {
+    const messages = await lint({
+      'packages/a/src/index.ts': "import { u } from './util';\nexport const a = u;\n",
+      'packages/a/src/util.ts': "export { b as u } from '@fixture/b';\n",
+      'packages/b/src/index.ts': "import { u } from './util';\nexport const b = u;\n",
+      'packages/b/src/util.ts': 'export const u = 1;\n',
+    });
+    expect(Object.keys(messages)).toHaveLength(4);
+    expect(Object.values(messages).flat()).toEqual([]);
+  });
+
+  it.each([
+    ['import type', "import type { Y } from './y';\nexport type X = Y;\n"],
+    ['a list of type specifiers', "import { type Y } from './y';\nexport type X = Y;\n"],
+    ['export type', "export type { Y as X } from './y';\n"],
+    ['export type *', "export type * from './y';\nexport type X = 1;\n"],
+    ['a re-export list of types', "export { type Y as X } from './y';\n"],
+  ])('ignores a cycle that %s closes', async (_name, statement) => {
+    const messages = await lint({
+      'packages/a/src/x.ts': statement,
+      'packages/a/src/y.ts': "import { X } from './x';\nexport type Y = X | 1;\n",
+    });
+    expect(messages).toEqual({ 'packages/a/src/x.ts': [], 'packages/a/src/y.ts': [] });
+  });
+
+  it('treats a missing target and an external package as no edge', async () => {
+    const x = 'packages/a/src/x.ts';
+    const messages = await lint({
+      [x]: "import './missing';\nimport 'node:fs';\nimport 'react';\nimport './data.json';\n",
+      'packages/a/src/data.json': '{}',
+    });
+    expect(messages).toEqual({ [x]: [] });
+  });
+});
