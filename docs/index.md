@@ -54,5 +54,6 @@ harness validate
 
 - [Read the Standard](/standard/) - Understand the principles
 - [Follow the Guides](/guides/) - Learn how to implement
+- [Read the Case Study: Built Twice](/case-studies/built-twice) - Same product built conventionally vs. with AI agents inside a harness-engineered repository
 - [Explore the API](/api/) - Technical reference
 - [Reference Index](/reference/source-map) - Map of source files
