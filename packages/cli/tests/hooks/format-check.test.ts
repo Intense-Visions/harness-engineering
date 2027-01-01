@@ -58,6 +58,32 @@ describe('runFormatCheck', () => {
     expect(result.name).toBe('Biome');
   });
 
+  it('passes only the edited file to Prettier', () => {
+    writeFileSync(join(cwd, '.prettierrc'), '{}');
+    mockExec.mockReturnValue('');
+    runFormatCheck({ tool_input: { file_path: 'a.ts' } }, cwd);
+    const args = mockExec.mock.calls[0]?.[1] as string[];
+    expect(args).toContain('--check');
+    expect(args.at(-1)).toBe('a.ts');
+  });
+
+  it('does not run Ruff on a file that is not Python', () => {
+    writeFileSync(join(cwd, 'ruff.toml'), '');
+    expect(detectFormatter(cwd)?.name).toBe('Ruff');
+    const result = runFormatCheck({ tool_input: { file_path: 'README.md' } }, cwd);
+    expect(result.status).toBe('clean');
+    expect(mockExec).not.toHaveBeenCalled();
+  });
+
+  it('says when long formatter output was cut', () => {
+    writeFileSync(join(cwd, 'biome.json'), '{}');
+    mockExec.mockImplementation(() => {
+      throw execError({ status: 1, out: 'x'.repeat(800) });
+    });
+    const result = runFormatCheck({ tool_input: { file_path: 'a.ts' } }, cwd);
+    expect(result.output).toContain('[cut at 500 of 800 characters]');
+  });
+
   it('classifies a non-zero exit with parseable output as violations', () => {
     writeFileSync(join(cwd, 'biome.json'), '{}');
     mockExec.mockImplementation(() => {

@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/intelligence/src/analysis-provider'
-sourceHash: '8991b3663754c8ee30fb2c2833bf090db8c2c1d9389f46d639ec689c9f116984'
+sourceHash: '08fc9e38d7e1294fce4281c48a5561811b6ae772342ac4fb019c4b4ac0f37202'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
