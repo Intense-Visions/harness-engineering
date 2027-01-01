@@ -168,11 +168,11 @@ describe('no-circular-deps through the ESLint engine', () => {
     expect(messages).toEqual({ [a]: [], [b]: [] });
   });
 
-  it('counts an empty list in a JavaScript file as an import', async () => {
+  it.each(['import', 'export'])('counts %s {} from in a JavaScript file', async (keyword) => {
     const x = 'packages/a/src/x.ts';
     const messages = await lint({
       [x]: "import './y';\n",
-      'packages/a/src/y.js': "import {} from './x';\n",
+      'packages/a/src/y.js': `${keyword} {} from './x';\n`,
     });
     expect(messages).toEqual({
       [x]: [cycle(x, 'packages/a/src/y.js', x)],
@@ -181,6 +181,11 @@ describe('no-circular-deps through the ESLint engine', () => {
   });
 
   it.each([
+    [
+      'import type = require',
+      'y.ts',
+      "import type x = require('./x');\nexport type Y = typeof x;\n",
+    ],
     ['import type in a JavaScript file', 'y.js', "import type { X } from './x';\n"],
     ['a declaration file', 'y.d.ts', "import './x';\nexport declare const y: 1;\n"],
   ])('ignores a cycle closed by %s', async (_name, file, code) => {
@@ -202,6 +207,26 @@ describe('no-circular-deps through the ESLint engine', () => {
     });
     expect(messages).toEqual({ [a]: [cycle(a, b, a)], [b]: [cycle(b, a, b)] });
   });
+
+  it('does nothing for text linted without a file name', async () => {
+    root = createWorkspace({});
+    const engine = createEngine(root, { '@harness-engineering/no-circular-deps': 'error' });
+    const [result] = await engine.lintText("import './x';\n");
+    expect(result?.messages).toEqual([]);
+  });
+
+  it.each(['ts', 'js'])(
+    'reads a .%s file with a comment the JSDoc scanner hangs on',
+    async (ext) => {
+      root = createWorkspace({
+        'x.ts': "import './y';\n",
+        [`y.${ext}`]: "/** @param x-*/\nimport './x';\n/**Section----*/\nexport const y = 1;\n",
+      });
+      const engine = createEngine(root, { '@harness-engineering/no-circular-deps': 'error' });
+      const messages = messagesByFile(root, await engine.lintFiles(['x.ts']));
+      expect(messages).toEqual({ 'x.ts': [cycle('x.ts', `y.${ext}`, 'x.ts')] });
+    }
+  );
 
   it('leaves the parser usable for the next file after one nested too deeply', async () => {
     let n = 0;

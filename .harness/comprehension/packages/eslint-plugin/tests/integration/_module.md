@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/eslint-plugin/tests/integration'
-sourceHash: 'b610a97f6312594f8e8132cef1812162c3f3613b607743e33a8b7b99558e26d4'
+sourceHash: '57f3268b4f646d56c37833765a63254c72693f7db947e3699749755a4b1cd99f'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent

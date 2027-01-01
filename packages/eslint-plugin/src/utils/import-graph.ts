@@ -95,6 +95,7 @@ function relativeCandidates(specifier: string, fromFile: string): string[] {
   return [
     ...(TS_TWINS[ext] ?? []).map((twin) => stem + twin),
     ...(SOURCE_EXTS.includes(ext) ? [base] : []),
+    ...(ext === '.js' ? [`${stem}.jsx`] : []),
     ...SOURCE_EXTS.map((sourceExt) => base + sourceExt),
     ...indexFiles,
   ];
@@ -179,8 +180,15 @@ function specifierOf(tsc: typeof ts, node: ts.Statement): string | null {
 
 /** Parse a file; `null` when it is nested too deeply for the parser's call stack. */
 function parseSource(tsc: typeof ts, filePath: string, text: string): ts.SourceFile | null {
+  // Imports need no JSDoc, and its scanner never returns from `/** @param x-*/`.
+  // Typed as always there, but missing before TypeScript 5.3.
+  const jsDocModes = tsc.JSDocParsingMode as typeof ts.JSDocParsingMode | undefined;
+  const options: ts.CreateSourceFileOptions = {
+    languageVersion: tsc.ScriptTarget.Latest,
+    ...(jsDocModes && { jsDocParsingMode: jsDocModes.ParseNone }),
+  };
   try {
-    return tsc.createSourceFile(filePath, text, tsc.ScriptTarget.Latest);
+    return tsc.createSourceFile(filePath, text, options);
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
     // The parser is shared with ESLint and clears its state only after a whole parse.
@@ -197,7 +205,8 @@ function parseSpecifiers(filePath: string, text: string): string[] {
   for (const statement of sourceFile.statements) {
     if (isErased(tsc, statement, isJavaScript(filePath))) continue;
     const specifier = specifierOf(tsc, statement);
-    if (specifier !== null) specifiers.add(specifier);
+    // A copy: the specifier is a slice that would keep the whole text in memory.
+    if (specifier !== null) specifiers.add(Buffer.from(specifier).toString());
   }
   return [...specifiers];
 }

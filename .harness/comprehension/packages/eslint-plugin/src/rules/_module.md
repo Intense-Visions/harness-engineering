@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/eslint-plugin/src/rules'
-sourceHash: 'e8e51efc4ea70306d78171c66bc2012b9529c92d7a44e046228cc16c7cf11b1a'
+sourceHash: 'cc3a5f004e2317b4e48871b7f2be9387611d4f893f809d370b517e1df9cfe254'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent

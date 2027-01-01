@@ -191,15 +191,15 @@ import { SharedType } from './types'; // No cycle — depends on a shared module
 - Cycles between packages when `pnpm-workspace.yaml` is not valid YAML, because no members are known, or through a member directory that is a symbolic link.
 - Files that are not TypeScript or JavaScript (`.vue`, `.svelte`), and a directory import that relies on the directory's own `package.json`: they are not followed.
 - `tsconfig` `paths` aliases, `package.json` `imports` (`#name`), dynamic `import()` and `require()` calls: they are not followed.
-- Workspace packages whose source is in `lib/`, `build/` or `out/`: those directories count as build output, and only their `src/` counterpart is followed.
+- Workspace packages whose source is in `lib/`, `build/` or `out/`: those directories count as build output, and only their `src/` counterpart is followed. Output in any other directory (`esm/`) is not mapped back to `src/`, so the output file itself is followed.
 - Cycles through a file that cannot be read, is larger than 10 MB, or is nested too deeply for the TypeScript parser: such a file counts as having no imports.
 
 **Notes:**
 
-- The name of a workspace package is always followed to its source in the workspace, even when a package depends on a published version of it.
+- The name of a workspace package is followed to its source in the workspace, even when a package depends on a published version of it. A name that is also a Node module (`events`) stands for the Node module.
 - A value import that is used only as a type is reported, because the rule has no type information. Write `import type` to say that the module is not loaded.
 - Each import on a cycle is searched on its own to word its message. The cost grows with the square of the number of files that are tied together in one cycle: a few hundred files add well under a second, but 5,000 generated files with five imports each added about 20 seconds.
-- The rule needs the `typescript` peer dependency. If it cannot be loaded, the lint fails with an error that says so.
+- The rule needs the `typescript` peer dependency. If it cannot be loaded, the lint fails with an error that says so. With TypeScript 5.3 or later the rule skips JSDoc; earlier versions may not return from a malformed comment such as `/** @param x-*/`.
 - In an editor, a cycle fixed in another file can still be reported, and a new one missed, for a short time: usually five seconds, longer on a project that is slow to read.
 - ESLint's `--cache` keeps a file's old result when only the other half of a cycle changes. The edited file is always linted again, so a new cycle is still reported.
 

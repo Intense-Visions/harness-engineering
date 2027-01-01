@@ -105,3 +105,4 @@ misdirection was the most expensive part of the investigation.
 - [skill:harness-execution] [outcome:gotcha] TypeScript's parser keeps state in the module. Catching a `RangeError` from `createSourceFile` leaves it dirty, and `@typescript-eslint/parser` shares the instance, so the next valid file can get a false parsing error. Parse an empty source after the catch.
 - [skill:harness-execution] [outcome:gotcha] Key a graph of files by real path. Two directory links to a parent give one file exponentially many lexical paths.
 - [skill:harness-execution] [outcome:decision] A hand-written reader for "the one YAML key we need" cost three review rounds. Use the `yaml` package, which the repository already ships.
+- [skill:harness-autopilot] [outcome:gotcha] TypeScript 5.9 never returns from `createSourceFile` on a comment such as `/** @param x-*/`. Pass `jsDocParsingMode: ParseNone` (TypeScript 5.3 and later) when the syntax tree is only read for imports.
