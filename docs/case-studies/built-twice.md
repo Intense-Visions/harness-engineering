@@ -28,9 +28,9 @@ A consumer engagement platform in a regulated industry was built in 2024 by a co
 
 - **The same product for a third of the effort** — The AI build took 74 engineer-months against the conventional build's 209, with 14 people committing code instead of 53. Both builds took about nine months.
 - **More software, and far more of it tested** — At launch the AI build has 1.7× the product code and 15× the test code. Each person merged more than three times as many pull requests a month.
-- **AI wrote the code** — 95% of the AI build's commits are marked as AI-written, and 100% in its last three months. None of the conventional build's commits are.
+- **AI wrote the code** — 95% of the AI build's commits are marked as AI-written, and 99% in its last three months. None of the conventional build's commits are.
 
-**Where the conventional build did better:** 72% of its pull requests had a person's review, against 48% for the AI build. Counting the AI build's automatic AI review, which ran on almost every PR from its third month, 93% of its PRs were reviewed by a person or AI.
+**Where the conventional build did better:** 72% of its pull requests had a person's review, against 48% for the AI build. Counting the AI build's automatic AI review, which started in its third month and covered about 95% of PRs from its fourth, 93% of its PRs were reviewed by a person or AI.
 
 **Not settled yet:** cost in dollars and AI spend, client implementation effort, security audits, and quality after launch. See [Six Gaps the Git History Can't Close](#six-gaps-the-git-history-cant-close).
 
@@ -73,7 +73,7 @@ Each build runs from its first commit to its launch date. A person-month is one 
 The AI build's repository was set up for agents. Instructions, workflows and checks lived in the repository, so each agent session started from the same map and ran into the same checks.
 
 - **A spec and plan per change** — Each change carried its own spec and plan in the repository. These make up about 3.7M of the AI build's 6.0M words of documentation, and they are why that number is so large.
-- **An AI review gate on every PR** — From month 3, an AI reviewer read every pull request's full diff in CI and could block the merge. It made up most of the gap in human review: 93% of PRs were reviewed by a person or AI.
+- **An AI review gate in CI** — Added in month 3, an AI reviewer read each pull request's full diff and could block the merge. From month 4 it covered about 95% of PRs. It made up most of the gap in human review: 93% of PRs were reviewed by a person or AI.
 - **Guardrails as lint rules** — Six repository lint rules block regulated personal data from reaching logs, storage, telemetry, content schemas and raw queries. Agents hit them in their own lint runs and again in CI, so violations show up before review.
 - **Tests written alongside features** — Tests grew with the product from the first month, reaching 1.19 lines of test per line of product code, against 0.13 for the conventional build.
 - **Security checks built in** — Secret scanning before each commit and in CI, dependency audits, automatic dependency updates and static analysis. No real secret was committed during the build.
@@ -170,7 +170,7 @@ Thousands of non-blank lines at the end of each month, from the code as committe
 
 The AI build merged about 117 pull requests a week against 83, with a team a third the size. That is more than three times the merged PRs per person-month. Its PRs were also larger: a median of 172 changed lines against 51. The conventional build peaked at 331 merged PRs in week 36 (the push before launch); the AI build peaked at 288 in week 23 and ended at 204 in week 36.
 
-The conventional team reviewed more of what it merged by hand: 72% of PRs against 48%. But from month 3 every AI-build PR also went through an AI review gate, so 93% of its PRs were reviewed by a person or AI, and about 97% from month 4.
+The conventional team reviewed more of what it merged by hand: 72% of PRs against 48%. But the AI build added an AI review gate in month 3, and it covered about 95% of PRs from month 4, so 93% of its PRs were reviewed by a person or AI, and about 97% from month 4.
 
 ### Share of merged pull requests reviewed
 

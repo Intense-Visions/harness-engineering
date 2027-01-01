@@ -333,9 +333,9 @@ table.checks td{font-size:var(--s-sm);color:var(--ink-2)}
     <div class="card takeaways">
       <div class="tk"><b>The same product for a third of the effort</b><p>The AI build took 74 engineer-months against the conventional build's 209, with 14 people committing code instead of 53. Both builds took about nine months.</p><a href="#team">Team size</a></div>
       <div class="tk"><b>More software, and far more of it tested</b><p>At launch the AI build has 1.7× the product code and 15× the test code. Each person merged more than three times as many pull requests a month.</p><a href="#ledger">The ledger</a></div>
-      <div class="tk"><b>AI wrote the code</b><p>95% of the AI build's commits are marked as AI-written, and 100% in its last three months. None of the conventional build's commits are.</p><a href="#method">How AI is counted</a></div>
+      <div class="tk"><b>AI wrote the code</b><p>95% of the AI build's commits are marked as AI-written, and 99% in its last three months. None of the conventional build's commits are.</p><a href="#method">How AI is counted</a></div>
     </div>
-    <p class="unsettled"><b>Where the conventional build did better:</b> 72% of its pull requests had a person's review, against 48% for the AI build. Counting the AI build's automatic AI review, which ran on almost every PR from its third month, 93% of its PRs were reviewed by a person or AI. <b>Not settled yet:</b> cost in dollars and AI spend, client implementation effort, security audits, and quality after launch. <a href="#gaps">See the gaps</a>.</p>
+    <p class="unsettled"><b>Where the conventional build did better:</b> 72% of its pull requests had a person's review, against 48% for the AI build. Counting the AI build's automatic AI review, which started in its third month and covered about 95% of PRs from its fourth, 93% of its PRs were reviewed by a person or AI. <b>Not settled yet:</b> cost in dollars and AI spend, client implementation effort, security audits, and quality after launch. <a href="#gaps">See the gaps</a>.</p>
     <p class="unsettled"><b>Role &amp; attribution:</b> This product was not built by Intense Visions as a client project—it was built by an enterprise engineering team using the open-source Harness Engineering toolkit. Intense Visions founder and Harness Engineering creator Chad Warner participated on the AI-build team and contributed 52% of its weighted engineering work (63% of code still in use at launch, 57% of pull requests authored, 27% of pull request reviews, and 47% of commits, weighted 40/25/20/15 across those four measures).</p>
   </section>
 
@@ -389,7 +389,7 @@ table.checks td{font-size:var(--s-sm);color:var(--ink-2)}
     </div>
     <div class="harness">
       <div class="card gap"><b>A spec and plan per change</b><p>Each change carried its own spec and plan in the repository. These make up about 3.7M of the AI build's 6.0M words of documentation, and they are why that number is so large.</p></div>
-      <div class="card gap"><b>An AI review gate on every PR</b><p>From month 3, an AI reviewer read every pull request's full diff in CI and could block the merge. It made up most of the gap in human review: 93% of PRs were reviewed by a person or AI.</p></div>
+      <div class="card gap"><b>An AI review gate in CI</b><p>Added in month 3, an AI reviewer read each pull request's full diff and could block the merge. From month 4 it covered about 95% of PRs. It made up most of the gap in human review: 93% of PRs were reviewed by a person or AI.</p></div>
       <div class="card gap"><b>Guardrails as lint rules</b><p>Six repository lint rules block regulated personal data from reaching logs, storage, telemetry, content schemas and raw queries. Agents hit them in their own lint runs and again in CI, so violations show up before review.</p></div>
       <div class="card gap"><b>Tests written alongside features</b><p>Tests grew with the product from the first month, reaching 1.19 lines of test per line of product code, against 0.13 for the conventional build.</p></div>
       <div class="card gap"><b>Security checks built in</b><p>Secret scanning before each commit and in CI, dependency audits, automatic dependency updates and static analysis. No real secret was committed during the build.</p></div>
@@ -499,7 +499,7 @@ table.checks td{font-size:var(--s-sm);color:var(--ink-2)}
     <div class="sec-head">
       <div class="eyebrow">How work flowed</div>
       <h2>More pull requests per week, from a third of the people</h2>
-      <p>The AI build merged about 117 pull requests a week against 83, with a team a third the size. That is more than three times the merged PRs per person-month. Its PRs were also larger: a median of 172 changed lines against 51. The conventional team reviewed more of what it merged by hand: 72% of PRs against 48%. But from month 3 every AI-build PR also went through an AI review gate, so 93% of its PRs were reviewed by a person or AI, and about 97% from month 4.</p>
+      <p>The AI build merged about 117 pull requests a week against 83, with a team a third the size. That is more than three times the merged PRs per person-month. Its PRs were also larger: a median of 172 changed lines against 51. The conventional team reviewed more of what it merged by hand: 72% of PRs against 48%. But the AI build added an AI review gate in month 3, and it covered about 95% of PRs from month 4, so 93% of its PRs were reviewed by a person or AI, and about 97% from month 4.</p>
     </div>
     <div class="charts">
       <figure class="card wide">
