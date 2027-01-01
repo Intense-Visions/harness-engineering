@@ -36,7 +36,7 @@ const MAX_SOURCE_BYTES = 10 * 1024 * 1024;
 /** The TypeScript sources a JavaScript extension in a specifier can stand for. */
 const TS_TWINS: Record<string, string[]> = {
   '.js': ['.ts', '.tsx'],
-  '.jsx': ['.tsx'],
+  '.jsx': ['.tsx', '.ts'],
   '.mjs': ['.mts'],
   '.cjs': ['.cts'],
 };

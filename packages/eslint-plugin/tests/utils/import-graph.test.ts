@@ -50,6 +50,7 @@ describe('resolveImport', () => {
     ['./only.js', 'src/only.js'],
     ['./view.js', 'src/view.tsx'],
     ['./view.jsx', 'src/view.tsx'],
+    ['./both.jsx', 'src/both.ts'],
     ['./esm.mjs', 'src/esm.mts'],
     ['./common.cjs', 'src/common.cts'],
     ['./user.service', 'src/user.service.ts'],

@@ -107,7 +107,7 @@ Writing that fixture shows a second rule that cannot fire in a workspace: it mat
 
 ### `src/utils/import-graph.ts` (new)
 
-- `resolveImport(specifier, fromFile): string | null` returns an absolute, forward-slash path. Relative specifiers try, in order: the TypeScript source for a JavaScript extension (`.js` to `.ts`/`.tsx`, `.jsx` to `.tsx`, `.mjs` to `.mts`, `.cjs` to `.cts`), the exact path, appended extensions, `index` files. Bare specifiers go to `resolveWorkspaceImport`, except names of Node modules. Only files with a TypeScript or JavaScript extension count. Anything else is `null`.
+- `resolveImport(specifier, fromFile): string | null` returns an absolute, forward-slash path. Relative specifiers try, in order: the TypeScript source for a JavaScript extension (`.js` to `.ts`/`.tsx`, `.jsx` to `.tsx`/`.ts`, `.mjs` to `.mts`, `.cjs` to `.cts`), the exact path, appended extensions, `index` files. Bare specifiers go to `resolveWorkspaceImport`, except names of Node modules. Only files with a TypeScript or JavaScript extension count. Anything else is `null`.
 - `findImportCycle(fromFile, toFile): string[] | null` returns `[from, to, …, from]`, or `null`.
 - `clearImportGraph()` for tests.
 - Internals: a parse cache (path to modification time, size and runtime specifiers), a snapshot (edges and component ids, with a creation time and the time spent on it), and an iterative Tarjan that reads a file's edges when it first visits it.

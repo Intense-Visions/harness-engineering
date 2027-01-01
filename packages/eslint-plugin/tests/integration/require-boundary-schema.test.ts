@@ -53,14 +53,16 @@ it.each(['!packages/app/src/internal/**', '!src/internal/**'])(
   }
 );
 
-it('require-boundary-schema matches src/ patterns in a project below another src/', async () => {
+it.each([
+  ['a project below another src/', 'src/project/', 'packages/app/src/api/users.ts'],
+  ['a project whose config file is in src/', 'src/', 'api/users.ts'],
+])('require-boundary-schema matches src/ patterns in %s', async (_name, project, file) => {
   root = createWorkspace({
-    'src/project/harness.config.json': JSON.stringify({
+    [`${project}harness.config.json`]: JSON.stringify({
       version: 1,
       boundaries: { requireSchema: ['src/api/**'] },
     }),
-    'src/project/packages/app/src/api/users.ts':
-      'export function create(input: unknown) {\n  return input;\n}\n',
+    [project + file]: 'export function create(input: unknown) {\n  return input;\n}\n',
   });
   const engine = createEngine(root, { '@harness-engineering/require-boundary-schema': 'error' });
   const messages = messagesByFile(root, await engine.lintFiles(['.']));

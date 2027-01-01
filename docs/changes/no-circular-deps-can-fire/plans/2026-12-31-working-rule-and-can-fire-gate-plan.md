@@ -2,6 +2,8 @@
 
 **Date:** 2026-12-31 | **Spec:** `docs/changes/no-circular-deps-can-fire/proposal.md` | **Tasks:** 8 | **Integration Tier:** medium | **Rigor:** standard
 
+> This plan is kept as it was executed. The reviews that followed changed details, such as how long resolutions are kept and how workspace files are read. The spec and the code are current; the code blocks below are not.
+
 ## Goal
 
 `@harness-engineering/no-circular-deps` reports real import cycles within and between workspace packages, and the plugin's test suite fails if any rule cannot fire through the real ESLint engine.

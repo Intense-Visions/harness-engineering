@@ -24,13 +24,14 @@ function extractFunctionDeclaration(
 
 /**
  * Patterns may start at the project root (`packages/app/src/api/**`) or at `src/`,
- * so a file has two path forms. A pattern matches through either form; a negated
- * one (`!src/internal/**`) excludes through either, so it must hold for both.
+ * so a file has several path forms. A pattern matches through any of them; a negated
+ * one (`!src/internal/**`) excludes through any, so it must hold for all.
  */
 function isFileInBoundary(filename: string, patterns: string[]): boolean {
   const fromRoot = normalizePath(filename, getConfigRoot(filename) ?? undefined);
-  // From the project path: the directories above the project may hold a `src/` too.
-  const candidates = [fromRoot, normalizePath(`/${fromRoot}`)];
+  // The first `src/` can stand inside the project or, when the config file is in
+  // `src/` itself, above it.
+  const candidates = [fromRoot, normalizePath(`/${fromRoot}`), normalizePath(filename)];
   return patterns.some((pattern) => {
     const matches = (file: string): boolean => matchesPattern(file, pattern);
     return pattern.startsWith('!') ? candidates.every(matches) : candidates.some(matches);

@@ -97,3 +97,11 @@ misdirection was the most expensive part of the investigation.
 - [skill:harness-execution] [outcome:gotcha] `vi.advanceTimersByTime(n)` carries unconsumed time forward, so advancing by an interval's UPPER bound fires a shorter interval twice on some iterations. Advance by the exact period, never by a bound. Measured failure rate of the upper-bound form: 8/200 mounts (~4%).
 - [skill:harness-execution] [outcome:gotcha] `packages/dashboard`'s `typecheck` excludes `tests/` (`tsconfig.json` `include: src/**/*`, `exclude: [..., tests]`), so `pnpm --filter ... typecheck` does NOT cover a test-only change. Typecheck it with a throwaway tsconfig that includes the file, or the gate is hollow.
 - [skill:harness-execution] [outcome:decision] Test-only commits in this repo carry no changeset (15/15 of the most recent test-only commits have zero `.changeset/` files). Skipped it.
+
+## 2027-01-01 autopilot: no-circular-deps-can-fire (session changes--no-circular-deps-can-fire--proposal)
+
+- [skill:harness-autopilot] [outcome:pass] A lint rule's unit tests can pass on a rule that never fires: the old tests seeded its internal graph. Test a rule that reads other files with the `ESLint` class over real files in a temporary workspace (`packages/eslint-plugin/tests/helpers/lint-workspace.ts`), and give every rule a firing fixture.
+- [skill:harness-execution] [outcome:gotcha] Code that was behind an option becomes load-bearing when a default-on rule starts to use it. Six review rounds of `no-circular-deps` found most of their blocking faults in the older workspace resolver (YAML layouts, dot directories, nested `workspaces`), not in the new graph. Review the reused module as if it were new.
+- [skill:harness-execution] [outcome:gotcha] TypeScript's parser keeps state in the module. Catching a `RangeError` from `createSourceFile` leaves it dirty, and `@typescript-eslint/parser` shares the instance, so the next valid file can get a false parsing error. Parse an empty source after the catch.
+- [skill:harness-execution] [outcome:gotcha] Key a graph of files by real path. Two directory links to a parent give one file exponentially many lexical paths.
+- [skill:harness-execution] [outcome:decision] A hand-written reader for "the one YAML key we need" cost three review rounds. Use the `yaml` package, which the repository already ships.

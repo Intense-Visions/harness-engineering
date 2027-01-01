@@ -188,7 +188,7 @@ import { SharedType } from './types'; // No cycle — depends on a shared module
 - Cycles into a workspace package whose source file cannot be found from its manifest: a wildcard `exports` entry (`"./*"`) that maps to anything but `src/*` or a build directory such as `dist/*`, or a root `index.ts` that no field names. If a compiled `index.js` that the manifest names lies next to `index.ts`, the `.js` file is followed.
 - Imports in declaration files (`.d.ts`): nothing in them is loaded.
 - Imports nested in `declare module` or a namespace: the compiler erases them.
-- Cycles between packages when `pnpm-workspace.yaml` is not valid YAML: no members are known.
+- Cycles between packages when `pnpm-workspace.yaml` is not valid YAML, because no members are known, or through a member directory that is a symbolic link.
 - Files that are not TypeScript or JavaScript (`.vue`, `.svelte`), and a directory import that relies on the directory's own `package.json`: they are not followed.
 - `tsconfig` `paths` aliases, `package.json` `imports` (`#name`), dynamic `import()` and `require()` calls: they are not followed.
 - Workspace packages whose source is in `lib/`, `build/` or `out/`: those directories count as build output, and only their `src/` counterpart is followed.
