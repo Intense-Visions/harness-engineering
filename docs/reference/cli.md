@@ -57,6 +57,8 @@ harness setup
 
 Check environment health: Node version, slash command installation, and MCP configuration for all detected AI clients.
 
+For a project with harness hooks it also starts each installed hook command against a stub script with a minimal PATH, and reports the ones that do not start.
+
 ```
 harness doctor
 ```
@@ -2149,6 +2151,8 @@ harness traceability --json
 ### harness hooks init
 
 Install Claude Code hook configurations into the current project. Copies hook scripts to `.harness/hooks/` and merges hook entries into `.claude/settings.json`.
+
+It also installs the launcher `.harness/hooks/launch-hook.sh` and records the running Node.js in `~/.harness/node-path`, so that hooks start when `node` is not on the host's PATH.
 
 ```
 harness hooks init [options]
