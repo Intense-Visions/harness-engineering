@@ -208,6 +208,36 @@ describe.skipIf(process.platform === 'win32')('checkHookLaunch', () => {
     ]);
   });
 
+  it('does not call a hook that is only slow unable to start', () => {
+    const slow = path.join(fx.root, 'slow', 'node');
+    const real = JSON.stringify(process.execPath);
+    fs.mkdirSync(path.dirname(slow));
+    fs.writeFileSync(slow, `#!/bin/sh\n/bin/sleep 3\nexec ${real} "$@"\n`, { mode: 0o755 });
+    fx.recordNode(slow);
+    const launcher = withoutSystemLocations(SHIPPED);
+    const options = { homeDir: fx.home, searchPath: fx.bin, launcher, batchTimeoutMs: 1500 };
+    expect(checkHookLaunch(fx.repo, options)).toEqual([
+      {
+        name: 'hook-launch',
+        status: 'info',
+        message:
+          'Hook launch not tested for hooks that did not finish in time: block-no-verify, autonomy-guard',
+      },
+    ]);
+  });
+
+  it('warns in a submodule, where the commands find no scripts', () => {
+    const gitDir = path.join(fx.root, 'modules', 'sub');
+    fs.mkdirSync(path.dirname(gitDir));
+    spawnSyncOrThrow('git', ['init', '-q', '--separate-git-dir', gitDir], { cwd: fx.repo });
+    expect(check()).toEqual([
+      expect.objectContaining({
+        status: 'warn',
+        message: expect.stringContaining('do nothing in this checkout'),
+      }),
+    ]);
+  });
+
   it('is info when git does not run under the minimal PATH', () => {
     fs.rmSync(path.join(fx.bin, 'git'));
     expect(check()[0]).toMatchObject({ status: 'info', message: expect.stringContaining('git') });

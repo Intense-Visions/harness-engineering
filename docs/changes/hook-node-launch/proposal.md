@@ -85,7 +85,7 @@ Source: `packages/cli/src/hooks/launch-hook.sh`, shipped to `dist/hooks/`, insta
    1. first line of `$HOME/.harness/node-path`;
    2. each `node` on PATH, in order;
    3. every version from 22 up, highest major first, under nvm (`$NVM_DIR` or `~/.nvm`), fnm, asdf, mise and nodenv, and Volta's `~/.volta/bin/node`;
-   4. `/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin`, Linuxbrew, and `Program Files/nodejs`.
+   4. `/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin`, an unlinked Homebrew `node` formula (`opt/node*`), Linuxbrew, and `Program Files/nodejs`.
 2. Ask the candidate for its version. Below 22, or no answer: go to the next one. Otherwise add its directory to the end of PATH if it is missing there, and `exec "$candidate" "$script"`.
 3. No candidate left: append one JSON line to `<project>/.harness/metrics/hook-launch-failures.jsonl` and apply the kind.
    - `block`: message on stderr, exit 2.
@@ -112,10 +112,12 @@ New module `packages/cli/src/commands/doctor-hook-launch.ts`. It reads the harne
 
 | Situation                                                             | Status                                                                                                        |
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Any command did not start its script                                  | `fail`, names the hooks, gives the D7 command, or the re-init command for outdated ones or a missing launcher |
+| A command ended without starting its script                           | `fail`, names the hooks, gives the D7 command, or the re-init command for outdated ones or a missing launcher |
 | The installed launcher is empty or `sh` cannot parse it               | `fail`, re-init with `--force`                                                                                |
 | The installed launcher differs from the shipped one, or is missing    | `warn`, re-init                                                                                               |
 | All start, some commands are outdated                                 | `warn`, re-init                                                                                               |
+| A command was still running after 60 seconds                          | `info`, names the hooks as not tested                                                                         |
+| A submodule, or a worktree of a bare repository                       | `warn`, the hooks do nothing there                                                                            |
 | Custom commands                                                       | listed as not tested                                                                                          |
 | All current and starting                                              | `pass`                                                                                                        |
 | No harness entries, not a git repository, Windows, or git unavailable | `info`, says it was not tested                                                                                |
@@ -143,7 +145,7 @@ When the log holds records, one more `info` result gives their number and the la
 5. When no Node.js can be found, several `notify` hooks of one session produce exactly one `systemMessage`, and another session produces its own.
 6. Every launch failure appends one parseable line, and `readHookLaunchFailures` returns the count.
 7. A hook's exit 2 still blocks, and a hook that crashes in a working Node.js keeps its exit code.
-8. `harness doctor` fails for a project whose commands cannot start under a minimal PATH, warns for outdated commands that start, and passes after re-initialising. It never runs a real hook script or a command it did not generate.
+8. `harness doctor` fails for a project whose commands cannot start under a minimal PATH, does not fail for commands that are only slow, warns for outdated commands that start, and passes after re-initialising. It never runs a real hook script or a command it did not generate.
 9. `hooks init`, `hooks add`, and the Gemini and Cursor writers replace an old command and leave no duplicate.
 10. `hooks init`, `hooks add`, `setup`, `update` and `init --tier minimal` record the running Node.js in `~/.harness/node-path`, and no file they write in the project contains a machine path.
 11. Following the recovery command makes a blocked hook run on the next call.

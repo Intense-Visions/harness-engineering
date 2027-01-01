@@ -70,15 +70,17 @@ Starts each harness command of `.claude/settings.json` in a temporary git reposi
 scripts are stubs, with only `HOME` and `PATH=/usr/bin:/bin:/usr/sbin:/sbin` set. A command passes
 when its stub ran. Only commands and launchers identical to ones this CLI generates are run.
 
-| Situation                                                         | Result               |
-| ----------------------------------------------------------------- | -------------------- |
-| A command did not start its script                                | `fail`               |
-| The installed launcher is empty or cannot be parsed               | `fail`               |
-| The installed launcher is missing or differs from the shipped one | `warn`               |
-| All start, some commands come from an earlier CLI version         | `warn`               |
-| Custom commands                                                   | listed as not tested |
-| All current and starting                                          | `pass`               |
-| No harness hooks, no git repository, Windows, or git does not run | `info`, not tested   |
+| Situation                                                         | Result                         |
+| ----------------------------------------------------------------- | ------------------------------ |
+| A command ended without starting its script                       | `fail`                         |
+| The installed launcher is empty or cannot be parsed               | `fail`                         |
+| The installed launcher is missing or differs from the shipped one | `warn`                         |
+| All start, some commands come from an earlier CLI version         | `warn`                         |
+| A command was still running after 60 seconds                      | `info`, not tested             |
+| A submodule, or a worktree of a bare repository                   | `warn`: hooks do nothing there |
+| Custom commands                                                   | listed as not tested           |
+| All current and starting                                          | `pass`                         |
+| No harness hooks, no git repository, Windows, or git does not run | `info`, not tested             |
 
 When `.harness/metrics/hook-launch-failures.jsonl` holds records, a second `info` result,
 `hook-launch-failures`, gives their number and the last time.

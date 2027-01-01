@@ -21,6 +21,9 @@ tried='|'
 min_major=22
 # An option meant for another program, such as a debugger's preload, would stop every hook.
 unset NODE_OPTIONS
+# Options inherited through an exported SHELLOPTS: an unset variable or a failed test must not end
+# the script, and the search needs file name patterns.
+set +efu
 
 # Become the hook, run with the Node.js at $1. Returns only when $1 is not a Node.js that runs
 # and has the version the hooks are written for: an older one can fail inside a guard, and a

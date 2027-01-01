@@ -170,6 +170,12 @@ describe.skipIf(process.platform === 'win32')('hook launch', () => {
       expect(fx.run(commands['block-no-verify']!, payload, env).stdout).toBe(ran);
     });
 
+    it('ignores shell options exported by the host', () => {
+      fx.linkNode(path.join(fx.home, '.nvm/versions/node/v22.1.0/bin/node'));
+      const env = { SHELLOPTS: 'errexit:noglob:nounset' };
+      expect(fx.run(commands['block-no-verify']!, payload, env).stdout).toBe(ran);
+    });
+
     it('lets the hook find the tools beside the Node.js it runs on', () => {
       const node = path.join(fx.home, '.nvm/versions/node/v22.1.0/bin/node');
       fx.linkNode(node);

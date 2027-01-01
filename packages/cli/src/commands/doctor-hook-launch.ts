@@ -24,6 +24,8 @@ import { listHooks } from './hooks/list';
 
 const NAME = 'hook-launch';
 const MINIMAL_PATH = '/usr/bin:/bin:/usr/sbin:/sbin';
+/** For all hook commands together. Security software can slow every process start. */
+const BATCH_TIMEOUT_MS = 60_000;
 const SPAWN_LIMITS = { timeout: 15_000, killSignal: 'SIGKILL', encoding: 'utf-8' } as const;
 
 /** Overridable for tests: a test machine may have a Node.js in a system location. */
@@ -32,6 +34,7 @@ export interface HookLaunchOptions {
   searchPath?: string;
   /** Source of the shipped launcher. */
   launcher?: string;
+  batchTimeoutMs?: number;
 }
 
 type CommandState = 'current' | 'outdated' | 'custom';
@@ -79,19 +82,25 @@ function mainCheckout(cwd: string): string | null {
   return res.status === 0 ? path.dirname(res.stdout.trim()) : null;
 }
 
-/**
- * Names of the commands that did not start their script, or null when git does
- * not work under the minimal PATH, so nothing could be tested.
- */
-function findFailing(
+interface LaunchOutcome {
+  /** Commands that ended without starting their script. */
+  failing: string[];
+  /** Commands still running at the time limit: slow, which is not the same as failing. */
+  unfinished: string[];
+}
+
+/** Null when git does not work under the minimal PATH, so nothing could be tested. */
+function runCommands(
   commands: InstalledCommand[],
   launcher: string | null,
-  options: Required<Pick<HookLaunchOptions, 'homeDir' | 'searchPath'>>
-): string[] | null {
+  options: Required<Pick<HookLaunchOptions, 'homeDir' | 'searchPath' | 'batchTimeoutMs'>>
+): LaunchOutcome | null {
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-doctor-hooks-'));
   const env = { HOME: options.homeDir, PATH: options.searchPath };
-  const sh = (command: string) =>
-    spawnSync('/bin/sh', ['-c', command], { ...SPAWN_LIMITS, cwd: repo, env, input: '{}' });
+  const sh = (command: string, timeout: number = SPAWN_LIMITS.timeout) => {
+    const limits = { ...SPAWN_LIMITS, timeout };
+    return spawnSync('/bin/sh', ['-c', command], { ...limits, cwd: repo, env, input: '{}' });
+  };
   try {
     const probe = 'git init -q . && git rev-parse --path-format=absolute --git-common-dir';
     if (sh(probe).status !== 0) return null;
@@ -106,11 +115,20 @@ function findFailing(
     }
     // All at once: each command is a chain of short processes, and doctor should stay quick.
     commands.forEach(({ command }, i) => fs.writeFileSync(path.join(repo, `${i}.cmd`), command));
-    sh('for c in *.cmd; do /bin/sh "$c" </dev/null >"$c.out" 2>/dev/null & done; wait');
-    const output = (i: number) => fs.readFileSync(path.join(repo, `${i}.cmd.out`), 'utf-8');
-    return commands.filter(({ name }, i) => !output(i).includes(marker(name))).map((c) => c.name);
+    const run = '/bin/sh "$c" </dev/null >"$c.out" 2>/dev/null; : >"$c.done"';
+    sh(`for c in *.cmd; do { ${run}; } & done; wait`, options.batchTimeoutMs);
+    // `done` is read first: a command that ends in between counts as unfinished, not as failing.
+    const ended = commands.map((_, i) => fs.existsSync(path.join(repo, `${i}.cmd.done`)));
+    const started = commands.map(({ name }, i) => {
+      const out = path.join(repo, `${i}.cmd.out`);
+      return fs.existsSync(out) && fs.readFileSync(out, 'utf-8').includes(marker(name));
+    });
+    const names = (keep: (i: number) => boolean) =>
+      commands.filter((_, i) => !started[i] && keep(i)).map((c) => c.name);
+    return { failing: names((i) => ended[i]!), unfinished: names((i) => !ended[i]) };
   } finally {
-    fs.rmSync(repo, { recursive: true, force: true });
+    // Commands cut off by the limit may still be writing here.
+    fs.rmSync(repo, { recursive: true, force: true, maxRetries: 5 });
   }
 }
 
@@ -127,8 +145,9 @@ function launcherState(root: string, shipped: string): LauncherState {
   }
   if (installed === shipped) return 'shipped';
   // `-n` only parses: nothing in the file is run. The commands ask the same question.
-  const parses = spawnSync('/bin/sh', ['-n'], { ...SPAWN_LIMITS, input: installed }).status === 0;
-  return installed !== '' && parses ? 'differs' : 'damaged';
+  const { status } = spawnSync('/bin/sh', ['-n'], { ...SPAWN_LIMITS, input: installed });
+  // A null status means no answer in time, which is not a parse error.
+  return installed === '' || (status !== null && status !== 0) ? 'damaged' : 'differs';
 }
 
 function realPath(dir: string): string {
@@ -185,11 +204,13 @@ function checkCommands(
     return result('fail', message, `${reinitRoot} --force`);
   }
 
-  const failing = findFailing(tested, launcher === 'missing' ? null : shipped, {
+  const outcome = runCommands(tested, launcher === 'missing' ? null : shipped, {
     homeDir: options.homeDir ?? os.homedir(),
     searchPath: options.searchPath ?? MINIMAL_PATH,
+    batchTimeoutMs: options.batchTimeoutMs ?? BATCH_TIMEOUT_MS,
   });
-  if (failing === null) return info('Hook launch not tested: git did not run under a minimal PATH');
+  if (outcome === null) return info('Hook launch not tested: git did not run under a minimal PATH');
+  const { failing, unfinished } = outcome;
   if (failing.length > 0) {
     const message = `Hooks that cannot start with Node.js ${REQUIRED_NODE_MAJOR} or later under a minimal PATH: ${failing.join(', ')}`;
     // Only the launcher reads the recorded path, so without it recording one does not help.
@@ -205,6 +226,10 @@ function checkCommands(
   if (outdated.length > 0) {
     const message = `Hook commands from an earlier CLI version: ${outdated.join(', ')}`;
     return result('warn', message, reinit);
+  }
+  if (unfinished.length > 0) {
+    const names = unfinished.join(', ');
+    return info(`Hook launch not tested for hooks that did not finish in time: ${names}${note}`);
   }
   return {
     name: NAME,
@@ -230,6 +255,10 @@ export function checkHookLaunch(cwd: string, options: HookLaunchOptions = {}): C
   const root = mainCheckout(cwd);
   if (root === null) {
     return [info('Hook launch not tested: the hooks do nothing outside a git repository')];
+  }
+  if (!fs.existsSync(path.join(root, '.git'))) {
+    const message = `Hooks do nothing in this checkout: they look for their scripts beside the repository's .git directory, and a submodule or a worktree of a bare repository has none`;
+    return [{ name: NAME, status: 'warn', message }];
   }
   const results = [checkCommandsOrExplain(commands, cwd, root, options)];
   const { count, lastAt } = readHookLaunchFailures(root);
