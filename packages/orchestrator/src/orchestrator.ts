@@ -13,6 +13,7 @@ import type {
   WorkflowExecutionPlan,
   IntelligenceConfig,
   LeafContextSource,
+  TurnResult,
 } from '@harness-engineering/types';
 import { RoutingError } from '@harness-engineering/types';
 import type { Issue, IssueTrackerClient } from '@harness-engineering/core';
@@ -3185,7 +3186,12 @@ export class Orchestrator extends EventEmitter {
     const task = (async () => {
       try {
         this.logger.info(`Calling runner.runSession for ${issue.identifier}`);
-        const sessionGen = activeRunner.runSession(issue, workspacePath, prompt);
+        // `for await` drops a generator's return value, and that value is the only
+        // record of whether the session succeeded, so capture it on the way out.
+        const run: { result?: TurnResult } = {};
+        const sessionGen = (async function* () {
+          run.result = yield* activeRunner.runSession(issue, workspacePath, prompt);
+        })();
         for await (const event of sessionGen) {
           // Check if this issue was stopped via stopIssue()
           if (abortController.signal.aborted) {
@@ -3223,7 +3229,13 @@ export class Orchestrator extends EventEmitter {
             await this.emitWorkerExit(issue.id, 'error', attempt, 'Stopped by reconciliation');
           }
         } else {
-          await this.finalizeNormalCompletion(issue, workspacePath, attempt, gateBackendName);
+          await this.finalizeNormalCompletion(
+            issue,
+            workspacePath,
+            attempt,
+            gateBackendName,
+            run.result
+          );
         }
       } catch (error) {
         this.logger.error(`Agent runner failed for ${issue.identifier}`, { error: String(error) });
@@ -3289,7 +3301,8 @@ export class Orchestrator extends EventEmitter {
     issue: Issue,
     workspacePath: string,
     attempt: number | null,
-    gateBackendName: string | undefined
+    gateBackendName: string | undefined,
+    runResult?: TurnResult
   ): Promise<void> {
     if (await this.escalateHumanDecision(issue, workspacePath, attempt)) return;
     const gate =
@@ -3320,6 +3333,19 @@ export class Orchestrator extends EventEmitter {
         issueId: issue.id,
       });
       await this.emitWorkerExit(issue.id, 'error', attempt, gate.reason);
+      return;
+    }
+
+    // A local backend's work was just verified above, so its gate decides. No such
+    // gate runs for the other backends: there, a session that never succeeded
+    // (capped, refused, or cut off) is a failure, not a completion.
+    const def =
+      gateBackendName !== undefined ? this.config.agent.backends?.[gateBackendName] : undefined;
+    const verifiedByGate = def !== undefined && isLocalExecutionBackend(def);
+    if (runResult && !runResult.success && !verifiedByGate) {
+      const reason = `agent session did not succeed: ${runResult.error ?? 'no reason given'}`;
+      this.logger.warn(`${issue.identifier}: ${reason}`, { issueId: issue.id });
+      await this.emitWorkerExit(issue.id, 'error', attempt, reason);
       return;
     }
 

@@ -18,6 +18,7 @@ import {
   DEFAULT_TOKEN_BUDGET,
   estimateTokens,
   spillIfNeeded,
+  SPILL_THRESHOLD_ENV,
 } from '@harness-engineering/core';
 
 type ToolResult = { content: Array<{ type: string; text: string }>; isError?: boolean };
@@ -120,10 +121,16 @@ function joinResultText(result: ToolResult): string {
 }
 
 /** Append a spill-recovery line (with the locator) to the first text item. */
-function appendLocatorNotice(result: ToolResult, locator: string, bytes: number): ToolResult {
+function appendLocatorNotice(
+  result: ToolResult,
+  locator: string,
+  bytes: number,
+  projectRoot: string
+): ToolResult {
   const line =
     `\n[harness spill] full untruncated output (${bytes} bytes) preserved on disk — ` +
-    `recover or grep the complete payload via locator: ${locator}`;
+    `recover or grep the complete payload via locator: ${locator} ` +
+    `(the part after "harness-spill:" is a file path under ${projectRoot})`;
   let done = false;
   const content = result.content.map((item) => {
     if (done || item.type !== 'text') return item;
@@ -133,8 +140,22 @@ function appendLocatorNotice(result: ToolResult, locator: string, bytes: number)
   return { ...result, content };
 }
 
+/** True when the default pipeline cuts content from at least one text item. */
+function losesContent(result: ToolResult): boolean {
+  return result.content.some(
+    (i) =>
+      i.type === 'text' &&
+      compactText(i.text, LOSSLESS_PIPELINE).length >
+        compactText(i.text, DEFAULT_PIPELINE, DEFAULT_TOKEN_BUDGET).length
+  );
+}
+
 /**
  * Route a lossy-truncated result through the spill primitive.
+ *
+ * Any result that lost content is spilled, unless the caller or the operator's
+ * env var set a threshold: the spill module's default (30 KB) sits above the
+ * truncation budget (16,000 chars), so results between them had no recovery path.
  *
  * Over the spill threshold: the full pre-compaction output is written to disk
  * and the compacted result gets a followup-readable locator appended, so a later
@@ -151,13 +172,19 @@ async function spillLargeResult(
 
   const fullText = joinResultText(original);
   try {
+    const operatorSet = process.env[SPILL_THRESHOLD_ENV] !== undefined;
+    const thresholdBytes =
+      options.spillThresholdBytes ?? (!operatorSet && losesContent(original) ? 0 : undefined);
     const spillOpts =
-      options.spillThresholdBytes === undefined
-        ? { label: toolName }
-        : { label: toolName, thresholdBytes: options.spillThresholdBytes };
+      thresholdBytes === undefined ? { label: toolName } : { label: toolName, thresholdBytes };
     const spill = await spillIfNeeded(options.projectRoot, fullText, spillOpts);
     if (spill.ok && spill.value.spilled) {
-      return appendLocatorNotice(compacted, spill.value.locator, spill.value.bytes);
+      return appendLocatorNotice(
+        compacted,
+        spill.value.locator,
+        spill.value.bytes,
+        options.projectRoot
+      );
     }
   } catch {
     // Fail-open: spill failure must never break the tool response.

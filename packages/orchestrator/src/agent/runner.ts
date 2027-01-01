@@ -28,6 +28,13 @@ function buildSleepMessage(
   return `${base} — capped at MAX_SLEEP_MS (${Math.round(MAX_SLEEP_MS / 60_000)}min); human intervention may be needed.`;
 }
 
+/** A continuation turn follows a turn that did not succeed, so say what stopped it. */
+function continuationPrompt(previous: TurnResult): string {
+  return previous.error
+    ? `Your previous turn ended early (${previous.error}). Continue your work.`
+    : 'Continue your work.';
+}
+
 export interface RunnerOptions {
   maxTurns: number;
 }
@@ -89,14 +96,15 @@ export class AgentRunner {
 
         const turnParams: TurnParams = {
           sessionId: session.sessionId,
-          prompt: currentTurn === 1 ? prompt : 'Continue your work.',
+          prompt: currentTurn === 1 ? prompt : continuationPrompt(lastResult),
           isContinuation: currentTurn > 1,
         };
 
         const turnGen = this.backend.runTurn(session, turnParams);
         const turnOutcome = yield* this.consumeTurn(turnGen, session);
 
-        if (turnOutcome.hitRateLimit) {
+        // A turn that succeeded was not stopped by the limit: nothing to retry.
+        if (turnOutcome.hitRateLimit && !turnOutcome.result.success) {
           currentTurn--;
           if (turnOutcome.rateLimitResetsAtMs) {
             yield* this.sleepUntilReset(turnOutcome.rateLimitResetsAtMs, session.sessionId);
@@ -114,6 +122,13 @@ export class AgentRunner {
       await this.backend.stopSession(session);
     }
 
+    if (!lastResult.success) {
+      const lastError = lastResult.error ? `; last turn: ${lastResult.error}` : '';
+      return {
+        ...lastResult,
+        error: `capped at ${this.options.maxTurns} turns without a successful turn${lastError}`,
+      };
+    }
     return lastResult;
   }
 

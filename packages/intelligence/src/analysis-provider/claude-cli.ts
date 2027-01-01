@@ -158,6 +158,13 @@ export class ClaudeCliAnalysisProvider implements AnalysisProvider {
     return this.runClaudeStream(args, `${userMessage}\n`);
   }
 
+  /** `spawn`'s `timeout` option kills the child with SIGTERM and says nothing else. */
+  private killedMessage(signal: NodeJS.Signals | null): string {
+    return signal === 'SIGTERM'
+      ? `Claude CLI was stopped by SIGTERM, most likely its ${this.timeoutMs} ms timeout`
+      : `Claude CLI was stopped by ${signal ?? 'an unknown signal'}`;
+  }
+
   private runClaude(args: string[]): Promise<{
     content: unknown;
     usage?: { input_tokens: number; output_tokens: number };
@@ -185,7 +192,11 @@ export class ClaudeCliAnalysisProvider implements AnalysisProvider {
 
       // 'close', not 'exit': Node may emit 'exit' before the stdout pipe has
       // drained, so parsing on 'exit' can see an empty/partial buffer (#2231).
-      child.on('close', (code) => {
+      child.on('close', (code, signal) => {
+        if (code === null) {
+          reject(new Error(this.killedMessage(signal)));
+          return;
+        }
         if (code !== 0) {
           reject(
             new Error(`Claude CLI exited with code ${code}: ${stderr.trim() || stdout.trim()}`)
@@ -258,7 +269,11 @@ export class ClaudeCliAnalysisProvider implements AnalysisProvider {
       });
       // 'close', not 'exit': Node may emit 'exit' before the stdout pipe has
       // drained, so parsing on 'exit' can see an empty/partial buffer (#2231).
-      child.on('close', (code) => {
+      child.on('close', (code, signal) => {
+        if (code === null) {
+          reject(new Error(this.killedMessage(signal)));
+          return;
+        }
         if (code !== 0) {
           reject(
             new Error(`Claude CLI exited with code ${code}: ${stderr.trim() || stdout.trim()}`)
