@@ -49,6 +49,7 @@ Every decision below is a default taken under the operator's standing instructio
 - **D7. Fix the sites where truncation makes a verdict wrong; list the rest.** The sweep found more than eight defects.
 - **D8. `BoundedList` lives in the rollback module.** It has one consumer family. The tracker adapters already have `TruncatedFetchError` and return `Result`, so they fail the read instead.
 - **D9. The milestone walk has no cap.** It ends on a short page, like `fetchAllTickets` in the same class. A failed page is not cached, so one bad response does not make milestones look absent for the rest of the run.
+- **D10. A failed open-revert lookup stops the evaluation.** It used to read as "no existing revert pull request", so a failure could open a duplicate. It now throws, as a failed target lookup already does, and that ends a sweep.
 
 ## Sweep
 
@@ -65,6 +66,7 @@ Every decision below is a default taken under the operator's standing instructio
 | `signals/holiday-confidence.ts` `fetchMergedPrs`                                | 500                             | **Defect, fixed.** Capped and says so in `notes` and `detail`                                                                                                               |
 | `cli/commands/fleet/clump-issues.ts` `readBacklog`                              | `--limit`, default 1,000        | **Defect, fixed.** Warns on stderr and sets `truncated` in the JSON when filled                                                                                             |
 | `cli/ci/attribute-failure.ts` changed files of the pull request                 | 100 inline                      | **Defect, fixed.** Paged when over 100; a list still short fails the command, because "the pull request did not touch this test" is what excuses a failure as environmental |
+| `core/security/osv-client.ts` `queryOsv`                                        | first page                      | **Defect, fixed.** Paged by `next_page_token`. A page can be empty and still name a next one, and "no `MAL-*` advisory" is a verdict                                        |
 | `cli/ci/attribute-failure.ts` `listNearbyRuns`                                  | 5 pages, newest first           | Defect, left: past 500 runs in the window the nearest may be missed                                                                                                         |
 | `cli/ci/attribute-failure.ts` `listRunJobs`                                     | 100                             | Defect, left: a run with more than 100 jobs may hide the matching job                                                                                                       |
 | `graph/connectors/SlackConnector.ts` history, replies                           | API default page                | Defect, left: older messages are not ingested and nothing says so                                                                                                           |
