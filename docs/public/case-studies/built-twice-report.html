@@ -316,12 +316,13 @@ table.checks td{font-size:var(--s-sm);color:var(--ink-2)}
       <div class="stat"><div class="big num">2.8×</div><div class="lbl">fewer engineer-months</div><div class="sub num">209 → 74</div></div>
       <div class="stat"><div class="big num">1.7×</div><div class="lbl">more product code</div><div class="sub num">323k → 555k lines</div></div>
       <div class="stat"><div class="big num">15×</div><div class="lbl">more test code</div><div class="sub num">43k → 660k lines</div></div>
-      <div class="stat"><div class="big num">95%</div><div class="lbl">of commits marked as AI-written</div><div class="sub num">0% → 95%; 99% in the last 3 months</div></div>
+      <div class="stat"><div class="big num">95%</div><div class="lbl">of commits counted as AI-written</div><div class="sub num">0% → 95%; 99% in the last 3 months</div></div>
     </div>
   </div>
 </header>
 <nav class="jump gut" aria-label="Sections"><div class="col"><ul><li><a href="#summary">Summary</a></li><li><a href="#ledger">Ledger</a></li><li><a href="#harness">Harness</a></li><li><a href="#security">Security</a></li><li><a href="#team">Team size</a></li><li><a href="#speed">Speed</a></li><li><a href="#flow">Pull requests</a></li><li><a href="#after-launch">After launch</a></li><li><a href="#people">People</a></li><li><a href="#scope">Scope</a></li><li><a href="#method">Method</a></li><li><a href="#gaps">Gaps</a></li><li><a href="#reproduce">Reproduce</a></li></ul></div></nav>
 
+<noscript><p class="gut">The charts on this page need JavaScript. The tables and text do not.</p></noscript>
 <main class="gut">
 <div class="col">
 
@@ -333,7 +334,7 @@ table.checks td{font-size:var(--s-sm);color:var(--ink-2)}
     <div class="card takeaways">
       <div class="tk"><b>The same product for a third of the effort</b><p>The AI build took 74 engineer-months against the conventional build's 209, with 14 people committing code instead of 53. Both builds took about nine months.</p><a href="#team">Team size</a></div>
       <div class="tk"><b>More software, and far more of it tested</b><p>At launch the AI build has 1.7× the product code and 15× the test code. Each person merged more than three times as many pull requests a month.</p><a href="#ledger">The ledger</a></div>
-      <div class="tk"><b>AI wrote the code</b><p>95% of the AI build's commits are marked as AI-written, and 99% in its last three months. None of the conventional build's commits are.</p><a href="#method">How AI is counted</a></div>
+      <div class="tk"><b>AI wrote the code</b><p>95% of the AI build's commits count as AI-written, and 99% in its last three months: they carry an AI marker, or the lead engineer, who worked only through agents, wrote them. None of the conventional build's commits are.</p><a href="#method">How AI is counted</a></div>
     </div>
     <p class="unsettled"><b>Where the conventional build did better:</b> 72% of its pull requests had a person's review, against 48% for the AI build. Counting the AI build's automatic AI review, which started in its third month and covered about 95% of PRs from its fourth, 93% of its PRs were reviewed by a person or AI. <b>Not settled yet:</b> cost in dollars and AI spend, client implementation effort, security audits, and quality after launch. <a href="#gaps">See the gaps</a>.</p>
     <p class="unsettled"><b>Role &amp; attribution:</b> This product was not built by Intense Visions as a client project—it was built by an enterprise engineering team using the open-source Harness Engineering toolkit. Intense Visions founder and Harness Engineering creator Chad Warner participated on the AI-build team and contributed 52% of its weighted engineering work (63% of code still in use at launch, 57% of pull requests authored, 27% of pull request reviews, and 47% of commits, weighted 40/25/20/15 across those four measures).</p>
@@ -375,7 +376,7 @@ table.checks td{font-size:var(--s-sm);color:var(--ink-2)}
           <tr class="group"><td colspan="4">Security</td></tr>
           <tr><td class="m">Secrets committed during the build<small>Likely real, after triage</small></td><td class="v">≈32</td><td class="v e">0</td><td class="r"><span class="pill win">none leaked</span></td></tr>
           <tr><td class="m">Runtime packages with high or critical advisories at launch<small>Team-controlled dependencies only</small></td><td class="v">10</td><td class="v e">5</td><td class="r"><span class="pill win">2× fewer</span></td></tr>
-          <tr><td class="m">Commits marked as AI-written<small>AI co-author or agent-session trailer, plus every commit by the lead engineer, who worked only through agents</small></td><td class="v">0%</td><td class="v e">95%</td><td class="r"><span class="pill">14,325 of 14,999</span></td></tr>
+          <tr><td class="m">Commits counted as AI-written<small>AI co-author or agent-session trailer, plus every commit by the lead engineer, who worked only through agents</small></td><td class="v">0%</td><td class="v e">95%</td><td class="r"><span class="pill">14,325 of 14,999</span></td></tr>
         </tbody>
       </table>
     </div>
@@ -589,7 +590,7 @@ table.checks td{font-size:var(--s-sm);color:var(--ink-2)}
           <li>Rebases and cherry-picks left copies of conventional-build commits under new hashes: its front-end repository has about 11,800 hashes for 4,068 distinct commits. Copies are counted once. Headcount, person-months and code size don't depend on commit counts.</li>
           <li>A commit counts as AI-written if its message has an AI co-author trailer or an agent-session link, or if the lead engineer wrote it, since all their work went through agents. 674 AI-build commits (4.5%) carry neither and are counted as not AI-written.</li>
           <li>Pull requests are counted once per PR number, with release promotions between branches left out.</li>
-          <li>Code size is taken at each launch snapshot, not from lines added. The conventional build committed iOS Pods and build output, which would add about 80M lines to a lines-added count.</li>
+          <li>Code size is taken at each launch snapshot, not from lines added. The conventional build committed vendored dependencies and build output, which would add about 80M lines to a lines-added count.</li>
         </ul>
       </div>
       <div>
@@ -624,12 +625,12 @@ table.checks td{font-size:var(--s-sm);color:var(--ink-2)}
   <section id="reproduce">
     <div class="sec-head">
       <div class="eyebrow">Reproduce it on your own repositories</div>
-      <h2>Every number comes from git</h2>
+      <h2>The core numbers come from git</h2>
       <p>The original analysis pinned each figure to a specific commit in each repository. These are the core commands, with placeholder repository names and dates.</p>
     </div>
     <div class="cmds">
       <div class="cmd"><span class="cmd-l">Build-phase commits in one repository, de-duplicated across rebases</span><pre><code>git -C legacy-app log --all --no-merges --since=&lt;build-start&gt; --until=&lt;launch&gt; --format='%ae|%aI|%s' | sort -u | wc -l</code></pre></div>
-      <div class="cmd"><span class="cmd-l">Commits marked as written with an AI agent</span><pre><code>git -C rebuild log --all --no-merges --since=&lt;build-start&gt; -i -E --grep='co-authored-by:.*claude' --grep='claude-session:' --format=%H | wc -l</code></pre></div>
+      <div class="cmd"><span class="cmd-l">Commits marked as written with an AI agent (the 95% also counts the lead engineer's unmarked commits)</span><pre><code>git -C rebuild log --all --no-merges --since=&lt;build-start&gt; --until=&lt;launch&gt; -i -E --grep='co-authored-by:.*claude' --grep='claude-session:' --format=%H | wc -l</code></pre></div>
       <div class="cmd"><span class="cmd-l">First file for a feature area</span><pre><code>git -C rebuild log --all --diff-filter=A --format=%ad --date=short -- ':(icase,glob)apps/**/*&lt;feature&gt;*' ':(icase,glob)apps/**/*&lt;feature&gt;*/**' | sort | head -1</code></pre></div>
     </div>
     <p class="note small">Two parts involve judgment: merging each person's identities, and the file rules that separate product, test and generated code.</p>

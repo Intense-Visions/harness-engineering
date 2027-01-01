@@ -2,7 +2,7 @@
 
 **Case study** · Engineering impact of AI agents · git-history comparison · December 2026
 
-> <a href="/case-studies/built-twice-report.html" target="_blank" rel="noopener">Open interactive charts version</a> · [Read on intensevisions.com](https://intensevisions.com/case-studies/built-twice)
+> <a href="/case-studies/built-twice-report.html" target="_blank" rel="noopener">Open interactive charts version</a> (docs site only) · [Read the interactive version on intensevisions.com](https://intensevisions.com/case-studies/built-twice)
 
 A consumer engagement platform in a regulated industry was built in 2024 by a conventional engineering team. In 2026 the same company rebuilt the same product inside a harness-engineered repository, with AI agents writing nearly all of the code. Every figure here comes from the two builds' commit history and the code as it stood at each launch.
 
@@ -15,12 +15,12 @@ A consumer engagement platform in a regulated industry was built in 2024 by a co
 
 ## Headline Numbers
 
-| Metric                       | Conventional |   AI build | Result                   |
-| ---------------------------- | -----------: | ---------: | ------------------------ |
-| Engineer-months              |          209 |         74 | **2.8× fewer**           |
-| Product code at launch       |   323k lines | 555k lines | **1.7× more**            |
-| Test code at launch          |    43k lines | 660k lines | **15× more**             |
-| Commits marked as AI-written |           0% |        95% | 99% in the last 3 months |
+| Metric                        | Conventional |   AI build | Result                   |
+| ----------------------------- | -----------: | ---------: | ------------------------ |
+| Engineer-months               |          209 |         74 | **2.8× fewer**           |
+| Product code at launch        |   323k lines | 555k lines | **1.7× more**            |
+| Test code at launch           |    43k lines | 660k lines | **15× more**             |
+| Commits counted as AI-written |           0% |        95% | 99% in the last 3 months |
 
 ## In Short
 
@@ -28,7 +28,7 @@ A consumer engagement platform in a regulated industry was built in 2024 by a co
 
 - **The same product for a third of the effort** — The AI build took 74 engineer-months against the conventional build's 209, with 14 people committing code instead of 53. Both builds took about nine months.
 - **More software, and far more of it tested** — At launch the AI build has 1.7× the product code and 15× the test code. Each person merged more than three times as many pull requests a month.
-- **AI wrote the code** — 95% of the AI build's commits are marked as AI-written, and 99% in its last three months. None of the conventional build's commits are.
+- **AI wrote the code** — 95% of the AI build's commits count as AI-written, and 99% in its last three months: they carry an AI marker, or the lead engineer, who worked only through agents, wrote them. None of the conventional build's commits are.
 
 **Where the conventional build did better:** 72% of its pull requests had a person's review, against 48% for the AI build. Counting the AI build's automatic AI review, which started in its third month and covered about 95% of PRs from its fourth, 93% of its PRs were reviewed by a person or AI.
 
@@ -38,35 +38,35 @@ A consumer engagement platform in a regulated industry was built in 2024 by a co
 
 Each build runs from its first commit to its launch date. A person-month is one person committing code in a given month. Code is counted in non-blank, hand-written lines, without vendored, generated or build files.
 
-| Measure                                                                                                                                      | Conventional |    AI build | Change              |
-| -------------------------------------------------------------------------------------------------------------------------------------------- | -----------: | ----------: | ------------------- |
-| **Time and team**                                                                                                                            |              |             |                     |
-| Time from first commit to launch                                                                                                             |   9.8 months |  8.4 months | about the same      |
-| People who committed code                                                                                                                    |           53 |          14 | **3.8× fewer**      |
-| People who made 80% of the commits                                                                                                           |           16 |           4 | **4× fewer**        |
-| Most people committing in one month                                                                                                          |           38 |          12 | **3.2× fewer**      |
-| Engineering person-months                                                                                                                    |          209 |          74 | **2.8× fewer**      |
-| **What shipped**                                                                                                                             |              |             |                     |
-| Product code at launch                                                                                                                       |      322,562 |     555,282 | **1.7× more**       |
-| Test code at launch                                                                                                                          |       43,114 |     660,428 | **15× more**        |
-| Documentation at launch (words in repository Markdown plus wiki pages)                                                                       |   ≈53k words | ≈6.0M words | **≈110× more**      |
-| Lines of test per line of product code                                                                                                       |         0.13 |        1.19 | **9× more**         |
-| **Output per person-month**                                                                                                                  |              |             |                     |
-| Product code                                                                                                                                 |       ≈1,550 |      ≈7,500 | **≈4.9×**           |
-| Product and test code                                                                                                                        |       ≈1,750 |     ≈16,400 | **≈9.4×**           |
-| **How work flowed**                                                                                                                          |              |             |                     |
-| Merged pull requests (release-promotion PRs excluded)                                                                                        |        3,579 |       4,193 | in less time        |
-| Merged PRs per week                                                                                                                          |          ≈83 |        ≈117 | **1.4× more**       |
-| Merged PRs per person-month                                                                                                                  |          ≈17 |         ≈57 | **3.3× more**       |
-| Merged PRs reviewed by a person (review by someone other than the author)                                                                    |          72% |         48% | Conventional higher |
-| Merged PRs reviewed by AI (reads the full diff in CI and can block the merge; from month 3)                                                  |           0% |         89% | ≈95% from month 4   |
-| Merged PRs reviewed by a person or AI                                                                                                        |          72% |         93% | **AI build higher** |
-| Median time from opening a PR to merging it                                                                                                  |        1.0 h |       1.5 h | both under 2 h      |
-| Commits that were reverts (commits whose message starts with "Revert")                                                                       |        0.55% |       0.13% | **4× fewer**        |
-| **Security**                                                                                                                                 |              |             |                     |
-| Secrets committed during the build (likely real, after triage)                                                                               |          ≈32 |           0 | **none leaked**     |
-| Runtime packages with high or critical advisories at launch (team-controlled dependencies only)                                              |           10 |           5 | **2× fewer**        |
-| Commits marked as AI-written (AI co-author or agent-session trailer, plus every commit by the lead engineer, who worked only through agents) |           0% |         95% | 14,325 of 14,999    |
+| Measure                                                                                                                                       | Conventional |    AI build | Change              |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | -----------: | ----------: | ------------------- |
+| **Time and team**                                                                                                                             |              |             |                     |
+| Time from first commit to launch                                                                                                              |   9.8 months |  8.4 months | about the same      |
+| People who committed code                                                                                                                     |           53 |          14 | **3.8× fewer**      |
+| People who made 80% of the commits                                                                                                            |           16 |           4 | **4× fewer**        |
+| Most people committing in one month                                                                                                           |           38 |          12 | **3.2× fewer**      |
+| Engineering person-months                                                                                                                     |          209 |          74 | **2.8× fewer**      |
+| **What shipped**                                                                                                                              |              |             |                     |
+| Product code at launch                                                                                                                        |      322,562 |     555,282 | **1.7× more**       |
+| Test code at launch                                                                                                                           |       43,114 |     660,428 | **15× more**        |
+| Documentation at launch (words in repository Markdown plus wiki pages)                                                                        |   ≈53k words | ≈6.0M words | **≈110× more**      |
+| Lines of test per line of product code                                                                                                        |         0.13 |        1.19 | **9× more**         |
+| **Output per person-month**                                                                                                                   |              |             |                     |
+| Product code                                                                                                                                  |       ≈1,550 |      ≈7,500 | **≈4.9×**           |
+| Product and test code                                                                                                                         |       ≈1,750 |     ≈16,400 | **≈9.4×**           |
+| **How work flowed**                                                                                                                           |              |             |                     |
+| Merged pull requests (release-promotion PRs excluded)                                                                                         |        3,579 |       4,193 | in less time        |
+| Merged PRs per week                                                                                                                           |          ≈83 |        ≈117 | **1.4× more**       |
+| Merged PRs per person-month                                                                                                                   |          ≈17 |         ≈57 | **3.3× more**       |
+| Merged PRs reviewed by a person (review by someone other than the author)                                                                     |          72% |         48% | Conventional higher |
+| Merged PRs reviewed by AI (reads the full diff in CI and can block the merge; from month 3)                                                   |           0% |         89% | ≈95% from month 4   |
+| Merged PRs reviewed by a person or AI                                                                                                         |          72% |         93% | **AI build higher** |
+| Median time from opening a PR to merging it                                                                                                   |        1.0 h |       1.5 h | both under 2 h      |
+| Commits that were reverts (commits whose message starts with "Revert")                                                                        |        0.55% |       0.13% | **4× fewer**        |
+| **Security**                                                                                                                                  |              |             |                     |
+| Secrets committed during the build (likely real, after triage)                                                                                |          ≈32 |           0 | **none leaked**     |
+| Runtime packages with high or critical advisories at launch (team-controlled dependencies only)                                               |           10 |           5 | **2× fewer**        |
+| Commits counted as AI-written (AI co-author or agent-session trailer, plus every commit by the lead engineer, who worked only through agents) |           0% |         95% | 14,325 of 14,999    |
 
 ## The Harness Behind the Second Build
 
@@ -242,7 +242,7 @@ Both builds cover the same core user journey. All but one of the conventional bu
 - Rebases and cherry-picks left copies of conventional-build commits under new hashes: its front-end repository has about 11,800 hashes for 4,068 distinct commits. Copies are counted once. Headcount, person-months and code size don't depend on commit counts.
 - A commit counts as AI-written if its message has an AI co-author trailer or an agent-session link, or if the lead engineer wrote it, since all their work went through agents. 674 AI-build commits (4.5%) carry neither and are counted as not AI-written.
 - Pull requests are counted once per PR number, with release promotions between branches left out.
-- Code size is taken at each launch snapshot, not from lines added. The conventional build committed iOS Pods and build output, which would add about 80M lines to a lines-added count.
+- Code size is taken at each launch snapshot, not from lines added. The conventional build committed vendored dependencies and build output, which would add about 80M lines to a lines-added count.
 
 ### What this doesn't show
 
@@ -273,10 +273,10 @@ Build-phase commits in one repository, de-duplicated across rebases:
 git -C legacy-app log --all --no-merges --since=<build-start> --until=<launch> --format='%ae|%aI|%s' | sort -u | wc -l
 ```
 
-Commits marked as written with an AI agent:
+Commits marked as written with an AI agent (the 95% also counts the lead engineer's unmarked commits):
 
 ```bash
-git -C rebuild log --all --no-merges --since=<build-start> -i -E --grep='co-authored-by:.*claude' --grep='claude-session:' --format=%H | wc -l
+git -C rebuild log --all --no-merges --since=<build-start> --until=<launch> -i -E --grep='co-authored-by:.*claude' --grep='claude-session:' --format=%H | wc -l
 ```
 
 First file for a feature area:
