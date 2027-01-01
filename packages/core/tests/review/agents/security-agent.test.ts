@@ -740,6 +740,7 @@ describe('runSecurityAgent()', () => {
       'an unquoted fallback',
       `grep -q '^API_KEY=' .env || echo API_KEY=correcthorsebattery >> .env`,
     ],
+    ['a passphrase fallback', `grep -q '^PASSWORD=' .env || echo 'PASSWORD=horse staple tree'`],
     ['a reference first', `ACCESS_TOKEN="$CI_ACCESS_TOKEN"; API_KEY="hunter2RealValue99"`],
     ['a literal of short words after a grep', `grep '^TOKEN=' .env; API_KEY="let me in ok"`],
     ['an all-lowercase sk- key', "k = 'sk-abcdefghijklmnop'"],
@@ -751,8 +752,8 @@ describe('runSecurityAgent()', () => {
     expect(runSecurityAgent(bundle).length).toBe(1);
   });
 
-  it('names only the rules that see a literal, not the grep pattern', () => {
-    const content = `AUTH_TOKEN='sk-live_abcdefgh'; grep '^PASSWORD=' .env; API_KEY="$X"`;
+  it('names only the rules that see a literal, not a reference', () => {
+    const content = `AUTH_TOKEN='sk-live_abcdefgh'; PASSWORD="$DB_PASSWORD"; API_KEY="$X"`;
     const [finding] = runSecurityAgent(
       makeBundle({ changedFiles: [{ path: 'a.sh', content, reason: 'changed', lines: 1 }] })
     );

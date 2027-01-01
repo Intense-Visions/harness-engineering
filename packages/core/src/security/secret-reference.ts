@@ -17,6 +17,10 @@
  * secret is resolved at runtime from the environment or the CI secret store — so
  * reporting it as a leaked literal is a false positive that blocks unrelated PRs.
  * This module decides whether an extracted value is reference-only.
+ *
+ * It also recognises a grep pattern (`grep '^TOKEN=' .env`), whose closing quote
+ * the same rules mistake for the start of a value, and holds the one search loop
+ * (`hasLiteralSecret`) that both detectors use.
  */
 
 // CI expression: `${{ ... }}` (secrets / env / vars / anything). The inner
@@ -104,31 +108,69 @@ export function extractQuotedSecretValue(matchText: string): string | null {
 }
 
 /** A `$VAR` / `${VAR}` / `${{ … }}` reference. `${VAR:-default}` is not one: it can hold a literal. */
-const PLAIN_REFERENCE = /\$\{\{[^}]*\}\}|\$\{\w+\}|\$\w+/g;
+const PLAIN_REFERENCE = /\$\{\{[^{}]*\}\}|\$\{\w+\}|\$\w+/g;
 
-/** One word of a command line: a run without spaces, quotes or shell operators. */
-const WORD = /[^\s'"`;|&()<>{}]+/g;
-
-/** The `NAME=` or `^NAME=` in front of a value. */
-const NAME_PREFIX = /^\^?[A-Z][A-Z_]*=/;
-
-/** `-E`, `-d=`, `-f2-`, `--only-matching`, `--max-count=1`. */
-const OPTION = /^(?:-[a-z]{1,3}[=:,]?\d{0,2}-?|--[a-z-]+(?:=\d{1,3})?)$/i;
-
-/** `.env.production`, `apps/mobile/.env.local`, `/dev/null`: no digits or capitals. */
-const LOWERCASE_PATH = /^[a-z_-]*[./][a-z._/-]*$/;
+/** An escaped character, or a quoted string (group 1: a double-quoted body). */
+const ESCAPE_OR_STRING = /\\.|"((?:\\.|[^"\\])*)"|'[^']*'/g;
 
 /**
- * True when a word could be a secret. Lists what is harmless rather than what a
- * secret looks like, because a password can be any text: an option, a lowercase
- * path, or a word under 8 characters that does not mix letters and digits.
+ * Where a command can start on a line, with the text up to the next such point
+ * in group 2. `2>&1` and `&>` are redirects, not separators. The bound keeps long
+ * lines linear; a command that reaches it is not trusted.
  */
-function mayBeSecret(word: string): boolean {
-  if (OPTION.test(word) || LOWERCASE_PATH.test(word)) return false;
-  return word.split('/').some((part) => {
-    const value = part.replace(NAME_PREFIX, '');
-    return value.length >= 8 || (/[a-z]/i.test(value) && /\d/.test(value));
-  });
+const COMMAND_START =
+  /(^|\|\|?|&&|(?<![<>])&(?!>)|;|\(|\)|`|<<|(?<=\s)#)(?=((?:>&|&>|[^|&;()`]){0,300}))/g;
+const MAX_COMMAND = 300;
+
+/** What may precede a command: a comment or list marker, a workflow `run:` key, shell keywords. */
+const COMMAND_PREFIX =
+  /^(?:(?:\*|\/\/|#|-)\s+)?(?:run:\s+)?(?:(?:!|if|elif|while|until|then|do|else)(?:\s+|$))*/;
+
+/** Commands that only read or stop. Quoted text in their arguments is not allowed (see `maskLine`). */
+const READ_ONLY_COMMAND =
+  /^(?:(?:[ef]?grep|cut|head|tail|tr|sort|uniq|wc|cat|awk)(?:\s[^"]*)?|true|false|:|fi|done|continue|break|(?:exit|return)(?:\s+(?:\d{1,3}|\$+))?|\[\[?\s+(?:!\s+)?-[a-z]\s+[\w./$-]+\s+\]\]?)$/;
+
+/** An unquoted `NAME=value` argument: `grep API_KEY=<secret> .env`. */
+const ASSIGNMENT_ARGUMENT = /\s[a-z_]\w*=[^\s$]/i;
+
+/** An assignment or `echo` of references only, once `maskLine` has run: `X=$$$`. */
+const REFERENCES_ONLY =
+  /^(?:(?:(?:export|local|readonly)\s+)?[a-z_]\w*=|echo\b|printf\b)?[$\s>]*$/i;
+
+/**
+ * Quoted text that holds no value: empty, one character (`'='`), `^NAME=`, an awk
+ * `{print $2}`, or a lowercase path to a dotenv file.
+ */
+const EMPTY_STRING_BODY =
+  /^(?:\\?.|\^[\w.-]*[=:]|\{\s*print \$\d+;?\s*\}|[a-z./_-]*\.env(?:\.[a-z]+)*)?$/;
+
+/**
+ * Replaces, at equal length, each reference (and each quoted string that holds
+ * only references or no value) with `$`, and every other quoted string with `"`,
+ * so that quoted text is never read as shell syntax.
+ */
+function maskLine(text: string): string {
+  const fill = (s: string, c: string) => c.repeat(s.length);
+  return text
+    .replace(ESCAPE_OR_STRING, (s, doubleQuoted?: string) => {
+      if (s.startsWith('\\')) return fill(s, '_');
+      const holdsNoValue =
+        EMPTY_STRING_BODY.test(s.slice(1, -1)) ||
+        // Single quotes do not expand, so `'Tr$ecret'` is a literal.
+        doubleQuoted?.replace(PLAIN_REFERENCE, '').trim() === '';
+      return fill(s, holdsNoValue ? '$' : '"');
+    })
+    .replace(PLAIN_REFERENCE, (s) => fill(s, '$'));
+}
+
+/** True when the command after `separator` cannot put a literal anywhere. */
+function isHarmlessCommand(separator: string, rest: string): boolean {
+  if (separator === '<<' || separator === '#' || rest.length >= MAX_COMMAND) return false;
+  // After `)` come the remaining arguments of the outer command, not a command.
+  if (separator === ')') return /^[$\s]*$/.test(rest);
+  const command = rest.trim().replace(COMMAND_PREFIX, '');
+  if (REFERENCES_ONLY.test(command)) return true;
+  return READ_ONLY_COMMAND.test(command) && !ASSIGNMENT_ARGUMENT.test(command);
 }
 
 /** A string still open at some index: its quote character and where it opened. */
@@ -148,7 +190,7 @@ export interface OpenQuote {
  */
 export class QuoteTracker {
   private pos = 0;
-  private lastSecretAt: number | undefined;
+  private onlyReadsCache: boolean | undefined;
   private open: OpenQuote | null = null;
 
   constructor(readonly text: string) {}
@@ -166,18 +208,12 @@ export class QuoteTracker {
     return this.open;
   }
 
-  /** True when any word after `index` could be a secret (`mayBeSecret`). */
-  mayHoldSecretAfter(index: number): boolean {
-    this.lastSecretAt ??= this.findLastSecretWord();
-    return this.lastSecretAt > index;
-  }
-
-  private findLastSecretWord(): number {
-    // Blank references out at equal length, so word indices still match `text`.
-    const literals = this.text.replace(PLAIN_REFERENCE, (ref) => ' '.repeat(ref.length));
-    let last = -1;
-    for (const word of literals.matchAll(WORD)) if (mayBeSecret(word[0])) last = word.index;
-    return last;
+  /** True when every command on the line only reads (`isHarmlessCommand`). */
+  onlyReads(): boolean {
+    this.onlyReadsCache ??= [...maskLine(this.text).matchAll(COMMAND_START)].every((m) =>
+      isHarmlessCommand(m[1] ?? '', m[2] ?? '')
+    );
+    return this.onlyReadsCache;
   }
 
   private toggle(quote: '"' | "'"): void {
@@ -193,6 +229,12 @@ export class QuoteTracker {
  */
 const PATTERN_PREFIX = /^\^[\w.-]*$/;
 
+/** The text before a grep pattern: `grep`, then its options, in the same command. */
+const GREP_COMMAND = /(?:^|[\s|;&(`])[ef]?grep\s[^|;&()`]*$/;
+
+/** How far back to look for that `grep`; a bound keeps long lines linear. */
+const GREP_LOOKBEHIND = 200;
+
 /** What may follow a shell word's closing quote: the word ends there. */
 const WORD_END = /^[\s;|&)>]?$/;
 
@@ -204,7 +246,7 @@ const WORD_END = /^[\s;|&)>]?$/;
  * (capwell#3311). A value quoted with the OTHER character is still a nested
  * literal (`echo "API_KEY='…'"`) and is not excused.
  *
- * Missing a secret is worse than a false positive, so three more things must hold:
+ * Missing a secret is worse than a false positive, so four more things must hold:
  *
  *  - **The enclosing string is `^` plus the name.** `QuoteTracker` reads
  *    shell quoting, so a contraction, regex literal or template literal earlier
@@ -213,11 +255,13 @@ const WORD_END = /^[\s;|&)>]?$/;
  *  - **The word ends at the closing quote.** Shell joins adjacent text into one
  *    word, so `docker run -e 'API_KEY='hunter2…` assigns the secret that
  *    follows the quote.
- *  - **Nothing after it could be a secret.** In
+ *  - **`grep` runs it.** Anything else may be storing the text.
+ *  - **Every other command on the line only reads.** In
  *    `grep -q '^API_KEY=' .env || echo 'API_KEY=<secret>' >> .env` the pattern is
- *    harmless but the line is not. See `mayBeSecret` for what is let through.
+ *    harmless but the line is not. This looks at the commands, not at whether
+ *    the text resembles a secret, because a password can be any text.
  */
-export function quoteClosesEnclosingString(
+export function isHarmlessGrepPattern(
   tracker: QuoteTracker,
   nameIndex: number,
   quoteIndex: number
@@ -227,7 +271,8 @@ export function quoteClosesEnclosingString(
   if (open === null || text[quoteIndex] !== open.quote) return false;
   if (!WORD_END.test(text.charAt(quoteIndex + 1))) return false;
   if (!PATTERN_PREFIX.test(text.slice(open.at + 1, nameIndex))) return false;
-  return !tracker.mayHoldSecretAfter(quoteIndex);
+  if (!GREP_COMMAND.test(text.slice(Math.max(0, open.at - GREP_LOOKBEHIND), open.at))) return false;
+  return tracker.onlyReads();
 }
 
 /** The quote that opens the value of a matched secret assignment. */
@@ -236,7 +281,7 @@ const VALUE_OPENER = /[:=]\s*['"]/;
 /**
  * True when a secret `pattern` matches a literal on the line. Skipped, with the
  * search resuming after each: a match whose quote merely closes a grep pattern
- * (`quoteClosesEnclosingString`), and a value that is only a reference
+ * (`isHarmlessGrepPattern`), and a value that is only a reference
  * (`isReferenceOnlySecretValue`), which is resolved at runtime rather than
  * embedded in source. `valueOf` reads the value from a match; `null` means the
  * match has no quoted value and counts as a literal.
@@ -254,7 +299,7 @@ export function hasLiteralSecret(
     const at = from + m.index;
     const opener = VALUE_OPENER.exec(m[0]);
     const quoteIndex = opener ? at + opener.index + opener[0].length - 1 : -1;
-    if (quoteIndex >= 0 && quoteClosesEnclosingString(tracker, at, quoteIndex)) {
+    if (quoteIndex >= 0 && isHarmlessGrepPattern(tracker, at, quoteIndex)) {
       from = at + 1;
       continue;
     }

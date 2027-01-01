@@ -75,7 +75,8 @@ describe('SecurityScanner secret reference suppression', () => {
   // followed by that string's CLOSING quote, not a value's opening one.
   it.each([
     ["KEY=$(grep '^API_KEY=' apps/mobile/.env.local | cut -d= -f2)", 'scripts/key.sh'],
-    [" * `grep '^API_KEY=' .env`, the quote after `=` is that string's CLOSE, not a", 'src/a.ts'],
+    [" * `grep '^API_KEY=' .env`", 'src/a.ts'],
+    ["      - run: grep -q '^API_KEY=' .env || exit 1", '.github/workflows/ci.yml'],
     ['TOKEN=$(grep "^ACCESS_TOKEN=" .env | cut -d= -f2-)', 'scripts/key.sh'],
   ])('does not flag a NAME= inside a quoted grep pattern: %s', (line, file) => {
     expect(scan(line, file)).toHaveLength(0);
@@ -101,6 +102,7 @@ describe('SecurityScanner secret reference suppression', () => {
     `KEY=$(grep '^API_KEY=' .env); ACCESS_TOKEN="$CI_ACCESS_TOKEN"; API_KEY="hunter2RealValue99"`,
     `grep -q '^API_KEY=' .env || echo 'API_KEY=wJalr/K7MDENG+bPx.RfiCY' >> .env`,
     `ACCESS_TOKEN="$CI_ACCESS_TOKEN"; API_KEY="hunter2RealValue99"`,
+    `grep -q '^API_KEY=' .env || echo 'API_KEY=Tr$ecret9Xq!' >> .env`,
     `grep '^API_KEY=' .env; API_KEY="let me in ok"`,
   ])('STILL flags a secret near a quoted NAME=: %s', (line) => {
     expect(scan(line).length).toBeGreaterThan(0);

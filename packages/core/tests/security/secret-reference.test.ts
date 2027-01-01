@@ -3,7 +3,7 @@ import {
   isReferenceOnlySecretValue,
   extractQuotedSecretValue,
   QuoteTracker,
-  quoteClosesEnclosingString,
+  isHarmlessGrepPattern,
 } from '../../src/security/secret-reference';
 
 describe('QuoteTracker', () => {
@@ -28,10 +28,10 @@ describe('QuoteTracker', () => {
   });
 });
 
-describe('quoteClosesEnclosingString (capwell#3311)', () => {
+describe('isHarmlessGrepPattern (capwell#3311)', () => {
   /** Asks about the first `API_KEY` on the line and the quote after its `=`. */
   const closes = (text: string) =>
-    quoteClosesEnclosingString(
+    isHarmlessGrepPattern(
       new QuoteTracker(text),
       text.indexOf('API_KEY'),
       text.indexOf('API_KEY=') + 8
@@ -48,7 +48,11 @@ describe('quoteClosesEnclosingString (capwell#3311)', () => {
     `grep '^API_KEY='>out`,
     `grep '^expo.app-API_KEY=' "apps/mobile/.env.production"`,
     `grep '^API_KEY=' "$ENV_FILE" \${DIR}/.env 2>/dev/null || exit 1`,
-    `grep -m1 --only-matching '^API_KEY=' .env | sed 's/^API_KEY=//' | tr -d '"'`,
+    `grep -m1 --only-matching '^API_KEY=' .env | tail -n 1 | tr -d '"'`,
+    `if ! grep -q '^API_KEY=' .env; then exit 1; fi`,
+    `grep '^API_KEY=' .env || echo ""`,
+    `if [ -f .env ]; then export KEY=$(grep '^API_KEY=' .env); fi`,
+    `KEY=$(grep '^API_KEY=' .env 2>&1) && OTHER=$(egrep '^OTHER_KEY=' .env | cut -d= -f2-)`,
     `grep '^API_KEY=' .env | awk -F= '{print $2}'`,
     `grep '^API_KEY=' .env; OTHER_TOKEN="$CI_OTHER_TOKEN"`,
   ])('is true when the quote ends the enclosing word: %s', (text) => {
@@ -67,6 +71,26 @@ describe('quoteClosesEnclosingString (capwell#3311)', () => {
     ['a short fallback with a digit', `$(grep '^API_KEY=' .env || echo hunter2)`],
     ['a letters-only fallback', `$(grep '^API_KEY=' .env || echo correcthorsebattery)`],
     ['a fallback with slashes', `grep '^API_KEY=' .env || echo 'API_KEY=wJalr/K7MD+bPx' >> .env`],
+    ['a spaced fallback', `grep '^API_KEY=' .env || echo 'API_KEY=horse staple tree' >> .env`],
+    ['a fallback with a dollar', `grep '^API_KEY=' .env || echo 'API_KEY=Tr$ecret9Xq' >> .env`],
+    ['a whole-dollar fallback', `grep '^API_KEY=' .env || echo '$ecretXq'`],
+    ['a fallback with operators', `grep '^API_KEY=' .env || echo 'p@ss&word!x(foo'`],
+    ['a dotted fallback', `grep '^API_KEY=' .env || echo correct.horse.battery`],
+    ['a literal inside then', `if grep '^API_KEY=' .env; then echo swordf; fi`],
+    ['a literal written first', `echo 'API_KEY=hunter2x' > .env && grep -q '^API_KEY=' .env`],
+    ['a here-string', `grep '^API_KEY=' <<< "x=hunter2"`],
+    ['a literal after a leading if', `if run hunter2x; then grep '^API_KEY=' .env; fi`],
+    ['a literal after a leading !', `! run hunter2x || grep '^API_KEY=' .env`],
+    ['a literal after a redirect', `run 2>&1 hunter2x; grep '^API_KEY=' .env`],
+    ['an awk literal', `grep '^API_KEY=' .env || awk 'BEGIN{print "hunter2x"}' >> .env`],
+    ['a second grep for a value', `grep '^API_KEY=' .env; grep 'API_KEY=hunter2x' .env`],
+    ['an unquoted grep for a value', `grep '^API_KEY=' .env; grep API_KEY=hunter2x .env`],
+    ['a comparison with a literal', `grep '^API_KEY=' .env; [ $KEY = hunter2x ]`],
+    ['text joined to the pattern', `grep '^API_KEY='hunter2x .env`],
+    ['a comment', `grep '^API_KEY=' .env # hunter2`],
+    ['an argument after a substitution', `run -e K=$(grep '^API_KEY=' .env) -e T=hunter2x app`],
+    ['a command after an assignment', `grep '^API_KEY=' .env; A=$B mysql --password=swordf`],
+    ['a pattern that grep does not run', `docker run -e '^API_KEY=' app`],
     ['a punctuated fallback', `grep '^API_KEY=' .env || echo 'API_KEY=p@ss!w0rd#x' >> .env`],
     ['a default inside a reference', `$(grep '^API_KEY=' .env || echo "\${K:-hunter2Real}")`],
     ['a sed replacement', `grep '^API_KEY=' .env && sed -i 's/^API_KEY=.*/API_KEY=hunter2x/' .env`],
