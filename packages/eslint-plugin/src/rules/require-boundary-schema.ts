@@ -1,6 +1,6 @@
 // src/rules/require-boundary-schema.ts
 import { ESLintUtils, AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
-import { getConfig } from '../utils/config-loader';
+import { getConfig, getConfigRoot } from '../utils/config-loader';
 import { matchesPattern, normalizePath } from '../utils/path-utils';
 import { hasZodValidation } from '../utils/ast-helpers';
 
@@ -22,8 +22,20 @@ function extractFunctionDeclaration(
   return fn;
 }
 
-function isFileInBoundary(filePath: string, patterns: string[]): boolean {
-  return patterns.some((pattern) => matchesPattern(filePath, pattern));
+/**
+ * Patterns may start at the project root (`packages/app/src/api/**`) or at `src/`,
+ * so a file has several path forms. A pattern matches through any of them; a negated
+ * one (`!src/internal/**`) excludes through any, so it must hold for all.
+ */
+function isFileInBoundary(filename: string, patterns: string[]): boolean {
+  const fromRoot = normalizePath(filename, getConfigRoot(filename) ?? undefined);
+  // The first `src/` can stand inside the project or, when the config file is in
+  // `src/` itself, above it.
+  const candidates = [fromRoot, normalizePath(`/${fromRoot}`), normalizePath(filename)];
+  return patterns.some((pattern) => {
+    const matches = (file: string): boolean => matchesPattern(file, pattern);
+    return pattern.startsWith('!') ? candidates.every(matches) : candidates.some(matches);
+  });
 }
 
 function checkBoundaryExport(
@@ -61,9 +73,7 @@ export default createRule<[], MessageIds>({
       return {}; // No-op if no boundaries configured
     }
 
-    const filePath = normalizePath(context.filename);
-
-    if (!isFileInBoundary(filePath, config.boundaries.requireSchema)) {
+    if (!isFileInBoundary(context.filename, config.boundaries.requireSchema)) {
       return {}; // Not a boundary file
     }
 

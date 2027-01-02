@@ -125,7 +125,7 @@ import { UserId } from '../types/user'; // OK: "types" is in allowedDependencies
 
 **Options:**
 
-- `resolveWorkspacePackages` (default `false`) — also check bare specifiers that name a **workspace package** (`@scope/pkg`, `@scope/pkg/sub`). The rule reads the workspace members from `pnpm-workspace.yaml` (or the root `package.json` `workspaces` field) next to `harness.config.json`, maps the specifier through the member's `exports` map (or `source`/`module`/`main`), translates a build-output target (`dist/`, `build/`, `lib/`, `out/`) back to its `src/` twin, and checks the resulting source file against the layer config. Specifiers that name no workspace package, or that resolve to no source file, are ignored exactly as without the option. The workspace map is built once per workspace root per lint process.
+- `resolveWorkspacePackages` (default `false`) — also check bare specifiers that name a **workspace package** (`@scope/pkg`, `@scope/pkg/sub`). The rule reads the workspace members from `pnpm-workspace.yaml` (or the root `package.json` `workspaces` field) next to `harness.config.json`, counts the root package as one, maps the specifier through the member's `exports` map (or `source`/`module`/`main`), translates a build-output target (`dist/`, `build/`, `lib/`, `out/`) back to its `src/` twin, and checks the resulting source file against the layer config. Specifiers that name no workspace package, or that resolve to no source file, are ignored exactly as without the option. The workspace map is built once per workspace root, and again each time `no-circular-deps` starts a new import graph.
 
 ```js
 // eslint.config.js
@@ -148,7 +148,7 @@ Without the option, only relative imports are checked — a monorepo whose packa
 
 ### `no-circular-deps`
 
-Detects circular import dependencies by building an import graph across the lint run and checking for cycles via DFS.
+Reports an import that is part of a cycle, within a package or between workspace packages. The import graph is read from disk on demand, so the result does not depend on lint order or on which files are linted.
 
 | Property             | Value        |
 | -------------------- | ------------ |
@@ -160,16 +160,16 @@ Detects circular import dependencies by building an import graph across the lint
 
 **Source:** [`no-circular-deps.ts`](../../packages/eslint-plugin/src/rules/no-circular-deps.ts)
 
-**What it detects:** A relative import that creates a cycle in the import graph (A imports B imports C imports A).
+**What it detects:** An `import`, `export … from` or `import x = require()` whose target leads back to the importing file. Relative specifiers are followed with or without an extension, through `.js` specifiers that stand for TypeScript files, and to `index` files. A specifier that names a workspace package (`@scope/pkg`) is followed to that package's source. The message names the files of the cycle, relative to the working directory. A cycle with more than ten names is shortened to the first five, the number left out, and the last four.
 
 **Violation:**
 
 ```ts
 // File: src/a.ts
-import { b } from './b';
+import { b } from './b'; // ERROR: Circular dependency detected: src/a.ts → src/b.ts → src/a.ts
 
 // File: src/b.ts
-import { a } from './a'; // ERROR: Circular dependency detected: a → b → a
+import { a } from './a'; // ERROR: Circular dependency detected: src/b.ts → src/a.ts → src/b.ts
 ```
 
 **Correct:**
@@ -181,6 +181,27 @@ import { b } from './b';
 // File: src/b.ts
 import { SharedType } from './types'; // No cycle — depends on a shared module instead
 ```
+
+**Not reported:**
+
+- Type-only imports and exports (`import type`, `export type`, or a list that is empty or where every name is marked `type`). `harness check-deps` does count them, so it can report a cycle this rule does not. The compiler erases `import type` and `export type` always, but with `verbatimModuleSyntax` it keeps `import { type A } from './x'` as `import {} from './x'`, which still loads the module. The rule does not read `tsconfig`, so it misses that cycle: with that option on, write `import type` instead. In a JavaScript file an empty list counts as an import.
+- Cycles into a workspace package whose source file cannot be found from its manifest: a wildcard `exports` entry (`"./*"`) that maps to anything but `src/*` or a build directory such as `dist/*`, or a root `index.ts` that no field names. If a compiled `index.js` that the manifest names lies next to `index.ts`, the `.js` file is followed.
+- Imports in declaration files (`.d.ts`): nothing in them is loaded.
+- Imports nested in `declare module` or a namespace: the compiler erases them.
+- Cycles between packages when `pnpm-workspace.yaml` is not valid YAML, because no members are known, or through a member directory that is a symbolic link.
+- Files that are not TypeScript or JavaScript (`.vue`, `.svelte`), and a directory import that relies on the directory's own `package.json`: they are not followed.
+- `tsconfig` `paths` aliases, `package.json` `imports` (`#name`), dynamic `import()` and `require()` calls: they are not followed.
+- Workspace packages whose source is in `lib/`, `build/` or `out/`: those directories count as build output, and only their `src/` counterpart is followed. Output in any other directory (`esm/`) is not mapped back to `src/`, so the output file itself is followed.
+- Cycles through a file that cannot be read, is larger than 10 MB, or is nested too deeply for the TypeScript parser: such a file counts as having no imports.
+
+**Notes:**
+
+- The name of a workspace package is followed to its source in the workspace, even when a package depends on a published version of it. A name that is also a Node module (`events`) stands for the Node module.
+- A value import that is used only as a type is reported, because the rule has no type information. Write `import type` to say that the module is not loaded.
+- Each import on a cycle is searched on its own to word its message. The cost grows with the square of the number of files that are tied together in one cycle: a few hundred files add well under a second, but 5,000 generated files with five imports each added about 20 seconds.
+- The rule needs the `typescript` peer dependency. If it cannot be loaded, the lint fails with an error that says so. With TypeScript 5.3 or later the rule skips JSDoc; earlier versions may not return from a malformed comment such as `/** @param x-*/`.
+- In an editor, a cycle fixed in another file can still be reported, and a new one missed, for a short time: usually five seconds, longer on a project that is slow to read.
+- ESLint's `--cache` keeps a file's old result when only the other half of a cycle changes. The edited file is always linted again, so a new cycle is still reported.
 
 ---
 
@@ -241,6 +262,8 @@ Requires Zod schema validation in exported functions at API boundaries. Ensures 
 **Source:** [`require-boundary-schema.ts`](../../packages/eslint-plugin/src/rules/require-boundary-schema.ts)
 
 **What it detects:** An `export function` in a boundary file that does not contain a Zod `.parse()` or `.safeParse()` call in its body.
+
+Patterns are matched against the path relative to `harness.config.json` (`packages/app/src/api/**`) and against the path from `src/` onward (`src/api/**`, which matches in every package). A file is a boundary file when **any** pattern in the list matches it. A negated pattern (`!src/internal/**`) therefore matches every file outside `src/internal/`, tested against both paths; it does not take files away from the other patterns in the list.
 
 **Violation:**
 
@@ -951,8 +974,8 @@ Severities come from the `configs` in [`packages/eslint-plugin/src/index.ts`](..
 
 ## Maintaining This List
 
-Rule registration is derived, not hand-written: [`generate-rules-barrel.mjs`](../../packages/eslint-plugin/scripts/generate-rules-barrel.mjs) generates `src/rules/index.ts` from the files in `packages/eslint-plugin/src/rules/`, so dropping a rule file there registers it automatically. Preset membership is still hand-edited in `src/index.ts`. When you add a rule, add a section here and a row to the summary table above.
+Rule registration is derived, not hand-written: [`generate-rules-barrel.mjs`](../../packages/eslint-plugin/scripts/generate-rules-barrel.mjs) generates `src/rules/index.ts` from the files in `packages/eslint-plugin/src/rules/`, so dropping a rule file there registers it automatically. Preset membership is still hand-edited in `src/index.ts`. When you add a rule, add a firing and a silent source to [`can-fire.fixtures.ts`](../../packages/eslint-plugin/tests/integration/can-fire.fixtures.ts) (the test suite fails without them), a section here and a row to the summary table above.
 
 ---
 
-_Last Updated: 2026-11-10_
+_Last Updated: 2027-01-01_

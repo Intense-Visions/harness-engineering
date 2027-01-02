@@ -1,14 +1,13 @@
 ---
 schemaVersion: 1
 module: 'packages/eslint-plugin/tests/rules'
-sourceHash: 'ddd56de14042d679b956234b8b8596253afd664d75d7e7be54a187f248cb53e8'
+sourceHash: 'f3825a13920c762c37de36a07e762124f4eb1a2c308a6d19983852aab01ad9d9'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
 members:
   [
     'enforce-doc-exports.test.ts',
-    'no-circular-deps.test.ts',
     'no-disabled-tests.test.ts',
     'no-empty-describe.test.ts',
     'no-focused-tests.test.ts',
@@ -42,7 +41,6 @@ members:
 
 ```
 import rule from '../../src/rules/enforce-doc-exports'
-import rule, { addEdge, clearImportGraph, detectCycle } from '../../src/rules/no-circular-deps'
 import rule from '../../src/rules/no-disabled-tests'
 import rule from '../../src/rules/no-empty-describe'
 import rule from '../../src/rules/no-focused-tests'
@@ -66,5 +64,5 @@ import { clearConfigCache } from '../../src/utils/config-loader'
 import { clearWorkspaceCache } from '../../src/utils/workspace-packages'
 import { RuleTester } from '@typescript-eslint/rule-tester'
 import * as path from 'path'
-import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeEach, describe, it } from 'vitest'
 ```

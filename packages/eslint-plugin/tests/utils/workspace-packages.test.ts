@@ -5,12 +5,14 @@ import * as os from 'os';
 import * as path from 'path';
 import {
   clearWorkspaceCache,
+  findWorkspaceRoots,
   loadWorkspacePackages,
   parsePnpmWorkspacePackages,
   resolveWorkspaceImport,
   resolveWorkspaceSpecifier,
   splitBareSpecifier,
 } from '../../src/utils/workspace-packages';
+import { readText } from '../../src/utils/source-files';
 
 const ws = path.join(__dirname, '../fixtures/workspace');
 const posix = (p: string) => p.replace(/\\/g, '/');
@@ -24,8 +26,99 @@ describe('parsePnpmWorkspacePackages', () => {
   it('reads a flow sequence', () => {
     expect(parsePnpmWorkspacePackages('packages: [\'a/*\', "b"]\n')).toEqual(['a/*', 'b']);
   });
+  it.each([
+    ['a comment at the start of a line', "packages:\n  - 'a/*'\n# more\n  - b\nother: 1\n"],
+    ['a blank line', "packages:\n\n  - 'a/*'\n\n  - b\n"],
+    ['items at the start of a line', 'packages:\n- "a/*"\n- b # comment\nother:\n- c\n'],
+    [
+      'a flow sequence over several lines',
+      "packages: [\n  'a/*', # comment\n  b,\n]\nother: [c]\n",
+    ],
+    ['a flow sequence on the next line', "packages:\n  ['a/*', b]\n"],
+    ['a quoted key', `"packages":\n  - a/*\n  - b\n`],
+    ['an item below its dash', 'packages:\n  -\n    a/*\n  - b\n'],
+    ['a byte order mark', '\uFEFFpackages:\n  - a/*\n  - b\n'],
+  ])('reads a list with %s', (_name, yaml) => {
+    expect(parsePnpmWorkspacePackages(yaml)).toEqual(['a/*', 'b']);
+  });
+  it('returns [] for broken YAML', () => {
+    expect(parsePnpmWorkspacePackages("packages: ['a\n")).toEqual([]);
+    expect(parsePnpmWorkspacePackages('')).toEqual([]);
+  });
   it('returns [] without a packages key', () => {
     expect(parsePnpmWorkspacePackages('autoInstallPeers: true\n')).toEqual([]);
+  });
+});
+
+describe('malformed workspace files', () => {
+  it('does not read what is not a regular file', () => {
+    expect(readText('/dev/null')).toBeNull();
+    expect(readText(ws)).toBeNull();
+  });
+  it('finds no target in exports nested beyond any real depth', () => {
+    let exports: unknown = './src/index.ts';
+    for (let i = 0; i < 100_000; i++) exports = [exports];
+    const pkg = { name: 'deep', dir: ws, manifest: { name: 'deep', exports } };
+    expect(resolveWorkspaceSpecifier('deep', new Map([['deep', pkg]]))).toBeNull();
+  });
+  it('visits each directory once per segment of a repeated ** pattern', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-ws-'));
+    try {
+      const deep = path.join(tmp, ...'abcdefghijklmnop');
+      fs.mkdirSync(deep, { recursive: true });
+      fs.writeFileSync(path.join(deep, 'package.json'), '{"name":"deep"}');
+      const pattern = Array(12).fill('**').join('/');
+      fs.writeFileSync(path.join(tmp, 'pnpm-workspace.yaml'), `packages:\n  - '${pattern}'\n`);
+      expect([...loadWorkspacePackages(tmp).keys()]).toEqual(['deep']);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('workspace globs', () => {
+  let tmp: string;
+  const members = (globs: string): string[] => {
+    fs.writeFileSync(path.join(tmp, 'pnpm-workspace.yaml'), `packages: ${globs}\n`);
+    return [...loadWorkspacePackages(tmp).values()].map((p) => posix(path.relative(tmp, p.dir)));
+  };
+  beforeEach(() => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-ws-'));
+    for (const dir of ['packages/a', 'packages/b', 'packages/c/d', '.build/packages/a']) {
+      fs.mkdirSync(path.join(tmp, dir), { recursive: true });
+      const name = JSON.stringify({ name: path.basename(dir) });
+      fs.writeFileSync(path.join(tmp, dir, 'package.json'), name);
+    }
+  });
+  afterEach(() => {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+  it('keeps ** out of dot directories, which hold copies', () => {
+    expect(members("['**']")).toEqual(['packages/a', 'packages/b', 'packages/c/d']);
+    expect(members("['.build/**']")).toEqual(['.build/packages/a']);
+  });
+  it('expands braces, across segments too', () => {
+    expect(members("['packages/{a,c/d}']")).toEqual(['packages/a', 'packages/c/d']);
+  });
+  it('expands extended globs', () => {
+    expect(members("['packages/@(a|b)']")).toEqual(['packages/a', 'packages/b']);
+    expect(members("['packages/!(a)']")).toEqual(['packages/b']);
+  });
+  it('counts the root package of a workspace without other members', () => {
+    fs.writeFileSync(path.join(tmp, 'package.json'), '{"name":"root"}');
+    expect(loadWorkspacePackages(tmp).size).toBe(0);
+    expect(members('[]')).toEqual(['']);
+  });
+  it('excludes the directory an exclusion ends in', () => {
+    expect(members("['**', '!**/b/**', '!packages/c/*']")).toEqual(['packages/a']);
+  });
+  it('visits each directory once when a pattern goes back up', () => {
+    const pattern = Array(12).fill('*/..').join('/');
+    expect(members(`['${pattern}/packages/*']`)).toEqual(['packages/a', 'packages/b']);
+  });
+  it('takes a pattern and an exclusion with extra slashes', () => {
+    const slashes = '/'.repeat(300_000);
+    expect(members(`['./packages//*${slashes}', '!packages/b${slashes}']`)).toEqual(['packages/a']);
   });
 });
 
@@ -87,8 +180,8 @@ describe('package.json workspaces + caching', () => {
     clearWorkspaceCache();
   });
 
-  it('expands ** workspace globs from package.json', () => {
-    expect([...loadWorkspacePackages(tmp).keys()]).toEqual(['lib-a']);
+  it('expands ** workspace globs from package.json, and adds the root', () => {
+    expect([...loadWorkspacePackages(tmp).keys()]).toEqual(['lib-a', 'root']);
   });
 
   it('builds the workspace map once per root', () => {
@@ -194,5 +287,41 @@ describe('manifest shapes', () => {
       'pkgs/*',
       'x',
     ]);
+  });
+});
+
+describe('findWorkspaceRoots', () => {
+  let tmp: string;
+  beforeEach(() => {
+    clearWorkspaceCache();
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'eslint-ws-root-'));
+    fs.mkdirSync(path.join(tmp, 'packages', 'a', 'src'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, 'packages', 'a', 'package.json'), '{"name":"a"}');
+  });
+  afterEach(() => {
+    fs.rmSync(tmp, { recursive: true, force: true });
+    clearWorkspaceCache();
+  });
+  const file = () => path.join(tmp, 'packages', 'a', 'src', 'index.ts');
+
+  it('finds the nearest ancestor with a pnpm-workspace.yaml', () => {
+    fs.writeFileSync(path.join(tmp, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+    expect(findWorkspaceRoots(file())).toEqual([tmp]);
+  });
+
+  it('finds the nearest ancestor whose package.json has workspaces', () => {
+    fs.writeFileSync(path.join(tmp, 'package.json'), '{"workspaces":["packages/*"]}');
+    expect(findWorkspaceRoots(file())).toEqual([tmp]);
+  });
+
+  it('finds the outer root of a member that has workspaces itself', () => {
+    fs.writeFileSync(path.join(tmp, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+    const member = path.join(tmp, 'packages', 'a');
+    fs.writeFileSync(path.join(member, 'package.json'), '{"name":"a","workspaces":[]}');
+    expect(findWorkspaceRoots(file())).toEqual([member, tmp]);
+  });
+
+  it('returns nothing outside a workspace', () => {
+    expect(findWorkspaceRoots(file())).toEqual([]);
   });
 });

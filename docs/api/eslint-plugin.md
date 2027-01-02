@@ -57,7 +57,7 @@ Prevents imports that violate the defined architectural layer hierarchy. For exa
 
 ### `no-circular-deps`
 
-Detects and reports circular dependency chains between modules.
+Reports imports that are part of a cycle, within a package or between workspace packages. Type-only imports are ignored. See the [rule reference](../reference/eslint-rules.md#no-circular-deps).
 
 ### `no-forbidden-imports`
 
@@ -65,7 +65,7 @@ Blocks imports matching forbidden patterns defined in configuration. Useful for 
 
 ### `require-boundary-schema`
 
-Requires that public API boundaries include Zod schema validation. Ensures that data crossing module boundaries is validated at runtime.
+Requires that public API boundaries include Zod schema validation. Ensures that data crossing module boundaries is validated at runtime. Patterns in `boundaries.requireSchema` may start at the project root or at `src/`.
 
 ### `enforce-doc-exports`
 

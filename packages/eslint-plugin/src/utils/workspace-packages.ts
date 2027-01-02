@@ -1,26 +1,29 @@
 // src/utils/workspace-packages.ts
 //
-// Workspace-package specifier resolution for `no-layer-violation` (#2216).
+// Workspace-package specifier resolution: maps a bare specifier that names a
+// workspace package (`@scope/pkg`, `@scope/pkg/sub`) to a source file inside
+// that package. Two rules use it:
 //
-// The rule only follows relative specifiers, so in a monorepo every
-// package-to-package import (`@scope/pkg`, `@scope/pkg/sub`) was skipped and a
-// cross-package layer violation could never be reported. This module maps a
-// bare specifier naming a workspace package to a source file inside that
-// package, so the rule can check it against the layer config.
+// - `no-layer-violation`, with its `resolveWorkspacePackages` option on, to check
+//   the file against the layer config. `null` means the import is not checked.
+// - `no-circular-deps`, always, through `import-graph.ts`, to follow cycles
+//   between packages. `null` means an edge is missing from the graph, so a cycle
+//   through it is not reported.
 //
 // Deliberately cheap, synchronous and best-effort (ESLint rules are sync): it
 // reads `pnpm-workspace.yaml` (or the root `package.json` `workspaces` field),
 // each member's `package.json` name and `exports`, and maps a `dist/`-style
-// export target back to `src/`. Anything it cannot resolve returns `null`,
-// which is exactly the behaviour without the option.
+// export target back to `src/`. Anything it cannot resolve returns `null`.
 //
-// NOTE: this mirrors the async resolver proposed for
-// `@harness-engineering/core` in #2572 (constraints/workspace-packages.ts).
-// eslint-plugin does not depend on core today and must stay synchronous, so
-// the logic is duplicated here; consolidate once a sync variant lives in core.
+// NOTE: `@harness-engineering/core` has an async resolver for the same job
+// (constraints/workspace-packages.ts). eslint-plugin does not depend on core and
+// must stay synchronous, so the logic exists twice. The two are not in step: only
+// this one counts the workspace root as a member and stays out of dot directories.
 import * as fs from 'fs';
 import * as path from 'path';
 import { minimatch } from 'minimatch';
+import { parse } from 'yaml';
+import { isFile, readText, SOURCE_EXTS } from './source-files';
 
 /** A workspace member, keyed by its `package.json` name. */
 export interface WorkspacePackage {
@@ -39,13 +42,12 @@ interface PackageManifest {
   workspaces?: unknown;
 }
 
-const SOURCE_EXTS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'];
 /** Condition keys tried, in order, when an export entry is a conditions object. */
 const CONDITION_ORDER = ['source', 'development', 'import', 'default', 'require', 'node', 'types'];
 /** Build-output directories whose files are mapped back to `src/`. */
 const BUILD_DIRS = ['dist', 'build', 'lib', 'out'];
 /** Directories never descended into while expanding workspace globs. */
-const SKIP_DIRS = new Set(['node_modules', '.git']);
+const SKIP_DIRS = new Set(['node_modules', 'bower_components', '.git']);
 
 interface WorkspaceCacheEntry {
   packages: Map<string, WorkspacePackage>;
@@ -53,20 +55,27 @@ interface WorkspaceCacheEntry {
 }
 
 /**
- * Per-root cache. ESLint invokes `create()` once per linted file, so the
- * workspace map is built once per workspace root per process (i.e. per lint
- * run) and specifier resolutions are memoised alongside it.
+ * Per-root cache: the workspace map, and the specifier resolutions memoised
+ * alongside it. ESLint invokes `create()` once per linted file, so without it the
+ * map would be built for every file. It lasts for the process, except that
+ * `no-circular-deps` clears it whenever it starts a new import graph.
  */
 const workspaceCache = new Map<string, WorkspaceCacheEntry>();
 
-/** Clear the workspace cache (for testing / long-lived processes). */
+/** Directory to the workspace roots above it, cached for the same lifetime. */
+const workspaceRootsCache = new Map<string, string[]>();
+
+/** Clear the workspace cache (for a new import graph, and for testing). */
 export function clearWorkspaceCache(): void {
   workspaceCache.clear();
+  workspaceRootsCache.clear();
 }
 
 function readJson(file: string): PackageManifest | null {
+  const text = readText(file);
+  if (text === null) return null;
   try {
-    const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf-8'));
+    const parsed: unknown = JSON.parse(text);
     return parsed && typeof parsed === 'object' ? (parsed as PackageManifest) : null;
   } catch {
     return null;
@@ -77,66 +86,52 @@ function stringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
 }
 
-function unquote(value: string): string {
-  const v = value.trim();
-  if ((v.startsWith("'") && v.endsWith("'")) || (v.startsWith('"') && v.endsWith('"'))) {
-    return v.slice(1, -1);
-  }
-  return v;
-}
-
-/**
- * Minimal reader for the `packages:` list of `pnpm-workspace.yaml` — block
- * sequence (`- 'packages/*'`) or flow sequence (`packages: ['a/*', 'b']`).
- * Avoids a YAML dependency for the one key we need.
- */
+/** The `packages:` list of `pnpm-workspace.yaml`; empty when the file is no valid YAML. */
 export function parsePnpmWorkspacePackages(content: string): string[] {
-  const lines = content.split(/\r?\n/);
-  const globs: string[] = [];
-  let inPackages = false;
-  for (const raw of lines) {
-    const line = raw.replace(/\s+#.*$/, '');
-    if (!inPackages) {
-      const m = /^packages\s*:\s*(.*)$/.exec(line);
-      if (!m) continue;
-      const rest = m[1]!.trim();
-      if (rest.startsWith('[')) {
-        return rest
-          .replace(/^\[|\]$/g, '')
-          .split(',')
-          .map(unquote)
-          .filter((g) => g.length > 0);
-      }
-      inPackages = true;
-      continue;
-    }
-    if (line.trim() === '') continue;
-    const item = /^\s*-\s*(.+)$/.exec(line);
-    if (item) {
-      globs.push(unquote(item[1]!));
-      continue;
-    }
-    // Any other non-indented key ends the list.
-    if (/^\S/.test(line)) break;
+  try {
+    const parsed: unknown = parse(content);
+    return stringArray((parsed as { packages?: unknown } | null)?.packages);
+  } catch {
+    return [];
   }
-  return globs;
 }
 
 /** The workspace member globs: pnpm-workspace.yaml first, then package.json `workspaces`. */
 function workspaceGlobs(rootDir: string): string[] {
   const pnpmFile = path.join(rootDir, 'pnpm-workspace.yaml');
   if (fs.existsSync(pnpmFile)) {
-    try {
-      return parsePnpmWorkspacePackages(fs.readFileSync(pnpmFile, 'utf-8'));
-    } catch {
-      return [];
-    }
+    const text = readText(pnpmFile);
+    return text === null ? [] : parsePnpmWorkspacePackages(text);
   }
   const root = readJson(path.join(rootDir, 'package.json'));
   const ws = root?.workspaces;
   if (Array.isArray(ws)) return stringArray(ws);
   if (ws && typeof ws === 'object') return stringArray((ws as { packages?: unknown }).packages);
   return [];
+}
+
+function isWorkspaceRoot(dir: string): boolean {
+  if (fs.existsSync(path.join(dir, 'pnpm-workspace.yaml'))) return true;
+  return readJson(path.join(dir, 'package.json'))?.workspaces !== undefined;
+}
+
+function rootsFrom(dir: string): string[] {
+  const cached = workspaceRootsCache.get(dir);
+  if (cached) return cached;
+  const parent = path.dirname(dir);
+  const outer = parent === dir ? [] : rootsFrom(parent);
+  const roots = isWorkspaceRoot(dir) ? [dir, ...outer] : outer;
+  workspaceRootsCache.set(dir, roots);
+  return roots;
+}
+
+/**
+ * The workspace roots above a file, nearest first: every ancestor directory with a
+ * `pnpm-workspace.yaml`, or a `package.json` with a `workspaces` field. There can be
+ * more than one, because a member may carry a `workspaces` field of its own.
+ */
+export function findWorkspaceRoots(filePath: string): string[] {
+  return rootsFrom(path.dirname(path.resolve(filePath)));
 }
 
 function listDirs(dir: string): string[] {
@@ -150,16 +145,23 @@ function listDirs(dir: string): string[] {
   }
 }
 
-const joinRel = (rel: string, child: string): string => (rel ? `${rel}/${child}` : child);
+/** Join and normalise, so that a `..` segment gives a known directory, not a new name. */
+const joinRel = (rel: string, child: string): string => path.posix.join(rel, child);
 
-/** `rel` plus every directory below it (the `**` segment: zero or more dirs). */
+/**
+ * `rel` plus every directory below it (the `**` segment: zero or more dirs). Like the
+ * package managers, it stays out of dot directories: a build or a worktree in one
+ * holds copies of the packages.
+ */
 function descendants(rootDir: string, rel: string): string[] {
   const out: string[] = [];
   const stack = [rel];
   while (stack.length > 0) {
     const r = stack.pop()!;
     out.push(r);
-    for (const child of listDirs(path.join(rootDir, r))) stack.push(joinRel(r, child));
+    for (const child of listDirs(path.join(rootDir, r))) {
+      if (!child.startsWith('.')) stack.push(joinRel(r, child));
+    }
   }
   return out;
 }
@@ -167,10 +169,16 @@ function descendants(rootDir: string, rel: string): string[] {
 /** Apply one glob segment to one root-relative directory. */
 function expandSegment(rootDir: string, rel: string, segment: string): string[] {
   if (segment === '**') return descendants(rootDir, rel);
-  if (!/[*?[{]/.test(segment)) return [joinRel(rel, segment)];
+  if (!/[*?[{(]/.test(segment)) return [joinRel(rel, segment)];
   return listDirs(path.join(rootDir, rel))
-    .filter((child) => minimatch(child, segment))
+    .filter((child) => minimatch(child, segment, { nonegate: true }))
     .map((child) => joinRel(rel, child));
+}
+
+/** A directory glob with `/` separators and no empty or `.` segments. */
+function normalizeGlob(glob: string): string {
+  const segments = glob.split(/[\\/]/).filter((segment) => segment !== '' && segment !== '.');
+  return segments.join('/');
 }
 
 /**
@@ -178,42 +186,43 @@ function expandSegment(rootDir: string, rel: string, segment: string): string[] 
  * into root-relative directories, segment by segment.
  */
 function expandDirGlob(rootDir: string, glob: string): string[] {
-  const segments = glob
-    .replace(/\\/g, '/')
-    .replace(/^\.\//, '')
-    .replace(/\/+$/, '')
-    .split('/')
-    .filter((s) => s.length > 0);
   let current: string[] = [''];
-  for (const segment of segments) {
-    current = current.flatMap((rel) => expandSegment(rootDir, rel, segment));
+  for (const segment of glob.split('/')) {
+    // A Set: several `**` segments reach the same directory in many ways.
+    current = [...new Set(current.flatMap((rel) => expandSegment(rootDir, rel, segment)))];
   }
-  return current.filter((r) => r.length > 0);
+  return current.filter((r) => r !== '' && r !== '.');
 }
 
 /**
- * Map every workspace package name to its directory and manifest.
- * Returns an empty map for a repo that declares no workspace.
+ * Map every workspace package name to its directory and manifest. The root itself
+ * is a member too, unless another one has its name. Returns an empty map for a repo
+ * that declares no workspace.
  */
 export function loadWorkspacePackages(rootDir: string): Map<string, WorkspacePackage> {
   const globs = workspaceGlobs(rootDir);
-  const include = globs.filter((g) => !g.startsWith('!'));
-  const exclude = globs.filter((g) => g.startsWith('!')).map((g) => g.slice(1).replace(/\/+$/, ''));
+  const include = globs
+    .filter((g) => !g.startsWith('!'))
+    .flatMap((g) => minimatch.braceExpand(normalizeGlob(g)));
+  // Matched against the manifest, as pnpm does: `**/test/**` also excludes `a/test`.
+  const exclude = globs
+    .filter((g) => g.startsWith('!'))
+    .map((g) => `${normalizeGlob(g.slice(1))}/package.json`);
 
   const packages = new Map<string, WorkspacePackage>();
+  if (!isWorkspaceRoot(rootDir)) return packages;
+  const add = (dir: string): void => {
+    const manifest = readJson(path.join(dir, 'package.json'));
+    if (!manifest || typeof manifest.name !== 'string' || packages.has(manifest.name)) return;
+    packages.set(manifest.name, { name: manifest.name, dir, manifest });
+  };
   for (const pattern of include) {
     const dirs = expandDirGlob(rootDir, pattern)
-      .filter((d) => !exclude.some((ex) => minimatch(d, ex)))
+      .filter((d) => !exclude.some((ex) => minimatch(`${d}/package.json`, ex)))
       .sort();
-    for (const rel of dirs) {
-      const dir = path.join(rootDir, rel);
-      const manifestPath = path.join(dir, 'package.json');
-      if (!fs.existsSync(manifestPath)) continue;
-      const manifest = readJson(manifestPath);
-      if (!manifest || typeof manifest.name !== 'string' || packages.has(manifest.name)) continue;
-      packages.set(manifest.name, { name: manifest.name, dir, manifest });
-    }
+    for (const rel of dirs) add(path.join(rootDir, rel));
   }
+  add(rootDir);
   return packages;
 }
 
@@ -232,24 +241,24 @@ export function splitBareSpecifier(specifier: string): { name: string; subpath: 
   return { name, subpath: rest ? `./${rest}` : '.' };
 }
 
+/** Far deeper than any real `exports` map; keeps a malformed one off the call stack's end. */
+const MAX_EXPORTS_DEPTH = 100;
+
+/** The entries an array or a conditions object offers, in the order they are tried. */
+function exportChoices(entry: unknown): unknown[] {
+  if (Array.isArray(entry)) return entry;
+  if (!entry || typeof entry !== 'object') return [];
+  const conditions = entry as Record<string, unknown>;
+  return CONDITION_ORDER.filter((key) => key in conditions).map((key) => conditions[key]);
+}
+
 /** Pick a string target out of an export entry (string, conditions object, or array). */
-function exportTarget(entry: unknown): string | null {
+function exportTarget(entry: unknown, depth = 0): string | null {
   if (typeof entry === 'string') return entry;
-  if (Array.isArray(entry)) {
-    for (const item of entry) {
-      const target = exportTarget(item);
-      if (target) return target;
-    }
-    return null;
-  }
-  if (entry && typeof entry === 'object') {
-    const conditions = entry as Record<string, unknown>;
-    for (const key of CONDITION_ORDER) {
-      if (key in conditions) {
-        const target = exportTarget(conditions[key]);
-        if (target) return target;
-      }
-    }
+  if (depth > MAX_EXPORTS_DEPTH) return null;
+  for (const choice of exportChoices(entry)) {
+    const target = exportTarget(choice, depth + 1);
+    if (target) return target;
   }
   return null;
 }
@@ -279,14 +288,6 @@ function candidateTargets(target: string): string[] {
   const first = rel.split('/')[0]!;
   if (BUILD_DIRS.includes(first)) candidates.push('src/' + rel.slice(first.length + 1));
   return candidates;
-}
-
-function isFile(p: string): boolean {
-  try {
-    return fs.statSync(p).isFile();
-  } catch {
-    return false;
-  }
 }
 
 /**
@@ -340,9 +341,9 @@ export function resolveWorkspaceSpecifier(
 }
 
 /**
- * Cached entry point used by the rule: resolve `specifier` against the
+ * Cached entry point used by both rules: resolve `specifier` against the
  * workspace rooted at `rootDir`. The workspace map and each resolution are
- * computed once per root per process.
+ * computed once per root until {@link clearWorkspaceCache} is called.
  */
 export function resolveWorkspaceImport(specifier: string, rootDir: string): string | null {
   const key = path.resolve(rootDir);
