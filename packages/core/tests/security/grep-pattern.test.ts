@@ -26,6 +26,7 @@ const HARMLESS = [
   `grep '^API_KEY=' .env | head -1`,
   `KEY=$(grep '^API_KEY=' .env | cut -d'=' -f2)`,
   `(grep '^API_KEY=' .env; echo "$X")`,
+  `grep -q '^API_KEY=' .env || echo "API_KEY=\${{ secrets.API_KEY }}" >> .env`,
 ];
 
 /** Fake secrets: joined to the text around them, as a word, and quoted. */
@@ -140,6 +141,7 @@ describe('isHarmlessGrepPattern (capwell#3311)', () => {
     ['an awk print of a literal', `grep '^API_KEY=' .env | awk '{print "hunter2x"}'`],
     ['an escaped literal', `grep '^API_KEY=' .env; echo \\h\\u\\n\\t`],
     ['a single-quoted dollar path', `grep '^API_KEY=' .env; echo '$ecret.env'`],
+    ['a CI fallback', `grep '^API_KEY=' .env || echo "\${{ secrets.K || 'hunter2x' }}"`],
     ['text joined to the pattern', `grep '^API_KEY='hunter2x .env`],
     ['a comment', `grep '^API_KEY=' .env # hunter2`],
     ['an argument after a substitution', `run -e K=$(grep '^API_KEY=' .env) -e T=hunter2x app`],
@@ -161,7 +163,7 @@ describe('isHarmlessGrepPattern (capwell#3311)', () => {
       const line = before + text;
       for (let i = 0; i <= line.length; i++) {
         // Inside a pattern or a variable name, the text is part of that name.
-        if (/['"]\^[\w.-]*$|\$\{?\w*$/.test(line.slice(0, i))) continue;
+        if (/['"]\^[\w.-]*$|\$(?:\{?|\{\{[\s\w.-]*)\w*$/.test(line.slice(0, i))) continue;
         for (const literal of LITERALS) {
           // Nor is a longer variable name a value: `KEYhunter2x=$(…)`.
           if (/^\w+$/.test(literal) && /^\w*=[$"]/.test(line.slice(i))) continue;
@@ -177,12 +179,14 @@ describe('isHarmlessGrepPattern (capwell#3311)', () => {
     const slow: string[] = [];
     for (const part of REPEATED) {
       for (const quote of ['', '"', "'"]) {
-        const text = `grep '^API_KEY=' .env ${quote}${part.repeat(200_000 / part.length)}${quote} x`;
+        // The `X` makes a pattern that has matched so far fail at the end.
+        const body = `${part.repeat(60_000 / part.length)}X`;
+        const text = `grep '^API_KEY=' .env ${quote}${body}${quote} x`;
         const start = performance.now();
         closes(text);
         if (performance.now() - start > 1_000) slow.push(quote + part);
       }
     }
     expect(slow).toEqual([]);
-  });
+  }, 60_000);
 });

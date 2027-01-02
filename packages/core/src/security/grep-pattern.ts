@@ -8,9 +8,12 @@
  * secret can be any text.
  */
 
-const REFERENCE = String.raw`\$\{\{[^{}]*\}\}|\$\{\w+\}|\$(?:[A-Za-z_]\w*|\d)`;
+const REFERENCE = String.raw`\$\{\{[\s\w.-]*\}\}|\$\{\w+\}|\$(?:[A-Za-z_]\w*|\d)`;
 
-/** A `$VAR` / `${VAR}` / `${{ … }}` reference. `${VAR:-default}` is not one: it can hold a literal. */
+/**
+ * A `$VAR` / `${VAR}` / `${{ secrets.X }}` reference. `${VAR:-default}` and
+ * `${{ secrets.X || 'default' }}` are not: they can hold a literal.
+ */
 const PLAIN_REFERENCE = new RegExp(REFERENCE, 'g');
 
 /** An escaped character, a quoted string (group 1: a double-quoted body), or a reference. */
@@ -184,9 +187,9 @@ const WORD_END = /^[\s;|&)>]?$/;
  *    word, so `docker run -e 'API_KEY='hunter2…` assigns the secret that
  *    follows the quote.
  *  - **`grep` runs it.** Anything else may be storing the text.
- *  - **Every other command on the line only reads.** In
- *    `grep -q '^API_KEY=' .env || echo 'API_KEY=<secret>' >> .env` the pattern is
- *    harmless but the line is not. This looks at the commands, not at whether
+ *  - **Every other command on the line only reads.** The pattern may be harmless
+ *    and the line not: a common next step is `|| echo` of the name with a real
+ *    value, appended to the same file. This looks at the commands, not at whether
  *    the text resembles a secret, because a password can be any text.
  */
 export function isHarmlessGrepPattern(
