@@ -127,6 +127,8 @@ export const BackendDefSchema = z.discriminatedUnion('type', [
     .object({
       type: z.literal('claude'),
       command: z.string().optional(),
+      model: z.string().min(1).optional(),
+      effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).optional(),
       capabilities: BackendCapabilitiesSchema.optional(),
     })
     .strict(),

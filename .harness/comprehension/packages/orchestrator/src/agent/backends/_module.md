@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/orchestrator/src/agent/backends'
-sourceHash: '77422ea81b8f69c52551d96ab44664719b0c8fc430fc40cfb7b43294b382775a'
+sourceHash: '06403e128aa6326eb7db36b2d53a1e0fffc36d11d0841fa1362200164a0a48cf'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -70,7 +70,7 @@ import { ContentBlock, MessageParam, TextBlockParam } from '@anthropic-ai/sdk/re
 import '@earendil-works/pi-coding-agent'
 import { GoogleGenAI } from '@google/genai'
 import { AnthropicCacheAdapter, CacheMetricsRecorder, GeminiCacheAdapter, OpenAICacheAdapter } from '@harness-engineering/core'
-import { AgentBackend, AgentError, AgentEvent, AgentSession, ContainerConfig, ContainerHandle, ContainerRuntime, Err, McpServerSpec, Ok, PolicyMetadata, PolicyNetworkMode, PolicySandboxMode, Result, SecretBackend, SessionStartParams, TokenUsage, TurnParams, TurnResult } from '@harness-engineering/types'
+import { AgentBackend, AgentError, AgentEvent, AgentSession, ClaudeBackendDef, ContainerConfig, ContainerHandle, ContainerRuntime, Err, McpServerSpec, Ok, PolicyMetadata, PolicyNetworkMode, PolicySandboxMode, Result, SecretBackend, SessionStartParams, TokenUsage, TurnParams, TurnResult } from '@harness-engineering/types'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { Transport } from '@modelcontextprotocol/sdk/shared/transport.js'

@@ -15,6 +15,12 @@ describe('BackendDefSchema', () => {
     expect(result.success).toBe(true);
   });
 
+  it('accepts a model and effort on a claude backend, and rejects an unknown effort', () => {
+    const def = { type: 'claude', model: 'opus', effort: 'high' };
+    expect(BackendDefSchema.safeParse(def)).toMatchObject({ success: true, data: def });
+    expect(BackendDefSchema.safeParse({ ...def, effort: 'extreme' }).success).toBe(false);
+  });
+
   it('OT1: accepts a valid pi backend with array model', () => {
     const result = BackendDefSchema.safeParse({
       type: 'pi',

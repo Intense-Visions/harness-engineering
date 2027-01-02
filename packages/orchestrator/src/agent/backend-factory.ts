@@ -128,6 +128,8 @@ function createClaudeBackend(
   options: CreateBackendOptions
 ): AgentBackend {
   return new ClaudeBackend(def.command ?? 'claude', {
+    ...(def.model !== undefined ? { model: def.model } : {}),
+    ...(def.effort !== undefined ? { effort: def.effort } : {}),
     ...(options.cacheMetrics ? { cacheMetrics: options.cacheMetrics } : {}),
     ...(options.sandboxMode ? { sandboxMode: options.sandboxMode } : {}),
     ...(options.networkMode ? { networkMode: options.networkMode } : {}),

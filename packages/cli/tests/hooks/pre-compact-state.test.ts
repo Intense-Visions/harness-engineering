@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { exitStatusOf } from '../e2e/support/spawn-bound';
 import { resolve, join } from 'node:path';
-import { mkdtempSync, mkdirSync, rmSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, existsSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 
 const HOOK_PATH = resolve(__dirname, '../../src/hooks/pre-compact-state.js');
@@ -31,13 +31,8 @@ function runHook(
   };
 }
 
-function readSummary(tmpDir: string): any {
-  const summaryPath = join(tmpDir, '.harness', 'state', 'pre-compact-summary.json');
-  expect(existsSync(summaryPath), 'Summary file not created — hook may have failed silently').toBe(
-    true
-  );
-  return JSON.parse(readFileSync(summaryPath, 'utf-8'));
-}
+const INPUT = JSON.stringify({ hook_event_name: 'PreCompact' });
+const TWO_DAYS_AGO = new Date(Date.now() - 48 * 60 * 60 * 1000);
 
 describe('pre-compact-state', { timeout: 60000 }, () => {
   let tmpDir: string;
@@ -52,186 +47,82 @@ describe('pre-compact-state', { timeout: 60000 }, () => {
     rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it('creates .harness/state/ directory and writes summary', () => {
-    const input = JSON.stringify({ hook_type: 'PreCompact' });
-    const { exitCode } = runHook(input, tmpDir);
-    expect(exitCode).toBe(0);
+  function writeSession(slug: string, state: unknown, mtime?: Date): void {
+    const dir = join(tmpDir, '.harness', 'sessions', slug);
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, 'autopilot-state.json');
+    writeFileSync(file, typeof state === 'string' ? state : JSON.stringify(state));
+    if (mtime) utimesSync(file, mtime, mtime);
+  }
 
-    const summaryPath = join(tmpDir, '.harness', 'state', 'pre-compact-summary.json');
-    expect(existsSync(summaryPath)).toBe(true);
-  });
-
-  it('summary contains all required fields', () => {
-    const input = JSON.stringify({ hook_type: 'PreCompact' });
-    const result = runHook(input, tmpDir);
-    // If the hook didn't write the file, surface its stderr for diagnosis
-    if (!existsSync(join(tmpDir, '.harness', 'state', 'pre-compact-summary.json'))) {
-      expect.fail(`Hook did not write summary (exit=${result.exitCode}, stderr=${result.stderr})`);
-    }
-    const summary = readSummary(tmpDir);
-    expect(summary).toHaveProperty('timestamp');
-    expect(summary).toHaveProperty('sessionId');
-    expect(summary).toHaveProperty('activeStream');
-    expect(summary).toHaveProperty('recentDecisions');
-    expect(summary).toHaveProperty('openQuestions');
-    expect(summary).toHaveProperty('currentPhase');
-    expect(Array.isArray(summary.recentDecisions)).toBe(true);
-    expect(Array.isArray(summary.openQuestions)).toBe(true);
-  });
-
-  it('reads decisions from .harness/state.json when present', () => {
+  function writeSnapshot(coreState: unknown, mtime?: Date): void {
     mkdirSync(join(tmpDir, '.harness'), { recursive: true });
-    writeFileSync(
-      join(tmpDir, '.harness', 'state.json'),
-      JSON.stringify({
-        schemaVersion: 1,
-        decisions: [
-          { decision: 'decision-1' },
-          { decision: 'decision-2' },
-          { decision: 'decision-3' },
-        ],
-        blockers: ['unresolved-question-1'],
-        position: { phase: 'execute', task: 'Task 2' },
-      })
-    );
+    const file = join(tmpDir, '.harness', 'state.snapshot.json');
+    writeFileSync(file, JSON.stringify({ schemaVersion: 2, coreState }));
+    if (mtime) utimesSync(file, mtime, mtime);
+  }
 
-    const input = JSON.stringify({ hook_type: 'PreCompact' });
-    runHook(input, tmpDir);
-
-    const summary = readSummary(tmpDir);
-    expect(summary.recentDecisions).toEqual(['decision-1', 'decision-2', 'decision-3']);
-    expect(summary.openQuestions).toEqual(['unresolved-question-1']);
-    expect(summary.currentPhase).toBe('execute');
-  });
-
-  it('limits recentDecisions to last 5', () => {
-    mkdirSync(join(tmpDir, '.harness'), { recursive: true });
-    writeFileSync(
-      join(tmpDir, '.harness', 'state.json'),
-      JSON.stringify({
-        schemaVersion: 1,
-        decisions: [
-          { decision: 'd1' },
-          { decision: 'd2' },
-          { decision: 'd3' },
-          { decision: 'd4' },
-          { decision: 'd5' },
-          { decision: 'd6' },
-          { decision: 'd7' },
-        ],
-        blockers: [],
-      })
-    );
-
-    const input = JSON.stringify({ hook_type: 'PreCompact' });
-    runHook(input, tmpDir);
-
-    const summary = readSummary(tmpDir);
-    expect(summary.recentDecisions).toHaveLength(5);
-    expect(summary.recentDecisions[0]).toBe('d3');
-    expect(summary.recentDecisions[4]).toBe('d7');
-  });
-
-  it('works without .harness/state.json (defaults to empty)', () => {
-    const input = JSON.stringify({ hook_type: 'PreCompact' });
-    const { exitCode } = runHook(input, tmpDir);
+  it('prints nothing and creates nothing when the project has no harness state', () => {
+    const { exitCode, stdout } = runHook(INPUT, tmpDir);
     expect(exitCode).toBe(0);
-
-    const summary = readSummary(tmpDir);
-    expect(summary.recentDecisions).toEqual([]);
-    expect(summary.openQuestions).toEqual([]);
-    expect(summary.currentPhase).toBeNull();
+    expect(stdout).toBe('');
+    expect(existsSync(join(tmpDir, '.harness'))).toBe(false);
   });
 
-  it('preserves existing .harness directory', () => {
-    mkdirSync(join(tmpDir, '.harness'), { recursive: true });
-    writeFileSync(join(tmpDir, '.harness', 'existing.txt'), 'keep me');
-
-    const input = JSON.stringify({ hook_type: 'PreCompact' });
-    runHook(input, tmpDir);
-
-    expect(existsSync(join(tmpDir, '.harness', 'existing.txt'))).toBe(true);
-  });
-
-  it('overwrites previous summary on each run', () => {
-    const input = JSON.stringify({ hook_type: 'PreCompact' });
-    runHook(input, tmpDir);
-
-    runHook(input, tmpDir);
-    const summary2 = readSummary(tmpDir);
-
-    // Verify the file is valid JSON after the second write (overwrite worked)
-    expect(summary2).toHaveProperty('timestamp');
-    expect(typeof summary2.timestamp).toBe('string');
-    expect(summary2.recentDecisions).toEqual([]);
-  });
-
-  it('discovers active session and populates sessionId and currentPhase', () => {
-    const sessionDir = join(tmpDir, '.harness', 'sessions', 'my-session');
-    mkdirSync(sessionDir, { recursive: true });
-    writeFileSync(
-      join(sessionDir, 'autopilot-state.json'),
-      JSON.stringify({
-        schemaVersion: 4,
-        currentState: 'EXECUTE',
-        currentPhase: 1,
-        phases: [
-          { name: 'Phase 1', status: 'complete' },
-          { name: 'Phase 2', status: 'pending' },
-        ],
-      })
+  it('prints the unfinished session, its phase and the file to resume from', () => {
+    writeSession('my-session', {
+      currentState: 'EXECUTE',
+      currentPhase: 1,
+      phases: [{ name: 'Types' }, { name: 'Routes' }],
+    });
+    const { stdout } = runHook(INPUT, tmpDir);
+    expect(stdout).toContain(
+      'my-session is at EXECUTE, phase 1: Routes (.harness/sessions/my-session/autopilot-state.json)'
     );
-
-    const input = JSON.stringify({ hook_type: 'PreCompact' });
-    runHook(input, tmpDir);
-
-    const summary = readSummary(tmpDir);
-    expect(summary.sessionId).toBe('my-session');
-    expect(summary.activeStream).toBe('EXECUTE');
-    expect(summary.currentPhase).toBe('EXECUTE');
   });
 
-  it('selects the most recently modified session when multiple exist', () => {
-    const session1Dir = join(tmpDir, '.harness', 'sessions', 'older-session');
-    const session2Dir = join(tmpDir, '.harness', 'sessions', 'newer-session');
-    mkdirSync(session1Dir, { recursive: true });
-    mkdirSync(session2Dir, { recursive: true });
-
-    // Write older session first
-    writeFileSync(
-      join(session1Dir, 'autopilot-state.json'),
-      JSON.stringify({ schemaVersion: 4, currentState: 'DONE' })
-    );
-
-    // Small delay to ensure different mtime
-    const start = Date.now();
-    while (Date.now() - start < 50) {
-      /* busy wait */
-    }
-
-    // Write newer session
-    writeFileSync(
-      join(session2Dir, 'autopilot-state.json'),
-      JSON.stringify({ schemaVersion: 4, currentState: 'VERIFY' })
-    );
-
-    const input = JSON.stringify({ hook_type: 'PreCompact' });
-    runHook(input, tmpDir);
-
-    const summary = readSummary(tmpDir);
-    expect(summary.sessionId).toBe('newer-session');
-    expect(summary.activeStream).toBe('VERIFY');
-  });
-
-  it('falls back gracefully when sessions directory does not exist', () => {
-    // No .harness/sessions/ directory at all
-    const input = JSON.stringify({ hook_type: 'PreCompact' });
-    const { exitCode } = runHook(input, tmpDir);
+  it('ignores finished, day-old and unreadable sessions', () => {
+    writeSession('finished', { currentState: 'DONE' });
+    writeSession('completed', { currentState: 'COMPLETE' });
+    writeSession('abandoned', { currentState: 'EXECUTE' }, TWO_DAYS_AGO);
+    writeSession('broken', '{not json');
+    const { exitCode, stdout } = runHook(INPUT, tmpDir);
     expect(exitCode).toBe(0);
+    expect(stdout).toBe('');
+  });
 
-    const summary = readSummary(tmpDir);
-    expect(summary.sessionId).toBeNull();
-    expect(summary.activeStream).toBeNull();
+  it('lists every unfinished session, since it cannot tell which one is compacting', () => {
+    writeSession('first', { currentState: 'PLAN' });
+    writeSession('second', { currentState: 'VERIFY' });
+    const { stdout } = runHook(INPUT, tmpDir);
+    expect(stdout).toContain('first is at PLAN');
+    expect(stdout).toContain('second is at VERIFY');
+  });
+
+  it('prints position, the last five decisions and blockers from the state snapshot', () => {
+    writeSnapshot({
+      position: { phase: 'execute', task: 'Task 2' },
+      decisions: ['d1', 'd2', 'd3', 'd4', 'd5', 'd6'].map((decision) => ({ decision })),
+      blockers: ['waiting on review'],
+    });
+    const { stdout } = runHook(INPUT, tmpDir);
+    expect(stdout).toContain('Recorded position: phase execute, Task 2');
+    expect(stdout).not.toContain('- d1\n');
+    expect(stdout).toContain('- d2\n');
+    expect(stdout).toContain('- d6\n');
+    expect(stdout).toContain('- waiting on review');
+  });
+
+  it('ignores a snapshot from earlier work', () => {
+    writeSnapshot({ position: { phase: 'execute' } }, TWO_DAYS_AGO);
+    expect(runHook(INPUT, tmpDir).stdout).toBe('');
+  });
+
+  it('keeps long, multi-line entries to one bounded line', () => {
+    writeSnapshot({ decisions: [{ decision: `line one\nline two ${'x'.repeat(5000)}` }] });
+    const { stdout } = runHook(INPUT, tmpDir);
+    expect(stdout).toContain('- line one line two');
+    expect(stdout.length).toBeLessThan(600);
   });
 
   it('fails open on malformed JSON', () => {

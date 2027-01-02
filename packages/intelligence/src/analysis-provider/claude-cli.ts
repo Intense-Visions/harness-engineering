@@ -21,6 +21,14 @@ export interface ClaudeCliProviderOptions {
 const DEFAULT_TIMEOUT_MS = 180_000;
 
 /**
+ * Keep the project being judged out of the call. Without these the CLI loads its
+ * settings, runs its hooks, starts its MCP servers and offers tools such as Bash,
+ * so a project could influence its own verdict. User settings stay, because they
+ * can hold the user's authentication.
+ */
+const ISOLATION_ARGS = ['--strict-mcp-config', '--setting-sources', 'user', '--tools', ''];
+
+/**
  * AnalysisProvider that uses the Claude CLI for structured analysis.
  *
  * This avoids the need for an API key — the CLI manages its own
@@ -102,6 +110,7 @@ export class ClaudeCliAnalysisProvider implements AnalysisProvider {
       'json',
       '--json-schema',
       JSON.stringify({ type: 'object', ...jsonSchema }),
+      ...ISOLATION_ARGS,
     ];
     if (model) args.push('--model', model);
     return args;
@@ -152,6 +161,7 @@ export class ClaudeCliAnalysisProvider implements AnalysisProvider {
       '--verbose',
       '--json-schema',
       JSON.stringify({ type: 'object', ...jsonSchema }),
+      ...ISOLATION_ARGS,
     ];
     if (model) args.push('--model', model);
 

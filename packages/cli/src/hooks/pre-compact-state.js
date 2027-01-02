@@ -1,136 +1,122 @@
 #!/usr/bin/env node
 // pre-compact-state.js — PreCompact:* hook
-// Saves a compact session summary before context compaction.
-// Reads from .harness/state.json and .harness/sessions/ to gather context.
-// Writes to .harness/state/pre-compact-summary.json (overwrites on each run).
+// Prints where harness work stands before context compaction. Claude Code adds a
+// PreCompact hook's stdout to the instructions for the compaction summary.
+// Reads .harness/state.snapshot.json and .harness/sessions/*/autopilot-state.json,
+// ignoring finished sessions and anything untouched for a day. Prints nothing when
+// there is nothing current to report. Writes no files.
 // Fail-open: parse errors and unexpected exceptions log to stderr and exit 0.
-// Exit codes: 0 = allow (always, log-only hook)
+// Exit codes: 0 = allow (always)
 
-import { readFileSync, mkdirSync, writeFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
 import { readHookStdin } from './read-hook-stdin.js';
 
-function readJsonSafe(filePath) {
+/** State older than this belongs to earlier work, not to the conversation being compacted. */
+const MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const MAX_ITEMS = 5;
+const MAX_ITEM_CHARS = 300;
+const FINISHED_STATES = new Set(['DONE', 'COMPLETE']);
+
+/** Parsed JSON object and its age, or null when missing, invalid or stale. */
+function readRecentJson(filePath) {
   try {
-    return JSON.parse(readFileSync(filePath, 'utf-8'));
+    const { mtimeMs } = statSync(filePath);
+    if (Date.now() - mtimeMs > MAX_AGE_MS) return null;
+    const data = JSON.parse(readFileSync(filePath, 'utf-8'));
+    return data && typeof data === 'object' ? { data, mtimeMs } : null;
   } catch {
     return null;
   }
 }
 
-function findActiveSession(sessionsDir) {
+/** Unfinished autopilot sessions touched within the last day, most recent first. */
+function findActiveSessions(sessionsDir) {
+  let entries;
   try {
-    const entries = readdirSync(sessionsDir, { withFileTypes: true });
-    // Look for the most recently modified session with an autopilot-state.json
-    let latest = null;
-    let latestMtime = 0;
-    for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
-      const statePath = join(sessionsDir, entry.name, 'autopilot-state.json');
-      try {
-        const stat = statSync(statePath);
-        if (stat.mtimeMs > latestMtime) {
-          latestMtime = stat.mtimeMs;
-          latest = { dir: entry.name, state: readJsonSafe(statePath) };
-        }
-      } catch {
-        // No autopilot-state.json in this session
-      }
-    }
-    return latest;
+    entries = readdirSync(sessionsDir, { withFileTypes: true });
   } catch {
-    return null;
+    return [];
   }
+  const active = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const read = readRecentJson(join(sessionsDir, entry.name, 'autopilot-state.json'));
+    const currentState = read?.data.currentState;
+    if (typeof currentState !== 'string' || FINISHED_STATES.has(currentState)) continue;
+    active.push({ slug: entry.name, currentState, state: read.data, mtimeMs: read.mtimeMs });
+  }
+  return active.sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, MAX_ITEMS);
 }
 
-/**
- * Read and validate stdin as JSON. On any failure, writes the matching
- * fail-open stderr message and exits 0. Returns the raw string on success.
- */
-function readValidStdin() {
-  // readHookStdin retries the EAGAIN that fd 0 throws under compound load (v8
-  // coverage on the pre-push gate): the writer races ahead of the read, and a
-  // raw readFileSync(0) would mistake that backpressure for empty stdin and
-  // fail-open, silently skipping the summary write and flaking the suite (#620).
+/** One line of bounded length, whatever shape the entry has. */
+function toLine(entry) {
+  const text =
+    typeof entry === 'string'
+      ? entry
+      : (entry?.decision ?? entry?.description ?? entry?.summary ?? JSON.stringify(entry));
+  const line = String(text).replace(/\s+/g, ' ').trim();
+  return line.length > MAX_ITEM_CHARS ? `${line.slice(0, MAX_ITEM_CHARS)}…` : line;
+}
+
+function section(title, items) {
+  if (!Array.isArray(items) || items.length === 0) return [];
+  return [`${title}:`, ...items.slice(-MAX_ITEMS).map((item) => `- ${toLine(item)}`)];
+}
+
+function describeSession({ slug, currentState, state }) {
+  const phase = Array.isArray(state.phases) ? state.phases[state.currentPhase] : undefined;
+  const where = phase?.name ? `, phase ${state.currentPhase}: ${toLine(phase.name)}` : '';
+  return `${toLine(slug)} is at ${toLine(currentState)}${where} (.harness/sessions/${toLine(slug)}/autopilot-state.json)`;
+}
+
+/** Lines to keep in the compaction summary; empty when nothing is in progress. */
+function buildNotes(harnessDir) {
+  const core = readRecentJson(join(harnessDir, 'state.snapshot.json'))?.data.coreState ?? {};
+  const { phase, task } = core.position ?? {};
+  const position = [phase && `phase ${toLine(phase)}`, task && toLine(task)].filter(Boolean);
+  return [
+    ...section(
+      'Unfinished autopilot sessions (keep the one this conversation is running, and its file path)',
+      findActiveSessions(join(harnessDir, 'sessions')).map(describeSession)
+    ),
+    ...(position.length > 0 ? [`Recorded position: ${position.join(', ')}`] : []),
+    ...section('Recent decisions', core.decisions),
+    ...section('Open blockers', core.blockers),
+  ];
+}
+
+/** Why stdin is unusable, or null when it holds valid JSON. */
+function stdinProblem() {
+  // readHookStdin retries the EAGAIN that fd 0 throws under compound load (#620).
   const stdin = readHookStdin();
-  if (!stdin.ok) {
-    process.stderr.write('[pre-compact-state] Could not read stdin — allowing (fail-open)\n');
-    process.exit(0);
-  }
-  const raw = stdin.data;
-
-  if (!raw.trim()) {
-    process.stderr.write('[pre-compact-state] Empty stdin — allowing (fail-open)\n');
-    process.exit(0);
-  }
-
+  if (!stdin.ok) return 'Could not read stdin';
+  if (!stdin.data.trim()) return 'Empty stdin';
   try {
-    JSON.parse(raw); // validate stdin is JSON
+    JSON.parse(stdin.data);
+    return null;
   } catch {
-    process.stderr.write('[pre-compact-state] Could not parse stdin — allowing (fail-open)\n');
-    process.exit(0);
+    return 'Could not parse stdin';
   }
-
-  return raw;
-}
-
-/** Map a decision entry to its display string. */
-function decisionToString(d) {
-  return typeof d === 'string' ? d : (d?.decision ?? d?.summary ?? JSON.stringify(d));
-}
-
-/** The active session's current state string, or null when absent. */
-function sessionCurrentState(session) {
-  return session?.state?.currentState ?? null;
-}
-
-/** Last five decisions from harness state, each mapped to a display string. */
-function recentDecisionsFrom(state) {
-  const decisions = state?.decisions ?? [];
-  return decisions.slice(-5).map(decisionToString);
-}
-
-/** Current phase: prefer the live session state, fall back to the persisted position. */
-function currentPhaseFrom(state, session) {
-  return sessionCurrentState(session) ?? state?.position?.phase ?? null;
-}
-
-/** Build the pre-compact summary object from harness state and active session. */
-function buildSummary(state, session) {
-  return {
-    timestamp: new Date().toISOString(),
-    sessionId: session?.dir ?? null,
-    activeStream: sessionCurrentState(session),
-    recentDecisions: recentDecisionsFrom(state),
-    openQuestions: state?.blockers ?? [],
-    currentPhase: currentPhaseFrom(state, session),
-  };
 }
 
 function main() {
-  readValidStdin();
-
+  const problem = stdinProblem();
+  if (problem) {
+    process.stderr.write(`[pre-compact-state] ${problem} — allowing (fail-open)\n`);
+    return;
+  }
   try {
-    const cwd = process.cwd();
-    const harnessDir = join(cwd, '.harness');
-    const stateDir = join(harnessDir, 'state');
-
-    const state = readJsonSafe(join(harnessDir, 'state.json'));
-    const session = findActiveSession(join(harnessDir, 'sessions'));
-    const summary = buildSummary(state, session);
-
-    mkdirSync(stateDir, { recursive: true });
-    writeFileSync(
-      join(stateDir, 'pre-compact-summary.json'),
-      JSON.stringify(summary, null, 2) + '\n'
+    const notes = buildNotes(join(process.cwd(), '.harness'));
+    if (notes.length === 0) return;
+    process.stdout.write(
+      ['Harness state on disk. Keep what applies to this conversation:', ...notes].join('\n') + '\n'
     );
-
-    process.stderr.write('[pre-compact-state] Saved pre-compact summary\n');
-    process.exit(0);
   } catch (err) {
-    process.stderr.write(`[pre-compact-state] Failed to save summary: ${String(err?.message ?? err)}\n`);
-    process.exit(0);
+    process.stderr.write(
+      `[pre-compact-state] Failed to read state: ${String(err?.message ?? err)}\n`
+    );
   }
 }
 

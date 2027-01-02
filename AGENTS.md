@@ -617,7 +617,7 @@ _Notable single commands:_
 - `strict-quality-gate.js` — PostToolUse hook (strict profile) that runs the same checks and blocks on violations
 - `autonomy-guard.js` — PreToolUse hook (minimal profile) that blocks agent raises of trusted autonomy
 - `protect-config.js` — PreToolUse hook that blocks modifications to linter and formatter config files
-- `pre-compact-state.js` — PreCompact hook that saves a compact session summary before context compaction
+- `pre-compact-state.js` — PreCompact hook that prints current harness state for the compaction summary
 - `cost-tracker.js` — Stop hook that appends token usage to `.harness/metrics/costs.jsonl`
 - `block-no-verify.js` — PreToolUse hook that blocks git commands using `--no-verify` flag
 - `adoption-tracker.js` — Stop hook that reads Claude Code events.jsonl, extracts skill invocations, and appends SkillInvocationRecords to `.harness/metrics/adoption.jsonl`

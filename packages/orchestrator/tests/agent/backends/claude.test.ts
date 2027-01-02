@@ -76,6 +76,28 @@ describe('ClaudeBackend runTurn', () => {
     vi.restoreAllMocks();
   });
 
+  it.each([
+    [{}, []],
+    [{ model: 'opus', effort: 'high' as const }, ['--model', 'opus', '--effort', 'high']],
+  ])('passes the configured model and effort on every turn: %j', async (options, expected) => {
+    backend = new ClaudeBackend('claude', options);
+    for (const isContinuation of [false, true]) {
+      mockSpawn.mockReturnValue(createMockChild([]) as unknown as child_process.ChildProcess);
+      await consumeTurn(
+        backend.runTurn(session, {
+          sessionId: session.sessionId,
+          prompt: 'do work',
+          isContinuation,
+        })
+      );
+      const args = mockSpawn.mock.lastCall![1] as string[];
+      const passed = args.filter(
+        (arg, i) => /^--(model|effort)$/.test(arg) || /^--(model|effort)$/.test(args[i - 1] ?? '')
+      );
+      expect(passed).toEqual(expected);
+    }
+  });
+
   // Regression for the "agent stuck in Continue your work. loop" bug:
   // Claude's stream-json `result` event uses { subtype: 'success', is_error: false },
   // not { success: true }. The backend must translate this into TurnResult.success === true
