@@ -1,5 +1,48 @@
 # @harness-engineering/cli
 
+## 14.3.0
+
+### Minor Changes
+
+- 1724644: The `protect-config` hook now also blocks agent edits to `harness.config.json` and `.claude/settings.json`. To allow one, a person adds an entry to `.harness/config-overrides.json`. The `harness-codebase-cleanup` skill now requires a clean working tree before fixing and commits each verified batch, so undoing a failed batch cannot remove earlier fixes or your own changes.
+- ce9689a: - The orchestrator's `claude` backend accepts `model` and `effort`. Without them the CLI still uses its own defaults.
+  - The `pre-compact-state` hook prints current harness state, which Claude Code adds to its compaction instructions. It no longer writes `.harness/state/pre-compact-summary.json`, which nothing read.
+  - Analysis calls made through the `claude` CLI no longer load the project's settings, hooks, MCP servers or tools.
+- 81f4bd9: Correct outdated and conflicting instructions in 134 skills and the agent prompts, and replace a retired default model.
+  - The Anthropic API routes default to Claude Sonnet 5.6; the previous default model has been retired.
+  - The Anthropic analysis provider uses structured outputs, because current models reject a forced tool call.
+  - Skills no longer name retired state files, deprecated commands, or flags the CLI rejects.
+
+- f3f87e2: Corrected gates in thirteen skills. `harness-pre-commit-review` scans docs and config commits for secrets. `cicd-fleet`, `roadmap-fleet` and `security-fleet` accept a bug fix's own evidence instead of a plan folder. `cleanup-fleet` applies only fixes rated safe and parks the rest. `pr-fleet` allows landing over a red check only when it is proven unrelated and the human names it. Autopilot can no longer skip verification, and `harness-verification` no longer pauses on a pass. `harness-perf` flags fan-out above 15, matching the code. `adr-fleet`, `harness-auth`, `harness-repo-hygiene` and `harness-workflow-audit` have smaller fixes.
+
+### Patch Changes
+
+- 95331a9: Make agent runs report failures and lost output accurately.
+  - Agent sessions that hit the turn cap or fail are retried or handed to a human instead of being recorded as complete.
+  - Only a rejected rate-limit event counts as a limit, and its reset time is used to wait.
+  - MCP results that are cut say how much was kept, and the full text is saved.
+  - An MCP tool that throws is no longer run a second time.
+  - The format hooks check the edited file and return problems to the agent. The strict gate now blocks on real Prettier problems.
+  - Chat reports a crashed CLI and no longer repeats the answer. Timed-out judge calls say so.
+
+- 387bea9: - `knowledge-pipeline --analyze-images` sends the image to the model. Before, every image failed before the model was called, and the error was not shown. Image errors now appear in the result.
+  - The MCP injection guard no longer marks a session as tainted because of text the agent wrote in a tool input. Tool output is still scanned.
+  - The `turnTimeoutMs` and `readTimeoutMs` agent settings are optional and deprecated. Nothing ever read them.
+  - The local orchestrator template lists a realistic cost and context window for the Claude backend. The old cost was over 700 times too high.
+- Updated dependencies [95331a9]
+- Updated dependencies [505f324]
+- Updated dependencies [ce9689a]
+- Updated dependencies [387bea9]
+- Updated dependencies [81f4bd9]
+- Updated dependencies [81f4bd9]
+  - @harness-engineering/core@0.58.1
+  - @harness-engineering/intelligence@0.16.0
+  - @harness-engineering/orchestrator@0.31.0
+  - @harness-engineering/types@0.39.0
+  - @harness-engineering/graph@0.16.3
+  - @harness-engineering/dashboard@0.17.4
+  - @harness-engineering/signals@0.4.3
+
 ## 14.2.0
 
 ### Minor Changes
