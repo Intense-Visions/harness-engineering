@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/src/security'
-sourceHash: 'd3382ba7d2b9b0c611d19b8239005149524e5f26bc979b655adba979f848cdac'
+sourceHash: '230bcc36b2a9ab482671c4cf2d2cf949b056a881354ea5d3d6060d087fd1cfdb'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -9,6 +9,7 @@ members:
   [
     'comment-mask.ts',
     'config.ts',
+    'grep-pattern.ts',
     'harness-ignore.ts',
     'index.ts',
     'injection-patterns.ts',
@@ -133,6 +134,7 @@ export xssRules
 ```
 import { maskComments, supportsCommentMasking } from './comment-mask'
 import { resolveRuleSeverity } from './config'
+import { ShellLine, isHarmlessGrepPattern } from './grep-pattern'
 import { parseHarnessIgnore } from './harness-ignore'
 import { InjectionFinding, getInjectionPatterns } from './injection-patterns'
 import { agentConfigRules } from './rules/agent-config'

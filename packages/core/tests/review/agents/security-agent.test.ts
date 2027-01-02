@@ -744,6 +744,7 @@ describe('runSecurityAgent()', () => {
     ['a reference first', `ACCESS_TOKEN="$CI_ACCESS_TOKEN"; API_KEY="hunter2RealValue99"`],
     ['a literal of short words after a grep', `grep '^TOKEN=' .env; API_KEY="let me in ok"`],
     ['an all-lowercase sk- key', "k = 'sk-abcdefghijklmnop'"],
+    ['a long uppercase run', "k = 'API_ABCDEFGHIJKLMNOPQRSTUVWX'"],
     ['a long run-together word', "k = 'password-correcthorsebatterystaple'"],
   ])('STILL flags a secret near a quoted NAME= or plain word: %s', (_label, content) => {
     const bundle = makeBundle({

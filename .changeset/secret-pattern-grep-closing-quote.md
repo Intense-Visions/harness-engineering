@@ -8,7 +8,7 @@ Fix a hardcoded-secret false positive in both the review security floor and the 
 KEY=$(grep '^API_KEY=' .env | cut -d= -f2)
 ```
 
-This happened because the quote that closes the pattern looked like the quote that opens a value. It is now skipped when `grep` runs the pattern and every other command on the line only reads, such as `cut`, `head` or `exit`, or uses only variable references. A line that greps for a name and then writes a value is still reported.
+This happened because the quote that closes the pattern looked like the quote that opens a value. It is now skipped when `grep` runs the pattern and every other command on the line only reads, such as `cut`, `head` or `exit`, or uses only variable references. A substitution inside double quotes, `KEY="$(grep ...)"`, is still reported. A line that greps for a name and then writes a value is still reported.
 
 Both detectors also keep looking past a value that is only a variable reference, so a literal assigned later on the same line is now reported.
 
