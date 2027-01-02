@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/src/security'
-sourceHash: '2f97dc607596429012a8fd40c889f15edbb06b90696428c256d6dd00f8da5f9c'
+sourceHash: '00b18750c84ee98df996458410e65ea267c2b2998cb1a4f2bba39c1cf7ad751c'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -9,6 +9,7 @@ members:
   [
     'comment-mask.ts',
     'config.ts',
+    'grep-pattern.ts',
     'harness-ignore.ts',
     'index.ts',
     'injection-patterns.ts',
@@ -133,6 +134,7 @@ export xssRules
 ```
 import { maskComments, supportsCommentMasking } from './comment-mask'
 import { resolveRuleSeverity } from './config'
+import { ShellLine, isHarmlessGrepPattern } from './grep-pattern'
 import { parseHarnessIgnore } from './harness-ignore'
 import { InjectionFinding, getInjectionPatterns } from './injection-patterns'
 import { agentConfigRules } from './rules/agent-config'
@@ -153,7 +155,7 @@ import { reactRules } from './rules/stack/react'
 import { xssRules } from './rules/xss'
 import { ScanConfigFileResult, ScanConfigFinding, computeOverallSeverity, computeScanExitCode, isDuplicateFinding, mapInjectionFindings, mapSecurityFindings, mapSecuritySeverity } from './scan-config-shared'
 import { SECURITY_SCAN_DEFAULT_IGNORE } from './scan-targets'
-import { extractQuotedSecretValue, isReferenceOnlySecretValue } from './secret-reference'
+import { hasLiteralSecret } from './secret-reference'
 import { Direction, EMPTY_SUPPLY_CHAIN, FindingLifecycle, SecurityCategorySnapshot, SecurityTimelineFile, SecurityTimelineFileSchema, SecurityTimelineSnapshot, SecurityTrendLine, SecurityTrendResult, SupplyChainSnapshot, TimeToFixResult, TimeToFixStats, TrendAttribution, UNMEASURED_SUPPLY_CHAIN_SCORE_CEILING, isSupplyChainMeasured, securityFindingId } from './security-timeline-types'
 import { detectStack } from './stack-detector'
 import { DEFAULT_SECURITY_CONFIG, RuleOverride, ScanResult, SecurityConfig, SecurityFinding, SecurityRule, SecuritySeverity } from './types'

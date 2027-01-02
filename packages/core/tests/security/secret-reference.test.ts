@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   isReferenceOnlySecretValue,
   extractQuotedSecretValue,
+  hasLiteralSecret,
 } from '../../src/security/secret-reference';
 
 describe('isReferenceOnlySecretValue', () => {
@@ -75,5 +76,26 @@ describe('extractQuotedSecretValue', () => {
     const value = extractQuotedSecretValue('TOKEN="abc\\"def-sk-live-9999"');
     expect(value).toBe('abc\\"def-sk-live-9999');
     expect(isReferenceOnlySecretValue(value as string)).toBe(false);
+  });
+});
+
+describe('hasLiteralSecret', () => {
+  const assignment = /(?:api_key|token)\s*=\s*(['"])[^'"]{8,}\1/i;
+
+  it('reads positions from the whole line after a skipped match', () => {
+    const line = `CI_TOKEN="$OTHER_TOKEN"; K=$(grep '^API_KEY=' .env | cut -d= -f2)`;
+    expect(hasLiteralSecret(assignment, line)).toBe(false);
+    expect(hasLiteralSecret(assignment, `${line}; TOKEN="hunter2hunter2"`)).toBe(true);
+  });
+
+  it.each([
+    ['grep patterns', `grep '^API_KEY=' .env; `],
+    ['references', `API_KEY="$ABCDEFGHIJ"; `],
+    ['dotenv names', `grep '^API_KEY=' .env "${'.env'.repeat(50_000)}" `],
+  ])('stays fast on one long line of %s', (_label, part) => {
+    const line = part.repeat(Math.ceil(200_000 / part.length));
+    const start = performance.now();
+    hasLiteralSecret(assignment, line);
+    expect(performance.now() - start).toBeLessThan(2_000);
   });
 });

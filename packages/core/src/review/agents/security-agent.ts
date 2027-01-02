@@ -1,6 +1,6 @@
 import type { ContextBundle, ReviewFinding, ReviewAgentDescriptor } from '../types';
 import { makeFindingId } from '../constants';
-import { isReferenceOnlySecretValue } from '../../security/secret-reference';
+import { hasLiteralSecret } from '../../security/secret-reference';
 import { secretRules } from '../../security/rules/secrets';
 
 export const SECURITY_DESCRIPTOR: ReviewAgentDescriptor = {
@@ -21,20 +21,17 @@ export const SECURITY_DESCRIPTOR: ReviewAgentDescriptor = {
 const EVAL_PATTERN = /\beval\s*\(|new\s+Function\s*\(/;
 
 /**
- * Patterns that indicate hardcoded secrets. Group 1 captures the candidate
- * secret VALUE so `detectHardcodedSecrets` can tell a literal from a
- * variable/expression reference (`$VAR`, `${{ secrets.X }}`) — see
- * `isReferenceOnlySecretValue`.
+ * Patterns that indicate hardcoded secrets: an assignment, then a prefixed key.
+ * A group captures the candidate VALUE so `embedsSecret` can tell a literal from
+ * a reference (`$VAR`, `${{ secrets.X }}`) or a plain word.
  */
 const SECRET_PATTERNS = [
-  /(?:api[_-]?key|secret|password|token|private[_-]?key)\s*=\s*(?:"((?:\\.|[^"\\]){8,})|'((?:\\.|[^'\\]){8,}))/i,
-  /["']((?:sk|pk|api|key|secret|token|password)[-_][a-zA-Z0-9]{10,})["']/i,
-];
+  /(?:api[_-]?key|secret|password|token|private[_-]?key)\s*=\s*(?:"((?:\\.|[^"\\]){8,})|'((?:\\.|[^'\\]){8,}))/gi,
+  /["']((?:sk|pk|api|key|secret|token|password)[-_][a-zA-Z0-9]{10,})["']/gi,
+] as const;
 
 /**
- * Return the captured secret VALUE for the first matching pattern, or `null`
- * when no pattern matches. An empty string is a valid (matched-but-empty) value
- * distinct from `null` (no match).
+ * True when the line embeds a literal secret.
  *
  * Pattern 1 branches per quote character so the value runs to the *matching*
  * close quote: a single `["']([^"']{8,})` class stops at the first quote of
@@ -42,17 +39,38 @@ const SECRET_PATTERNS = [
  * `"${TOKEN#\"}"` to `${TOKEN#\`. Neither fragment parses as a reference, so
  * the value read as a literal and every env-plumbing line in a shell script
  * was reported as a hardcoded secret (capwell#1372). Two branches means two
- * groups, hence the `m[1] ?? m[2]` — only one can be defined per match.
+ * groups, hence the `m[1] ?? m[2]`: only one can be defined per match.
  *
- * The closing quote stays optional, as before, so an unterminated string is
- * still scanned rather than silently skipped.
+ * The closing quote stays optional, so an unterminated string is still
+ * scanned. A match whose quote merely closes an enclosing string
+ * (`grep '^API_KEY=' .env`, capwell#3311) is skipped, as is a value that is
+ * only a reference: see `hasLiteralSecret`.
+ *
+ * Pattern 2 also skips a value that is a prefix plus ONE plain word
+ * (`'key-unavailable'`, `'API_UNAVAILABLE'`): see
+ * `isPrefixedPlainWord`.
  */
-function matchSecretValue(text: string): string | null {
-  for (const pattern of SECRET_PATTERNS) {
-    const m = pattern.exec(text);
-    if (m) return m[1] ?? m[2] ?? '';
-  }
-  return null;
+function embedsSecret(text: string): boolean {
+  const [assignment, prefixed] = SECRET_PATTERNS;
+  if (hasLiteralSecret(assignment, text, (m) => m[1] ?? m[2] ?? '')) return true;
+  return [...text.matchAll(prefixed)].some((m) => !isPrefixedPlainWord(m[1] ?? ''));
+}
+
+/** Pattern 2's prefix, split from the rest of the captured value. */
+const PREFIXED_VALUE = /^(?:api|key|secret|token|password)[-_]([a-zA-Z0-9]+)$/i;
+
+/**
+ * True when pattern 2's value is its prefix plus a single plain word — all
+ * lowercase or all uppercase letters, no digits — which is an identifier, not
+ * a key. `'key-unavailable'` (an error-mode name in a Neo DAG edge) matched
+ * `key` + `-` + 11 letters and was reported as a critical CWE-798 secret,
+ * hard-blocking a PR whose JSON had to quote that edge verbatim
+ * (empower-plus#6319). Still reported: a mixed-case or digit-bearing suffix, one
+ * longer than any plain word, and every `sk-` / `pk-` value, which only names keys.
+ */
+function isPrefixedPlainWord(value: string): boolean {
+  const rest = PREFIXED_VALUE.exec(value)?.[1];
+  return rest !== undefined && /^(?:[a-z]{1,20}|[A-Z]{1,20})$/.test(rest);
 }
 
 /**
@@ -280,7 +298,9 @@ const GENERIC_SECRET_RULE_ID = 'SEC-SEC-002';
 const GENERIC_SECRET_RULE_IDS: ReadonlySet<string> = new Set(['SEC-SEC-002', 'SEC-SEC-004']);
 
 function secretRulesFor(line: string): { primary: string; ruleIds: string[] } {
-  const ruleIds = secretRules.filter((r) => r.patterns.some((p) => p.test(line))).map((r) => r.id);
+  const ruleIds = secretRules
+    .filter((r) => r.patterns.some((p) => hasLiteralSecret(p, line)))
+    .map((r) => r.id);
   if (ruleIds.length === 0)
     return { primary: GENERIC_SECRET_RULE_ID, ruleIds: [GENERIC_SECRET_RULE_ID] };
   const primary = ruleIds.find((id) => !GENERIC_SECRET_RULE_IDS.has(id)) ?? ruleIds[0]!;
@@ -422,12 +442,7 @@ function detectHardcodedSecrets(bundle: ContextBundle): ReviewFinding[] {
       const line = lines[i]!;
       if (codeFile && isCommentLine(line)) continue;
       const codePart = codeFile ? stripTrailingLineComment(line) : line;
-      const value = matchSecretValue(codePart);
-      if (value === null) continue;
-      // A `$VAR` / `${{ secrets.X }}` reference is resolved at runtime, not
-      // embedded in source — flagging it as a hardcoded literal mis-fires on
-      // essentially every CI workflow line that wires a secret into an env var.
-      if (isReferenceOnlySecretValue(value)) continue;
+      if (!embedsSecret(codePart)) continue;
       findings.push(makeSecretFinding(cf.path, i + 1, secretRulesFor(line)));
     }
   }

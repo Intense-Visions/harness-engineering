@@ -242,6 +242,14 @@ The injected IO seam for the rollback classifier — revert dry-run, merged-PR t
 
 **Exports:** `ResolvedTarget`, `RollbackIO`
 
+## packages/core/src/security/grep-pattern.ts
+
+[`packages/core/src/security/grep-pattern.ts`](/packages/core/src/security/grep-pattern.ts)
+
+Recognises an anchored grep pattern whose closing quote looks like the start of a secret value, and excuses it only when every command on the line just reads, so a secret elsewhere on the line is still reported.
+
+**Exports:** `OpenQuote`, `ShellLine`, `isHarmlessGrepPattern`
+
 ## packages/core/src/security/harness-ignore.ts
 
 [`packages/core/src/security/harness-ignore.ts`](/packages/core/src/security/harness-ignore.ts)
@@ -264,7 +272,7 @@ One definition of which files a security scan may read — the source-extension 
 
 Decides whether a matched secret value is a reference rather than a literal — a shell or env variable, a GitHub-Actions-style CI expression (`secrets.X`, `env.X`, `vars.X`), or a command substitution — so wiring a secret into an env var is not reported as a hardcoded-secret leak.
 
-**Exports:** `isReferenceOnlySecretValue`, `extractQuotedSecretValue`
+**Exports:** `isReferenceOnlySecretValue`, `extractQuotedSecretValue`, `hasLiteralSecret`
 
 ## packages/core/src/skills/required-sections.ts
 

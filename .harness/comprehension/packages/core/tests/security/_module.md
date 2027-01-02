@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/tests/security'
-sourceHash: '05ea8ab5d388473f7815db108c32e344605f85fc0db1075b999baeaf85ac0228'
+sourceHash: 'f9f787fa3a8202b724b9a37edb9c1a59b55f4113e0bdb1e5d95131e11bf958a7'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -9,6 +9,7 @@ members:
   [
     'comment-mask.test.ts',
     'config.test.ts',
+    'grep-pattern.test.ts',
     'injection-patterns.test.ts',
     'integration.test.ts',
     'osv-client.test.ts',
@@ -37,12 +38,13 @@ members:
 ```
 import { maskComments, supportsCommentMasking } from '../../src/security/comment-mask'
 import { SecurityConfigSchema, parseSecurityConfig, resolveRuleSeverity } from '../../src/security/config'
+import { ShellLine, isHarmlessGrepPattern } from '../../src/security/grep-pattern'
 import { InjectionFinding, getInjectionPatterns, scanForInjection } from '../../src/security/injection-patterns'
 import { createOsvClient } from '../../src/security/osv-client'
 import { ScanConfigFinding, findFencedCodeLines, isMarkdownPath, normalizeMarkdownTableRow, suppressMarkdownStructureFindings } from '../../src/security/scan-config-shared'
 import { SECURITY_SCAN_DEFAULT_IGNORE, SECURITY_SCAN_EXTENSIONS, SECURITY_SCAN_GLOB } from '../../src/security/scan-targets'
 import { SecurityScanner, parseHarnessIgnore } from '../../src/security/scanner'
-import { extractQuotedSecretValue, isReferenceOnlySecretValue } from '../../src/security/secret-reference'
+import { extractQuotedSecretValue, hasLiteralSecret, isReferenceOnlySecretValue } from '../../src/security/secret-reference'
 import { SecurityTimelineManager } from '../../src/security/security-timeline-manager'
 import { EMPTY_SUPPLY_CHAIN, SecurityTimelineFile, UNMEASURED_SUPPLY_CHAIN_SCORE_CEILING, isSupplyChainMeasured, securityFindingId } from '../../src/security/security-timeline-types'
 import { detectStack } from '../../src/security/stack-detector'

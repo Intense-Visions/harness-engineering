@@ -2,7 +2,7 @@ import * as fs from 'node:fs/promises';
 import { minimatch } from 'minimatch';
 import { RuleRegistry } from './rules/registry';
 import { resolveRuleSeverity } from './config';
-import { isReferenceOnlySecretValue, extractQuotedSecretValue } from './secret-reference';
+import { hasLiteralSecret } from './secret-reference';
 import { detectStack } from './stack-detector';
 import { secretRules } from './rules/secrets';
 import { injectionRules } from './rules/injection';
@@ -158,17 +158,12 @@ export class SecurityScanner {
     const text = view.lines[view.index] ?? '';
     for (const pattern of rule.patterns) {
       pattern.lastIndex = 0; // Reset regex lastIndex for global/sticky patterns
-      const match = pattern.exec(text);
-      if (!match) continue;
+      // A secret rule needs an embedded literal: a `$VAR` / `${{ secrets.X }}`
+      // reference is resolved at runtime, and a grep pattern holds no value.
+      const matched =
+        rule.category === 'secrets' ? hasLiteralSecret(pattern, text) : pattern.test(text);
+      if (!matched) continue;
       if (rule.isMitigated?.(view.masked, view.index)) continue;
-      // Secret rules match assignment shapes like `TOKEN="..."`. When the value
-      // is a variable/expression reference (`$VAR`, `${{ secrets.X }}`) rather
-      // than a literal, nothing is embedded in source — the secret is resolved
-      // at runtime — so a "hardcoded secret" finding here is a false positive.
-      if (rule.category === 'secrets') {
-        const value = extractQuotedSecretValue(match[0]);
-        if (value !== null && isReferenceOnlySecretValue(value)) continue;
-      }
       return {
         ruleId: rule.id,
         ruleName: rule.name,

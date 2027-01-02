@@ -17,7 +17,12 @@
  * secret is resolved at runtime from the environment or the CI secret store — so
  * reporting it as a leaked literal is a false positive that blocks unrelated PRs.
  * This module decides whether an extracted value is reference-only.
+ *
+ * It also holds the one search loop (`hasLiteralSecret`) that both detectors use.
+ * That loop skips a grep pattern (`grep '^TOKEN=' .env`) too: see `grep-pattern.ts`.
  */
+
+import { ShellLine, isHarmlessGrepPattern } from './grep-pattern';
 
 // CI expression: `${{ ... }}` (secrets / env / vars / anything). The inner
 // class excludes braces so the whole `${{ … }}` is consumed as one token rather
@@ -101,4 +106,43 @@ const QUOTED_BODY = /(['"])((?:\\.|(?!\1)[^\\])*)\1/;
 export function extractQuotedSecretValue(matchText: string): string | null {
   const m = QUOTED_BODY.exec(matchText);
   return m ? (m[2] ?? '') : null;
+}
+
+/** The quote that opens the value of a matched secret assignment. */
+const VALUE_OPENER = /[:=]\s*['"]/;
+
+/**
+ * True when a secret `pattern` matches a literal on the line. Skipped, with the
+ * search resuming after each: a match whose quote merely closes a grep pattern
+ * (`isHarmlessGrepPattern`), and a value that is only a reference
+ * (`isReferenceOnlySecretValue`), which is resolved at runtime rather than
+ * embedded in source. `valueOf` reads the value from a match; `null` means the
+ * match has no quoted value and counts as a literal.
+ */
+export function hasLiteralSecret(
+  pattern: RegExp,
+  text: string,
+  valueOf: (match: RegExpExecArray) => string | null = (m) => extractQuotedSecretValue(m[0])
+): boolean {
+  const line = new ShellLine(text);
+  let search = pattern;
+  for (let from = 0; from < text.length; ) {
+    search.lastIndex = from;
+    const m = search.exec(text);
+    if (!m) return false;
+    // Only a global pattern resumes at `lastIndex`. Slicing the text instead
+    // would be quadratic, and would move `^` and `\b`.
+    if (!search.global) search = new RegExp(pattern.source, `${pattern.flags}g`);
+    const at = m.index;
+    const opener = VALUE_OPENER.exec(m[0]);
+    const quoteIndex = opener ? at + opener.index + opener[0].length - 1 : -1;
+    if (quoteIndex >= 0 && isHarmlessGrepPattern(line, at, quoteIndex)) {
+      from = at + 1;
+      continue;
+    }
+    const value = valueOf(m);
+    if (value === null || !isReferenceOnlySecretValue(value)) return true;
+    from = at + m[0].length;
+  }
+  return false;
 }

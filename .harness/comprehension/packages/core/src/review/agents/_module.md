@@ -1,7 +1,7 @@
 ---
 schemaVersion: 1
 module: 'packages/core/src/review/agents'
-sourceHash: 'bf3a770086399a4c76fce8bf73816c8d4dd687a09f844a8421064c13fdb8a2b5'
+sourceHash: '64b34209443c2c84ce69f0419caf201c64f902035d10a3c0617d80c591ffe77f'
 compiler: { static: '1.0.0', semantic: '1.0.0' }
 model: null
 semantic: absent
@@ -46,7 +46,7 @@ export runTypescriptStrictAgent
 
 ```
 import { secretRules } from '../../security/rules/secrets'
-import { isReferenceOnlySecretValue } from '../../security/secret-reference'
+import { hasLiteralSecret } from '../../security/secret-reference'
 import { scoreRelevance } from '../../state/learnings-content'
 import { makeFindingId } from '../constants'
 import { ContextBundle, ReviewAgentDescriptor, ReviewConfidence, ReviewDomain, ReviewFinding, ReviewSubagent } from '../types'

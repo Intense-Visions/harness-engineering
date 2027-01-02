@@ -644,6 +644,123 @@ describe('runSecurityAgent()', () => {
     expect(runSecurityAgent(bundle).length).toBe(0);
   });
 
+  // ---- capwell#3311: a `NAME=` that sits INSIDE another quoted string (a grep
+  // pattern) is followed by that string's CLOSING quote. Read as an opening
+  // quote with no close, it captured ` apps/mobile/.env.local | cut -d= -f2)`
+  // as a literal secret. ----
+
+  const GREP_KEY_LINE =
+    "KEY=$(grep -E '^EXPO_PUBLIC_JUNCTION_SANDBOX_API_KEY=' apps/mobile/.env.local | cut -d= -f2)";
+
+  it.each([
+    ['docs/runbooks/junction-device-testing.md', ['```bash', GREP_KEY_LINE, '```'].join('\n')],
+    ['scripts/key.sh', GREP_KEY_LINE],
+    ['scripts/key.sh', `TOKEN=$(grep "^TOKEN=" .env | cut -d= -f2-)`],
+  ])('does NOT flag a NAME= inside a quoted grep pattern in %s (capwell#3311)', (path, content) => {
+    const bundle = makeBundle({
+      changedFiles: [{ path, content, reason: 'changed', lines: content.split('\n').length }],
+    });
+    expect(runSecurityAgent(bundle)).toEqual([]);
+  });
+
+  it('STILL flags an unterminated literal that opens outside any string', () => {
+    const bundle = makeBundle({
+      changedFiles: [
+        {
+          path: 'deploy/run.sh',
+          content: 'export API_KEY="sk-live-0123456789abcdef',
+          reason: 'changed',
+          lines: 1,
+        },
+      ],
+    });
+    expect(runSecurityAgent(bundle).length).toBe(1);
+  });
+
+  it('STILL flags a closed literal embedded in another quoted string', () => {
+    const bundle = makeBundle({
+      changedFiles: [
+        {
+          path: 'deploy/run.sh',
+          content: `echo "API_KEY='hunter2hunter2hunter2'" >> .env`,
+          reason: 'changed',
+          lines: 1,
+        },
+      ],
+    });
+    expect(runSecurityAgent(bundle).length).toBe(1);
+  });
+
+  it('STILL flags a later literal on a line whose first match is a grep pattern', () => {
+    const bundle = makeBundle({
+      changedFiles: [
+        {
+          path: 'deploy/run.sh',
+          content: `grep '^TOKEN=' .env; PASSWORD="hunter2hunter2hunter2"`,
+          reason: 'changed',
+          lines: 1,
+        },
+      ],
+    });
+    expect(runSecurityAgent(bundle).length).toBe(1);
+  });
+
+  it.each([
+    ['a contraction', 'deploy/run.sh', "# Don't commit this: API_KEY='hunter2-real-value'"],
+    ['a regex literal', 'src/a.ts', "const q = /'/; const API_KEY = 'Xy7kQ9pL2mN4vB8z';"],
+    ['a template literal', 'src/a.ts', "log(`it's`); const API_KEY = 'Xy7kQ9pL2mN4vB8z';"],
+    ['an escaped quote', 'src/a.ts', "const m = 'it\\'s'; const API_KEY = 'Xy7kQ9pL2mN4vB8z';"],
+  ])('STILL flags a closed literal after a stray quote in %s', (_label, path, content) => {
+    const bundle = makeBundle({
+      changedFiles: [{ path, content, reason: 'changed', lines: 1 }],
+    });
+    expect(runSecurityAgent(bundle).length).toBe(1);
+  });
+
+  // Shell joins adjacent text into one word: the secret follows the quote.
+  it.each([
+    ['docker run -e', "docker run -e 'API_KEY='hunter2RealValue99 app"],
+    ['docker run -e, double-quoted', 'docker run -e "API_KEY="hunter2RealValue99 app'],
+    ['export', "export 'API_KEY='hunter2RealValue99"],
+    ['an assignment', "x = 'API_KEY='hunter2RealValue99'"],
+    ['an anchored name', "'^API_KEY='hunter2RealValue99'"],
+    ['a concatenation', `'API_KEY=' + "hunter2RealValue99"`],
+    ['a separate word', "echo 'API_KEY=' hunter2RealValue99"],
+    ['a concatenated fallback', "'API_KEY=' + (process.env.API_KEY || 'Xy7kQ9pL2mN4vB8z')"],
+    ['a grep fallback', `$(grep '^API_KEY=' .env || echo "hunter2RealValue99")`],
+    [
+      'a line with a grep pattern and a reference first',
+      `KEY=$(grep '^API_KEY=' .env); ACCESS_TOKEN="$CI_ACCESS_TOKEN"; API_KEY="hunter2RealValue99"`,
+    ],
+    [
+      'an append-if-absent line',
+      `grep -q '^API_KEY=' .env || echo 'API_KEY=wJalr/K7MDENG+bPx.RfiCY' >> .env`,
+    ],
+    [
+      'an unquoted fallback',
+      `grep -q '^API_KEY=' .env || echo API_KEY=correcthorsebattery >> .env`,
+    ],
+    ['a passphrase fallback', `grep -q '^PASSWORD=' .env || echo 'PASSWORD=horse staple tree'`],
+    ['a reference first', `ACCESS_TOKEN="$CI_ACCESS_TOKEN"; API_KEY="hunter2RealValue99"`],
+    ['a literal of short words after a grep', `grep '^TOKEN=' .env; API_KEY="let me in ok"`],
+    ['an all-lowercase sk- key', "k = 'sk-abcdefghijklmnop'"],
+    ['a long uppercase run', "k = 'API_ABCDEFGHIJKLMNOPQRSTUVWX'"],
+    ['a long run-together word', "k = 'password-correcthorsebatterystaple'"],
+  ])('STILL flags a secret near a quoted NAME= or plain word: %s', (_label, content) => {
+    const bundle = makeBundle({
+      changedFiles: [{ path: 'deploy/run.sh', content, reason: 'changed', lines: 1 }],
+    });
+    expect(runSecurityAgent(bundle).length).toBe(1);
+  });
+
+  it('names only the rules that see a literal, not a reference', () => {
+    const content = `AUTH_TOKEN='sk-live_abcdefgh'; PASSWORD="$DB_PASSWORD"; API_KEY="$X"`;
+    const [finding] = runSecurityAgent(
+      makeBundle({ changedFiles: [{ path: 'a.sh', content, reason: 'changed', lines: 1 }] })
+    );
+    expect(finding?.securityRuleIds).toEqual(['SEC-SEC-002']);
+  });
+
   // The other direction: widening extraction must not create a blind spot.
 
   it('STILL flags a literal secret in a shell file', () => {
@@ -652,6 +769,47 @@ describe('runSecurityAgent()', () => {
         {
           path: 'deploy/run.sh',
           content: 'export API_KEY="sk-live-0123456789abcdef"',
+          reason: 'changed',
+          lines: 1,
+        },
+      ],
+    });
+    expect(runSecurityAgent(bundle).length).toBe(1);
+  });
+
+  // Pattern 2 (`'key-…'`, `'token_…'`) on a prefix plus one plain word: an
+  // identifier, not a key (empower-plus#6319).
+  it.each([
+    [
+      'services/neo/scripts/deploy-removal-overrides.json',
+      `"validateRequest -[isSuccess() && getBody('validateRequest')?.mode === 'key-unavailable']-> handleKeyUnavailable"`,
+    ],
+    ['src/errors.ts', "if (code === 'token_expiredsession') return refresh();"],
+    ['src/errors.ts', "const MODE = 'API_UNAVAILABLE';"],
+  ])('does not flag a prefix plus one plain word in %s', (path, content) => {
+    const bundle = makeBundle({
+      changedFiles: [{ path, content, reason: 'changed', lines: 1 }],
+    });
+    expect(runSecurityAgent(bundle).length).toBe(0);
+  });
+
+  it.each([
+    ['mixed case', "const k = 'key-AbCdEfGhIjKlMn';"],
+    ['digits', "const k = 'key-a1b2c3d4e5f6';"],
+    ['all digits', "const k = 'pk_12345678901234';"],
+  ])('STILL flags a prefixed literal with a %s suffix', (_label, content) => {
+    const bundle = makeBundle({
+      changedFiles: [{ path: 'src/keys.ts', content, reason: 'changed', lines: 1 }],
+    });
+    expect(runSecurityAgent(bundle).length).toBe(1);
+  });
+
+  it('STILL flags a real key later on a line that first quotes a plain-word identifier', () => {
+    const bundle = makeBundle({
+      changedFiles: [
+        {
+          path: 'src/keys.ts',
+          content: "const m = 'key-unavailable', k = 'sk-AbCdEfGhIjKlMn';",
           reason: 'changed',
           lines: 1,
         },
