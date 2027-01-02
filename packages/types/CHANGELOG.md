@@ -1,5 +1,21 @@
 # @harness-engineering/types
 
+## 0.39.0
+
+### Minor Changes
+
+- ce9689a: - The orchestrator's `claude` backend accepts `model` and `effort`. Without them the CLI still uses its own defaults.
+  - The `pre-compact-state` hook prints current harness state, which Claude Code adds to its compaction instructions. It no longer writes `.harness/state/pre-compact-summary.json`, which nothing read.
+  - Analysis calls made through the `claude` CLI no longer load the project's settings, hooks, MCP servers or tools.
+
+### Patch Changes
+
+- 387bea9: - `knowledge-pipeline --analyze-images` sends the image to the model. Before, every image failed before the model was called, and the error was not shown. Image errors now appear in the result.
+  - The MCP injection guard no longer marks a session as tainted because of text the agent wrote in a tool input. Tool output is still scanned.
+  - The `turnTimeoutMs` and `readTimeoutMs` agent settings are optional and deprecated. Nothing ever read them.
+  - The local orchestrator template lists a realistic cost and context window for the Claude backend. The old cost was over 700 times too high.
+- 81f4bd9: The Anthropic API backend sends the whole conversation on every turn, so later turns no longer lose the task. A refused request ends the session instead of being resent, and a reply cut off at the output limit is no longer reported as finished. `TurnResult` gains an optional `retryable` field.
+
 ## 0.38.0
 
 ### Minor Changes

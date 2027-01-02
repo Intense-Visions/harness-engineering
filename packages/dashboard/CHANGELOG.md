@@ -1,5 +1,22 @@
 # @harness-engineering/dashboard
 
+## 0.17.4
+
+### Patch Changes
+
+- Updated dependencies [95331a9]
+- Updated dependencies [505f324]
+- Updated dependencies [ce9689a]
+- Updated dependencies [387bea9]
+- Updated dependencies [81f4bd9]
+- Updated dependencies [81f4bd9]
+  - @harness-engineering/core@0.58.1
+  - @harness-engineering/intelligence@0.16.0
+  - @harness-engineering/orchestrator@0.31.0
+  - @harness-engineering/types@0.39.0
+  - @harness-engineering/graph@0.16.3
+  - @harness-engineering/signals@0.4.3
+
 ## 0.17.3
 
 ### Patch Changes

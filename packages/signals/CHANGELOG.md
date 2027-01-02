@@ -1,5 +1,13 @@
 # @harness-engineering/signals
 
+## 0.4.3
+
+### Patch Changes
+
+- Updated dependencies [387bea9]
+- Updated dependencies [81f4bd9]
+  - @harness-engineering/graph@0.16.3
+
 ## 0.4.2
 
 ### Patch Changes

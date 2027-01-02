@@ -1,5 +1,23 @@
 # @harness-engineering/graph
 
+## 0.16.3
+
+### Patch Changes
+
+- 387bea9: - `knowledge-pipeline --analyze-images` sends the image to the model. Before, every image failed before the model was called, and the error was not shown. Image errors now appear in the result.
+  - The MCP injection guard no longer marks a session as tainted because of text the agent wrote in a tool input. Tool output is still scanned.
+  - The `turnTimeoutMs` and `readTimeoutMs` agent settings are optional and deprecated. Nothing ever read them.
+  - The local orchestrator template lists a realistic cost and context window for the Claude backend. The old cost was over 700 times too high.
+- 81f4bd9: Correct outdated and conflicting instructions in 134 skills and the agent prompts, and replace a retired default model.
+  - The Anthropic API routes default to Claude Sonnet 5.6; the previous default model has been retired.
+  - The Anthropic analysis provider uses structured outputs, because current models reject a forced tool call.
+  - Skills no longer name retired state files, deprecated commands, or flags the CLI rejects.
+
+- Updated dependencies [ce9689a]
+- Updated dependencies [387bea9]
+- Updated dependencies [81f4bd9]
+  - @harness-engineering/types@0.39.0
+
 ## 0.16.2
 
 ### Patch Changes

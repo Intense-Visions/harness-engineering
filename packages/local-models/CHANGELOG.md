@@ -1,5 +1,14 @@
 # @harness-engineering/local-models
 
+## 0.8.3
+
+### Patch Changes
+
+- Updated dependencies [ce9689a]
+- Updated dependencies [387bea9]
+- Updated dependencies [81f4bd9]
+  - @harness-engineering/types@0.39.0
+
 ## 0.8.2
 
 ### Patch Changes
